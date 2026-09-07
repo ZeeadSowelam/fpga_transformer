@@ -1,0 +1,63 @@
+# Vivado project inputs stay tracked: .xpr, .srcs/ RTL and wrappers,
+# block designs (.bd), IP configurations (.xci), constraints, and scripts.
+# Keep memory initialization files (.mem/.coe/.hex) and imported IP assets too.
+
+# Regenerable Vivado project outputs and local hardware state.
+/*.cache/
+/*.gen/
+/*.hw/
+/*.ip_user_files/
+/*.runs/
+/*.sim/
+/*.jou
+/*.log
+/*.str
+/*.zip
+/.Xil/
+/.cache/
+
+# Vivado session logs, crash dumps, and editor state.
+vivado*.jou
+vivado*.log
+vivado*.str
+vivado*.backup.*
+hs_err_pid*.log
+replay_pid*.log
+*.xpr.lock
+*.xpr.lck
+*.xpr.bak
+/fpga_transformer.srcs/sources_1/bd/*/ui/
+
+# Automatically saved incremental implementation checkpoints.
+/fpga_transformer.srcs/utils_1/imports/synth_1/
+/fpga_transformer.srcs/utils_1/imports/impl_1/
+
+# Standalone Vivado simulator outputs.
+xsim.dir/
+.Xil/
+xvlog.log
+xvlog.pb
+xvhdl.log
+xvhdl.pb
+xelab.log
+xelab.pb
+xsim.log
+xsim.jou
+*.wdb
+*.vcd
+
+# Python caches and local virtual environments.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor backups and operating-system metadata.
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
