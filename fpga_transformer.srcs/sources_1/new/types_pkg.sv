@@ -17,23 +17,68 @@ package types_pkg;
 
     // 5 ternary weights packed per byte: 3^5 = 243
     localparam int WEIGHTS_PER_BYTE = 5;
-    
-    
-    
-    // PS <-> PL control/token plane (M_AXI_HPM0_FPD)
-    localparam logic [31:0] CTRL_PL_BASE   = 32'hA400_0000;
-    localparam logic [31:0] CTRL_PL_BYTES  = 32'h0001_0000; // 64 KiB total window
-    
-    localparam logic [31:0] CTRL_REG_BASE  = 32'hA400_0000;
-    localparam logic [31:0] CTRL_REG_BYTES = 32'h0000_1000; // 4 KiB
-    
-    localparam logic [31:0] TOKEN_IN_BASE  = 32'hA400_1000;
-    localparam logic [31:0] TOKEN_IN_BYTES = 32'h0000_1000; // 2048 x 16-bit
-    
-    localparam logic [31:0] TOKEN_OUT_BASE  = 32'hA400_2000;
-    localparam logic [31:0] TOKEN_OUT_BYTES = 32'h0000_1000; // 2048 x 16-bit
 
-    // AXI
+    // PS <-> PL control/token plane (M_AXI_HPM0_FPD)
+    localparam int CTRL_AXI_ADDR_W = 32;
+    localparam int CTRL_AXI_DATA_W = 32;
+    localparam int CTRL_AXI_STRB_W = CTRL_AXI_DATA_W / 8;
+
+    localparam logic [CTRL_AXI_ADDR_W-1:0] CTRL_PL_BASE   = 32'hA400_0000;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] CTRL_PL_BYTES  = 32'h0001_0000; // 64 KiB total aperture
+    localparam logic [CTRL_AXI_ADDR_W-1:0] CTRL_REG_BASE  = 32'hA400_0000;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] CTRL_REG_BYTES = 32'h0000_1000; // 4 KiB register page
+    localparam int CTRL_PL_OFF_W  = $clog2(CTRL_PL_BYTES);
+    localparam int CTRL_REG_OFF_W = $clog2(CTRL_REG_BYTES);
+
+    // Token/context BRAM
+    localparam int TOKEN_W       = 16;
+    localparam int TOKEN_BYTES   = TOKEN_W / 8;
+    localparam int TOKEN_DEPTH   = MAX_CONTEXT_LEN;
+    localparam int TOKEN_ADDR_W  = $clog2(TOKEN_DEPTH);
+    localparam int TOKEN_COUNT_W = $clog2(TOKEN_DEPTH + 1);
+    localparam int TOKEN_SEQ_W   = 32;
+
+    // AXI-Lite token-plane register offsets within CTRL_REG_BASE
+    localparam int TOKEN_REG_OFF_W = CTRL_REG_OFF_W;
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_IN_OFF      = 12'h000; // W: append PS token
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_COMMAND_OFF = 12'h004; // W: command bits
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_STATUS_OFF  = 12'h008; // R: status bits
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_OUT_OFF     = 12'h00C; // R: read-and-pop generated token
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_WR_SEQ_OFF  = 12'h010; // R: next append sequence
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_PROC_SEQ_OFF= 12'h014; // R: next transformer sequence
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_EOI_SEQ_OFF = 12'h018; // R: one past latest input prompt
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_POLL_SEQ_OFF= 12'h01C; // R: next unread generated sequence
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_OUT_END_OFF = 12'h020; // R: one past newest generated sequence
+    localparam logic [TOKEN_REG_OFF_W-1:0] TOKEN_COUNT_OFF   = 12'h024; // R: valid context token count
+
+    // Software-visible absolute addresses
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_IN_ADDR       = CTRL_REG_BASE + TOKEN_IN_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_COMMAND_ADDR  = CTRL_REG_BASE + TOKEN_COMMAND_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_STATUS_ADDR   = CTRL_REG_BASE + TOKEN_STATUS_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_OUT_ADDR      = CTRL_REG_BASE + TOKEN_OUT_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_WR_SEQ_ADDR   = CTRL_REG_BASE + TOKEN_WR_SEQ_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_PROC_SEQ_ADDR = CTRL_REG_BASE + TOKEN_PROC_SEQ_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_EOI_SEQ_ADDR  = CTRL_REG_BASE + TOKEN_EOI_SEQ_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_POLL_SEQ_ADDR = CTRL_REG_BASE + TOKEN_POLL_SEQ_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_OUT_END_ADDR  = CTRL_REG_BASE + TOKEN_OUT_END_OFF;
+    localparam logic [CTRL_AXI_ADDR_W-1:0] TOKEN_COUNT_ADDR    = CTRL_REG_BASE + TOKEN_COUNT_OFF;
+
+    // TOKEN_COMMAND bits
+    localparam int TOKEN_CMD_PROMPT_COMMIT_BIT = 0;
+    localparam int TOKEN_CMD_RESET_CONTEXT_BIT = 1;
+    localparam int TOKEN_CMD_CLEAR_OVERFLOW_BIT= 2;
+
+    // TOKEN_STATUS bits
+    localparam int TOKEN_STATUS_OUTPUT_VALID_BIT = 0;
+    localparam int TOKEN_STATUS_FULL_BIT         = 1;
+    localparam int TOKEN_STATUS_OVERFLOW_BIT     = 2;
+    localparam int TOKEN_STATUS_PROC_VALID_BIT   = 3;
+
+    // AXI response encodings used by the control plane
+    localparam logic [1:0] AXI_RESP_OKAY   = 2'b00;
+    localparam logic [1:0] AXI_RESP_SLVERR = 2'b10;
+
+    // DDR AXI weight streams
     localparam int AXI_ADDR_W      = 40;
     localparam int AXI_DATA_W      = 128;
     localparam int AXI_BEAT_BYTES  = AXI_DATA_W / 8;
@@ -103,9 +148,9 @@ package types_pkg;
 
     function automatic logic [AXI_ADDR_W-1:0] matrix_size(input matrix_t matrix);
         case (matrix)
-            MAT_Q, MAT_K, MAT_V, MAT_O:       matrix_size = ATTN_MATRIX_BYTES;
-            MAT_GATE, MAT_UP, MAT_DOWN:       matrix_size = FFN_MATRIX_BYTES;
-            default:                          matrix_size = '0;
+            MAT_Q, MAT_K, MAT_V, MAT_O: matrix_size = ATTN_MATRIX_BYTES;
+            MAT_GATE, MAT_UP, MAT_DOWN: matrix_size = FFN_MATRIX_BYTES;
+            default:                    matrix_size = '0;
         endcase
     endfunction
 

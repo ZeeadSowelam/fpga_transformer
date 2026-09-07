@@ -52,12 +52,13 @@ individual `.v` wrappers just because their parent is used in a block design.
 
 ## Supported subset and typedef approach
 
-- One ANSI module per file; scalar or one-dimensional packed input/output/inout
+- One or more non-nested ANSI modules per file (one wrapper per module); scalar or one-dimensional packed input/output/inout
   ports using ordinary wire/logic/reg/bit types, with optional signedness.
 - Integer/untyped parameters and simple shared ordinary port declarations.
 - `import package_name::*;` using a sibling `package_name.sv` file. Simple
   `localparam int` package constants are substituted into header expressions;
-  regenerate after changing package widths/constants.
+  qualified references such as `types_pkg::TOKEN_W` are supported for imported
+  packages. Repeated imports are allowed. Regenerate after changing constants.
 - Explicitly sized `typedef enum logic [range] {...} name;` package types on
   individual input/output declarations. The `.v` boundary exposes a vector.
   Enum inputs use an SV adapter with an explicit `package::type'(signal)` cast;
