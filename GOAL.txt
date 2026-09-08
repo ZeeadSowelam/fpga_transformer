@@ -1,0 +1,25 @@
+I am working on running creating a hardware LLM transformer that runs on the AMD kv260 FPGA. 
+The model will be stored in DDR, in a memory region that will be blocked from the linux operating systems use. So 
+we dont have to worry about page tables or any OS-managed memory operations. 
+
+Currently, I the vivado project only has some memory-interface prototype logic. There are a couple issues with it:
+1 - it is very new and not tested
+2 - it was setup for https://huggingface.co/1bitLLM/bitnet_b1_58-large but we want this to work for https://huggingface.co/microsoft/bitnet-b1.58-2B-4T isntead. 
+
+
+The main design:
+PS sends input tokens to PL through an AXI stream and they should land in some sort of BRAM fifo. This BRAM fifo should be the size of the context limit. If i understand this correctly, the context limit represents the sum of both input and ouput tokens. We can experiment going over the context limit via just making this fifo a circular buffer that overrites the oldest context, but that is just a stretch goal to keep in mind for later
+Then, for prefill, we would pop each token off in order and do an embedding lookup. All memory operations need to happen through the 4 AXI HP ports and or the 2 AXI HPC ports. We dont need any coherencey in this design since the CPU only sends tokens, and then we send the CPU the output tokens. But we can still use the HPC port since the mort ports the better. 
+A coworker of mine has been prototyping the decode stage of transformers and that is located in fpga_transformer/transformer_decode_WIP. Because decode and prefill basically use the same hardware, refer to this code but change it and evolve it into the project how you see fit. 
+The final goal is to have a complete working design that takes in input tokens from the PS, generates output tokens, sends them back to the PS, and triggers some sort of "done" IRQ for the PS software to pickup. 
+
+The current work in vivado was mostly done through the block design. I want you to continue to develop through the block design so at the end of this, we have a comprehensive working block design that represents this hardware transformer. 
+
+In types_pkg.sv there are many constants that describe where model data will be located in DDR - be sure to change these values to reflect the new model we want to develop with. 
+
+To test and validate your design, it is difficult because it is hard to simulate the PS->PL logic handoff. Use a mix of functional tests, create memory models, and or use axi VIP or other SOC VIPs if available. When the RTL is mature enough to do en entire system-wide test, you will likely have to create a model bin file that 
+represents the LLM model in a proper, efficient format that matches the hardware address expectation. The kv260 has 4GB of DDR. You can use the upper 2 GB however you please. This space would have the model, the KVcache, and any other scrach space needed. 
+
+
+Some of the current RTL I have in my block design was all about creating simple memory fetch interfaces for model weights, since that is a big bottleneck in transformer design. I did it this way to ensure we minimize request latencey and miximize bandiwdth. Keep this in mind when designing the entire system since the goal is to have the highest possible tok/s for prefill and decode while being able to fit within the KV260 resource limitations. 
+
