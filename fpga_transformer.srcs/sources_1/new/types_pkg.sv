@@ -2,6 +2,10 @@
 
 package types_pkg;
 
+    // LEGACY PROTOTYPE ONLY: these dimensions, 16-bit tokens, and fixed DDR
+    // slots do not describe microsoft/bitnet-b1.58-2B-4T. New accelerator RTL
+    // uses rtl/bitnet_model_pkg.sv, generated from tools/model_spec.py.
+
     // Model
     localparam int N_LAYERS        = 24;
     localparam int HIDDEN_DIM      = 1536;

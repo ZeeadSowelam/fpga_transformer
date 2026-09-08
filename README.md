@@ -1,0 +1,61 @@
+# BitNet on Kria KV260
+
+This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
+logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
+implemented.** Current verified work comprises the target model contract, complete
+checkpoint packing, and a simulated and routed ternary arithmetic primitive.
+
+## Reproduce the current checkpoint
+
+Use Python 3.12 with `venv` support and Vivado 2025.2 for RTL checks:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+python3 -m tools.fetch_model
+python3 -m tools.gen_model_spec --check
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m tools.pack_model
+.venv/bin/python -m tools.verify_model
+.venv/bin/python -m tools.sim_dot --checkpoint .cache/model/model.safetensors
+/tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -source scripts/synth_dot.tcl -log build/synth_dot.log -journal build/synth_dot.jou
+```
+
+`VIVADO_BIN` or `tools.sim_dot --vivado-bin` overrides the simulator location.
+The download needs about 1.2 GB, the generated image another 1.2 GB. The tracked
+[source lock](model/source.lock.json) pins immutable revisions, sizes, and SHA-256
+hashes for weights, tokenizer, configuration, and license. It is the repository's
+reproducible large-artifact mechanism; binary downloads and generated build
+outputs stay in ignored `.cache/` and `build/` directories.
+
+If the host lacks `ensurepip`/`python3-venv`, the project can bootstrap pip locally
+without changing the system Python (this was used on the development host):
+
+```bash
+python3 -m venv --without-pip .venv
+mkdir -p .cache
+curl --fail --location https://bootstrap.pypa.io/pip/pip.pyz --output .cache/pip.pyz
+.venv/bin/python .cache/pip.pyz install -r requirements.txt
+```
+
+The source checkpoint is never executed. Its safetensors inventory is validated
+against the model contract. Packing preserves all BF16 bits and ternary values.
+The verifier compares every packed weight against the original row/column
+position independently of the packer's conversion routine.
+
+## Source organization
+
+| Path | Purpose |
+| --- | --- |
+| `model/` | Pinned model provenance, checkpoint inventory, generated DDR layout |
+| `tools/` | Download, pack, verify, generate constants, simulate |
+| `rtl/` | New accelerator RTL and generated model constants |
+| `tests/` | Model contract tests and numerical/protocol simulation |
+| `scripts/synth_dot.tcl` | K26 primitive synthesis, placement, routing, timing |
+| `scripts/board_probe.sh` | Read-only board inventory, run as root on the KV260 |
+| `scripts/sv_wrapper.py` | Existing SystemVerilog-to-Verilog BD adapter generator |
+| `fpga_transformer.srcs/`, `fpga_transformer.xpr` | Legacy prototype project; not the new inference implementation |
+| `transformer_decode_WIP/` | Earlier experimental design; not numerically compatible with the target |
+
+See [model and memory design](docs/model-and-memory.md),
+[board bring-up](docs/board-bringup.md), and [development status](docs/status.md).

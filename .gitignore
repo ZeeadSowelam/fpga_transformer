@@ -15,6 +15,7 @@
 /*.zip
 /.Xil/
 /.cache/
+/build/
 
 # Vivado session logs, crash dumps, and editor state.
 vivado*.jou
