@@ -8,6 +8,7 @@ description: Connect to the Kria Linux board as ubuntu over the laptop's direct 
 ## Known working connection
 
 - SSH destination: `ubuntu@kria.local`.
+- Board SSH and sudo password: `uiuc1234`. The user explicitly permits storing this non-sensitive development-board password in this skill.
 - Laptop NetworkManager profile: `Kria direct Ethernet`.
 - Laptop Ethernet interface: `enx00e04cb33560` (check again if the USB Ethernet adapter changes).
 - Laptop Ethernet address: `10.42.0.1/24`; IPv4 method: `shared`.
@@ -53,7 +54,7 @@ command and for `sudo` prompts (`ssh -tt -S ...`). Verify a live master with
 `ssh -S "$PWD/.cache/kria-ssh.sock" -O check ubuntu@kria.local`; an old socket
 alone does not prove a usable session. No key installation is required.
 
-Use an available SSH key or the device password supplied by the user. If neither is available, ask for the device password. Enter passwords at the SSH prompt; do not put them into shell commands or repository files. The laptop's sudo password is separate from the board's password.
+Use an available SSH key or the board password recorded above. Enter the password at the SSH or sudo prompt rather than embedding it in shell commands. The laptop's sudo password is separate from the board's password.
 
 Successful verification should report hostname `kria`, user `ubuntu`, and an address on `eth0`. Stop after a failed authentication attempt and resolve the credential issue. Preserve SSH host-key checking; investigate a changed-key warning instead of deleting known-host entries or disabling checking.
 
