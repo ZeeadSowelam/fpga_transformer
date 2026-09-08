@@ -2,6 +2,8 @@
 from pathlib import Path
 import tempfile
 import unittest
+import subprocess
+import sys
 
 from sv_wrapper import module_sources, prepare_source
 
@@ -48,6 +50,18 @@ endmodule''', self.path)
     def test_nested_modules_rejected(self):
         with self.assertRaisesRegex(ValueError, 'Nested modules'):
             list(module_sources('module a(); module b(); endmodule endmodule'))
+
+    def test_no_project_cli(self):
+        self.path.write_text('module example(input logic clk, output logic value); assign value=clk; endmodule')
+        project = self.path.parent / 'does-not-exist.xpr'
+        command = [sys.executable, str(Path(__file__).with_name('sv_wrapper.py')),
+                   str(self.path), '--project', str(project), '--no-project']
+        subprocess.run(command, check=True, capture_output=True)
+        wrapper = self.path.with_name('example_wrapper.v')
+        original = wrapper.read_bytes()
+        subprocess.run(command, check=True, capture_output=True)
+        self.assertEqual(wrapper.read_bytes(), original)
+        self.assertFalse(project.exists())
 
 
 if __name__ == '__main__':

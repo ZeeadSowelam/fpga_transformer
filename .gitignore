@@ -16,6 +16,7 @@
 /.Xil/
 /.cache/
 /build/
+/ps/control_smoke
 
 # Vivado session logs, crash dumps, and editor state.
 vivado*.jou

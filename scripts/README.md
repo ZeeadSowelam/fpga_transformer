@@ -19,6 +19,9 @@ python3 scripts/sv_wrapper.py fpga_transformer.srcs/sources_1/new/model_fetch.sv
 
 # Choose a different project file (does not change the default source folder).
 python3 scripts/sv_wrapper.py path/to/module.sv --project path/to/project.xpr
+
+# Generate wrappers for a repository-owned Tcl build without editing any XPR.
+python3 scripts/sv_wrapper.py rtl/bitnet_control.sv --no-project
 ```
 
 Outputs go beside the input: `<module>_wrapper.v`, and, when an enum input needs
@@ -29,6 +32,8 @@ handwritten files without the generator marker are protected.
 The script directly adds generated files to the `.xpr` sources_1 fileset, with
 Verilog/SystemVerilog file types and synthesis/implementation/simulation usage.
 It does not launch Vivado, refresh its live session, or add original dependencies.
+With `--no-project`, it only writes the wrappers/adapters and does not read or
+modify an XPR; the Tcl build registers those generated sources through Vivado.
 Keep original SV modules and packages registered as Design Sources. Reopen the
 project to load external project-file changes; avoid saving a stale GUI project
 over those changes. Select the `.v` wrapper with **Add Module**.
@@ -107,14 +112,9 @@ Sources consulted:
 - [AMD UG994 2025.2: Referencing a Module](https://docs.amd.com/r/2025.2-English/ug994-vivado-ip-subsystems/Referencing-a-Module)
 - [AMD UG994 2025.2: Module Reference Limitations](https://docs.amd.com/r/2025.2-English/ug994-vivado-ip-subsystems/Limitations-of-the-Module-Reference-Feature)
 
-## Scope for future work
+## Build integration
 
-The user prefers straightforward execution and concise explanations. Generating
-wrappers and registering them in the project was explicitly requested. Broader
-Vivado infrastructure changes need permission; do not infer authorization for
-unrelated project changes. Respect read-only requests.
-
-This documentation task authorized edits only inside `scripts/`. Running the
-normal generator would write outside that folder, so it was not run for this
-task. For future scripts-only work, use temporary fixtures when allowed, and do
-not run the generator against the real project merely to validate documentation.
+The new accelerator flow uses `--no-project` and repository-owned Tcl to register
+sources. The default mode remains available for the legacy GUI project. Run
+`python3 -m unittest discover -s scripts -p 'test_*.py'` for generator regression
+tests; they use temporary fixtures and do not modify the project.

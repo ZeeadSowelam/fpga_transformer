@@ -14,16 +14,22 @@ from tools.model_spec import ROOT
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkpoint', type=Path)
+    parser.add_argument('--control', action='store_true', help='Run the AXI-Lite control integration test')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
-    work = ROOT / 'build/sim'
+    work = ROOT / ('build/control_sim' if args.control else 'build/sim')
     generate(work, args.checkpoint)
     counts = json.loads((work / 'dot_vectors.json').read_text())
+    top = 'bitnet_control_tb' if args.control else 'ternary_dot_tb'
+    sources = [ROOT / 'rtl/ternary_dot.sv']
+    if args.control:
+        sources.append(ROOT / 'rtl/bitnet_control.sv')
+    sources.append(ROOT / f'tests/{top}.sv')
     for command in [
-        ['xvlog', '--sv', str(ROOT / 'rtl/ternary_dot.sv'), str(ROOT / 'tests/ternary_dot_tb.sv')],
-        ['xelab', 'ternary_dot_tb', '-s', 'ternary_dot_tb_sim'],
-        ['xsim', 'ternary_dot_tb_sim', '-runall', '-testplusarg', f'BEATS={counts["beats"]}',
+        ['xvlog', '--sv', *map(str, sources)],
+        ['xelab', top, '-s', top + '_sim'],
+        ['xsim', top + '_sim', '-runall', '-testplusarg', f'BEATS={counts["beats"]}',
          '-testplusarg', f'PACKETS={counts["packets"]}'],
     ]:
         executable = shutil.which(command[0]) or str(args.vivado_bin / command[0])

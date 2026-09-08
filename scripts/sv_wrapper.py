@@ -274,9 +274,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, nargs="*", help=".sv files (default: all sources_1/new/*.sv)")
     parser.add_argument("--project", type=Path, default=base / "fpga_transformer.xpr")
+    parser.add_argument("--no-project", action="store_true",
+                        help="Generate wrappers only; repository-owned Tcl will register sources")
     args = parser.parse_args()
     try:
-        ET.parse(args.project)  # Check project before writing wrappers.
+        if not args.no_project:
+            ET.parse(args.project)  # Check project before writing wrappers.
         inputs = args.source or sorted((base / "fpga_transformer.srcs/sources_1/new").glob("*.sv"))
         if not inputs:
             raise ValueError("No .sv files found")
@@ -311,10 +314,12 @@ def main():
                 generated.append((output, result))
         for output, result in generated:
             output.write_text(result)
-        add_to_project(args.project, [output for output, _ in generated])
+        if not args.no_project:
+            add_to_project(args.project, [output for output, _ in generated])
         for output, _ in generated:
-            print(f"Generated and registered: {output}")
-        print("If Vivado is open, reopen the project to reload Sources.")
+            print(f"Generated{' and registered' if not args.no_project else ''}: {output}")
+        if not args.no_project:
+            print("If Vivado is open, reopen the project to reload Sources.")
     except (OSError, ValueError, ET.ParseError) as error:
         parser.exit(1, f"error: {error}\n")
 

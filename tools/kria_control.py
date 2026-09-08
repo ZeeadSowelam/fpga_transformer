@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Transfer, deploy, and test control firmware using an authenticated SSH master."""
+import argparse
+from pathlib import Path
+import shlex
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+REMOTE = '/home/ubuntu/bitnet'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=['push', 'deploy', 'test', 'verify-memory'])
+    parser.add_argument('--host', default='ubuntu@kria.local')
+    parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
+    args = parser.parse_args()
+    socket = str(args.socket.resolve())
+    check = subprocess.run(['ssh', '-S', socket, '-O', 'check', args.host], capture_output=True)
+    if check.returncode:
+        parser.error('No live SSH master; authenticate using the repository ssh-kria skill first')
+
+    def remote(command, sudo=False):
+        options = ['ssh', '-S', socket]
+        if sudo:
+            options.append('-tt')
+            command = ['sudo', *command]
+        subprocess.run([*options, args.host, shlex.join(command)], check=True)
+
+    if args.command == 'push':
+        # Validate every local input before starting the transfer.
+        groups = [
+            ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
+            ([ROOT / 'ps/control_smoke.c', ROOT / 'ps/Makefile'], REMOTE + '/ps/', False),
+            ([ROOT / 'tools/board_deploy.py', ROOT / 'tools/board_memory.py'], REMOTE + '/tools/', False),
+            ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
+            ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
+             REMOTE + '/build/vectors/', False),
+        ]
+        for sources, _, _ in groups:
+            for source in sources:
+                if not source.exists():
+                    parser.error(f'Missing input: {source}; run build, package, and control simulation first')
+        remote(['mkdir', '-p', *(destination for _, destination, _ in groups)])
+        for sources, destination, recursive in groups:
+            subprocess.run(['scp', '-o', 'ControlPath=' + socket, *(['-r'] if recursive else []),
+                            *map(str, sources), args.host + ':' + destination], check=True)
+        remote(['make', '-C', REMOTE + '/ps'])
+    elif args.command == 'deploy':
+        remote(['python3', REMOTE + '/tools/board_deploy.py', REMOTE + '/build/firmware/bitnet-control'], sudo=True)
+    elif args.command == 'test':
+        remote([REMOTE + '/ps/control_smoke', REMOTE + '/build/vectors/dot_beats.hex',
+                REMOTE + '/build/vectors/dot_expected.hex'], sudo=True)
+    else:
+        remote(['python3', REMOTE + '/tools/board_memory.py', 'verify'], sudo=True)
+
+
+if __name__ == '__main__':
+    main()

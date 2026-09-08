@@ -3,7 +3,8 @@
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
 implemented.** Current verified work comprises the target model contract, complete
-checkpoint packing, and a simulated and routed ternary arithmetic primitive.
+checkpoint packing, boot-reserved DDR, and PS/PL register, interrupt, and ternary
+arithmetic operation on the physical board.
 
 ## Reproduce the current checkpoint
 
@@ -53,9 +54,14 @@ position independently of the packer's conversion routine.
 | `tests/` | Model contract tests and numerical/protocol simulation |
 | `scripts/synth_dot.tcl` | K26 primitive synthesis, placement, routing, timing |
 | `scripts/board_probe.sh` | Read-only board inventory, run as root on the KV260 |
+| `scripts/build_control.tcl` | Fresh PS/PL design and timing-checked bitstream |
+| `boards/kv260/`, `tools/board_memory.py` | Boot reservation configuration and verification |
+| `ps/`, `tools/kria_control.py` | C UIO test application and hardware iteration commands |
 | `scripts/sv_wrapper.py` | Existing SystemVerilog-to-Verilog BD adapter generator |
 | `fpga_transformer.srcs/`, `fpga_transformer.xpr` | Legacy prototype project; not the new inference implementation |
 | `transformer_decode_WIP/` | Earlier experimental design; not numerically compatible with the target |
 
 See [model and memory design](docs/model-and-memory.md),
 [board bring-up](docs/board-bringup.md), and [development status](docs/status.md).
+The [control bring-up guide](docs/control-bringup.md) gives build, deployment,
+interrupt, and physical arithmetic verification commands.

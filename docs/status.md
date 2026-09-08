@@ -1,9 +1,49 @@
 # Development status
 
-## 2026-09-08: model and arithmetic checkpoint
+The full GOAL.md objective remains active. Board control and integer arithmetic
+work on physical hardware; transformer inference remains unimplemented.
 
-The full GOAL.md objective remains active. This is an initial implementation
-milestone, not an inference accelerator or a completed deployment.
+## 2026-09-08: reserved DDR and physical PS/PL control
+
+Implemented and verified since the model checkpoint:
+
+- Generated a boot-time `no-map` reservation for `[0x800000000, 0x880000000)`
+  from the installed FIT. Validation proves no unrelated DT changes. Installed
+  the override with a backup and rebooted the physical board. Live DT and
+  privileged `/proc/iomem` confirm exclusion from Linux allocation.
+- Built a new PS/PL design entirely from repository-owned Tcl and SV sources.
+  A generated Verilog wrapper connects the control block through SmartConnect.
+  Added `--no-project` to the existing wrapper generator for this Tcl workflow.
+- Passed AXI-Lite address/data ordering, response backpressure, byte strobe,
+  invalid access, reset, interrupt, and arithmetic integration tests in XSim.
+- Routed the complete control design at 100 MHz: 1267 LUTs, 1282 FFs, no
+  BRAM/DSP, WNS +5.276 ns, WHS +0.023 ns, TNS/THS zero.
+- Packaged `.bit.bin` + `.dtbo` + `shell.json`, verified hashes, and loaded the
+  design using the board's `xmutil`/DFX manager. UIO appeared at `0xa4000000`.
+- On physical PL, passed 1024 MMIO round trips, measured 100.004 MHz, received
+  UIO interrupts, and matched all 67 packets / 9425 beats, including 28 actual
+  checkpoint rows. The diagnostic MMIO arithmetic run took 0.029153 seconds;
+  this is not transformer throughput.
+- Added the C UIO smoke application and host commands for transfer, deployment,
+  testing, and reservation verification. Five model/memory tests and five
+  wrapper tests pass.
+
+Hardware bring-up caught a PS/PL width mismatch that simulation of the 32-bit
+peripheral alone could not expose. The final design uses the running PS's 128-bit
+HPM0 interface and converts it to 32-bit AXI-Lite in SmartConnect. No PS init
+script or global PS register reset is executed during deployment.
+
+Evidence and commands: [board bring-up](board-bringup.md),
+[control bring-up](control-bringup.md), `build/control/timing.rpt`,
+`build/control/utilization.rpt`, `build/board/control-smoke.txt`, and
+`build/board/iomem-reserved.txt`.
+
+Still required: PL DDR read/write engines and bandwidth measurements, model
+loading, floating-point/scaling primitives, full-layer reference comparison,
+all transformer operations and sequencing, correct context/KV lifecycle,
+prefill/decode, LM head, tokenizer/chatbot, and full inference benchmarks.
+
+## Initial model/arithmetic verification
 
 Verified:
 
@@ -34,13 +74,13 @@ Current implementation boundaries:
 - The model packer emits metadata for a future loader/controller; those consumers
   are not implemented. The layout's scratch area is reserved but not subdivided.
 - Legacy Vivado sources and WIP transformer are prototypes, not a working
-  implementation of the pinned model. The new RTL has not been connected to PS.
-- No custom PL bitstream has been activated. No accelerator memory is reserved.
+  implementation of the pinned model. The new control/arithmetic RTL is connected
+  to PS and deployed, but has no DDR datapath or transformer sequencer yet.
 
 ## Next milestones and completion gates
 
-1. Automate a fresh Tcl build and `xmutil` package for PS/PL register, interrupt,
-   and DDR validation. Reserve upper DDR at boot and verify exclusion from Linux.
+1. Add PL DDR read/write engines to the deployed PS/PL design and verify accesses
+   to the now-reserved accelerator region with deterministic data patterns.
 2. Measure AXI read/write bandwidth, outstanding bursts, and backpressure on the
    actual KV260. Choose parallel-stream layout and datapath width from evidence.
 3. Establish the numerical reference with actual checkpoint vectors. Implement
