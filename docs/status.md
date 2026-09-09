@@ -1,8 +1,40 @@
 # Development status
 
-The full GOAL.md objective remains active. Board control, integer arithmetic,
-and reserved-DDR transfers work on physical hardware; transformer inference
+The full GOAL.md objective remains active. Board control, integer matrix-vector
+computation and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
+
+## 2026-09-08: checkpoint matrix-vector computation
+
+- Added a 64-lane core with a synchronous activation cache, elastic weight/cache
+  staging and row-result stream. It reuses each int8 vector across all matrix
+  rows and consumes the full 128-bit packed-weight beat every cycle when ready.
+- Added DDR activation/matrix fetching and int32 result writing, including
+  partial-output padding, buffer bounds/overlap validation, sticky errors,
+  counters and completion after all AXI responses.
+- Passed 17 core matrix cases, 28 DMA commands and AXI-Lite integration tests.
+  Coverage includes source packing planes, 6912-column accumulation, -128,
+  invalid trits, stalls, row boundaries, padding/canaries, bad descriptors,
+  response errors and reset recovery.
+- Connected matrix DMA to HP1 and retained the diagnostic on HP0. Both masters
+  map the generated reservation and use 128-bit data/eight outstanding bursts.
+- Routed at 100 MHz: WNS +2.823 ns, WHS +0.011 ns, zero TNS/THS and zero
+  unconstrained internal endpoints; 7634 LUTs, 6605 FFs, 7.5 BRAM tiles, one DSP.
+- Deployed and verified every row in all seven complete layer-0 checkpoint
+  matrices plus two edge fixtures: 22,790 rows match independent int32 references
+  computed from original HF packing. Full matrices sustain 5.966–6.018 Gterms/s
+  with zero compute backpressure. The PS loads fixtures into reserved scratch;
+  loading the full resident model image remains to be implemented.
+- Shared the live reservation validator and Device-memory mapper between PS
+  applications. The 24-command DDR regression passes on the matrix firmware.
+- The same firmware passes 1024 MMIO round trips and all 67 arithmetic packets
+  (9425 beats); the measured PL clock is 100.005 MHz.
+
+See [matrix bring-up](matvec-bringup.md) and the
+[physical result record](results/matvec-2026-09-08.json). Next work is the BF16
+numerical reference, activation quantization and scale application, followed by
+normalization and complete layer computation. Integer sums alone do not implement
+the model's floating-point projection behavior.
 
 ## 2026-09-08: physical DDR transfers
 
@@ -34,10 +66,9 @@ Commands and semantics: [DDR bring-up](ddr-bringup.md). Artifact/source hashes,
 timing and every measured command are tracked in
 [the DDR result record](results/ddr-2026-09-08.json).
 
-Next: stream actual matrix weights into the ternary datapath, establish the BF16
-numerical reference and scaling, and connect reusable math/memory blocks toward
-full-layer verification. Multiple HP ports, higher clocks, and compute overlap
-remain performance work after the single-port correctness baseline.
+Checkpoint matrix streaming is now verified above. BF16 numerical reference and
+scaling remain next steps toward full-layer verification. Higher clocks and
+parallel compute streams remain performance work.
 
 ## 2026-09-08: reserved DDR and physical PS/PL control
 
@@ -119,8 +150,8 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Connect the verified DDR read/write engines to matrix-vector computation and
-   model loading; validate checkpoint-weight transfers and integer sums end to end.
+1. Add full model-image loading and BF16 activation quantization/scaling to the
+   verified DDR matrix-vector path; compare projection outputs with the reference.
 2. Extend the measured single-HP baseline with compute overlap and parallel
    streams, choosing datapath width and clock from actual timing/bandwidth evidence.
 3. Establish the numerical reference with actual checkpoint vectors. Implement

@@ -1,0 +1,148 @@
+`timescale 1ns / 1ps
+module matvec_dma_tb;
+    logic clk=0;
+    always #5 clk=~clk;
+    logic resetn=0,cmd_valid=0,cmd_ready,busy,done,ack=0;
+    logic [39:0] cmd_activation_addr,cmd_weight_addr,cmd_result_addr;
+    logic [15:0] cmd_cols=0,cmd_rows=0;
+    logic [6:0] errors;
+    logic [31:0] cycles,read_beats,write_beats,read_wait,compute_stalls;
+    logic [39:0] m_axi_araddr;
+    logic [7:0] m_axi_arlen;
+    logic [2:0] m_axi_arsize;
+    logic [1:0] m_axi_arburst;
+    logic [5:0] m_axi_arid;
+    logic [3:0] m_axi_arcache;
+    logic [2:0] m_axi_arprot;
+    logic m_axi_arlock;
+    logic [3:0] m_axi_arqos;
+    logic m_axi_arvalid;
+    logic m_axi_arready;
+    logic [127:0] m_axi_rdata;
+    logic [1:0] m_axi_rresp;
+    logic [5:0] m_axi_rid;
+    logic m_axi_rlast, m_axi_rvalid;
+    logic m_axi_rready;
+    logic [39:0] m_axi_awaddr;
+    logic [7:0] m_axi_awlen;
+    logic [2:0] m_axi_awsize;
+    logic [1:0] m_axi_awburst;
+    logic [5:0] m_axi_awid;
+    logic [3:0] m_axi_awcache;
+    logic [2:0] m_axi_awprot;
+    logic m_axi_awlock;
+    logic [3:0] m_axi_awqos;
+    logic m_axi_awvalid;
+    logic m_axi_awready;
+    logic [127:0] m_axi_wdata;
+    logic [15:0] m_axi_wstrb;
+    logic m_axi_wlast, m_axi_wvalid;
+    logic m_axi_wready;
+    logic [1:0] m_axi_bresp;
+    logic [5:0] m_axi_bid;
+    logic m_axi_bvalid;
+    logic m_axi_bready;
+    logic [1:0] fault=0;
+    matvec_dma dut(.*);
+    axi_test_memory mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
+    localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800020ff0;
+    logic [31:0] expected[0:31];
+    integer cf,af,wf,rf,cases,cols,rows,core_errors,activation_fault,weight_fault,checked=0;
+    integer tick=0;
+    logic [127:0] beat;
+    always @(posedge clk) begin
+        tick++;
+        if (tick>300000) $fatal(1,"DMA simulation timeout");
+    end
+    task automatic launch;
+        @(negedge clk); #1;
+        if (!cmd_ready) $fatal(1,"DMA not ready");
+        cmd_valid=1;
+        @(negedge clk); #1; cmd_valid=0;
+    endtask
+    task automatic finish(input [6:0] expected_error);
+        wait(done); @(negedge clk); #1;
+        if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
+            $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
+        if (!expected_error[0]) begin
+            if (read_beats!=cols/16+cols*rows/64 || write_beats!=(rows+3)/4)
+                $fatal(1,"DMA beat counters wrong");
+            for (int row=0;row<rows;row++)
+                if (mem.memory[((RESULT+row*4)>>4)&32767][(row%4)*32 +: 32]!==expected[row])
+                    $fatal(1,"DMA result mismatch at row %0d",row);
+            for (int row=rows;row<((rows+3)/4)*4;row++)
+                if (mem.memory[((RESULT+row*4)>>4)&32767][(row%4)*32 +: 32]!==0)
+                    $fatal(1,"DMA final beat not zero padded");
+            if (mem.memory[((RESULT-16)>>4)&32767]!=='1 || mem.memory[((RESULT+((rows+3)/4)*16)>>4)&32767]!=='1)
+                $fatal(1,"DMA write damaged canary");
+        end else if (read_beats || write_beats || cycles) $fatal(1,"Invalid DMA generated work");
+        repeat(4) @(negedge clk); #1;
+        if (!done) $fatal(1,"DMA done not sticky");
+        ack=1; @(negedge clk); #1; ack=0;
+        if (done) $fatal(1,"DMA ack failed");
+        checked++;
+    endtask
+    task automatic defaults;
+        cmd_activation_addr=ACT; cmd_weight_addr=WEIGHT; cmd_result_addr=RESULT;
+        cmd_cols=cols; cmd_rows=rows;
+    endtask
+    initial begin
+        if (!$value$plusargs("CASES=%d",cases)) $fatal(1,"Missing cases");
+        cf=$fopen("matvec_cases.txt","r"); af=$fopen("matvec_activations.hex","r");
+        wf=$fopen("matvec_weights.hex","r"); rf=$fopen("matvec_results.hex","r");
+        if (!cf || !af || !wf || !rf) $fatal(1,"Missing vectors");
+        repeat(3) @(negedge clk); #1; resetn=1;
+        for (int c=0;c<cases;c++) begin
+            if ($fscanf(cf,"%d %d %d %d %d",cols,rows,core_errors,activation_fault,weight_fault)!=5)
+                $fatal(1,"Missing case");
+            for (int i=0;i<cols/16;i++) begin
+                if ($fscanf(af,"%h",beat)!=1) $fatal(1,"Missing vector");
+                mem.memory[((ACT+i*16)>>4)&32767]=beat;
+            end
+            for (int i=0;i<cols*rows/64;i++) begin
+                if ($fscanf(wf,"%h",beat)!=1) $fatal(1,"Missing matrix");
+                mem.memory[((WEIGHT+i*16)>>4)&32767]=beat;
+            end
+            for (int i=0;i<rows;i++) if ($fscanf(rf,"%h",expected[i])!=1) $fatal(1,"Missing answer");
+            for (int i=-1;i<=(rows+3)/4;i++) mem.memory[((RESULT+i*16)>>4)&32767]='1;
+            defaults(); launch();
+            // Changing the configuration after acceptance cannot alter this command.
+            cmd_cols=0; cmd_rows=0; cmd_weight_addr=0; cmd_result_addr=0;
+            finish((core_errors&8)<<3); // Stream-last corruption belongs to the core-only test.
+        end
+        // Reload the last matrix with AXI read and write response errors. Data
+        // still reaches its destination, but the completed result is invalid.
+        for (int f=1;f<=2;f++) begin
+            fault=f; defaults(); launch(); finish(f==1 ? 2 : 4);
+        end
+        fault=0;
+        begin
+            integer before_ar,before_aw;
+            before_ar=mem.accepted_ar; before_aw=mem.accepted_aw;
+            for (int i=0;i<8;i++) begin
+                defaults();
+                case(i)
+                    0: cmd_cols=65;
+                    1: cmd_rows=0;
+                    2: cmd_activation_addr=40'h7fffffff0;
+                    3: cmd_weight_addr=40'h87ffffff0;
+                    4: cmd_result_addr=40'h87ffffff0;
+                    5: cmd_result_addr=ACT;
+                    6: cmd_result_addr=WEIGHT;
+                    7: cmd_weight_addr=WEIGHT+1;
+                endcase
+                launch(); finish(1);
+            end
+            if (mem.accepted_ar!=before_ar || mem.accepted_aw!=before_aw) $fatal(1,"Rejected command touched AXI");
+        end
+        // Both memory queues and accelerator reset together while requests exist.
+        defaults(); launch(); repeat(6) @(negedge clk); #1;
+        if (!busy) $fatal(1,"Reset case never started");
+        resetn=0; repeat(3) @(negedge clk); #1;
+        if (busy || done || errors || m_axi_arvalid || m_axi_awvalid || m_axi_wvalid) $fatal(1,"DMA reset failed");
+        resetn=1;
+        defaults(); launch(); finish(0);
+        $display("PASS: %0d DMA commands, CPU-reference row sums, padding, canaries, bounds, errors and reset",checked);
+        $finish;
+    end
+endmodule

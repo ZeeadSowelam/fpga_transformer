@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include "board_config.h"
 #include "uio_control.h"
+#include "reserved_memory.h"
 
 enum { IRQ_ENABLE=0x14, IRQ_STATUS=0x18, CMD=0x100, STATUS=0x104,
        ADDR_LO=0x108, ADDR_HI=0x10c, BYTES=0x110, SEED=0x114,
@@ -19,34 +20,6 @@ static volatile uint32_t *scratch;
 static FILE *results;
 static int record_count;
 
-static uint64_t be64(const unsigned char *p) {
-    uint64_t value=0;
-    for (unsigned i=0;i<8;i++) value=(value<<8)|p[i];
-    return value;
-}
-static void verify_reservation(void) {
-    FILE *f=fopen(BITNET_RESERVED_PATH "/reg", "rb");
-    if (!f) fail("open live reservation");
-    unsigned char reg[17];
-    require(fread(reg,1,sizeof reg,f)==16, "Wrong reservation reg size");
-    fclose(f);
-    require(be64(reg)==BITNET_DDR_BASE && be64(reg+8)==BITNET_DDR_LIMIT-BITNET_DDR_BASE,
-            "Live DDR reservation differs from compiled layout");
-    require(access(BITNET_RESERVED_PATH "/no-map",F_OK)==0, "Reservation lacks no-map");
-    f=fopen("/proc/iomem","r");
-    if (!f) fail("open iomem");
-    char line[512];
-    int visible_ram=0;
-    while (fgets(line,sizeof line,f)) {
-        uint64_t begin,end;
-        if (strstr(line,": System RAM") && sscanf(line," %" SCNx64 "-%" SCNx64,&begin,&end)==2) {
-            if (end) visible_ram=1;
-            require(end < BITNET_DDR_BASE || begin >= BITNET_DDR_LIMIT, "Reserved DDR overlaps System RAM");
-        }
-    }
-    require(!ferror(f) && visible_ram, "Cannot verify unmasked System RAM ranges; run as root");
-    fclose(f);
-}
 static void command(unsigned op, uint64_t address, uint32_t bytes, uint32_t seed,
                     unsigned errors, uint32_t expected_beats, const char *label) {
     require(!(rd(STATUS)&1), "DDR engine is busy; reload firmware after an abandoned command");
@@ -110,14 +83,11 @@ static void pattern_test(uint32_t bytes, uint32_t seed) {
 }
 int main(int argc,char **argv) {
     if (argc!=2) { fprintf(stderr,"Usage: %s results.json\n",argv[0]); return EXIT_FAILURE; }
-    verify_reservation();
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&4), "DDR firmware missing/wrong ABI");
     require(!(rd(STATUS)&1), "DDR command still active; reload firmware before testing");
-    int fd=open("/dev/mem",O_RDWR|O_SYNC|O_CLOEXEC);
-    if (fd<0) fail("open reserved DDR");
-    scratch=mmap(NULL,BITNET_SCRATCH_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,fd,(off_t)BITNET_SCRATCH_BASE);
-    if (scratch==MAP_FAILED) fail("mmap scratch DDR");
+    if (rd(8)&8) require(!(rd(0x204)&1), "Matrix engine is still active; reload firmware before testing");
+    scratch=map_reserved_scratch();
     results=fopen(argv[1],"w");
     if (!results) fail("open results file");
     fprintf(results,"{\"clock_hz\":%u,\"burst_beats\":%u,\"outstanding\":%u,\"records\":[\n",
@@ -132,8 +102,8 @@ int main(int argc,char **argv) {
     wr(IRQ_ENABLE,0);
     fprintf(results,"\n],\"passed\":true}\n");
     if (fclose(results)) fail("write results file");
-    munmap((void *)scratch,BITNET_SCRATCH_BYTES);
-    close(fd); close_control();
+    unmap_reserved_scratch(scratch);
+    close_control();
     printf("PASS: %d DDR commands, independent CPU/PL data checks and canaries\n",record_count);
     return EXIT_SUCCESS;
 }

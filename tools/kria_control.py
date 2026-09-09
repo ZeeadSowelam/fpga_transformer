@@ -11,7 +11,7 @@ REMOTE = '/home/ubuntu/bitnet'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['push', 'deploy', 'test', 'ddr-test', 'verify-memory'])
+    parser.add_argument('command', choices=['push', 'push-matvec', 'deploy', 'test', 'ddr-test', 'matvec-test', 'verify-memory'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -31,9 +31,9 @@ def main():
         # Validate every local input before starting the transfer.
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
-            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'uio_control.c',
-              'uio_control.h', 'board_config.h', 'Makefile']], REMOTE + '/ps/', False),
-            ([ROOT / 'tools/board_deploy.py', ROOT / 'tools/board_memory.py'], REMOTE + '/tools/', False),
+            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'uio_control.c',
+              'uio_control.h', 'board_config.h', 'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
+            ([ROOT / 'tools/board_deploy.py', ROOT / 'tools/board_memory.py', ROOT / 'tools/board_matvec.py'], REMOTE + '/tools/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
             ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
              REMOTE + '/build/vectors/', False),
@@ -47,6 +47,13 @@ def main():
             subprocess.run(['scp', '-o', 'ControlPath=' + socket, *(['-r'] if recursive else []),
                             *map(str, sources), args.host + ':' + destination], check=True)
         remote(['make', '-C', REMOTE + '/ps'])
+    elif args.command == 'push-matvec':
+        fixtures=ROOT / 'build/matvec_fixtures'
+        if not (fixtures / 'manifest.json').exists():
+            parser.error('Run python -m tools.matvec_fixtures first')
+        remote(['mkdir', '-p', REMOTE + '/build'])
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
+                        args.host + ':' + REMOTE + '/build/'], check=True)
     elif args.command == 'deploy':
         remote(['python3', REMOTE + '/tools/board_deploy.py', REMOTE + '/build/firmware/bitnet-control'], sudo=True)
     elif args.command == 'test':
@@ -58,6 +65,13 @@ def main():
         destination.mkdir(parents=True, exist_ok=True)
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/ddr-results.json',
                         str(destination / 'ddr-results.json')], check=True)
+    elif args.command == 'matvec-test':
+        remote(['python3', REMOTE + '/tools/board_matvec.py', REMOTE + '/build/matvec_fixtures',
+                REMOTE + '/build/matvec-results.json'], sudo=True)
+        destination=ROOT / 'build/board'
+        destination.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/matvec-results.json',
+                        str(destination / 'matvec-results.json')], check=True)
     else:
         remote(['python3', REMOTE + '/tools/board_memory.py', 'verify'], sudo=True)
 

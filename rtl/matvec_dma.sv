@@ -1,0 +1,198 @@
+`timescale 1ns / 1ps
+// Fetch an int8 vector and row-major ternary matrix from reserved DDR, cache the
+// vector, compute int32 row sums, and write them back. The final 128-bit output
+// beat is zero-padded. Completion waits for computation and every AXI response.
+// Response errors drain normally; reset requires fabric reset/quiescence.
+module matvec_dma (
+    input logic clk, resetn,
+    input logic cmd_valid,
+    output logic cmd_ready,
+    input logic [39:0] cmd_activation_addr, cmd_weight_addr, cmd_result_addr,
+    input logic [15:0] cmd_cols, cmd_rows,
+    input logic ack,
+    output logic busy, done,
+    output logic [6:0] errors, // invalid command, AXI read, AXI write, core[3:0]
+    output logic [31:0] cycles, read_beats, write_beats, read_wait, compute_stalls,
+    output logic [39:0] m_axi_araddr,
+    output logic [7:0] m_axi_arlen,
+    output logic [2:0] m_axi_arsize,
+    output logic [1:0] m_axi_arburst,
+    output logic [5:0] m_axi_arid,
+    output logic [3:0] m_axi_arcache,
+    output logic [2:0] m_axi_arprot,
+    output logic m_axi_arlock,
+    output logic [3:0] m_axi_arqos,
+    output logic m_axi_arvalid,
+    input logic m_axi_arready,
+    input logic [127:0] m_axi_rdata,
+    input logic [1:0] m_axi_rresp,
+    input logic [5:0] m_axi_rid,
+    input logic m_axi_rlast, m_axi_rvalid,
+    output logic m_axi_rready,
+    output logic [39:0] m_axi_awaddr,
+    output logic [7:0] m_axi_awlen,
+    output logic [2:0] m_axi_awsize,
+    output logic [1:0] m_axi_awburst,
+    output logic [5:0] m_axi_awid,
+    output logic [3:0] m_axi_awcache,
+    output logic [2:0] m_axi_awprot,
+    output logic m_axi_awlock,
+    output logic [3:0] m_axi_awqos,
+    output logic m_axi_awvalid,
+    input logic m_axi_awready,
+    output logic [127:0] m_axi_wdata,
+    output logic [15:0] m_axi_wstrb,
+    output logic m_axi_wlast, m_axi_wvalid,
+    input logic m_axi_wready,
+    input logic [1:0] m_axi_bresp,
+    input logic [5:0] m_axi_bid,
+    input logic m_axi_bvalid,
+    output logic m_axi_bready
+);
+    import bitnet_board_pkg::*;
+    import bitnet_model_pkg::*;
+    typedef enum logic [2:0] {IDLE, START, ACTIVATIONS, WEIGHT_START, WEIGHTS, DRAIN} state_t;
+    state_t state;
+    logic [39:0] activation_addr, weight_addr, result_addr;
+    logic [15:0] columns, rows;
+    logic [31:0] weight_bytes, result_bytes;
+    logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
+    logic [127:0] rd_data, packed_results;
+    logic rd_valid, rd_take, rd_last, packed_valid, packed_last, wr_take;
+    logic [31:0] rd_beats, rd_wait, wr_beats;
+    logic core_ready, core_done, core_busy, activation_ready, weight_ready;
+    logic [3:0] core_errors;
+    logic signed [31:0] result_data;
+    logic result_valid, result_last, result_ready;
+    logic [1:0] pack_count;
+    logic core_finished, write_finished;
+    wire [31:0] new_weight_bytes = (32'(cmd_cols)*32'(cmd_rows)) >> 2;
+    wire [31:0] new_result_bytes = ((32'(cmd_rows)+3) >> 2) << 4;
+    wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {25'd0,cmd_cols};
+    wire [40:0] weight_end = {1'b0,cmd_weight_addr} + {9'd0,new_weight_bytes};
+    wire [40:0] result_end = {1'b0,cmd_result_addr} + {9'd0,new_result_bytes};
+    wire valid_command = cmd_cols != 0 && cmd_cols <= FFN_DIM && cmd_cols[5:0] == 0 &&
+                         cmd_rows != 0 && cmd_rows <= FFN_DIM &&
+                         cmd_activation_addr[3:0] == 0 && cmd_weight_addr[3:0] == 0 && cmd_result_addr[3:0] == 0 &&
+                         {1'b0,cmd_activation_addr} >= DDR_BASE && activation_end <= DDR_LIMIT &&
+                         {1'b0,cmd_weight_addr} >= DDR_BASE && weight_end <= DDR_LIMIT &&
+                         {1'b0,cmd_result_addr} >= DDR_BASE && result_end <= DDR_LIMIT &&
+                         (result_end <= {1'b0,cmd_activation_addr} || {1'b0,cmd_result_addr} >= activation_end) &&
+                         (result_end <= {1'b0,cmd_weight_addr} || {1'b0,cmd_result_addr} >= weight_end);
+    wire start_fire = state == START && rd_ready && wr_ready && core_ready;
+    wire weight_start = state == WEIGHT_START && rd_ready;
+    assign cmd_ready = resetn && !busy;
+    assign rd_take = state == ACTIVATIONS ? activation_ready : state == WEIGHTS && weight_ready;
+    assign result_ready = !packed_valid || wr_take;
+
+    ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
+        .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
+        .cmd_cols(columns), .cmd_rows(rows), .busy(core_busy), .done(core_done), .errors(core_errors),
+        .activation_data(rd_data), .activation_valid(rd_valid && state == ACTIVATIONS),
+        .activation_last(rd_last), .activation_ready(activation_ready),
+        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
+        .weight_last(rd_last), .weight_ready(weight_ready),
+        .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
+    );
+    axi_read_stream reader (
+        .clk(clk), .resetn(resetn), .cmd_valid(start_fire || weight_start), .cmd_ready(rd_ready),
+        .cmd_addr(state == START ? activation_addr : weight_addr),
+        .cmd_bytes(state == START ? {16'd0,columns} : weight_bytes),
+        .busy(), .done(rd_done), .error(rd_error),
+        .data(rd_data), .data_valid(rd_valid), .data_ready(rd_take), .data_last(rd_last),
+        .cycles(), .beats(rd_beats), .address_stalls(), .data_stalls(), .memory_wait(rd_wait),
+        .m_axi_araddr(m_axi_araddr),
+        .m_axi_arlen(m_axi_arlen),
+        .m_axi_arsize(m_axi_arsize),
+        .m_axi_arburst(m_axi_arburst),
+        .m_axi_arid(m_axi_arid),
+        .m_axi_arcache(m_axi_arcache),
+        .m_axi_arprot(m_axi_arprot),
+        .m_axi_arlock(m_axi_arlock),
+        .m_axi_arqos(m_axi_arqos),
+        .m_axi_arvalid(m_axi_arvalid),
+        .m_axi_arready(m_axi_arready),
+        .m_axi_rdata(m_axi_rdata),
+        .m_axi_rresp(m_axi_rresp),
+        .m_axi_rid(m_axi_rid),
+        .m_axi_rlast(m_axi_rlast),
+        .m_axi_rvalid(m_axi_rvalid),
+        .m_axi_rready(m_axi_rready)
+    );
+    axi_write_stream writer (
+        .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(wr_ready),
+        .cmd_addr(result_addr), .cmd_bytes(result_bytes), .busy(), .done(wr_done), .error(wr_error),
+        .data(packed_results), .data_valid(packed_valid), .data_ready(wr_take), .data_last(packed_last),
+        .cycles(), .beats(wr_beats), .address_stalls(), .data_stalls(), .response_wait(),
+        .m_axi_awaddr(m_axi_awaddr),
+        .m_axi_awlen(m_axi_awlen),
+        .m_axi_awsize(m_axi_awsize),
+        .m_axi_awburst(m_axi_awburst),
+        .m_axi_awid(m_axi_awid),
+        .m_axi_awcache(m_axi_awcache),
+        .m_axi_awprot(m_axi_awprot),
+        .m_axi_awlock(m_axi_awlock),
+        .m_axi_awqos(m_axi_awqos),
+        .m_axi_awvalid(m_axi_awvalid),
+        .m_axi_awready(m_axi_awready),
+        .m_axi_wdata(m_axi_wdata),
+        .m_axi_wstrb(m_axi_wstrb),
+        .m_axi_wlast(m_axi_wlast),
+        .m_axi_wvalid(m_axi_wvalid),
+        .m_axi_wready(m_axi_wready),
+        .m_axi_bresp(m_axi_bresp),
+        .m_axi_bid(m_axi_bid),
+        .m_axi_bvalid(m_axi_bvalid),
+        .m_axi_bready(m_axi_bready)
+    );
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            state <= IDLE; busy <= 0; done <= 0; errors <= 0;
+            activation_addr <= 0; weight_addr <= 0; result_addr <= 0;
+            columns <= 0; rows <= 0; weight_bytes <= 0; result_bytes <= 0;
+            cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
+            packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
+            core_finished <= 0; write_finished <= 0;
+        end else begin
+            if (ack) done <= 0;
+            if (cmd_valid && cmd_ready) begin
+                activation_addr <= cmd_activation_addr; weight_addr <= cmd_weight_addr; result_addr <= cmd_result_addr;
+                columns <= cmd_cols; rows <= cmd_rows; weight_bytes <= new_weight_bytes; result_bytes <= new_result_bytes;
+                done <= 0; errors <= 0; core_finished <= 0; write_finished <= 0;
+                cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
+                if (valid_command) begin state <= START; busy <= 1; end
+                else begin done <= 1; errors <= 1; end
+            end
+            if (packed_valid && wr_take) packed_valid <= 0;
+            if (result_valid && result_ready) begin
+                if (pack_count == 0) packed_results <= {96'd0,result_data};
+                else packed_results[pack_count*32 +: 32] <= result_data;
+                if (pack_count == 3 || result_last) begin
+                    packed_valid <= 1; packed_last <= result_last; pack_count <= 0;
+                end else pack_count <= pack_count + 1;
+            end
+            if (busy) begin
+                cycles <= cycles + 1;
+                if (state == WEIGHTS && rd_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
+                if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
+                if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
+                case (state)
+                    START: if (start_fire) state <= ACTIVATIONS;
+                    ACTIVATIONS: if (rd_done) begin
+                        errors[1] <= errors[1] || rd_error;
+                        read_beats <= rd_beats; read_wait <= rd_wait; state <= WEIGHT_START;
+                    end
+                    WEIGHT_START: if (weight_start) state <= WEIGHTS;
+                    WEIGHTS: if (rd_done) begin
+                        errors[1] <= errors[1] || rd_error;
+                        read_beats <= read_beats + rd_beats; read_wait <= read_wait + rd_wait; state <= DRAIN;
+                    end
+                    DRAIN: if ((core_finished || core_done) && (write_finished || wr_done)) begin
+                        busy <= 0; done <= 1; state <= IDLE;
+                    end
+                    default: ;
+                endcase
+            end
+        end
+    end
+endmodule

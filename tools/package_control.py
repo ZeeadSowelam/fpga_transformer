@@ -75,7 +75,8 @@ def main():
     files = ['bitnet-control.bit.bin', 'bitnet-control.dtbo', 'shell.json']
     manifest = dict(application='bitnet-control', board=cfg,
                     files={f: dict(bytes=(output / f).stat().st_size, sha256=sha(output / f)) for f in files},
-                    sources={f: sha(ROOT / f) for f in ['rtl/bitnet_board_pkg.sv', 'rtl/ternary_dot.sv',
+                    sources={f: sha(ROOT / f) for f in ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/ternary_dot.sv',
+                                                       'rtl/ternary_matvec.sv', 'rtl/matvec_dma.sv',
                                                        'rtl/axi_read_stream.sv', 'rtl/axi_write_stream.sv',
                                                        'rtl/ddr_test_engine.sv', 'rtl/bitnet_control.sv',
                                                        'rtl/bitnet_control_wrapper.v', 'scripts/build_control.tcl',

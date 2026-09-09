@@ -1,0 +1,69 @@
+"""Independent integer references for streamed ternary matrix-vector tests."""
+import json
+from pathlib import Path
+import numpy as np
+from tools.pack_model import read_header
+
+
+def generate(output: Path, checkpoint: Path | None = None):
+    rng = np.random.default_rng(26064)
+    cases = []
+
+    def add(name, codes, activation=None, activation_fault=0, weight_fault=0):
+        rows, cols = codes.shape
+        if activation is None:
+            activation = rng.integers(-128, 128, size=cols, dtype=np.int16).astype(np.int8)
+        # Widen before arithmetic; code 3 reports an error and contributes zero.
+        signed = np.where(codes == 3, 0, codes.astype(np.int32)-1)
+        expected = signed @ activation.astype(np.int32)
+        errors = int(activation_fault != 0)*2 | int(weight_fault != 0)*4 | int(np.any(codes == 3))*8
+        cases.append((name, codes, activation, expected, errors, activation_fault, weight_fault))
+
+    for rows, cols in [(1,64), (9,64), (5,2560), (7,6912)]:
+        add(f'random_{rows}x{cols}', rng.integers(0,3,size=(rows,cols),dtype=np.uint8))
+    for code in [0,1,2,3]:
+        add(f'int8_min_code_{code}', np.full((3,6912),code,dtype=np.uint8), np.full(6912,-128,dtype=np.int8))
+    add('activation_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),activation_fault=1)
+    add('weight_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),weight_fault=1)
+    checkpoint_rows = 0
+    if checkpoint is not None:
+        header, start = read_header(checkpoint)
+        with checkpoint.open('rb') as source:
+            for name, entry in sorted(header.items()):
+                if entry.get('dtype') != 'U8' or '.layers.0.' not in name:
+                    continue
+                quarter, cols = entry['shape']
+                selected = [0, quarter-1, quarter, 2*quarter, 4*quarter-1]
+                codes = np.empty((len(selected),cols),dtype=np.uint8)
+                for index,row in enumerate(selected):
+                    plane, source_row = divmod(row,quarter)
+                    source.seek(start+entry['data_offsets'][0]+source_row*cols)
+                    codes[index] = (np.frombuffer(source.read(cols),dtype=np.uint8)>>(plane*2))&3
+                add(name,codes)
+                checkpoint_rows += len(selected)
+    output.mkdir(parents=True,exist_ok=True)
+    names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex']
+    files = [open(output/name,'w') for name in names]
+    metadata = []
+    try:
+        for name,codes,activation,expected,errors,af,wf in cases:
+            rows,cols = codes.shape
+            files[0].write(f'{cols} {rows} {errors} {af} {wf}\n')
+            for offset in range(0,cols,16):
+                data = activation[offset:offset+16].tobytes()
+                files[1].write(f'{int.from_bytes(data,"little"):032x}\n')
+            # Pack explicitly from logical row/column codes, independent of the
+            # model image converter and the RTL cache/beat indexing.
+            for row in codes:
+                for offset in range(0,cols,64):
+                    bits = sum(int(c)<< (2*i) for i,c in enumerate(row[offset:offset+64]))
+                    files[2].write(f'{bits:032x}\n')
+            for result in expected:
+                files[3].write(f'{int(result)&0xffffffff:08x}\n')
+            metadata.append(dict(name=name,rows=rows,cols=cols,errors=errors))
+    finally:
+        for f in files:
+            f.close()
+    result = dict(cases=len(cases),rows=sum(c[1].shape[0] for c in cases),checkpoint_rows=checkpoint_rows,matrices=metadata)
+    (output/'matvec_vectors.json').write_text(json.dumps(result,indent=2)+'\n')
+    return result

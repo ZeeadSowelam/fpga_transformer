@@ -51,6 +51,42 @@ module bitnet_control_tb;
     logic m_axi_bready;
     logic [1:0] memory_fault=0;
     axi_test_memory mem(.clk(clk), .resetn(resetn), .fault(memory_fault), .araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
+    logic [39:0] mvm_axi_araddr;
+    logic [7:0] mvm_axi_arlen;
+    logic [2:0] mvm_axi_arsize;
+    logic [1:0] mvm_axi_arburst;
+    logic [5:0] mvm_axi_arid;
+    logic [3:0] mvm_axi_arcache;
+    logic [2:0] mvm_axi_arprot;
+    logic mvm_axi_arlock;
+    logic [3:0] mvm_axi_arqos;
+    logic mvm_axi_arvalid;
+    logic mvm_axi_arready;
+    logic [127:0] mvm_axi_rdata;
+    logic [1:0] mvm_axi_rresp;
+    logic [5:0] mvm_axi_rid;
+    logic mvm_axi_rlast, mvm_axi_rvalid;
+    logic mvm_axi_rready;
+    logic [39:0] mvm_axi_awaddr;
+    logic [7:0] mvm_axi_awlen;
+    logic [2:0] mvm_axi_awsize;
+    logic [1:0] mvm_axi_awburst;
+    logic [5:0] mvm_axi_awid;
+    logic [3:0] mvm_axi_awcache;
+    logic [2:0] mvm_axi_awprot;
+    logic mvm_axi_awlock;
+    logic [3:0] mvm_axi_awqos;
+    logic mvm_axi_awvalid;
+    logic mvm_axi_awready;
+    logic [127:0] mvm_axi_wdata;
+    logic [15:0] mvm_axi_wstrb;
+    logic mvm_axi_wlast, mvm_axi_wvalid;
+    logic mvm_axi_wready;
+    logic [1:0] mvm_axi_bresp;
+    logic [5:0] mvm_axi_bid;
+    logic mvm_axi_bvalid;
+    logic mvm_axi_bready;
+    axi_test_memory mvm_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(mvm_axi_araddr), .arlen(mvm_axi_arlen), .arsize(mvm_axi_arsize), .arburst(mvm_axi_arburst), .arid(mvm_axi_arid), .arcache(mvm_axi_arcache), .arprot(mvm_axi_arprot), .arlock(mvm_axi_arlock), .arqos(mvm_axi_arqos), .arvalid(mvm_axi_arvalid), .arready(mvm_axi_arready), .rdata(mvm_axi_rdata), .rresp(mvm_axi_rresp), .rid(mvm_axi_rid), .rlast(mvm_axi_rlast), .rvalid(mvm_axi_rvalid), .rready(mvm_axi_rready), .awaddr(mvm_axi_awaddr), .awlen(mvm_axi_awlen), .awsize(mvm_axi_awsize), .awburst(mvm_axi_awburst), .awid(mvm_axi_awid), .awcache(mvm_axi_awcache), .awprot(mvm_axi_awprot), .awlock(mvm_axi_awlock), .awqos(mvm_axi_awqos), .awvalid(mvm_axi_awvalid), .awready(mvm_axi_awready), .wdata(mvm_axi_wdata), .wstrb(mvm_axi_wstrb), .wlast(mvm_axi_wlast), .wvalid(mvm_axi_wvalid), .wready(mvm_axi_wready), .bresp(mvm_axi_bresp), .bid(mvm_axi_bid), .bvalid(mvm_axi_bvalid), .bready(mvm_axi_bready));
     bitnet_control dut(.*);
     logic [160:0] beats [0:65535];
     logic [32:0] expected [0:1023];
@@ -195,6 +231,52 @@ module bitnet_control_tb;
         write_reg('h14,3);
     endtask
 
+
+    task automatic mvm_tests;
+        logic [31:0] status;
+        integer sum,code;
+        write_reg('h14,8);
+        // 5 rows x 2560 columns, testing both cache replay and partial output beat.
+        for (int i=0;i<2560;i++) mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
+        for (int row=0;row<5;row++) begin
+            for (int col=0;col<2560;col++)
+                mvm_mem.memory[4096+row*40+col/64][(col%64)*2 +: 2]=(col+row)%3;
+        end
+        mvm_mem.memory[8191]='1; mvm_mem.memory[8194]='1;
+        write_reg('h208,0); write_reg('h20c,8);
+        write_reg('h210,'h10000); write_reg('h214,8);
+        write_reg('h218,'h20000); write_reg('h21c,8);
+        write_reg('h220,{16'd5,16'd2560});
+        write_reg('h200,1);
+        write_reg('h200,1,15,0,2); // rejected while the existing operation owns its arguments
+        do read_reg('h204,status); while (!status[1]);
+        if (status!==2 || !irq) $fatal(1,"MVM completion/IRQ wrong");
+        for (int row=0;row<5;row++) begin
+            sum=0;
+            for (int col=0;col<2560;col++) begin
+                code=(col+row)%3;
+                sum+=((col%64)-32)*(code-1);
+            end
+            if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
+                $fatal(1,"MVM register-path result mismatch");
+        end
+        if (mvm_mem.memory[8193][127:32]!==0 || mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
+            $fatal(1,"MVM padding/canary mismatch");
+        read_reg('h228,status);
+        if (status!==360) $fatal(1,"MVM read beat count");
+        read_reg('h22c,status);
+        if (status!==2) $fatal(1,"MVM write beat count");
+        write_reg('h238,1,0);
+        if (!irq) $fatal(1,"MVM zero-strobe ack changed IRQ");
+        write_reg('h238,1);
+        if (irq) $fatal(1,"MVM ack failed");
+        write_reg('h220,0);
+        write_reg('h200,1);
+        read_reg('h204,status);
+        if (status!==6 || !irq) $fatal(1,"MVM invalid dimensions not reported");
+        write_reg('h238,1); write_reg('h14,3);
+    endtask
+
     initial begin
         #20000000;
         $fatal(1, "Control simulation timeout");
@@ -228,6 +310,7 @@ module bitnet_control_tb;
         write_reg(16'h18, 1);
         if (irq) $fatal(1, "Software IRQ failed to clear");
         ddr_tests();
+        mvm_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -252,7 +335,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ/DDR tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR/MVM tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule

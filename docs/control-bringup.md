@@ -1,8 +1,9 @@
 # PS/PL control bring-up
 
-This design provides control, integer arithmetic, and a reserved-DDR diagnostic.
+This design provides control, integer arithmetic, matrix-vector DMA, and a reserved-DDR diagnostic.
 It does not perform transformer inference. See [DDR bring-up](ddr-bringup.md) for
 memory tests, counter semantics, and the extended registers.
+The [matrix guide](matvec-bringup.md) documents the HP1 compute path and registers.
 
 ## Build and package
 
@@ -73,11 +74,11 @@ Unaligned, undefined, and unsupported accesses return AXI SLVERR.
 | --- | --- | --- |
 | `0x00` | ID | Read-only `0x424e5431` |
 | `0x04` | ABI | Read-only 1 |
-| `0x08` | Capabilities | Bit 0: IRQ support; bit 1: integer dot product; bit 2: DDR diagnostic |
+| `0x08` | Capabilities | Bit 0: IRQ; bit 1: integer dot; bit 2: DDR diagnostic; bit 3: matrix DMA |
 | `0x0c` | Clock | Nominal 100000000 Hz |
 | `0x10` | Scratch | Read/write, honors each byte strobe |
-| `0x14` | IRQ enable | Bits 0/1/2 enable software/dot/DDR interrupt sources |
-| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bit 2 DDR done |
+| `0x14` | IRQ enable | Bits 0/1/2/3 enable software/dot/DDR/matrix interrupt sources |
+| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bit 2 DDR done; bit 3 matrix done |
 | `0x1c` | IRQ trigger | Write bit 0 to set software pending |
 | `0x20` | Ticks | Free-running 32-bit PL cycle count, wraps naturally |
 | `0x40–0x4c` | Activations | Sixteen signed int8 lanes, first lane in low byte of `0x40` |

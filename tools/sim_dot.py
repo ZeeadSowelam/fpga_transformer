@@ -24,8 +24,8 @@ def main():
     top = 'bitnet_control_tb' if args.control else 'ternary_dot_tb'
     sources = [ROOT / 'rtl/ternary_dot.sv']
     if args.control:
-        sources.extend(ROOT / f'rtl/{name}' for name in ['bitnet_board_pkg.sv', 'axi_read_stream.sv',
-                       'axi_write_stream.sv', 'ddr_test_engine.sv', 'bitnet_control.sv'])
+        sources.extend(ROOT / f'rtl/{name}' for name in ['bitnet_board_pkg.sv', 'bitnet_model_pkg.sv', 'axi_read_stream.sv',
+                       'axi_write_stream.sv', 'ddr_test_engine.sv', 'ternary_matvec.sv', 'matvec_dma.sv', 'bitnet_control.sv'])
         sources.append(ROOT / 'tests/axi_test_memory.sv')
     sources.append(ROOT / f'tests/{top}.sv')
     for command in [
