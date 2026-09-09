@@ -23,7 +23,42 @@ module bitnet_control (
     output logic [1:0] s_axi_rresp,
     output logic s_axi_rvalid,
     input logic s_axi_rready,
-    output logic irq
+    output logic irq,
+    output logic [39:0] m_axi_araddr,
+    output logic [7:0] m_axi_arlen,
+    output logic [2:0] m_axi_arsize,
+    output logic [1:0] m_axi_arburst,
+    output logic [5:0] m_axi_arid,
+    output logic [3:0] m_axi_arcache,
+    output logic [2:0] m_axi_arprot,
+    output logic m_axi_arlock,
+    output logic [3:0] m_axi_arqos,
+    output logic m_axi_arvalid,
+    input logic m_axi_arready,
+    input logic [127:0] m_axi_rdata,
+    input logic [1:0] m_axi_rresp,
+    input logic [5:0] m_axi_rid,
+    input logic m_axi_rlast, m_axi_rvalid,
+    output logic m_axi_rready,
+    output logic [39:0] m_axi_awaddr,
+    output logic [7:0] m_axi_awlen,
+    output logic [2:0] m_axi_awsize,
+    output logic [1:0] m_axi_awburst,
+    output logic [5:0] m_axi_awid,
+    output logic [3:0] m_axi_awcache,
+    output logic [2:0] m_axi_awprot,
+    output logic m_axi_awlock,
+    output logic [3:0] m_axi_awqos,
+    output logic m_axi_awvalid,
+    input logic m_axi_awready,
+    output logic [127:0] m_axi_wdata,
+    output logic [15:0] m_axi_wstrb,
+    output logic m_axi_wlast, m_axi_wvalid,
+    input logic m_axi_wready,
+    input logic [1:0] m_axi_bresp,
+    input logic [5:0] m_axi_bid,
+    input logic m_axi_bvalid,
+    output logic m_axi_bready
 );
     logic aw_pending, w_pending;
     logic [15:0] awaddr;
@@ -31,12 +66,63 @@ module bitnet_control (
     logic [3:0] wstrb;
     logic [31:0] scratch, ticks, weights;
     logic [127:0] activations;
-    logic [1:0] irq_enable;
+    logic [2:0] irq_enable;
     logic software_irq, read_pop;
     logic dot_in_valid, dot_in_ready, dot_out_valid, dot_out_ready, dot_error;
     logic signed [31:0] dot_sum;
     wire write_execute = aw_pending && w_pending && !s_axi_bvalid;
-    wire [1:0] irq_sources = {dot_out_valid, software_irq};
+    logic [39:0] ddr_addr;
+    logic [31:0] ddr_bytes, ddr_seed;
+    logic ddr_ready, ddr_busy, ddr_done;
+    wire [2:0] irq_sources = {ddr_done, dot_out_valid, software_irq};
+    logic [2:0] ddr_errors;
+    logic [31:0] ddr_cycles, ddr_beats, ddr_as, ddr_ds, ddr_wait, ddr_mismatches, ddr_checksum;
+    wire ddr_start = write_execute && awaddr == 16'h0100 && wstrb[0];
+    wire ddr_ack = write_execute && awaddr == 16'h0130 && wstrb[0] && wdata[0];
+    ddr_test_engine ddr (
+        .clk(clk), .resetn(resetn), .cmd_valid(ddr_start), .cmd_ready(ddr_ready),
+        .cmd_op(wdata[1:0]), .cmd_addr(ddr_addr), .cmd_bytes(ddr_bytes), .cmd_seed(ddr_seed),
+        .ack(ddr_ack), .busy(ddr_busy), .done(ddr_done), .errors(ddr_errors),
+        .cycles(ddr_cycles), .beats(ddr_beats), .address_stalls(ddr_as), .data_stalls(ddr_ds),
+        .memory_wait(ddr_wait), .mismatches(ddr_mismatches), .checksum(ddr_checksum),
+        .m_axi_araddr(m_axi_araddr),
+        .m_axi_arlen(m_axi_arlen),
+        .m_axi_arsize(m_axi_arsize),
+        .m_axi_arburst(m_axi_arburst),
+        .m_axi_arid(m_axi_arid),
+        .m_axi_arcache(m_axi_arcache),
+        .m_axi_arprot(m_axi_arprot),
+        .m_axi_arlock(m_axi_arlock),
+        .m_axi_arqos(m_axi_arqos),
+        .m_axi_arvalid(m_axi_arvalid),
+        .m_axi_arready(m_axi_arready),
+        .m_axi_rdata(m_axi_rdata),
+        .m_axi_rresp(m_axi_rresp),
+        .m_axi_rid(m_axi_rid),
+        .m_axi_rlast(m_axi_rlast),
+        .m_axi_rvalid(m_axi_rvalid),
+        .m_axi_rready(m_axi_rready),
+        .m_axi_awaddr(m_axi_awaddr),
+        .m_axi_awlen(m_axi_awlen),
+        .m_axi_awsize(m_axi_awsize),
+        .m_axi_awburst(m_axi_awburst),
+        .m_axi_awid(m_axi_awid),
+        .m_axi_awcache(m_axi_awcache),
+        .m_axi_awprot(m_axi_awprot),
+        .m_axi_awlock(m_axi_awlock),
+        .m_axi_awqos(m_axi_awqos),
+        .m_axi_awvalid(m_axi_awvalid),
+        .m_axi_awready(m_axi_awready),
+        .m_axi_wdata(m_axi_wdata),
+        .m_axi_wstrb(m_axi_wstrb),
+        .m_axi_wlast(m_axi_wlast),
+        .m_axi_wvalid(m_axi_wvalid),
+        .m_axi_wready(m_axi_wready),
+        .m_axi_bresp(m_axi_bresp),
+        .m_axi_bid(m_axi_bid),
+        .m_axi_bvalid(m_axi_bvalid),
+        .m_axi_bready(m_axi_bready)
+    );
 
     assign s_axi_awready = resetn && !aw_pending && !s_axi_bvalid;
     assign s_axi_wready = resetn && !w_pending && !s_axi_bvalid;
@@ -70,6 +156,7 @@ module bitnet_control (
             s_axi_rvalid <= 0;
             s_axi_rresp <= 0;
             s_axi_rdata <= 0;
+            ddr_addr <= 0; ddr_bytes <= 0; ddr_seed <= 0;
             scratch <= 0;
             ticks <= 0;
             weights <= 0;
@@ -96,7 +183,7 @@ module bitnet_control (
                 s_axi_bresp <= 0;
                 case (awaddr)
                     16'h0010: scratch <= merge_bytes(scratch, wdata, wstrb);
-                    16'h0014: if (wstrb[0]) irq_enable <= wdata[1:0];
+                    16'h0014: if (wstrb[0]) irq_enable <= wdata[2:0];
                     16'h0018: if (wstrb[0] && wdata[0]) software_irq <= 0;
                     16'h001c: if (wstrb[0] && wdata[0]) software_irq <= 1;
                     16'h0040: activations[31:0] <= merge_bytes(activations[31:0], wdata, wstrb);
@@ -105,6 +192,13 @@ module bitnet_control (
                     16'h004c: activations[127:96] <= merge_bytes(activations[127:96], wdata, wstrb);
                     16'h0050: weights <= merge_bytes(weights, wdata, wstrb);
                     16'h0054: if (dot_in_valid && !dot_in_ready) s_axi_bresp <= 2'b10;
+                    16'h0100: if (ddr_start && !ddr_ready) s_axi_bresp <= 2'b10;
+                    16'h0108: ddr_addr[31:0] <= merge_bytes(ddr_addr[31:0], wdata, wstrb);
+                    16'h010c: if (wstrb[0]) ddr_addr[39:32] <= wdata[7:0];
+                    16'h0110: ddr_bytes <= merge_bytes(ddr_bytes, wdata, wstrb);
+                    16'h0114: ddr_seed <= merge_bytes(ddr_seed, wdata, wstrb);
+                    16'h0130: ; // ddr_ack is handled by the engine
+
                     default: s_axi_bresp <= 2'b10;
                 endcase
             end
@@ -120,11 +214,11 @@ module bitnet_control (
                 case (s_axi_araddr)
                     16'h0000: s_axi_rdata <= 32'h424e5431;
                     16'h0004: s_axi_rdata <= 1;
-                    16'h0008: s_axi_rdata <= 3; // IRQ and ternary dot capabilities
+                    16'h0008: s_axi_rdata <= 7; // IRQ, ternary dot, and reserved-DDR diagnostic
                     16'h000c: s_axi_rdata <= 100000000;
                     16'h0010: s_axi_rdata <= scratch;
-                    16'h0014: s_axi_rdata <= {30'd0, irq_enable};
-                    16'h0018: s_axi_rdata <= {30'd0, irq_sources};
+                    16'h0014: s_axi_rdata <= {29'd0, irq_enable};
+                    16'h0018: s_axi_rdata <= {29'd0, irq_sources};
                     16'h0020: s_axi_rdata <= ticks;
                     16'h0040: s_axi_rdata <= activations[31:0];
                     16'h0044: s_axi_rdata <= activations[63:32];
@@ -140,6 +234,19 @@ module bitnet_control (
                             read_pop <= 1;
                         end else s_axi_rresp <= 2'b10;
                     end
+                    16'h0104: s_axi_rdata <= {27'd0, ddr_errors, ddr_done, ddr_busy};
+                    16'h0108: s_axi_rdata <= ddr_addr[31:0];
+                    16'h010c: s_axi_rdata <= {24'd0, ddr_addr[39:32]};
+                    16'h0110: s_axi_rdata <= ddr_bytes;
+                    16'h0114: s_axi_rdata <= ddr_seed;
+                    16'h0118: s_axi_rdata <= ddr_cycles;
+                    16'h011c: s_axi_rdata <= ddr_beats;
+                    16'h0120: s_axi_rdata <= ddr_as;
+                    16'h0124: s_axi_rdata <= ddr_ds;
+                    16'h0128: s_axi_rdata <= ddr_wait;
+                    16'h012c: s_axi_rdata <= ddr_mismatches;
+                    16'h0134: s_axi_rdata <= ddr_checksum;
+                    16'h0138: s_axi_rdata <= {16'd16, 16'd8}; // burst beats, outstanding
                     default: s_axi_rresp <= 2'b10;
                 endcase
             end

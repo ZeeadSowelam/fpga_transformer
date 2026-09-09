@@ -1,13 +1,13 @@
 # PS/PL control bring-up
 
-This is a small, hardware-testable control and arithmetic design. It does not
-perform transformer inference or read model data from DDR yet. Its purpose is to
-establish repeatable FPGA activation, a working PS/PL bus, interrupts, and verified
-integer arithmetic on the physical board before expanding the accelerator.
+This design provides control, integer arithmetic, and a reserved-DDR diagnostic.
+It does not perform transformer inference. See [DDR bring-up](ddr-bringup.md) for
+memory tests, counter semantics, and the extended registers.
 
 ## Build and package
 
 ```bash
+python3 -m tools.gen_board_spec
 python3 scripts/sv_wrapper.py rtl/bitnet_control.sv --no-project
 .venv/bin/python -m tools.sim_dot --control --checkpoint .cache/model/model.safetensors
 /tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -source scripts/build_control.tcl -log build/control-build.log -journal build/control-build.jou
@@ -73,11 +73,11 @@ Unaligned, undefined, and unsupported accesses return AXI SLVERR.
 | --- | --- | --- |
 | `0x00` | ID | Read-only `0x424e5431` |
 | `0x04` | ABI | Read-only 1 |
-| `0x08` | Capabilities | Bit 0: IRQ support; bit 1: integer dot product |
+| `0x08` | Capabilities | Bit 0: IRQ support; bit 1: integer dot product; bit 2: DDR diagnostic |
 | `0x0c` | Clock | Nominal 100000000 Hz |
 | `0x10` | Scratch | Read/write, honors each byte strobe |
-| `0x14` | IRQ enable | Bits 0/1 enable software/dot interrupt sources |
-| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid |
+| `0x14` | IRQ enable | Bits 0/1/2 enable software/dot/DDR interrupt sources |
+| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bit 2 DDR done |
 | `0x1c` | IRQ trigger | Write bit 0 to set software pending |
 | `0x20` | Ticks | Free-running 32-bit PL cycle count, wraps naturally |
 | `0x40–0x4c` | Activations | Sixteen signed int8 lanes, first lane in low byte of `0x40` |

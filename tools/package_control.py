@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ def main():
     timing = (build / 'timing.rpt').read_text()
     if 'All user specified timing constraints are met.' not in timing:
         raise SystemExit('Control build has not passed timing')
+    if not re.search(r'^clk_pl_0\s+\{[^}]+\}\s+10\.000\s+100\.000\s*$', timing, re.MULTILINE):
+        raise SystemExit('Control timing report must constrain the physical PL clock to 100 MHz')
     output = ROOT / 'build/firmware/bitnet-control'
     output.mkdir(parents=True, exist_ok=True)
     bit = output / 'bitnet-control.bit'
@@ -72,8 +75,11 @@ def main():
     files = ['bitnet-control.bit.bin', 'bitnet-control.dtbo', 'shell.json']
     manifest = dict(application='bitnet-control', board=cfg,
                     files={f: dict(bytes=(output / f).stat().st_size, sha256=sha(output / f)) for f in files},
-                    sources={f: sha(ROOT / f) for f in ['rtl/ternary_dot.sv', 'rtl/bitnet_control.sv',
-                                                       'rtl/bitnet_control_wrapper.v', 'scripts/build_control.tcl']},
+                    sources={f: sha(ROOT / f) for f in ['rtl/bitnet_board_pkg.sv', 'rtl/ternary_dot.sv',
+                                                       'rtl/axi_read_stream.sv', 'rtl/axi_write_stream.sv',
+                                                       'rtl/ddr_test_engine.sv', 'rtl/bitnet_control.sv',
+                                                       'rtl/bitnet_control_wrapper.v', 'scripts/build_control.tcl',
+                                                       'boards/kv260/pl_clock.xdc', 'boards/kv260/board_config.tcl']},
                     timing_sha256=sha(build / 'timing.rpt'))
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(f'PASS: firmware package at {output}')

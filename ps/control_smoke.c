@@ -19,92 +19,8 @@
 enum { ID=0, ABI=4, CAP=8, CLOCK_HZ=12, SCRATCH=16, IRQ_ENABLE=20,
        IRQ_STATUS=24, IRQ_TRIGGER=28, TICKS=32, ACTIVATIONS=64, WEIGHTS=80,
        SUBMIT=84, DOT_STATUS=88, DOT_RESULT=92 };
-static volatile uint32_t *registers;
-static int device_fd;
+#include "uio_control.h"
 
-static void fail(const char *message) {
-    fprintf(stderr, "FAIL: %s (errno=%d: %s)\n", message, errno, strerror(errno));
-    exit(EXIT_FAILURE);
-}
-static void require(int condition, const char *message) {
-    if (!condition) { errno = 0; fail(message); }
-}
-static void barrier(void) {
-#if defined(__aarch64__)
-    __asm__ volatile("dmb sy" ::: "memory");
-#else
-    __sync_synchronize();
-#endif
-}
-static uint32_t rd(unsigned offset) {
-    barrier();
-    uint32_t result = registers[offset / 4];
-    barrier();
-    return result;
-}
-static void wr(unsigned offset, uint32_t value) {
-    barrier();
-    registers[offset / 4] = value;
-    barrier();
-}
-static double now(void) {
-    struct timespec t;
-    if (clock_gettime(CLOCK_MONOTONIC, &t)) fail("clock_gettime");
-    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
-}
-static uint64_t read_number(const char *path) {
-    FILE *f = fopen(path, "r");
-    if (!f) fail(path);
-    char data[80];
-    if (!fgets(data, sizeof data, f)) fail("read sysfs number");
-    fclose(f);
-    return strtoull(data, NULL, 0);
-}
-static void open_control(void) {
-    glob_t matches;
-    require(glob("/sys/class/uio/uio*/name", 0, NULL, &matches) == 0, "No UIO devices found");
-    char sysfs[512] = {0};
-    for (size_t i = 0; i < matches.gl_pathc; i++) {
-        FILE *f = fopen(matches.gl_pathv[i], "r");
-        if (!f) continue;
-        char name[80] = {0};
-        if (fgets(name, sizeof name, f) && !strcmp(name, "bitnet-control\n")) {
-            require(!sysfs[0], "Multiple bitnet-control devices found");
-            snprintf(sysfs, sizeof sysfs, "%s", matches.gl_pathv[i]);
-            *strrchr(sysfs, '/') = 0;
-        }
-        fclose(f);
-    }
-    globfree(&matches);
-    require(sysfs[0], "bitnet-control UIO device not found");
-    char path[600];
-    snprintf(path, sizeof path, "%s/maps/map0/addr", sysfs);
-    uint64_t address = read_number(path);
-    snprintf(path, sizeof path, "%s/maps/map0/size", sysfs);
-    uint64_t size = read_number(path);
-    snprintf(path, sizeof path, "%s/maps/map0/offset", sysfs);
-    require(read_number(path) == 0 && size >= 4096 && size <= 65536, "Unexpected UIO aperture");
-    snprintf(path, sizeof path, "/dev/%s", strrchr(sysfs, '/') + 1);
-    device_fd = open(path, O_RDWR | O_CLOEXEC);
-    if (device_fd < 0) fail("open UIO");
-    if (flock(device_fd, LOCK_EX | LOCK_NB)) fail("UIO device is already in use");
-    registers = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_SHARED, device_fd, 0);
-    if (registers == MAP_FAILED) fail("mmap UIO");
-    printf("Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
-}
-static void enable_irq(void) {
-    uint32_t enable = 1;
-    if (write(device_fd, &enable, sizeof enable) != sizeof enable) fail("enable UIO IRQ");
-}
-static uint32_t wait_irq(void) {
-    struct pollfd descriptor = {.fd=device_fd, .events=POLLIN};
-    int result;
-    do result = poll(&descriptor, 1, 2000); while (result < 0 && errno == EINTR);
-    require(result == 1 && (descriptor.revents & POLLIN), "UIO interrupt timeout/error");
-    uint32_t count;
-    if (read(device_fd, &count, sizeof count) != sizeof count) fail("read UIO IRQ");
-    return count;
-}
 static uint32_t hexword(const char *data) {
     char text[9];
     memcpy(text, data, 8);
@@ -192,6 +108,6 @@ int main(int argc, char **argv) {
     wr(IRQ_ENABLE, 0);
     printf("PASS: 1024 MMIO round trips, PL clock %.3f MHz, UIO IRQ count %" PRIu32 "\n", hz/1e6, count);
     if (argc == 3) vectors(argv[1], argv[2]);
-    close(device_fd);
+    close_control();
     return EXIT_SUCCESS;
 }

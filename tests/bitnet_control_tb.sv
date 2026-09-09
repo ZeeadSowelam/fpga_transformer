@@ -14,6 +14,43 @@ module bitnet_control_tb;
     logic s_axi_arvalid = 0, s_axi_arready;
     logic s_axi_rvalid, s_axi_rready = 0;
     logic irq;
+    logic [39:0] m_axi_araddr;
+    logic [7:0] m_axi_arlen;
+    logic [2:0] m_axi_arsize;
+    logic [1:0] m_axi_arburst;
+    logic [5:0] m_axi_arid;
+    logic [3:0] m_axi_arcache;
+    logic [2:0] m_axi_arprot;
+    logic m_axi_arlock;
+    logic [3:0] m_axi_arqos;
+    logic m_axi_arvalid;
+    logic m_axi_arready;
+    logic [127:0] m_axi_rdata;
+    logic [1:0] m_axi_rresp;
+    logic [5:0] m_axi_rid;
+    logic m_axi_rlast, m_axi_rvalid;
+    logic m_axi_rready;
+    logic [39:0] m_axi_awaddr;
+    logic [7:0] m_axi_awlen;
+    logic [2:0] m_axi_awsize;
+    logic [1:0] m_axi_awburst;
+    logic [5:0] m_axi_awid;
+    logic [3:0] m_axi_awcache;
+    logic [2:0] m_axi_awprot;
+    logic m_axi_awlock;
+    logic [3:0] m_axi_awqos;
+    logic m_axi_awvalid;
+    logic m_axi_awready;
+    logic [127:0] m_axi_wdata;
+    logic [15:0] m_axi_wstrb;
+    logic m_axi_wlast, m_axi_wvalid;
+    logic m_axi_wready;
+    logic [1:0] m_axi_bresp;
+    logic [5:0] m_axi_bid;
+    logic m_axi_bvalid;
+    logic m_axi_bready;
+    logic [1:0] memory_fault=0;
+    axi_test_memory mem(.clk(clk), .resetn(resetn), .fault(memory_fault), .araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
     bitnet_control dut(.*);
     logic [160:0] beats [0:65535];
     logic [32:0] expected [0:1023];
@@ -75,6 +112,89 @@ module bitnet_control_tb;
         s_axi_rready = 0;
     endtask
 
+
+    task automatic ddr_setup(input [39:0] address, input [31:0] length, input [31:0] seed);
+        write_reg('h108,address[31:0]);
+        write_reg('h10c,{24'd0,address[39:32]});
+        write_reg('h110,length);
+        write_reg('h114,seed);
+    endtask
+    task automatic ddr_wait(input [2:0] errors, input [31:0] beat_count);
+        logic [31:0] status;
+        do read_reg('h104,status); while (!status[1]);
+        if (status !== {27'd0,errors,2'b10} || !irq) $fatal(1,"DDR status/IRQ wrong: %h",status);
+        if (mem.rc || mem.wc || mem.bc) $fatal(1,"DDR completed before traffic drained");
+        read_reg('h11c,status);
+        if (status !== beat_count) $fatal(1,"DDR beat count wrong");
+        repeat(3) @(negedge clk);
+        if (!irq) $fatal(1,"DDR IRQ not sticky");
+        write_reg('h130,1,0);
+        if (!irq) $fatal(1,"Zero-strobe cleared DDR IRQ");
+        write_reg('h130,1);
+        if (irq) $fatal(1,"DDR IRQ not cleared");
+    endtask
+    task automatic ddr_tests;
+        logic [39:0] addr;
+        logic [31:0] seed, expected_checksum, word_value, got;
+        integer before_ar, before_aw;
+        addr=40'h800000ff0; seed=32'hffffffe0;
+        write_reg('h14,4);
+        ddr_setup(addr,8192,seed);
+        mem.memory[((addr-16)>>4)&32767]='1;
+        mem.memory[((addr+8192)>>4)&32767]='1;
+        write_reg('h100,2);
+        // Arguments can be prepared for the next request without changing the active transfer.
+        write_reg('h114,0);
+        write_reg('h100,1,15,0,2); // busy submission must return SLVERR
+        ddr_wait(0,512);
+        expected_checksum=0;
+        for (int i=0;i<2048;i++) begin
+            word_value=seed+i;
+            if (mem.memory[((addr+i*4)>>4)&32767][(i%4)*32 +:32] !== word_value)
+                $fatal(1,"DDR pattern mismatch at word %0d",i);
+            expected_checksum ^= word_value;
+        end
+        if (mem.memory[((addr-16)>>4)&32767] !== '1 || mem.memory[((addr+8192)>>4)&32767] !== '1)
+            $fatal(1,"DDR write damaged canary");
+        ddr_setup(addr,8192,seed);
+        write_reg('h100,1); ddr_wait(0,512);
+        read_reg('h134,got);
+        if (got !== expected_checksum) $fatal(1,"DDR checksum wrong");
+        mem.memory[((addr+32)>>4)&32767][0] ^= 1'b1;
+        write_reg('h100,1); ddr_wait(4,512);
+        read_reg('h12c,got);
+        if (got !== 1) $fatal(1,"DDR mismatch count wrong");
+        write_reg('h100,3); ddr_wait(0,512);
+        read_reg('h134,got);
+        if (got !== (expected_checksum^1)) $fatal(1,"DDR arbitrary read checksum wrong");
+        memory_fault=1;
+        write_reg('h100,3); ddr_wait(2,512);
+        memory_fault=2;
+        write_reg('h100,2); ddr_wait(2,512);
+        memory_fault=0;
+        // Legal final beat of the reserved region.
+        ddr_setup(40'h87ffffff0,16,seed);
+        write_reg('h100,2); ddr_wait(0,1);
+        write_reg('h100,1); ddr_wait(0,1);
+        before_ar=mem.accepted_ar; before_aw=mem.accepted_aw;
+        for (int i=0;i<6;i++) begin
+            case(i)
+                0: ddr_setup(40'h7fffffff0,16,0);
+                1: ddr_setup(40'h880000000,16,0);
+                2: ddr_setup(40'h87ffffff0,32,0);
+                3: ddr_setup(addr,0,0);
+                4: ddr_setup(addr+1,16,0);
+                5: ddr_setup(addr,17,0);
+            endcase
+            write_reg('h100,2); ddr_wait(1,0);
+        end
+        ddr_setup(addr,16,0);
+        write_reg('h100,0); ddr_wait(1,0);
+        if (mem.accepted_ar != before_ar || mem.accepted_aw != before_aw)
+            $fatal(1,"Invalid DDR request generated traffic");
+        write_reg('h14,3);
+    endtask
+
     initial begin
         #20000000;
         $fatal(1, "Control simulation timeout");
@@ -107,6 +227,7 @@ module bitnet_control_tb;
         if (!irq) $fatal(1, "Zero strobe cleared IRQ");
         write_reg(16'h18, 1);
         if (irq) $fatal(1, "Software IRQ failed to clear");
+        ddr_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -131,7 +252,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule

@@ -3,8 +3,9 @@
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
 implemented.** Current verified work comprises the target model contract, complete
-checkpoint packing, boot-reserved DDR, and PS/PL register, interrupt, and ternary
-arithmetic operation on the physical board.
+checkpoint packing, boot-reserved DDR, PS/PL register/interrupt/arithmetic operation,
+and independently verified DDR reads and writes on the physical board. A single
+128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
 
 ## Reproduce the current checkpoint
 
@@ -65,3 +66,4 @@ See [model and memory design](docs/model-and-memory.md),
 [board bring-up](docs/board-bringup.md), and [development status](docs/status.md).
 The [control bring-up guide](docs/control-bringup.md) gives build, deployment,
 interrupt, and physical arithmetic verification commands.
+The [DDR guide](docs/ddr-bringup.md) documents memory tests and bandwidth counters.

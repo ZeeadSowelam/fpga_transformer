@@ -11,7 +11,7 @@ REMOTE = '/home/ubuntu/bitnet'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['push', 'deploy', 'test', 'verify-memory'])
+    parser.add_argument('command', choices=['push', 'deploy', 'test', 'ddr-test', 'verify-memory'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -31,7 +31,8 @@ def main():
         # Validate every local input before starting the transfer.
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
-            ([ROOT / 'ps/control_smoke.c', ROOT / 'ps/Makefile'], REMOTE + '/ps/', False),
+            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'uio_control.c',
+              'uio_control.h', 'board_config.h', 'Makefile']], REMOTE + '/ps/', False),
             ([ROOT / 'tools/board_deploy.py', ROOT / 'tools/board_memory.py'], REMOTE + '/tools/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
             ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
@@ -51,6 +52,12 @@ def main():
     elif args.command == 'test':
         remote([REMOTE + '/ps/control_smoke', REMOTE + '/build/vectors/dot_beats.hex',
                 REMOTE + '/build/vectors/dot_expected.hex'], sudo=True)
+    elif args.command == 'ddr-test':
+        remote([REMOTE + '/ps/ddr_bench', REMOTE + '/build/ddr-results.json'], sudo=True)
+        destination = ROOT / 'build/board'
+        destination.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/ddr-results.json',
+                        str(destination / 'ddr-results.json')], check=True)
     else:
         remote(['python3', REMOTE + '/tools/board_memory.py', 'verify'], sudo=True)
 

@@ -1,7 +1,43 @@
 # Development status
 
-The full GOAL.md objective remains active. Board control and integer arithmetic
-work on physical hardware; transformer inference remains unimplemented.
+The full GOAL.md objective remains active. Board control, integer arithmetic,
+and reserved-DDR transfers work on physical hardware; transformer inference
+remains unimplemented.
+
+## 2026-09-08: physical DDR transfers
+
+- Added reusable 40-bit-address, 128-bit-data AXI read/write streams. Passed 81
+  queued-memory command cases across burst/outstanding geometries 16/8, 1/2,
+  and 256/16, including stalls, errors, boundary splits and fabric reset.
+- Integrated a bounded DDR pattern/checksum engine with AXI-Lite registers and
+  sticky IRQ completion. Integration simulation passes data, canaries, invalid
+  commands, busy rejection, latched arguments and error propagation, alongside
+  all 67 real-checkpoint/arithmetic packets.
+- Connected HP0, mapped exactly the 2 GiB reservation, and generated PL/PS/Tcl
+  addresses from the board and model contracts. A missing high-DDR segment in
+  the initial build caused a reported decode error on hardware. The corrected
+  build models the SOM's actual DDR capacity, enables high addressing, checks
+  the mapped segment and explicitly advertises eight outstanding requests.
+- Added a repository-owned 10 ns clock constraint to match physical PL0. Routed
+  at 100 MHz with WNS +4.864 ns, WHS +0.019 ns, zero TNS/THS, zero unconstrained
+  internal endpoints, 3766 LUTs, 3603 FFs and no BRAM/DSP.
+- Deployed on physical KV260. All 24 DDR diagnostic commands pass: independent
+  CPU-to-PL and PL-to-CPU pattern checks, checksum comparisons, deliberate data
+  corruption, canaries, and rejected out-of-range/unaligned/empty commands.
+- For 16769024-byte transfers, measured 1505.84 MB/s reads and 1347.34 MB/s
+  writes at 100 MHz, using PL counters. The corresponding single-port maxima
+  are 1600 MB/s; this baseline is not transformer inference throughput.
+- On the same firmware, passed 1024 MMIO round trips, measured 100.015 MHz,
+  received interrupts, and matched all 67 packets / 9425 arithmetic beats.
+
+Commands and semantics: [DDR bring-up](ddr-bringup.md). Artifact/source hashes,
+timing and every measured command are tracked in
+[the DDR result record](results/ddr-2026-09-08.json).
+
+Next: stream actual matrix weights into the ternary datapath, establish the BF16
+numerical reference and scaling, and connect reusable math/memory blocks toward
+full-layer verification. Multiple HP ports, higher clocks, and compute overlap
+remain performance work after the single-port correctness baseline.
 
 ## 2026-09-08: reserved DDR and physical PS/PL control
 
@@ -16,8 +52,11 @@ Implemented and verified since the model checkpoint:
   Added `--no-project` to the existing wrapper generator for this Tcl workflow.
 - Passed AXI-Lite address/data ordering, response backpressure, byte strobe,
   invalid access, reset, interrupt, and arithmetic integration tests in XSim.
-- Routed the complete control design at 100 MHz: 1267 LUTs, 1282 FFs, no
+- Routed the complete control design with a requested 100 MHz: 1267 LUTs, 1282 FFs, no
   BRAM/DSP, WNS +5.276 ns, WHS +0.023 ns, TNS/THS zero.
+  Later review found the generated PS constraint was actually 10.312 ns; those
+  historical slack numbers are at 96.974 MHz. DDR builds correct the timing
+  assumption to the measured 100 MHz with a repository-owned 10 ns XDC.
 - Packaged `.bit.bin` + `.dtbo` + `shell.json`, verified hashes, and loaded the
   design using the board's `xmutil`/DFX manager. UIO appeared at `0xa4000000`.
 - On physical PL, passed 1024 MMIO round trips, measured 100.004 MHz, received
@@ -38,8 +77,8 @@ Evidence and commands: [board bring-up](board-bringup.md),
 `build/control/utilization.rpt`, `build/board/control-smoke.txt`, and
 `build/board/iomem-reserved.txt`.
 
-Still required: PL DDR read/write engines and bandwidth measurements, model
-loading, floating-point/scaling primitives, full-layer reference comparison,
+At that milestone, still required: PL DDR read/write engines and bandwidth
+measurements (now verified above), model loading, floating-point/scaling primitives, full-layer reference comparison,
 all transformer operations and sequencing, correct context/KV lifecycle,
 prefill/decode, LM head, tokenizer/chatbot, and full inference benchmarks.
 
@@ -75,14 +114,15 @@ Current implementation boundaries:
   are not implemented. The layout's scratch area is reserved but not subdivided.
 - Legacy Vivado sources and WIP transformer are prototypes, not a working
   implementation of the pinned model. The new control/arithmetic RTL is connected
-  to PS and deployed, but has no DDR datapath or transformer sequencer yet.
+  to PS and deployed. A DDR datapath has since been added; the transformer
+  sequencer remains unimplemented.
 
 ## Next milestones and completion gates
 
-1. Add PL DDR read/write engines to the deployed PS/PL design and verify accesses
-   to the now-reserved accelerator region with deterministic data patterns.
-2. Measure AXI read/write bandwidth, outstanding bursts, and backpressure on the
-   actual KV260. Choose parallel-stream layout and datapath width from evidence.
+1. Connect the verified DDR read/write engines to matrix-vector computation and
+   model loading; validate checkpoint-weight transfers and integer sums end to end.
+2. Extend the measured single-HP baseline with compute overlap and parallel
+   streams, choosing datapath width and clock from actual timing/bandwidth evidence.
 3. Establish the numerical reference with actual checkpoint vectors. Implement
    activation quantization/scaling, RMSNorm, BF16 conversions, RoPE, attention,
    softmax, residuals, and the exact FFN. Verify a full layer's intermediates.

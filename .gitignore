@@ -17,6 +17,7 @@
 /.cache/
 /build/
 /ps/control_smoke
+/ps/ddr_bench
 
 # Vivado session logs, crash dumps, and editor state.
 vivado*.jou
