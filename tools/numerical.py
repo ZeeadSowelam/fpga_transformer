@@ -1,0 +1,70 @@
+"""Explicit BF16 boundaries and exact shared-exponent ternary projections."""
+import numpy as np
+
+
+def bf16_bits(value):
+    """FP32 -> BF16, nearest even; canonical quiet NaN, signed zeros preserved."""
+    value=np.asarray(value,dtype=np.float32)
+    bits=value.view(np.uint32)
+    rounded=(bits+np.uint32(0x7fff)+((bits>>16)&1))>>16
+    nan=(bits&0x7fffffff)>0x7f800000
+    return np.where(nan,0x7fc0,rounded).astype(np.uint16)
+
+
+def bf16_float(bits):
+    return (np.asarray(bits,dtype=np.uint16).astype(np.uint32)<<16).view(np.float32)
+
+
+def bf16(value):
+    return bf16_float(bf16_bits(value))
+
+
+def activation_quant(value):
+    """ActQuant's FP32 quantize/dequantize, followed by its BF16 cast."""
+    value=np.asarray(value,dtype=np.float32)
+    if value.ndim!=1 or not np.isfinite(value).all():
+        raise ValueError('Expected one finite activation vector')
+    maximum=np.maximum(np.max(np.abs(value)),np.float32(1e-5))
+    # Tensor.__rtruediv__ uses reciprocal then multiply in the eager oracle.
+    scale=(np.float32(1)/maximum)*np.float32(127)
+    rounded=np.clip(np.rint(value*scale),-128,127)
+    dequantized=bf16(rounded/scale)
+    return rounded.astype(np.int8),scale,dequantized
+
+
+def shared_exponent(value):
+    """Represent quantized BF16 activations exactly as int16 * 2**shift.
+
+    ActQuant's nonzero magnitudes span at most a factor of 128. Their BF16
+    exponents consequently differ by at most seven; eight mantissa bits plus
+    those shifts fit fifteen magnitude bits. Signed zero becomes integer zero.
+    """
+    bits=bf16_bits(value)
+    magnitude=bits&0x7fff
+    nonzero=magnitude!=0
+    if not np.isfinite(np.asarray(value)).all():
+        raise ValueError('Nonfinite activation')
+    if not np.any(nonzero):
+        return np.zeros(bits.shape,dtype=np.int16),0
+    exponent=((magnitude>>7)&255).astype(np.int32)
+    maximum=int(exponent[nonzero].max())
+    shifts=exponent-maximum+7
+    if np.any(exponent[nonzero]==0) or np.any(shifts[nonzero]<0):
+        raise ValueError('Activations do not fit the quantized BF16 shared-exponent range')
+    mantissa=(128+(magnitude&127)).astype(np.int32)
+    coefficients=np.where(nonzero,mantissa<<np.maximum(shifts,0),0)
+    coefficients=np.where(bits&0x8000,-coefficients,coefficients)
+    if np.any(coefficients<-32768) or np.any(coefficients>32767):
+        raise ValueError('Coefficient overflow')
+    return coefficients.astype(np.int16),maximum-127-14
+
+
+def projection(activation,weights,weight_scale):
+    """BF16 ActQuant, exact integer accumulation, BF16 linear and scale casts."""
+    q,scale,dequantized=activation_quant(activation)
+    coefficients,shift=shared_exponent(dequantized)
+    accumulators=np.asarray(weights,dtype=np.int32)@coefficients.astype(np.int32)
+    linear=bf16(np.ldexp(accumulators.astype(np.float32),shift))
+    output=bf16(linear*np.float32(weight_scale))
+    return output,dict(q=q,scale=scale,dequantized=dequantized,coefficients=coefficients,
+                       shift=shift,accumulators=accumulators,linear=linear)

@@ -71,3 +71,5 @@ interrupt, and physical arithmetic verification commands.
 The [DDR guide](docs/ddr-bringup.md) documents memory tests and bandwidth counters.
 The [matrix guide](docs/matvec-bringup.md) covers checkpoint projections and their
 physical verification.
+The [numerical contract](docs/numerical-contract.md) documents BF16 rounding,
+the pinned CPU layer oracle, and the verified shared-exponent coefficient converter.

@@ -26,7 +26,12 @@ The source uses floating-point softmax; an FPGA approximation must be validated.
 
 For the configured **offline AutoBitLinear** path, activation quantization uses
 per-token absmax, a 1e-5 floor, nearest-even rounding, and signed int8 clipping.
-The checkpoint `weight_scale` **multiplies** the linear output. The alternative
+Dequantization rounds each activation to BF16 **before** the dot product; an
+int8 dot followed by scaling does not preserve that rounding. A shared-exponent
+int16 representation preserves the dequantized BF16 values and matches the
+tested CPU projection outputs. See the [numerical contract](numerical-contract.md)
+for exact operation order, reference vectors, and current hardware boundaries.
+The checkpoint `weight_scale` **multiplies** the BF16 linear output. The alternative
 `BitLinear` class divides by a scale and must not be substituted without deriving
 the conversion. BF16 rounding boundaries also require explicit reference tests;
 an integer dot match alone does not establish full projection equivalence.

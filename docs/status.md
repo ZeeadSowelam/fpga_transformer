@@ -4,6 +4,27 @@ The full GOAL.md objective remains active. Board control, integer matrix-vector
 computation and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
 
+## 2026-09-09: BF16 reference and shared-exponent conversion
+
+- Established a hash-pinned, CPU PyTorch 2.8.0 reference using original decoder
+  layer numerical bodies and actual checkpoint tensors. Captured BF16 layer
+  intermediates and independent integer projection candidates.
+- Confirmed that activation dequantization rounds to BF16 before the ternary
+  dot. Int8 accumulation with later scaling differs in 35,869 of 113,920 output
+  values for the five-token layer-0 case.
+- Represented those dequantized values exactly with int16 coefficients and a
+  common binary exponent. All 113,920 projection outputs match bitwise, both
+  with eager and compiled reference quantization. A separate single-token run
+  also matches all 22,784 projection outputs.
+- Passed nine Python tests and 655,360 RTL converter cases, including stalls,
+  invalid values and reset. The registered converter fixture routes at 200 MHz:
+  WNS +2.654 ns, WHS +0.046 ns, 42 LUTs and 64 FFs including fixture registers.
+- The converter is not integrated into the deployed int8 matrix engine. PL
+  quantization/scaling and a hardware layer comparison remain to be implemented.
+
+See the [numerical contract](numerical-contract.md) for reproduction, the precise
+scope of numerical equivalence, and the recorded results.
+
 ## 2026-09-08: checkpoint matrix-vector computation
 
 - Added a 64-lane core with a synchronous activation cache, elastic weight/cache
@@ -140,7 +161,8 @@ Verified:
 Current implementation boundaries:
 
 - `rtl/ternary_dot.sv` performs integer dot products only. Activation scaling,
-  BF16 behavior, and complete layer numerical comparison remain unimplemented.
+  BF16 projection behavior in PL, and a hardware layer numerical comparison
+  remain unimplemented. The CPU layer oracle is now available.
 - The model packer emits metadata for a future loader/controller; those consumers
   are not implemented. The layout's scratch area is reserved but not subdivided.
 - Legacy Vivado sources and WIP transformer are prototypes, not a working
@@ -150,11 +172,12 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Add full model-image loading and BF16 activation quantization/scaling to the
-   verified DDR matrix-vector path; compare projection outputs with the reference.
+1. Extend the verified DDR matrix-vector path to int16 shared coefficients and
+   BF16 activation quantization/scaling; compare physical projection outputs
+   with the pinned reference. Add full model-image loading.
 2. Extend the measured single-HP baseline with compute overlap and parallel
    streams, choosing datapath width and clock from actual timing/bandwidth evidence.
-3. Establish the numerical reference with actual checkpoint vectors. Implement
+3. Use the numerical reference and actual checkpoint vectors to implement
    activation quantization/scaling, RMSNorm, BF16 conversions, RoPE, attention,
    softmax, residuals, and the exact FFN. Verify a full layer's intermediates.
 4. Implement model loading, shared embedding/LM head, GQA KV addressing, full
