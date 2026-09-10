@@ -1,8 +1,44 @@
 # Development status
 
-The full GOAL.md objective remains active. Board control, integer matrix-vector
-computation and reserved-DDR transfers work on physical hardware; transformer inference
+The full GOAL.md objective remains active. Board control, BF16 ternary projections
+and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
+
+## 2026-09-10: complete BF16-input projections in PL
+
+- Implemented vector absmax, the FP32 floor/reciprocal/multiply scale, FP32
+  activation multiplication and nearest-even quantization. Compact ROMs preserve
+  BF16 dequantization rounding and produce exact shared int16 coefficients.
+  The scale/dequantization table audit covers all 32,640 finite absmax encodings
+  and 4,177,920 reconstructed values without a mismatch.
+- Added a cached vector quantizer to matrix DMA. Format bit 2 selects BF16 input;
+  the output scaler automatically uses its shared exponent. Capability bit 6
+  and error bit 8 expose support and invalid-input failures. No intermediate
+  activation array is written to DDR.
+- Passed 32,768 parameter cases, 2,319,576 scalar cases, 54 vector cases, 52 core
+  matrices and 66 DMA commands. Control simulation exercises all eight format
+  combinations, deliberate wrong manual scales, descriptor latching and reset.
+- Corrected a synthesis inference failure that initially mapped the activation
+  cache into about 110,000 flip-flops. It now uses four block RAM primitives;
+  the board build rejects failed requested-RAM inference before implementation.
+- Routed and deployed at 100 MHz: WNS +0.794 ns, WHS +0.011 ns; 11,520 LUTs,
+  7,766 FFs, 34 BRAM tiles, two DSPs and zero unconstrained internal endpoints.
+- All 128 physical fixtures pass, verifying 364,616 outputs. This includes
+  113,920 reference BF16 outputs using the original BF16 inputs, with complete
+  activation quantization and projection in PL. These sustain 5.422–5.963
+  Gterms/s with zero compute stalls. Tiny, zero, floor-boundary, large and
+  nonfinite inputs also pass their expected-result/error checks.
+- The same firmware passes 1024 MMIO round trips, 67 dot packets/9425 beats and
+  24 DDR regression commands. Measured PL clock is 100.004 MHz; large DDR reads
+  and writes remain at 1.506 and 1.347 GB/s. The live no-map reservation was
+  reverified after a board reboot.
+- Transferred the full model image and manifest to board storage and verified
+  both SHA-256 values. Loading them into resident reserved DDR is still pending.
+  Normalization, complete transformer layers and inference remain unimplemented.
+
+See the [activation quantizer](activation-quantizer.md),
+[matrix interface](matvec-bringup.md), and
+[physical result record](results/activation-quantization-2026-09-10.json).
 
 ## 2026-09-09: BF16 output scaling in PL
 
@@ -227,14 +263,14 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Add PL BF16 activation quantization to the verified int16 DDR
-   matrix-vector path; compare physical BF16 projection outputs
-   with the pinned reference. Add full model-image loading.
+1. Load the full model image into reserved DDR with complete readback validation
+   and run projections directly from resident tensor addresses. Implement RMSNorm
+   and connect the verified BF16 projection path toward a complete layer.
 2. Extend the measured single-HP baseline with compute overlap and parallel
    streams, choosing datapath width and clock from actual timing/bandwidth evidence.
 3. Use the numerical reference and actual checkpoint vectors to implement
-   activation quantization/scaling, RMSNorm, BF16 conversions, RoPE, attention,
-   softmax, residuals, and the exact FFN. Verify a full layer's intermediates.
+   RMSNorm, remaining BF16 operations, RoPE, attention, softmax, residuals,
+   and the exact FFN. Verify a full layer's intermediates.
 4. Implement model loading, shared embedding/LM head, GQA KV addressing, full
    layer sequencing, prefill, decode, argmax, and context lifecycle. Track append,
    processing, prompt boundary, output consumption, and KV validity separately.

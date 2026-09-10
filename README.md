@@ -4,11 +4,10 @@ This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
 implemented.** Current verified work comprises the target model contract, complete
 checkpoint packing, boot-reserved DDR, PS/PL register/interrupt/arithmetic operation,
-independently verified DDR reads/writes, and complete integer matrix-vector
-projections with optional BF16 output scaling on the physical board. All 250,666
-tested output rows match, including 113,920 final BF16 reference values from
-host-prepared int16 coefficients; large matrices
-sustain about 6.0 billion ternary terms/s. A single
+independently verified DDR reads/writes, and BF16-input ternary projections with
+activation quantization and output scaling entirely in PL. All 364,616 tested
+output rows match, including 113,920 reference BF16 values from original BF16
+inputs. Complete BF16 projections sustain 5.422–5.963 billion ternary terms/s. A single
 128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
 
 ## Reproduce the current checkpoint
@@ -75,3 +74,6 @@ The [matrix guide](docs/matvec-bringup.md) covers checkpoint projections and the
 physical verification.
 The [numerical contract](docs/numerical-contract.md) documents BF16 rounding,
 the pinned CPU layer oracle, and the verified shared-exponent coefficient converter.
+
+The [activation quantizer](docs/activation-quantizer.md) explains the exact FP32
+operation boundaries, compact ROM construction and physical verification.

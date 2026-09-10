@@ -126,13 +126,14 @@ WHS +0.046 ns and zero unconstrained internal endpoints. It uses 42 LUTs and
 external ports are false-pathed. The fixture is not a functional stream adapter.
 See the [result and provenance record](results/numerical-2026-09-09.json).
 
-The deployed DDR matrix engine accepts int8 or int16 coefficients and optionally
-scales its sums to BF16 in PL. All 113,920 five-token reference projection outputs
-match bitwise on hardware; see [matrix bring-up](matvec-bringup.md). Coefficients
-are currently generated on the host. The BF16-to-coefficient converter is not
-integrated or deployed. Next steps are PL activation quantization, normalization
-and the rest of the layer. A complete PL layer and full-model inference remain
-unimplemented.
+The deployed DDR matrix engine accepts original BF16 activations as well as int8
+or int16 coefficients. Its [activation quantizer](activation-quantizer.md) computes
+absmax, the FP32 scale, quantized levels and shared coefficients in PL. It uses
+coefficient ROMs directly; the standalone BF16-to-coefficient converter above is
+retained as a verified arithmetic primitive. All 113,920 five-token reference
+projection outputs match bitwise on hardware with original BF16 inputs; see
+[matrix bring-up](matvec-bringup.md). Next steps are normalization and the rest
+of the layer. A complete PL layer and full-model inference remain unimplemented.
 
 ## Projection output scaling RTL
 

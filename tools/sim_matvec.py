@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import shutil
 from tools.matvec_vectors import generate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,10 +18,11 @@ def main():
     args = parser.parse_args()
     work = ROOT/('build/matvec_dma_sim' if args.dma else 'build/matvec_sim')
     metadata = generate(work,args.checkpoint)
+    for name in ['quant_scale.mem','quant_coeff.mem']: shutil.copyfile(ROOT/'rtl'/name,work/name)
     top = 'matvec_dma_tb' if args.dma else 'ternary_matvec_tb'
     sources = ['rtl/ternary_dot.sv','rtl/ternary_matvec.sv']
     if args.dma:
-        sources += ['rtl/bitnet_float_pkg.sv','rtl/bf16_mul.sv','rtl/bf16_projection_scale.sv',
+        sources += ['rtl/bitnet_float_pkg.sv','rtl/bf16_quant_params.sv','rtl/bf16_quant_element.sv','rtl/bf16_quantizer.sv','rtl/bf16_mul.sv','rtl/bf16_projection_scale.sv',
                     'rtl/bitnet_board_pkg.sv','rtl/bitnet_model_pkg.sv','rtl/axi_read_stream.sv','rtl/axi_write_stream.sv',
                     'rtl/matvec_dma.sv','tests/axi_test_memory.sv']
     sources.append(f'tests/{top}.sv')

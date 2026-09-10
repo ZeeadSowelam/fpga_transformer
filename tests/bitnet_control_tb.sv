@@ -236,11 +236,13 @@ module bitnet_control_tb;
         logic [31:0] status;
         integer sum,code;
         logic [15:0] bf16_expected[0:4]='{16'h3f30,16'hbfa8,16'h3f20,16'h3f30,16'hbfa8};
-        for (int mode=0;mode<4;mode++) begin
+        logic [15:0] quant_expected[0:4]='{16'hbf00,16'h0000,16'h3f00,16'hbf00,16'h0000};
+        for (int mode=0;mode<8;mode++) begin
         write_reg('h14,8);
         // 5 rows x 2560 columns, testing both cache replay and partial output beat.
         for (int i=0;i<2560;i++) begin
-            if (mode&1) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
+            if (mode&4) mvm_mem.memory[i/8][(i%8)*16 +: 16]=16'h3f80;
+            else if (mode&1) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
             else mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
         end
         write_reg('h240,32'h3f000000);
@@ -270,10 +272,10 @@ module bitnet_control_tb;
             sum=0;
             for (int col=0;col<2560;col++) begin
                 code=(col+row)%3;
-                sum+=((col%64)-32)*((mode&1) ? 1024 : 1)*(code-1);
+                sum+=((mode&4) ? 16384 : ((col%64)-32)*((mode&1) ? 1024 : 1))*(code-1);
             end
             if (mode&2) begin
-                if (mvm_mem.memory[8192][row*16 +:16]!==bf16_expected[row]) $fatal(1,"MVM BF16 register result mismatch");
+                if (mvm_mem.memory[8192][row*16 +:16]!==((mode&4) ? quant_expected[row] : bf16_expected[row])) $fatal(1,"MVM BF16 register result mismatch");
             end else if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
                 $fatal(1,"MVM register-path result mismatch");
         end
@@ -281,7 +283,7 @@ module bitnet_control_tb;
             mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
             $fatal(1,"MVM padding/canary mismatch");
         read_reg('h228,status);
-        if (status!==32'(360+(mode&1)*160)) $fatal(1,"MVM read beat count");
+        if (status!==32'(360+((mode&5)!=0)*160)) $fatal(1,"MVM read beat count");
         read_reg('h22c,status);
         if (status!==32'((mode&2) ? 1 : 2)) $fatal(1,"MVM write beat count");
         write_reg('h238,1,0);

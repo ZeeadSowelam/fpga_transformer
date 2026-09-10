@@ -6,10 +6,10 @@ module matvec_dma_tb;
     logic [39:0] cmd_activation_addr,cmd_weight_addr,cmd_result_addr;
     logic [15:0] cmd_cols=0,cmd_rows=0;
     logic cmd_int16=0;
-    logic cmd_bf16_output=0;
+    logic cmd_bf16_output=0,cmd_bf16_input=0;
     logic signed [8:0] cmd_shift=0;
     logic [15:0] cmd_weight_scale=0;
-    logic [7:0] errors;
+    logic [8:0] errors;
     logic [31:0] cycles,read_beats,write_beats,read_wait,compute_stalls;
     logic [39:0] m_axi_araddr;
     logic [7:0] m_axi_arlen;
@@ -51,7 +51,7 @@ module matvec_dma_tb;
     axi_test_memory mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
     localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800020ff0;
     logic [31:0] expected[0:31];
-    integer cf,af,wf,rf,sf,cases,cols,rows,core_errors,activation_fault,weight_fault,checked=0,mode=0,bf16_mode=0,shift,scale,output_error;
+    integer cf,af,wf,rf,sf,cases,cols,rows,core_errors,activation_fault,weight_fault,checked=0,mode=0,bf16_mode=0,shift,scale,output_error,bf16_input;
     logic [31:0] integer_expected,scaled_expected;
     integer tick=0;
     logic [127:0] beat;
@@ -65,12 +65,12 @@ module matvec_dma_tb;
         cmd_valid=1;
         @(negedge clk); #1; cmd_valid=0;
     endtask
-    task automatic finish(input [7:0] expected_error);
+    task automatic finish(input [8:0] expected_error);
         wait(done); @(negedge clk); #1;
         if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
         if (!expected_error[0]) begin
-            if (read_beats!=(cols*(mode+1)/16)+cols*rows/64 || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
+            if (read_beats!=(cols*((mode||bf16_input)+1)/16)+cols*rows/64 || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
             for (int row=0;row<rows;row++) begin
                 if (bf16_mode) begin
@@ -94,7 +94,7 @@ module matvec_dma_tb;
     task automatic defaults;
         cmd_activation_addr=ACT; cmd_weight_addr=WEIGHT; cmd_result_addr=RESULT;
         cmd_cols=cols; cmd_rows=rows; cmd_int16=mode;
-        cmd_bf16_output=bf16_mode; cmd_shift=shift; cmd_weight_scale=scale;
+        cmd_bf16_output=bf16_mode; cmd_shift=bf16_input ? 9'sd113 : shift; cmd_weight_scale=scale; cmd_bf16_input=bf16_input;
     endtask
     initial begin
         if (!$value$plusargs("CASES=%d",cases)) $fatal(1,"Missing cases");
@@ -103,9 +103,9 @@ module matvec_dma_tb;
         if (!cf || !af || !wf || !rf || !sf) $fatal(1,"Missing vectors");
         repeat(3) @(negedge clk); #1; resetn=1;
         for (int c=0;c<cases;c++) begin
-            if ($fscanf(cf,"%d %d %d %d %d %d %d %d %d %d",cols,rows,core_errors,activation_fault,weight_fault,mode,bf16_mode,shift,scale,output_error)!=10)
+            if ($fscanf(cf,"%d %d %d %d %d %d %d %d %d %d %d",cols,rows,core_errors,activation_fault,weight_fault,mode,bf16_mode,shift,scale,output_error,bf16_input)!=11)
                 $fatal(1,"Missing case");
-            for (int i=0;i<(cols*(mode+1)/16);i++) begin
+            for (int i=0;i<(cols*((mode||bf16_input)+1)/16);i++) begin
                 if ($fscanf(af,"%h",beat)!=1) $fatal(1,"Missing vector");
                 mem.memory[((ACT+i*16)>>4)&32767]=beat;
             end
@@ -120,7 +120,7 @@ module matvec_dma_tb;
             for (int i=-1;i<=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4);i++) mem.memory[((RESULT+i*16)>>4)&32767]='1;
             defaults(); launch();
             // Changing the configuration after acceptance cannot alter this command.
-            cmd_cols=0; cmd_rows=0; cmd_weight_addr=0; cmd_result_addr=0; cmd_int16=!mode; cmd_bf16_output=!bf16_mode; cmd_shift=0; cmd_weight_scale=0;
+            cmd_cols=0; cmd_rows=0; cmd_weight_addr=0; cmd_result_addr=0; cmd_int16=!mode; cmd_bf16_output=!bf16_mode; cmd_bf16_input=!bf16_input; cmd_shift=0; cmd_weight_scale=0;
             finish(((core_errors&8)<<3)|output_error); // Stream-last corruption belongs to the core-only test.
         end
         // Reload the last matrix with AXI read and write response errors. Data
@@ -139,7 +139,7 @@ module matvec_dma_tb;
                     1: cmd_rows=0;
                     2: cmd_activation_addr=40'h7fffffff0;
                     3: cmd_weight_addr=40'h87ffffff0;
-                    4: cmd_result_addr=40'h87ffffff0;
+                    4: begin cmd_result_addr=40'h87ffffff0; cmd_rows=9; end
                     5: cmd_result_addr=ACT;
                     6: cmd_result_addr=WEIGHT;
                     7: cmd_weight_addr=WEIGHT+1;
@@ -157,6 +157,9 @@ module matvec_dma_tb;
         resetn=0; repeat(3) @(negedge clk); #1;
         if (busy || done || errors || m_axi_arvalid || m_axi_awvalid || m_axi_wvalid) $fatal(1,"DMA reset failed");
         resetn=1;
+        defaults(); launch(); finish(0);
+        defaults(); launch(); wait(dut.state==dut.QUANTIZE); repeat(20) @(negedge clk); #1;
+        resetn=0; repeat(3) @(negedge clk); #1; resetn=1;
         defaults(); launch(); finish(0);
         $display("PASS: %0d DMA commands, CPU-reference row sums, padding, canaries, bounds, errors and reset",checked);
         $finish;

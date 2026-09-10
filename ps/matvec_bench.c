@@ -47,12 +47,14 @@ static void fixture(const char *path) {
     uint32_t cols=le32(header+8),rows=le32(header+12),abytes=le32(header+16),wbytes=le32(header+20);
     uint32_t expected_errors=le32(header+24);
     uint32_t format=le32(header+28),int16_mode=format&1,bf16_output=(format>>1)&1;
+    uint32_t bf16_input=(format>>2)&1;
     uint32_t shift=le32(header+32),scale=le32(header+36);
-    require(format<=3 && shift<=511 && scale<=65535 && cols && cols<=6912 && !(cols%64) && rows && rows<=6912 &&
-            abytes==cols*(int16_mode+1) && wbytes==cols*rows/4 &&
-            !(expected_errors&~192u),"Invalid fixture dimensions/flags");
+    require(format<=7 && shift<=511 && scale<=65535 && cols && cols<=6912 && !(cols%64) && rows && rows<=6912 &&
+            abytes==cols*((int16_mode||bf16_input)+1) && wbytes==cols*rows/4 &&
+            !(expected_errors&~448u),"Invalid fixture dimensions/flags");
     require(!int16_mode || (rd(8)&16),"Firmware lacks int16 coefficient support");
     require(!bf16_output || (rd(8)&32),"Firmware lacks BF16 output scaling");
+    require(!bf16_input || (rd(8)&64),"Firmware lacks BF16 input quantization");
     // Deliberately cross page boundaries, with output outside both input spans.
     uint32_t aoffset=4096-16;
     uint32_t woffset=(aoffset+abytes+4095)/4096*4096+4096-16;
@@ -104,8 +106,9 @@ static void fixture(const char *path) {
     printf("PASS: %s %ux%u, %u cycles, %.3f Gterms/s, errors=%u\n",name,rows,cols,cycles,terms,expected_errors);
     fprintf(results,"%s{\"fixture\":\"%s\",\"rows\":%u,\"cols\":%u,\"cycles\":%u,\"read_beats\":%u,"
             "\"write_beats\":%u,\"read_wait\":%u,\"compute_stalls\":%u,\"Gterms_s\":%.6f,"
-            "\"errors\":%u,\"host_seconds\":%.9f,\"activation_bits\":%u,\"output_bits\":%u}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
-            rd(READ_WAIT),rd(COMPUTE_STALLS),terms,expected_errors,elapsed,8*(int16_mode+1),bf16_output ? 16 : 32);
+            "\"errors\":%u,\"host_seconds\":%.9f,\"activation_bits\":%u,\"output_bits\":%u,\"activation_format\":\"%s\"}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
+            rd(READ_WAIT),rd(COMPUTE_STALLS),terms,expected_errors,elapsed,8*((int16_mode||bf16_input)+1),bf16_output ? 16 : 32,
+            bf16_input ? "bf16" : int16_mode ? "int16" : "int8");
     wr(ACK,1); require(!(rd(IRQ_STATUS)&8),"Matrix IRQ did not clear");
 }
 int main(int argc,char **argv) {

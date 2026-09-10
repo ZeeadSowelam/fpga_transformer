@@ -35,15 +35,16 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
         trace=np.load(reference/'layer_vectors.npz',allow_pickle=False)
 
     def emit(name,cols,rows,activation,weights,expected,errors=0,tensor=None,int16=False,token=None,
-             bf16_output=False,shift=0,scale=0):
-        if len(activation)!=cols*(1+int16) or len(weights)!=rows*cols//4 or len(expected)!=rows:
+             bf16_output=False,shift=0,scale=0,bf16_input=False):
+        if len(activation)!=cols*(1+(int16 or bf16_input)) or len(weights)!=rows*cols//4 or len(expected)!=rows:
             raise ValueError('Fixture geometry mismatch')
         path=output/(name+'.bin')
         path.write_bytes(struct.pack('<8s8I',b'BNTMVM3\0',cols,rows,len(activation),len(weights),errors,
-                                    int(int16)|(int(bf16_output)<<1),shift&511,scale)+
+                                    int(int16)|(int(bf16_output)<<1)|(int(bf16_input)<<2),shift&511,scale)+
                          activation+weights+np.asarray(expected,dtype='<i4').tobytes())
         records.append(dict(file=path.name,tensor=tensor,cols=cols,rows=rows,errors=errors,
-                            activation_bits=16 if int16 else 8,reference_token=token,
+                            activation_bits=16 if int16 or bf16_input else 8,reference_token=token,
+                            activation_format='bf16' if bf16_input else 'int16' if int16 else 'int8',
                             output_bits=16 if bf16_output else 32,shift=shift,weight_scale_bits=scale,
                             bytes=path.stat().st_size,sha256=sha256(path)))
 
@@ -90,6 +91,13 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
                          detail['coefficients'].astype('<i2').tobytes(),weights,want,
                          tensor=name,int16=True,token=token,bf16_output=True,
                          shift=detail['shift'],scale=int(bf16_bits(scale)))
+                    # The hardware receives the original BF16 activation, not
+                    # q/coefficients. Manual shift is deliberately wrong: the
+                    # quantizer must derive and use its own shared exponent.
+                    emit(name.replace('.','_')+f'_native_token{token}',cols,rows,
+                         bf16_bits(a).astype('<u2').tobytes(),weights,want,
+                         tensor=name,token=token,bf16_input=True,bf16_output=True,
+                         shift=113,scale=int(bf16_bits(scale)))
     if sum(r['activation_bits']==8 for r in records)!=7: raise ValueError('Expected seven layer-zero projections')
     # A partial result beat and the -128 negation extreme, then reserved code 3.
     emit('partial_rows_int8_min',64,5,bytes([128])*64,bytes(5*16),[8192]*5)
@@ -110,6 +118,16 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
          int16=True,bf16_output=True,scale=0x3f80)
     emit('bf16_invalid_trit_nan',64,5,bytes(128),bytes([255])*(5*16),[0x7fc0]*5,
          errors=192,int16=True,bf16_output=True,scale=0x7f80)
+    for name,pattern in [('simple',[0x3f80,0xbf00,0x4000,0x3e80]),('zeros',[0,0x8000,0,0x8000]),
+                         ('tiny',[0,1,127,128]),('floor',[0x3727,0xb727,0x3728,0xb728]),
+                         ('large',[0x7f7f,0xff7f,0x7e81,0xfe81]),('nonfinite',[0x7f80,0x7fc0,0xff80,0x3f80])]:
+        bits=np.tile(np.array(pattern,dtype='<u2'),16)
+        raw=bf16_float(bits); invalid=~np.isfinite(raw)
+        finite=np.where(invalid,np.float32(0),raw)
+        values,_=projection(finite,np.ones((5,64),dtype=np.int8),1)
+        errors=(256 if invalid.any() else 0)|(128 if not np.isfinite(values).all() else 0)
+        emit('native_'+name,64,5,bits.tobytes(),bytes([0xaa])*(5*16),bf16_bits(values),
+             errors=errors,bf16_input=True,bf16_output=True,shift=113,scale=0x3f80)
     result=dict(checkpoint_sha256=locked['sha256'],packed_image_sha256=manifest['image_sha256'],
                 reference_vectors_sha256=reference_record['vectors_sha256'] if reference_record else None,fixtures=records)
     (output/'manifest.json').write_text(json.dumps(result,indent=2)+'\n')
