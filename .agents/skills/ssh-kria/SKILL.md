@@ -13,7 +13,7 @@ description: Connect to the Kria Linux board as ubuntu over the laptop's direct 
 - Laptop Ethernet interface: `enx00e04cb33560` (check again if the USB Ethernet adapter changes).
 - Laptop Ethernet address: `10.42.0.1/24`; IPv4 method: `shared`.
 - Kria Ethernet interface: `eth0`; observed MAC: `00:0a:35:28:d3:f8`.
-- Last verified Kria address: `10.42.0.67` on 2026-09-07. DHCP can change this address; prefer the hostname.
+- Last verified Kria address: `10.42.0.67` on 2026-09-10. DHCP can change this address; prefer the hostname.
 
 The laptop assigns the board an address through DHCP. SSH traffic travels directly over the Ethernet cable. The saved profile connects automatically and can also share the laptop's Wi-Fi internet connection with the board.
 
@@ -31,7 +31,7 @@ For an agent-side login check, use a terminal with a PTY so password prompts can
 ssh -o ConnectTimeout=8 -o NumberOfPasswordPrompts=1 ubuntu@kria.local 'hostname; whoami; ip -brief address'
 ```
 
-Verified on 2026-09-08: this PTY command successfully logs in using the device
+Verified on 2026-09-10: this PTY command successfully logs in using the device
 password supplied by the user. The board runs Ubuntu 22.04.4, kernel
 `5.15.0-1027-xilinx-zynqmp`. `sudo` also accepts the supplied device password.
 The option is `ConnectTimeout`; `ConnectionTimeout` is rejected by OpenSSH as a
