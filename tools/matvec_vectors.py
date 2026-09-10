@@ -9,15 +9,15 @@ def generate(output: Path, checkpoint: Path | None = None):
     rng = np.random.default_rng(26064)
     cases = []
 
-    def add(name, codes, activation=None, activation_fault=0, weight_fault=0):
+    def add(name, codes, activation=None, activation_fault=0, weight_fault=0, int16=False):
         rows, cols = codes.shape
         if activation is None:
-            activation = rng.integers(-128, 128, size=cols, dtype=np.int16).astype(np.int8)
+            activation = rng.integers(-32768 if int16 else -128, 32768 if int16 else 128, size=cols, dtype=np.int32).astype('<i2' if int16 else 'i1')
         # Widen before arithmetic; code 3 reports an error and contributes zero.
         signed = np.where(codes == 3, 0, codes.astype(np.int32)-1)
         expected = signed @ activation.astype(np.int32)
         errors = int(activation_fault != 0)*2 | int(weight_fault != 0)*4 | int(np.any(codes == 3))*8
-        cases.append((name, codes, activation, expected, errors, activation_fault, weight_fault))
+        cases.append((name, codes, activation, expected, errors, activation_fault, weight_fault, int16))
 
     for rows, cols in [(1,64), (9,64), (5,2560), (7,6912)]:
         add(f'random_{rows}x{cols}', rng.integers(0,3,size=(rows,cols),dtype=np.uint8))
@@ -25,6 +25,13 @@ def generate(output: Path, checkpoint: Path | None = None):
         add(f'int8_min_code_{code}', np.full((3,6912),code,dtype=np.uint8), np.full(6912,-128,dtype=np.int8))
     add('activation_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),activation_fault=1)
     add('weight_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),weight_fault=1)
+    for rows, cols in [(1,64), (9,64), (5,2560), (7,6912)]:
+        add(f'int16_random_{rows}x{cols}', rng.integers(0,3,size=(rows,cols),dtype=np.uint8), int16=True)
+    for code in [0,1,2,3]:
+        add(f'int16_min_code_{code}', np.full((3,6912),code,dtype=np.uint8),
+            np.full(6912,-32768,dtype='<i2'), int16=True)
+    add('int16_activation_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),activation_fault=1,int16=True)
+    add('int16_weight_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),weight_fault=1,int16=True)
     checkpoint_rows = 0
     if checkpoint is not None:
         header, start = read_header(checkpoint)
@@ -40,17 +47,19 @@ def generate(output: Path, checkpoint: Path | None = None):
                     source.seek(start+entry['data_offsets'][0]+source_row*cols)
                     codes[index] = (np.frombuffer(source.read(cols),dtype=np.uint8)>>(plane*2))&3
                 add(name,codes)
-                checkpoint_rows += len(selected)
+                add(name+'_int16',codes,int16=True)
+                checkpoint_rows += 2*len(selected)
     output.mkdir(parents=True,exist_ok=True)
     names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex']
     files = [open(output/name,'w') for name in names]
     metadata = []
     try:
-        for name,codes,activation,expected,errors,af,wf in cases:
+        for name,codes,activation,expected,errors,af,wf,int16 in cases:
             rows,cols = codes.shape
-            files[0].write(f'{cols} {rows} {errors} {af} {wf}\n')
-            for offset in range(0,cols,16):
-                data = activation[offset:offset+16].tobytes()
+            files[0].write(f'{cols} {rows} {errors} {af} {wf} {int(int16)}\n')
+            activation_bytes=activation.tobytes()
+            for offset in range(0,len(activation_bytes),16):
+                data = activation_bytes[offset:offset+16]
                 files[1].write(f'{int.from_bytes(data,"little"):032x}\n')
             # Pack explicitly from logical row/column codes, independent of the
             # model image converter and the RTL cache/beat indexing.
@@ -60,7 +69,7 @@ def generate(output: Path, checkpoint: Path | None = None):
                     files[2].write(f'{bits:032x}\n')
             for result in expected:
                 files[3].write(f'{int(result)&0xffffffff:08x}\n')
-            metadata.append(dict(name=name,rows=rows,cols=cols,errors=errors))
+            metadata.append(dict(name=name,rows=rows,cols=cols,errors=errors,int16=int16))
     finally:
         for f in files:
             f.close()

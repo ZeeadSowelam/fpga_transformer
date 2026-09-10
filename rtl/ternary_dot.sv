@@ -1,21 +1,22 @@
 `timescale 1ns / 1ps
-// Integer dot-product primitive. One beat contains LANES int8 activations and
+// Integer dot-product primitive. One beat contains LANES signed activations and
 // LANES two-bit ternary codes (-1=0, 0=1, +1=2; 3 is an error).
 // Lane zero is in the least significant bits, matching the packed DDR image.
 // Packets end with in_last. The producer must keep data stable until accepted.
 // An invalid code poisons the packet but is evaluated as zero; consumers must
 // reject results with out_error. Reset discards any partial packet/result.
 // Packet sums must fit ACC_W. The default safely covers the target's maximum
-// 6912-term dot product, including abs(int8_min) = 128.
+// 6912-term dot product for both int8 and int16 activation coefficients.
 module ternary_dot #(
     parameter integer LANES = 16,
+    parameter integer ACT_W = 8,
     parameter integer ACC_W = 32
 ) (
     input  logic clk,
     input  logic resetn,
     input  logic in_valid,
     output logic in_ready,
-    input  logic [LANES*8-1:0] in_activations,
+    input  logic [LANES*ACT_W-1:0] in_activations,
     input  logic [LANES*2-1:0] in_weights,
     input  logic in_last,
     output logic out_valid,
@@ -23,8 +24,8 @@ module ternary_dot #(
     output logic signed [ACC_W-1:0] out_sum,
     output logic out_error
 );
-    // Balanced add tree, with sign extension before negating -128.
-    localparam integer SUM_W = 9 + $clog2(LANES);
+    // Sign extend before negating the most-negative signed coefficient.
+    localparam integer SUM_W = ACT_W + 1 + $clog2(LANES);
     logic signed [SUM_W-1:0] tree [1:2*LANES-1];
     logic [LANES-1:0] bad_code;
     logic signed [ACC_W-1:0] accumulator;
@@ -35,14 +36,15 @@ module ternary_dot #(
     initial begin
         if (LANES < 1 || (LANES & (LANES-1)) != 0)
             $fatal(1, "LANES must be a power of two");
-        if (ACC_W < 9 + $clog2(LANES))
+        if (ACT_W != 8 && ACT_W != 16) $fatal(1, "ACT_W must be 8 or 16");
+        if (ACC_W < SUM_W)
             $fatal(1, "ACC_W too small for one beat");
     end
 
     for (genvar lane = 0; lane < LANES; lane++) begin : products
         logic signed [SUM_W-1:0] activation;
-        assign activation = {{(SUM_W-8){in_activations[lane*8+7]}},
-                             in_activations[lane*8 +: 8]};
+        assign activation = {{(SUM_W-ACT_W){in_activations[lane*ACT_W+ACT_W-1]}},
+                             in_activations[lane*ACT_W +: ACT_W]};
         always_comb begin
             bad_code[lane] = 1'b0;
             case (in_weights[lane*2 +: 2])

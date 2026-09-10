@@ -124,6 +124,7 @@ def run(checkpoint_path,output,tokens,index=0,compiled=False):
     output.mkdir(parents=True,exist_ok=True)
     np.savez(output/'layer_vectors.npz',**captured)
     summary=dict(torch=torch.__version__,layer=index,tokens=tokens,compiled_quantization=compiled,
+                 vectors_sha256=sha256(output/'layer_vectors.npz'),
                  reference_revision=lock['reference_revision'],checkpoint_sha256=pinned['sha256'],
                  projections=records,shared_exponent_mismatches=sum(r['shared_exponent']['bit_mismatches'] for r in records),
                  naive_int8_mismatches=sum(r['int8_late_scale']['bit_mismatches'] for r in records),

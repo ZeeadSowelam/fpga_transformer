@@ -12,7 +12,7 @@
 enum { IRQ_ENABLE=0x14, IRQ_STATUS=0x18, CMD=0x200, STATUS=0x204,
        ACT_LO=0x208, ACT_HI=0x20c, WEIGHT_LO=0x210, WEIGHT_HI=0x214,
        RESULT_LO=0x218, RESULT_HI=0x21c, DIMENSIONS=0x220, CYCLES=0x224,
-       READ_BEATS=0x228, WRITE_BEATS=0x22c, READ_WAIT=0x230, COMPUTE_STALLS=0x234, ACK=0x238 };
+       READ_BEATS=0x228, WRITE_BEATS=0x22c, READ_WAIT=0x230, COMPUTE_STALLS=0x234, ACK=0x238, FORMAT=0x23c };
 static volatile uint32_t *scratch;
 static FILE *results;
 static unsigned records;
@@ -39,11 +39,14 @@ static void fixture(const char *path) {
     FILE *f=fopen(path,"rb");
     if (!f) fail("open matrix fixture");
     unsigned char header[32];
-    require(fread(header,1,sizeof header,f)==sizeof header && !memcmp(header,"BNTMVM1\0",8),"Wrong fixture header");
+    require(fread(header,1,sizeof header,f)==sizeof header && !memcmp(header,"BNTMVM2\0",8),"Wrong fixture header");
     uint32_t cols=le32(header+8),rows=le32(header+12),abytes=le32(header+16),wbytes=le32(header+20);
     uint32_t expected_errors=le32(header+24);
-    require(cols && cols<=6912 && !(cols%64) && rows && rows<=6912 && abytes==cols && wbytes==cols*rows/4 &&
-            (expected_errors==0 || expected_errors==64) && le32(header+28)==0,"Invalid fixture dimensions/flags");
+    uint32_t int16_mode=le32(header+28);
+    require(int16_mode<=1 && cols && cols<=6912 && !(cols%64) && rows && rows<=6912 &&
+            abytes==cols*(int16_mode+1) && wbytes==cols*rows/4 &&
+            (expected_errors==0 || expected_errors==64),"Invalid fixture dimensions/flags");
+    require(!int16_mode || (rd(8)&16),"Firmware lacks int16 coefficient support");
     // Deliberately cross page boundaries, with output outside both input spans.
     uint32_t aoffset=4096-16;
     uint32_t woffset=(aoffset+abytes+4095)/4096*4096+4096-16;
@@ -67,6 +70,7 @@ static void fixture(const char *path) {
     barrier();
     address(ACT_LO,BITNET_SCRATCH_BASE+aoffset); address(WEIGHT_LO,BITNET_SCRATCH_BASE+woffset);
     address(RESULT_LO,BITNET_SCRATCH_BASE+roffset); wr(DIMENSIONS,cols|(rows<<16));
+    if (rd(8)&16) wr(FORMAT,int16_mode);
     wr(ACK,1); enable_irq();
     double start=now(); wr(CMD,1); (void)wait_irq(); double elapsed=now()-start;
     uint32_t status=rd(STATUS),cycles=rd(CYCLES),rbeats=rd(READ_BEATS),wbeats=rd(WRITE_BEATS);
@@ -91,8 +95,8 @@ static void fixture(const char *path) {
     printf("PASS: %s %ux%u, %u cycles, %.3f Gterms/s, errors=%u\n",name,rows,cols,cycles,terms,expected_errors);
     fprintf(results,"%s{\"fixture\":\"%s\",\"rows\":%u,\"cols\":%u,\"cycles\":%u,\"read_beats\":%u,"
             "\"write_beats\":%u,\"read_wait\":%u,\"compute_stalls\":%u,\"Gterms_s\":%.6f,"
-            "\"errors\":%u,\"host_seconds\":%.9f}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
-            rd(READ_WAIT),rd(COMPUTE_STALLS),terms,expected_errors,elapsed);
+            "\"errors\":%u,\"host_seconds\":%.9f,\"activation_bits\":%u}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
+            rd(READ_WAIT),rd(COMPUTE_STALLS),terms,expected_errors,elapsed,8*(int16_mode+1));
     wr(ACK,1); require(!(rd(IRQ_STATUS)&8),"Matrix IRQ did not clear");
 }
 int main(int argc,char **argv) {

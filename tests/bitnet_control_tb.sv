@@ -235,9 +235,17 @@ module bitnet_control_tb;
     task automatic mvm_tests;
         logic [31:0] status;
         integer sum,code;
+        for (int mode=0;mode<2;mode++) begin
         write_reg('h14,8);
         // 5 rows x 2560 columns, testing both cache replay and partial output beat.
-        for (int i=0;i<2560;i++) mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
+        for (int i=0;i<2560;i++) begin
+            if (mode) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
+            else mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
+        end
+        write_reg('h23c,mode);
+        write_reg('h23c,!mode,14); // byte zero disabled
+        read_reg('h23c,status);
+        if (status!==32'(mode)) $fatal(1,"MVM mode strobe/readback wrong");
         for (int row=0;row<5;row++) begin
             for (int col=0;col<2560;col++)
                 mvm_mem.memory[4096+row*40+col/64][(col%64)*2 +: 2]=(col+row)%3;
@@ -248,6 +256,7 @@ module bitnet_control_tb;
         write_reg('h218,'h20000); write_reg('h21c,8);
         write_reg('h220,{16'd5,16'd2560});
         write_reg('h200,1);
+        write_reg('h23c,!mode); // active descriptor is already latched
         write_reg('h200,1,15,0,2); // rejected while the existing operation owns its arguments
         do read_reg('h204,status); while (!status[1]);
         if (status!==2 || !irq) $fatal(1,"MVM completion/IRQ wrong");
@@ -255,7 +264,7 @@ module bitnet_control_tb;
             sum=0;
             for (int col=0;col<2560;col++) begin
                 code=(col+row)%3;
-                sum+=((col%64)-32)*(code-1);
+                sum+=((col%64)-32)*(mode ? 1024 : 1)*(code-1);
             end
             if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
                 $fatal(1,"MVM register-path result mismatch");
@@ -263,7 +272,7 @@ module bitnet_control_tb;
         if (mvm_mem.memory[8193][127:32]!==0 || mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
             $fatal(1,"MVM padding/canary mismatch");
         read_reg('h228,status);
-        if (status!==360) $fatal(1,"MVM read beat count");
+        if (status!==32'(360+mode*160)) $fatal(1,"MVM read beat count");
         read_reg('h22c,status);
         if (status!==2) $fatal(1,"MVM write beat count");
         write_reg('h238,1,0);
@@ -275,6 +284,7 @@ module bitnet_control_tb;
         read_reg('h204,status);
         if (status!==6 || !irq) $fatal(1,"MVM invalid dimensions not reported");
         write_reg('h238,1); write_reg('h14,3);
+        end
     endtask
 
     initial begin

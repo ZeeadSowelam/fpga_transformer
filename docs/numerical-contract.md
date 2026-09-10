@@ -126,7 +126,9 @@ WHS +0.046 ns and zero unconstrained internal endpoints. It uses 42 LUTs and
 external ports are false-pathed. The fixture is not a functional stream adapter.
 See the [result and provenance record](results/numerical-2026-09-09.json).
 
-The deployed DDR matrix engine still accepts int8 activations. This converter
-is not integrated or deployed. Next steps are int16 coefficient support,
-PL activation quantization and output scaling, then normalization and the rest
-of the layer. A complete PL layer and full-model inference remain unimplemented.
+The deployed DDR matrix engine now accepts int8 or int16 coefficients, and its
+physical sums match all 113,920 five-token reference projection sums; see
+[matrix bring-up](matvec-bringup.md). Coefficients are currently generated on the
+host. This BF16 converter is not integrated or deployed. Next steps are PL
+activation quantization and output scaling, then normalization and the rest of
+the layer. A complete PL layer and full-model inference remain unimplemented.

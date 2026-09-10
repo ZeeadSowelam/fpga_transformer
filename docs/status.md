@@ -4,6 +4,31 @@ The full GOAL.md objective remains active. Board control, integer matrix-vector
 computation and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
 
+## 2026-09-09: physical int16 matrix computation
+
+- Extended the DDR matrix engine with a latched int16 coefficient mode. Int8
+  inputs sign-extend into the same wider cache and dot-product core. Activation
+  buffer bounds and overlap checks account for the selected element size.
+- Added capability bit 4 and format register `0x23c`; reset preserves int8 mode.
+  Existing control/register ABI remains 1.
+- Passed 34 core matrix cases and 47 DMA commands, plus both formats through
+  AXI-Lite, including mode changes, byte strobes, buffer boundaries, extreme
+  values, response errors, backpressure and reset.
+- Routed and deployed at 100 MHz: WNS +2.109 ns, WHS +0.011 ns, zero unconstrained
+  internal endpoints; 8466 LUTs, 7150 FFs, 14.5 BRAM tiles and one DSP.
+- All 136,719 physical result rows match independent references across 47
+  fixtures. This includes 113,920 int16 sums from all seven projections in the
+  five-token BF16 layer trace. These projections sustain 5.926–6.015 Gterms/s
+  with zero compute stalls.
+- The same firmware passes 1024 MMIO round trips and 67 dot packets/9425 beats;
+  measured PL clock is 100.003 MHz. All 24 DDR regression commands pass, with
+  large-transfer rates of 1.506 GB/s read and 1.347 GB/s write.
+  Host code still supplies coefficients and
+  computes BF16 scaling. Full BF16 projections in PL remain unimplemented.
+
+See [matrix bring-up](matvec-bringup.md) and the
+[physical result record](results/matvec-int16-2026-09-09.json).
+
 ## 2026-09-09: BF16 reference and shared-exponent conversion
 
 - Established a hash-pinned, CPU PyTorch 2.8.0 reference using original decoder
@@ -172,8 +197,8 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Extend the verified DDR matrix-vector path to int16 shared coefficients and
-   BF16 activation quantization/scaling; compare physical projection outputs
+1. Add PL BF16 activation quantization/scaling to the verified int16 DDR
+   matrix-vector path; compare physical BF16 projection outputs
    with the pinned reference. Add full model-image loading.
 2. Extend the measured single-HP baseline with compute overlap and parallel
    streams, choosing datapath width and clock from actual timing/bandwidth evidence.

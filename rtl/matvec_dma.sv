@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Fetch an int8 vector and row-major ternary matrix from reserved DDR, cache the
+// Fetch an int8/int16 vector and row-major ternary matrix from reserved DDR, cache the
 // vector, compute int32 row sums, and write them back. The final 128-bit output
 // beat is zero-padded. Completion waits for computation and every AXI response.
 // Response errors drain normally; reset requires fabric reset/quiescence.
@@ -9,6 +9,7 @@ module matvec_dma (
     output logic cmd_ready,
     input logic [39:0] cmd_activation_addr, cmd_weight_addr, cmd_result_addr,
     input logic [15:0] cmd_cols, cmd_rows,
+    input logic cmd_int16,
     input logic ack,
     output logic busy, done,
     output logic [6:0] errors, // invalid command, AXI read, AXI write, core[3:0]
@@ -55,6 +56,8 @@ module matvec_dma (
     state_t state;
     logic [39:0] activation_addr, weight_addr, result_addr;
     logic [15:0] columns, rows;
+    logic int16_mode;
+    logic [31:0] activation_bytes;
     logic [31:0] weight_bytes, result_bytes;
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
     logic [127:0] rd_data, packed_results;
@@ -68,7 +71,8 @@ module matvec_dma (
     logic core_finished, write_finished;
     wire [31:0] new_weight_bytes = (32'(cmd_cols)*32'(cmd_rows)) >> 2;
     wire [31:0] new_result_bytes = ((32'(cmd_rows)+3) >> 2) << 4;
-    wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {25'd0,cmd_cols};
+    wire [31:0] new_activation_bytes = {16'd0,cmd_cols} << cmd_int16;
+    wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {9'd0,new_activation_bytes};
     wire [40:0] weight_end = {1'b0,cmd_weight_addr} + {9'd0,new_weight_bytes};
     wire [40:0] result_end = {1'b0,cmd_result_addr} + {9'd0,new_result_bytes};
     wire valid_command = cmd_cols != 0 && cmd_cols <= FFN_DIM && cmd_cols[5:0] == 0 &&
@@ -87,7 +91,7 @@ module matvec_dma (
 
     ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
-        .cmd_cols(columns), .cmd_rows(rows), .busy(core_busy), .done(core_done), .errors(core_errors),
+        .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(rd_data), .activation_valid(rd_valid && state == ACTIVATIONS),
         .activation_last(rd_last), .activation_ready(activation_ready),
         .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
@@ -97,7 +101,7 @@ module matvec_dma (
     axi_read_stream reader (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire || weight_start), .cmd_ready(rd_ready),
         .cmd_addr(state == START ? activation_addr : weight_addr),
-        .cmd_bytes(state == START ? {16'd0,columns} : weight_bytes),
+        .cmd_bytes(state == START ? activation_bytes : weight_bytes),
         .busy(), .done(rd_done), .error(rd_error),
         .data(rd_data), .data_valid(rd_valid), .data_ready(rd_take), .data_last(rd_last),
         .cycles(), .beats(rd_beats), .address_stalls(), .data_stalls(), .memory_wait(rd_wait),
@@ -149,7 +153,7 @@ module matvec_dma (
         if (!resetn) begin
             state <= IDLE; busy <= 0; done <= 0; errors <= 0;
             activation_addr <= 0; weight_addr <= 0; result_addr <= 0;
-            columns <= 0; rows <= 0; weight_bytes <= 0; result_bytes <= 0;
+            columns <= 0; rows <= 0; weight_bytes <= 0; result_bytes <= 0; activation_bytes <= 0; int16_mode <= 0;
             cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
             packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
             core_finished <= 0; write_finished <= 0;
@@ -158,6 +162,7 @@ module matvec_dma (
             if (cmd_valid && cmd_ready) begin
                 activation_addr <= cmd_activation_addr; weight_addr <= cmd_weight_addr; result_addr <= cmd_result_addr;
                 columns <= cmd_cols; rows <= cmd_rows; weight_bytes <= new_weight_bytes; result_bytes <= new_result_bytes;
+                activation_bytes <= new_activation_bytes; int16_mode <= cmd_int16;
                 done <= 0; errors <= 0; core_finished <= 0; write_finished <= 0;
                 cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
                 if (valid_command) begin state <= START; busy <= 1; end
