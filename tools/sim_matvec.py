@@ -20,7 +20,8 @@ def main():
     top = 'matvec_dma_tb' if args.dma else 'ternary_matvec_tb'
     sources = ['rtl/ternary_dot.sv','rtl/ternary_matvec.sv']
     if args.dma:
-        sources += ['rtl/bitnet_board_pkg.sv','rtl/bitnet_model_pkg.sv','rtl/axi_read_stream.sv','rtl/axi_write_stream.sv',
+        sources += ['rtl/bitnet_float_pkg.sv','rtl/bf16_mul.sv','rtl/bf16_projection_scale.sv',
+                    'rtl/bitnet_board_pkg.sv','rtl/bitnet_model_pkg.sv','rtl/axi_read_stream.sv','rtl/axi_write_stream.sv',
                     'rtl/matvec_dma.sv','tests/axi_test_memory.sv']
     sources.append(f'tests/{top}.sv')
     for command in [

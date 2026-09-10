@@ -34,14 +34,17 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
             raise ValueError('Reference trace provenance mismatch; regenerate the layer reference')
         trace=np.load(reference/'layer_vectors.npz',allow_pickle=False)
 
-    def emit(name,cols,rows,activation,weights,expected,errors=0,tensor=None,int16=False,token=None):
+    def emit(name,cols,rows,activation,weights,expected,errors=0,tensor=None,int16=False,token=None,
+             bf16_output=False,shift=0,scale=0):
         if len(activation)!=cols*(1+int16) or len(weights)!=rows*cols//4 or len(expected)!=rows:
             raise ValueError('Fixture geometry mismatch')
         path=output/(name+'.bin')
-        path.write_bytes(struct.pack('<8s6I',b'BNTMVM2\0',cols,rows,len(activation),len(weights),errors,int16)+
+        path.write_bytes(struct.pack('<8s8I',b'BNTMVM3\0',cols,rows,len(activation),len(weights),errors,
+                                    int(int16)|(int(bf16_output)<<1),shift&511,scale)+
                          activation+weights+np.asarray(expected,dtype='<i4').tobytes())
         records.append(dict(file=path.name,tensor=tensor,cols=cols,rows=rows,errors=errors,
                             activation_bits=16 if int16 else 8,reference_token=token,
+                            output_bits=16 if bf16_output else 32,shift=shift,weight_scale_bits=scale,
                             bytes=path.stat().st_size,sha256=sha256(path)))
 
     with checkpoint.open('rb') as source,image.open('rb') as packed:
@@ -83,6 +86,10 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
                     emit(name.replace('.','_')+f'_shared_token{token}',cols,rows,
                          detail['coefficients'].astype('<i2').tobytes(),weights,detail['accumulators'],
                          tensor=name,int16=True,token=token)
+                    emit(name.replace('.','_')+f'_bf16_token{token}',cols,rows,
+                         detail['coefficients'].astype('<i2').tobytes(),weights,want,
+                         tensor=name,int16=True,token=token,bf16_output=True,
+                         shift=detail['shift'],scale=int(bf16_bits(scale)))
     if sum(r['activation_bits']==8 for r in records)!=7: raise ValueError('Expected seven layer-zero projections')
     # A partial result beat and the -128 negation extreme, then reserved code 3.
     emit('partial_rows_int8_min',64,5,bytes([128])*64,bytes(5*16),[8192]*5)
@@ -90,6 +97,19 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
     emit('partial_rows_int16_min',64,5,np.full(64,-32768,dtype='<i2').tobytes(),bytes(5*16),[2097152]*5,int16=True)
     emit('int16_max_columns',6912,3,np.full(6912,-32768,dtype='<i2').tobytes(),bytes(3*6912//4),[226492416]*3,int16=True)
     emit('invalid_trit_int16',64,1,np.full(64,-32768,dtype='<i2').tobytes(),bytes([255])*16,[0],errors=64,int16=True)
+    one=np.zeros(64,dtype='<i2'); one[0]=1
+    emit('bf16_subnormal',64,9,one.tobytes(),bytes([0xaa])*(9*16),[1]*9,
+         int16=True,bf16_output=True,shift=-133,scale=0x3f80)
+    emit('bf16_negative_zero',64,5,bytes(128),bytes([0xaa])*(5*16),[0x8000]*5,
+         int16=True,bf16_output=True,scale=0xbf80)
+    emit('bf16_overflow',6912,3,np.full(6912,-32768,dtype='<i2').tobytes(),bytes(3*6912//4),[0x7f80]*3,
+         errors=128,int16=True,bf16_output=True,shift=113,scale=0x3f80)
+    tie=np.zeros(1024,dtype='<i2'); quotient,remainder=divmod(16842753,32767)
+    tie[:quotient]=32767; tie[quotient]=remainder
+    emit('bf16_integer_rounding_tie',1024,5,tie.tobytes(),bytes([0xaa])*(5*256),[0x4b80]*5,
+         int16=True,bf16_output=True,scale=0x3f80)
+    emit('bf16_invalid_trit_nan',64,5,bytes(128),bytes([255])*(5*16),[0x7fc0]*5,
+         errors=192,int16=True,bf16_output=True,scale=0x7f80)
     result=dict(checkpoint_sha256=locked['sha256'],packed_image_sha256=manifest['image_sha256'],
                 reference_vectors_sha256=reference_record['vectors_sha256'] if reference_record else None,fixtures=records)
     (output/'manifest.json').write_text(json.dumps(result,indent=2)+'\n')

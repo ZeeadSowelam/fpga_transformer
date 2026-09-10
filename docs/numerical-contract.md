@@ -126,9 +126,48 @@ WHS +0.046 ns and zero unconstrained internal endpoints. It uses 42 LUTs and
 external ports are false-pathed. The fixture is not a functional stream adapter.
 See the [result and provenance record](results/numerical-2026-09-09.json).
 
-The deployed DDR matrix engine now accepts int8 or int16 coefficients, and its
-physical sums match all 113,920 five-token reference projection sums; see
-[matrix bring-up](matvec-bringup.md). Coefficients are currently generated on the
-host. This BF16 converter is not integrated or deployed. Next steps are PL
-activation quantization and output scaling, then normalization and the rest of
-the layer. A complete PL layer and full-model inference remain unimplemented.
+The deployed DDR matrix engine accepts int8 or int16 coefficients and optionally
+scales its sums to BF16 in PL. All 113,920 five-token reference projection outputs
+match bitwise on hardware; see [matrix bring-up](matvec-bringup.md). Coefficients
+are currently generated on the host. The BF16-to-coefficient converter is not
+integrated or deployed. Next steps are PL activation quantization, normalization
+and the rest of the layer. A complete PL layer and full-model inference remain
+unimplemented.
+
+## Projection output scaling RTL
+
+`bf16_projection_scale.sv` implements four elastic stages: int32-to-FP32,
+power-of-two scaling followed by BF16 rounding, an exact BF16 significand
+product, and BF16 product rounding. Every stage preserves the row's last/error
+tags under backpressure. The incoming error or a nonfinite operand/result marks
+the output erroneous; the arithmetic still emits its IEEE value, with NaNs
+canonicalized to `0x7fc0`. Signed zero and gradual underflow are preserved.
+
+The initial FP32 cast must precede the BF16 cast. For example, integer 16842753
+rounds to FP32 16842752, then to BF16 `0x4b80`; direct integer-to-BF16 rounding
+would produce `0x4b81`. A dedicated hardware fixture targets this distinction.
+`bitnet_float_pkg.sv` provides bounded significand rounding and conversion
+functions; `scale_integer_fp32` accepts only the normal-or-zero output of the
+integer conversion, not arbitrary FP32 subnormal inputs.
+
+`bf16_mul.sv` also operates independently as a two-stage stream. Its exact
+product has at most sixteen significant bits. At BF16 rounding thresholds,
+including the smallest subnormal half-step, those bits remain representable in
+FP32. Thus its direct BF16 product rounding preserves the result of multiplying
+BF16 operands in FP32 and then rounding to BF16. Simulation compares against
+NumPy FP32 arithmetic over 1,707,328 pairs: every BF16 encoding against 23
+boundary/special/sign patterns plus 200,000 random pairs.
+
+The combined output stage passes 502,269 cases, including all 113,920 captured
+BF16 layer projection outputs, integer conversion ties, the full signed 9-bit
+shift range, overflow, subnormals, signed zero, special values, backpressure,
+sideband errors, and reset recovery.
+
+```bash
+.venv/bin/python -m tools.sim_scale --multiply
+.venv/bin/python -m tools.sim_scale --reference build/reference/layer0
+```
+
+Matrix format bit 1 selects this stage and BF16 result packing. Quantization,
+coefficient generation and the shared exponent still come from the host. This
+does not implement the BF16 activation-input half of an `AutoBitLinear` layer.

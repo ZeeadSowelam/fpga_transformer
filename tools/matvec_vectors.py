@@ -3,13 +3,14 @@ import json
 from pathlib import Path
 import numpy as np
 from tools.pack_model import read_header
+from tools.numerical import bf16,bf16_bits,bf16_float
 
 
 def generate(output: Path, checkpoint: Path | None = None):
     rng = np.random.default_rng(26064)
     cases = []
 
-    def add(name, codes, activation=None, activation_fault=0, weight_fault=0, int16=False):
+    def add(name, codes, activation=None, activation_fault=0, weight_fault=0, int16=False, bf16_output=False, shift=-14, scale=0x3c23):
         rows, cols = codes.shape
         if activation is None:
             activation = rng.integers(-32768 if int16 else -128, 32768 if int16 else 128, size=cols, dtype=np.int32).astype('<i2' if int16 else 'i1')
@@ -17,7 +18,11 @@ def generate(output: Path, checkpoint: Path | None = None):
         signed = np.where(codes == 3, 0, codes.astype(np.int32)-1)
         expected = signed @ activation.astype(np.int32)
         errors = int(activation_fault != 0)*2 | int(weight_fault != 0)*4 | int(np.any(codes == 3))*8
-        cases.append((name, codes, activation, expected, errors, activation_fault, weight_fault, int16))
+        with np.errstate(all='ignore'):
+            linear=bf16(np.ldexp(expected.astype(np.float32),shift))
+            scaled=bf16_bits(linear*bf16_float(np.uint16(scale)))
+        output_error=128 if bf16_output and (not np.isfinite(linear).all() or (scale&0x7f80)==0x7f80 or np.any((scaled&0x7f80)==0x7f80)) else 0
+        cases.append((name,codes,activation,expected,errors,activation_fault,weight_fault,int16,bf16_output,shift,scale,scaled,output_error))
 
     for rows, cols in [(1,64), (9,64), (5,2560), (7,6912)]:
         add(f'random_{rows}x{cols}', rng.integers(0,3,size=(rows,cols),dtype=np.uint8))
@@ -32,6 +37,12 @@ def generate(output: Path, checkpoint: Path | None = None):
             np.full(6912,-32768,dtype='<i2'), int16=True)
     add('int16_activation_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),activation_fault=1,int16=True)
     add('int16_weight_last_error',rng.integers(0,3,size=(3,2560),dtype=np.uint8),weight_fault=1,int16=True)
+    for rows in [1,4,5,8,9,17]:
+        add(f'bf16_output_{rows}x2560',rng.integers(0,3,size=(rows,2560),dtype=np.uint8),int16=True,bf16_output=True)
+    add('bf16_output_overflow',np.full((5,64),2,dtype=np.uint8),np.full(64,32767,dtype='<i2'),
+        int16=True,bf16_output=True,shift=113,scale=0x7f7f)
+    add('bf16_output_nan',np.full((9,64),2,dtype=np.uint8),int16=True,bf16_output=True,scale=0x7fc0)
+    add('bf16_output_invalid_trit',np.full((5,64),3,dtype=np.uint8),int16=True,bf16_output=True,scale=0x7f80)
     checkpoint_rows = 0
     if checkpoint is not None:
         header, start = read_header(checkpoint)
@@ -50,13 +61,13 @@ def generate(output: Path, checkpoint: Path | None = None):
                 add(name+'_int16',codes,int16=True)
                 checkpoint_rows += 2*len(selected)
     output.mkdir(parents=True,exist_ok=True)
-    names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex']
+    names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex','matvec_scaled.hex']
     files = [open(output/name,'w') for name in names]
     metadata = []
     try:
-        for name,codes,activation,expected,errors,af,wf,int16 in cases:
+        for name,codes,activation,expected,errors,af,wf,int16,bf16_output,shift,scale,scaled,output_error in cases:
             rows,cols = codes.shape
-            files[0].write(f'{cols} {rows} {errors} {af} {wf} {int(int16)}\n')
+            files[0].write(f'{cols} {rows} {errors} {af} {wf} {int(int16)} {int(bf16_output)} {shift} {scale} {output_error}\n')
             activation_bytes=activation.tobytes()
             for offset in range(0,len(activation_bytes),16):
                 data = activation_bytes[offset:offset+16]
@@ -69,7 +80,8 @@ def generate(output: Path, checkpoint: Path | None = None):
                     files[2].write(f'{bits:032x}\n')
             for result in expected:
                 files[3].write(f'{int(result)&0xffffffff:08x}\n')
-            metadata.append(dict(name=name,rows=rows,cols=cols,errors=errors,int16=int16))
+            for result in scaled: files[4].write(f'{int(result):08x}\n')
+            metadata.append(dict(name=name,rows=rows,cols=cols,errors=errors,int16=int16,bf16_output=bf16_output,shift=shift,scale=scale,output_error=output_error))
     finally:
         for f in files:
             f.close()

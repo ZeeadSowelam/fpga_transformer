@@ -235,13 +235,18 @@ module bitnet_control_tb;
     task automatic mvm_tests;
         logic [31:0] status;
         integer sum,code;
-        for (int mode=0;mode<2;mode++) begin
+        logic [15:0] bf16_expected[0:4]='{16'h3f30,16'hbfa8,16'h3f20,16'h3f30,16'hbfa8};
+        for (int mode=0;mode<4;mode++) begin
         write_reg('h14,8);
         // 5 rows x 2560 columns, testing both cache replay and partial output beat.
         for (int i=0;i<2560;i++) begin
-            if (mode) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
+            if (mode&1) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
             else mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
         end
+        write_reg('h240,32'h3f000000);
+        write_reg('h240,(mode&1) ? 32'hfffffff3 : 32'hfffffffd,3);
+        read_reg('h240,status);
+        if (status!==((mode&1) ? 32'h3f0001f3 : 32'h3f0001fd)) $fatal(1,"Scaling register/strobes wrong");
         write_reg('h23c,mode);
         write_reg('h23c,!mode,14); // byte zero disabled
         read_reg('h23c,status);
@@ -257,6 +262,7 @@ module bitnet_control_tb;
         write_reg('h220,{16'd5,16'd2560});
         write_reg('h200,1);
         write_reg('h23c,!mode); // active descriptor is already latched
+        write_reg('h240,0);
         write_reg('h200,1,15,0,2); // rejected while the existing operation owns its arguments
         do read_reg('h204,status); while (!status[1]);
         if (status!==2 || !irq) $fatal(1,"MVM completion/IRQ wrong");
@@ -264,17 +270,20 @@ module bitnet_control_tb;
             sum=0;
             for (int col=0;col<2560;col++) begin
                 code=(col+row)%3;
-                sum+=((col%64)-32)*(mode ? 1024 : 1)*(code-1);
+                sum+=((col%64)-32)*((mode&1) ? 1024 : 1)*(code-1);
             end
-            if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
+            if (mode&2) begin
+                if (mvm_mem.memory[8192][row*16 +:16]!==bf16_expected[row]) $fatal(1,"MVM BF16 register result mismatch");
+            end else if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
                 $fatal(1,"MVM register-path result mismatch");
         end
-        if (mvm_mem.memory[8193][127:32]!==0 || mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
+        if (((mode&2) ? mvm_mem.memory[8192][127:80]!==0 : mvm_mem.memory[8193][127:32]!==0) ||
+            mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
             $fatal(1,"MVM padding/canary mismatch");
         read_reg('h228,status);
-        if (status!==32'(360+mode*160)) $fatal(1,"MVM read beat count");
+        if (status!==32'(360+(mode&1)*160)) $fatal(1,"MVM read beat count");
         read_reg('h22c,status);
-        if (status!==2) $fatal(1,"MVM write beat count");
+        if (status!==32'((mode&2) ? 1 : 2)) $fatal(1,"MVM write beat count");
         write_reg('h238,1,0);
         if (!irq) $fatal(1,"MVM zero-strobe ack changed IRQ");
         write_reg('h238,1);

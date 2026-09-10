@@ -10,9 +10,12 @@ module matvec_dma (
     input logic [39:0] cmd_activation_addr, cmd_weight_addr, cmd_result_addr,
     input logic [15:0] cmd_cols, cmd_rows,
     input logic cmd_int16,
+    input logic cmd_bf16_output,
+    input logic signed [8:0] cmd_shift,
+    input logic [15:0] cmd_weight_scale,
     input logic ack,
     output logic busy, done,
-    output logic [6:0] errors, // invalid command, AXI read, AXI write, core[3:0]
+    output logic [7:0] errors, // invalid command, AXI read/write, core[3:0], nonfinite scaling
     output logic [31:0] cycles, read_beats, write_beats, read_wait, compute_stalls,
     output logic [39:0] m_axi_araddr,
     output logic [7:0] m_axi_arlen,
@@ -57,6 +60,9 @@ module matvec_dma (
     logic [39:0] activation_addr, weight_addr, result_addr;
     logic [15:0] columns, rows;
     logic int16_mode;
+    logic bf16_output;
+    logic signed [8:0] shift;
+    logic [15:0] weight_scale;
     logic [31:0] activation_bytes;
     logic [31:0] weight_bytes, result_bytes;
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
@@ -67,10 +73,14 @@ module matvec_dma (
     logic [3:0] core_errors;
     logic signed [31:0] result_data;
     logic result_valid, result_last, result_ready;
-    logic [1:0] pack_count;
+    logic [2:0] pack_count;
+    logic scale_ready, scaled_valid, scaled_last, scaled_error, pack_ready;
+    logic [15:0] scaled_data;
+    wire selected_valid=bf16_output ? scaled_valid : result_valid;
+    wire selected_last=bf16_output ? scaled_last : result_last;
     logic core_finished, write_finished;
     wire [31:0] new_weight_bytes = (32'(cmd_cols)*32'(cmd_rows)) >> 2;
-    wire [31:0] new_result_bytes = ((32'(cmd_rows)+3) >> 2) << 4;
+    wire [31:0] new_result_bytes = ((32'(cmd_rows)+(cmd_bf16_output ? 7 : 3)) >> (cmd_bf16_output ? 3 : 2)) << 4;
     wire [31:0] new_activation_bytes = {16'd0,cmd_cols} << cmd_int16;
     wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {9'd0,new_activation_bytes};
     wire [40:0] weight_end = {1'b0,cmd_weight_addr} + {9'd0,new_weight_bytes};
@@ -87,7 +97,15 @@ module matvec_dma (
     wire weight_start = state == WEIGHT_START && rd_ready;
     assign cmd_ready = resetn && !busy;
     assign rd_take = state == ACTIVATIONS ? activation_ready : state == WEIGHTS && weight_ready;
-    assign result_ready = !packed_valid || wr_take;
+    assign pack_ready = !packed_valid || wr_take;
+    assign result_ready = bf16_output ? scale_ready : pack_ready;
+
+    bf16_projection_scale scaler (
+        .clk(clk),.resetn(resetn),.in_valid(result_valid && bf16_output),.in_ready(scale_ready),
+        .in_sum(result_data),.in_shift(shift),.in_weight_scale(weight_scale),.in_last(result_last),.in_error(1'b0),
+        .out_valid(scaled_valid),.out_ready(bf16_output && pack_ready),.out_value(scaled_data),
+        .out_last(scaled_last),.out_error(scaled_error)
+    );
 
     ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
@@ -154,6 +172,7 @@ module matvec_dma (
             state <= IDLE; busy <= 0; done <= 0; errors <= 0;
             activation_addr <= 0; weight_addr <= 0; result_addr <= 0;
             columns <= 0; rows <= 0; weight_bytes <= 0; result_bytes <= 0; activation_bytes <= 0; int16_mode <= 0;
+            bf16_output <= 0; shift <= 0; weight_scale <= 0;
             cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
             packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
             core_finished <= 0; write_finished <= 0;
@@ -163,21 +182,28 @@ module matvec_dma (
                 activation_addr <= cmd_activation_addr; weight_addr <= cmd_weight_addr; result_addr <= cmd_result_addr;
                 columns <= cmd_cols; rows <= cmd_rows; weight_bytes <= new_weight_bytes; result_bytes <= new_result_bytes;
                 activation_bytes <= new_activation_bytes; int16_mode <= cmd_int16;
+                bf16_output <= cmd_bf16_output; shift <= cmd_shift; weight_scale <= cmd_weight_scale;
                 done <= 0; errors <= 0; core_finished <= 0; write_finished <= 0;
                 cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
                 if (valid_command) begin state <= START; busy <= 1; end
                 else begin done <= 1; errors <= 1; end
             end
             if (packed_valid && wr_take) packed_valid <= 0;
-            if (result_valid && result_ready) begin
-                if (pack_count == 0) packed_results <= {96'd0,result_data};
-                else packed_results[pack_count*32 +: 32] <= result_data;
-                if (pack_count == 3 || result_last) begin
-                    packed_valid <= 1; packed_last <= result_last; pack_count <= 0;
+            if (selected_valid && pack_ready) begin
+                if (bf16_output) begin
+                    if (pack_count == 0) packed_results <= {112'd0,scaled_data};
+                    else packed_results[pack_count*16 +: 16] <= scaled_data;
+                end else begin
+                    if (pack_count == 0) packed_results <= {96'd0,result_data};
+                    else packed_results[pack_count[1:0]*32 +: 32] <= result_data;
+                end
+                if (pack_count == (bf16_output ? 7 : 3) || selected_last) begin
+                    packed_valid <= 1; packed_last <= selected_last; pack_count <= 0;
                 end else pack_count <= pack_count + 1;
             end
             if (busy) begin
                 cycles <= cycles + 1;
+                if (bf16_output && scaled_valid && pack_ready && scaled_error) errors[7] <= 1;
                 if (state == WEIGHTS && rd_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
                 if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
                 if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end

@@ -1,13 +1,14 @@
 # DDR matrix-vector computation
 
-Physical KV260 verification passes all 47 fixtures and 136,719 output rows,
-including 113,920 int16-coefficient sums from the five-token BF16 layer reference.
-Those complete layer-0 projections sustain 5.926–6.015 billion terms/s at 100 MHz,
+Physical KV260 verification passes all 87 fixtures and 250,666 output rows,
+including 113,920 integer sums and 113,920 final BF16 outputs from the five-token
+layer reference. The BF16-output projections sustain 5.929–6.015 billion terms/s at 100 MHz,
 with zero measured compute backpressure. The design closes timing with WNS
-+2.109 ns and WHS +0.011 ns, using 8466 LUTs, 7150 FFs, 14.5 BRAM tiles and one
++1.369 ns and WHS +0.010 ns, using 9989 LUTs, 7348 FFs, 14.5 BRAM tiles and one
 DSP for dimension sizing. Measurements, fixtures and artifact/source hashes are
-tracked in [the int16 result record](results/matvec-int16-2026-09-09.json).
-The [initial int8 results](results/matvec-2026-09-08.json) remain available.
+tracked in [the BF16 scaling result record](results/projection-scale-2026-09-09.json).
+The [int16 results](results/matvec-int16-2026-09-09.json) and
+[initial int8 results](results/matvec-2026-09-08.json) remain available.
 
 `ternary_matvec.sv` caches a signed int8 or int16 activation vector in block RAM and consumes
 row-major ternary weights at 64 terms per clock. Each 128-bit weight beat holds
@@ -25,11 +26,15 @@ be any nonzero count through the model's FFN dimension. All seven target-model
 ternary projection shapes fit these bounds.
 
 `matvec_dma.sv` reads the activation vector and matrix through an ordered AXI
-reader, feeds the core, packs four row results into each 128-bit output beat,
+reader, feeds the core, packs four int32 or eight BF16 row results into each 128-bit output beat,
 and writes them through an independent AXI writer. Unused words in the final
 output beat are zero. Completion waits for the core and every write response.
 Errors are sticky for the command; known traffic drains after a reported error.
 An absent response requires resetting the accelerator and fabric together.
+Optional BF16 scaling preserves the FP32 integer conversion, shared power of
+two, BF16 linear rounding and BF16 weight multiplication. See the
+[numerical contract](numerical-contract.md). Completion also waits for all scaled
+results to reach DDR; core completion alone does not imply scaling has drained.
 
 All three buffers must be aligned to 16 bytes and contained in the reserved DDR
 region. The output buffer, including padding, must not overlap either input.
@@ -47,7 +52,9 @@ generating the BF16 trace and shared-coefficient fixtures below.
 .venv/bin/python -m tools.sim_matvec --checkpoint .cache/model/model.safetensors
 .venv/bin/python -m tools.sim_matvec --dma --checkpoint .cache/model/model.safetensors
 .venv/bin/python -m tools.sim_dot --control --checkpoint .cache/model/model.safetensors
+.venv/bin/python -m tools.sim_scale --multiply
 .venv/bin/python -m tools.layer_reference
+.venv/bin/python -m tools.sim_scale --reference build/reference/layer0
 .venv/bin/python -m tools.matvec_fixtures --reference build/reference/layer0
 python3 scripts/sv_wrapper.py --no-project rtl/bitnet_control.sv
 /tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -source scripts/build_control.tcl -log build/control-build.log -journal build/control-build.jou
@@ -58,14 +65,14 @@ python3 -m tools.kria_control deploy
 python3 -m tools.kria_control matvec-test
 ```
 
-The core simulation checks 34 matrices, selected rows spanning all four source
+The core simulation checks 43 matrices, selected rows spanning all four source
 packing planes for each layer-0 projection, int8/int16 extremes, invalid codes,
 activation/weight last flags, backpressure, and reset recovery. The DMA simulation
-checks 47 commands, including output padding/canaries, overlapping/out-of-range
+checks 56 commands, including output padding/canaries, overlapping/out-of-range
 buffers, response errors, and reset while AXI requests are outstanding. The
-AXI-Lite integration test exercises a 5x2560 matrix in both formats and its
-IRQ/counter interface. It checks byte strobes on the format register and changes
-the format after submission to verify that active commands retain their mode.
+AXI-Lite integration test exercises a 5x2560 matrix in all four input/output format
+combinations and its IRQ/counter interface. It checks byte strobes on format and
+scaling registers, then changes both after submission to verify descriptor latching.
 
 Hardware fixtures use all rows of all seven layer-0 matrices. The matrices sent
 to PL are extracted from the packed model image, with each tensor hash verified.
@@ -73,16 +80,21 @@ Expected results come independently from the pinned original checkpoint's four
 output-row planes and int32 arithmetic. With `--reference`, the generator verifies
 the reference trace's checksum/provenance, reconstructs each projection from its
 captured BF16 input and original checkpoint weights, and checks both int32 sums
-and BF16 outputs before emitting int16 coefficient fixtures. All seven projections
-for all five tokens are included. Five additional fixtures cover partial output
+and BF16 outputs before emitting int16 coefficient fixtures with either int32
+or BF16 expected outputs. All seven projections for all five tokens are included.
+Ten additional fixtures cover partial output
 beats, -128/-32768 negation, the 6912-column accumulation bound, and invalid trits.
-Together they check 136,719 rows. Without `--reference`, twelve integer fixtures
-are produced, covering 22,799 rows.
+The BF16 cases additionally check subnormal outputs, signed zero, overflow, NaN
+error propagation and the integer conversion rounding boundary. Together they
+check 250,666 rows. Without `--reference`, seventeen fixtures are produced,
+covering 22,826 rows.
 
-Fixture ABI 2 uses the eight-byte magic `BNTMVM2` followed by NUL, then six
+Fixture ABI 3 uses the eight-byte magic `BNTMVM3` followed by NUL, then eight
 little-endian uint32 fields: columns, rows, activation bytes, weight bytes,
-expected errors, and format (0=int8, 1=int16). Activation bytes, packed weights,
-and one int32 expected result per row follow the 32-byte header. Fixture ABI is
+expected errors, format (bit 0=int16 input, bit 1=BF16 output), nine-bit encoded
+signed shift, and sixteen-bit BF16 weight scale. Activation bytes, packed weights,
+and one uint32 expected result per row follow the 40-byte header. BF16 expected
+bits occupy the low sixteen bits of each uint32. Fixture ABI is
 separate from the unchanged register ABI and model-image ABI.
 
 `board_matvec.py` verifies transferred fixture hashes before running the C
@@ -95,23 +107,23 @@ read/write beats, memory wait, compute backpressure and host elapsed time.
 `Gterms_s` is the number of integer dot-product terms divided by PL elapsed time;
 it excludes loading fixture data from the host into scratch.
 
-These outputs are integer accumulators. Quantization and shared-coefficient
-construction for these fixtures happen on the host; BF16 output scaling is not
-performed by this firmware. The full model still requires activation
-quantization, BF16 scale application, normalization, attention, residual/FFN
+Quantization and shared-coefficient construction for these fixtures happen on the
+host; the firmware performs matrix accumulation and optional BF16 output scaling.
+The full model still requires activation
+quantization, normalization, attention, residual/FFN
 operations, layer sequencing, KV/context handling and the PS chatbot.
 
 ## Matrix registers
 
 Offsets are relative to the existing 64 KiB AXI-Lite aperture. Capability bit 3
-advertises matrix DMA; capability bit 4 advertises int16 coefficients. Register
+advertises matrix DMA; bit 4 advertises int16 coefficients and bit 5 BF16 output scaling. Register
 ABI remains 1, with reset selecting the original int8 mode.
 IRQ-enable/status bit 3 is its sticky completion source.
 
 | Offset | Meaning |
 | --- | --- |
 | `0x200` | Write bit 0 to submit; busy submission returns SLVERR |
-| `0x204` | Bit 0 busy, bit 1 done, bits 8:2 error field |
+| `0x204` | Bit 0 busy, bit 1 done, bits 9:2 error field |
 | `0x208`, `0x20c` | Activation address, low 32 and high 8 bits |
 | `0x210`, `0x214` | Weight address, low 32 and high 8 bits |
 | `0x218`, `0x21c` | Result address, low 32 and high 8 bits |
@@ -121,9 +133,11 @@ IRQ-enable/status bit 3 is its sticky completion source.
 | `0x230` | Read cycles with outstanding requests and no valid data |
 | `0x234` | Weight-valid cycles blocked by the compute core |
 | `0x238` | Write bit 0 to acknowledge completion |
-| `0x23c` | Read/write bit 0: 0=int8, 1=int16; other bits read zero and are ignored |
+| `0x23c` | Read/write bit 0: 0=int8, 1=int16 input; bit 1: 0=int32, 1=BF16 output |
+| `0x240` | Read/write signed binary shift in bits 8:0; BF16 weight scale in bits 31:16 |
 
 The error field's bits are: 0 invalid command/buffer overlap, 1 AXI read,
 2 AXI write, 3 core dimensions, 4 activation length marker, 5 weight length
-marker, 6 invalid trit. Discard results when any error is set. Acknowledgement
+marker, 6 invalid trit, 7 nonfinite scaling operand/result. Unused configuration
+bits read zero and writes are ignored. Discard results when any error is set. Acknowledgement
 clears done; the next command clears errors and counters.

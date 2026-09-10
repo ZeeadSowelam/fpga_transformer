@@ -4,6 +4,36 @@ The full GOAL.md objective remains active. Board control, integer matrix-vector
 computation and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
 
+## 2026-09-09: BF16 output scaling in PL
+
+- Added an elastic four-stage pipeline preserving int32-to-FP32 rounding,
+  binary exponent scaling, BF16 linear rounding and BF16 weight multiplication.
+  Signed zero, gradual underflow and canonical NaNs are supported; nonfinite
+  operands/results set a command error.
+- DMA now optionally packs eight BF16 results per DDR beat. Format bit 1 and
+  scaling register `0x240` are latched with each command. Capability bit 5
+  advertises this extension; existing integer modes retain their behavior.
+- Passed 502,269 output-scaling cases and 1,707,328 BF16 multiplication pairs,
+  including all 113,920 reference projection outputs and full-pipeline reset.
+  Matrix/core and DMA simulations pass 43 and 56 cases respectively; AXI-Lite
+  exercises all four input/output format combinations.
+- Routed and deployed at 100 MHz: WNS +1.369 ns, WHS +0.010 ns; 9989 LUTs,
+  7348 FFs, 14.5 BRAM tiles, one DSP and zero unconstrained internal endpoints.
+- All 250,666 physical outputs match across 87 fixtures, including 113,920
+  final BF16 reference values. BF16 projections sustain 5.929–6.015 Gterms/s
+  with zero compute stalls. Dedicated physical cases pass for subnormals,
+  negative zero, overflow, the FP32 integer-rounding tie, and combined trit/NaN
+  errors.
+- Coefficients and shared exponents are still prepared on the host. PL input
+  quantization and a complete transformer layer remain unimplemented.
+- The same firmware passes 1024 MMIO round trips, all 67 dot packets/9425 beats,
+  and 24 DDR regression commands. The measured clock is 100.003 MHz; large DDR
+  transfers remain at 1.506 GB/s read and 1.347 GB/s write.
+
+See the [output arithmetic contract](numerical-contract.md),
+[matrix interface](matvec-bringup.md), and
+[physical result record](results/projection-scale-2026-09-09.json).
+
 ## 2026-09-09: physical int16 matrix computation
 
 - Extended the DDR matrix engine with a latched int16 coefficient mode. Int8
@@ -197,7 +227,7 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Add PL BF16 activation quantization/scaling to the verified int16 DDR
+1. Add PL BF16 activation quantization to the verified int16 DDR
    matrix-vector path; compare physical BF16 projection outputs
    with the pinned reference. Add full model-image loading.
 2. Extend the measured single-HP baseline with compute overlap and parallel

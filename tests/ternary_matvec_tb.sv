@@ -14,7 +14,7 @@ module ternary_matvec_tb;
     ternary_matvec dut(.*);
     logic [127:0] activations[0:863],weights[0:4095];
     logic [31:0] expected[0:31];
-    integer cases,cf,af,wf,rf,cols,rows,expected_errors,activation_fault,weight_fault,mode=0;
+    integer cases,cf,af,wf,rf,cols,rows,expected_errors,activation_fault,weight_fault,mode=0,bf16_mode,shift,scale,output_error;
     integer ai=0,wi=0,ri=0,total_rows=0,cycles=0;
     logic active=0,inject_stalls=1,previous_af=0,previous_wf=0;
     logic stalled=0;
@@ -78,7 +78,7 @@ module ternary_matvec_tb;
         invalid(0,1); invalid(65,1); invalid(6976,1); invalid(64,0); invalid(64,6913);
         for (int c=0;c<cases;c++) begin
             @(negedge clk); #1;
-            if ($fscanf(cf,"%d %d %d %d %d %d",cols,rows,expected_errors,activation_fault,weight_fault,mode)!=6)
+            if ($fscanf(cf,"%d %d %d %d %d %d %d %d %d %d",cols,rows,expected_errors,activation_fault,weight_fault,mode,bf16_mode,shift,scale,output_error)!=10)
                 $fatal(1,"Missing case");
             for (int i=0;i<(cols*(mode+1)/16);i++) if ($fscanf(af,"%h",activations[i])!=1) $fatal(1,"Missing activations");
             for (int i=0;i<rows*cols/64;i++) if ($fscanf(wf,"%h",weights[i])!=1) $fatal(1,"Missing weights");

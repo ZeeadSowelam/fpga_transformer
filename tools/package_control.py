@@ -77,6 +77,7 @@ def main():
                     files={f: dict(bytes=(output / f).stat().st_size, sha256=sha(output / f)) for f in files},
                     sources={f: sha(ROOT / f) for f in ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/ternary_dot.sv',
                                                        'rtl/ternary_matvec.sv', 'rtl/matvec_dma.sv',
+                                                       'rtl/bitnet_float_pkg.sv', 'rtl/bf16_mul.sv', 'rtl/bf16_projection_scale.sv',
                                                        'rtl/axi_read_stream.sv', 'rtl/axi_write_stream.sv',
                                                        'rtl/ddr_test_engine.sv', 'rtl/bitnet_control.sv',
                                                        'rtl/bitnet_control_wrapper.v', 'scripts/build_control.tcl',

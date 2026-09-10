@@ -8,7 +8,7 @@ set_param general.maxThreads 8
 file delete -force [file join $output project]
 create_project -force bitnet_control [file join $output project] -part xck26-sfvc784-2LV-c
 exec python3 [file join $root tools gen_board_spec.py] --check
-foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
+foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
     add_files [file join $root rtl $source]
 }
 set clock_xdc [file join $root boards kv260 pl_clock.xdc]

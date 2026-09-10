@@ -5,8 +5,9 @@ logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not y
 implemented.** Current verified work comprises the target model contract, complete
 checkpoint packing, boot-reserved DDR, PS/PL register/interrupt/arithmetic operation,
 independently verified DDR reads/writes, and complete integer matrix-vector
-projections on the physical board. All 136,719 tested output rows match the
-reference, including int16 coefficients from BF16 layer traces; large matrices
+projections with optional BF16 output scaling on the physical board. All 250,666
+tested output rows match, including 113,920 final BF16 reference values from
+host-prepared int16 coefficients; large matrices
 sustain about 6.0 billion ternary terms/s. A single
 128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
 
