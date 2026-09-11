@@ -34,6 +34,15 @@ is being measured; these simulation passes do not establish timing closure.
 The build receipt hooks now explicitly use the project virtualenv because
 Vivado's bundled Python fails to load when its library environment is cleared.
 
+Board-test preparation found that the vector fixture header's resident-tensor
+flag incorrectly made scratch-mode normalization tests require resident mode.
+`vector_bench` now uses the embedded operand in scratch mode and the verified
+model operand in resident mode. The PS build passes; physical validation awaits
+the new firmware. The board has rebooted (boot ID
+`5e9c5204-a1d8-49a1-a8a5-b256b036685e`): its no-map reservation is valid and its
+model file passes all 542 tensor hashes, but no bitnet-control UIO device is
+present yet. Deploy firmware before reloading the resident model.
+
 - The vector/RMSNorm work is productive: 15 host Python tests pass, PS programs
   compile with `-Wall -Wextra -Werror`, and XSim passes 181 vector-core commands
   plus 48 vector-DMA commands covering reference arithmetic, in-place writes,

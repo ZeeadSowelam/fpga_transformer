@@ -52,7 +52,7 @@ static void fixture(const char *path,uint64_t weight_offset) {
     uint32_t in_place=flags&1,from_model=(flags>>1)&1;
     uint32_t binary=operation==1||operation==2||operation==4;
     require(operation<=4 && length && length<=6912 && !(length%8) && flags<=3 &&
-            !(expected_errors&~8u) && (!from_model || (binary && resident)),
+            !(expected_errors&~8u) && (!from_model || binary) && (!resident || from_model),
             "Invalid fixture descriptor");
     require(rd(8)&128,"Firmware lacks the vector engine");
     uint32_t bytes=length*2;
@@ -66,7 +66,7 @@ static void fixture(const char *path,uint64_t weight_offset) {
             "Another engine still active; reload firmware before testing");
     copy_payload(f,scratch+aoffset/4,bytes);
     uint64_t second_address=BITNET_SCRATCH_BASE+boffset;
-    if (binary && from_model) {
+    if (binary && from_model && resident) {
         require(!(weight_offset%16) && weight_offset<BITNET_MODEL_BYTES &&
                 bytes<=BITNET_MODEL_BYTES-weight_offset,"Resident tensor bounds/alignment invalid");
         // Compare the fixture's copy against the resident tensor, then read the
