@@ -16,6 +16,18 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+RoPE coefficient generation: `rtl/rope_coefficients.sv` now computes the BF16
+sine/cosine pair from position and half-head dimension using FP32 angle
+multiplication, ten range-reduction steps, and forty Q40 CORDIC iterations.
+It stores only 64 static model frequencies and 40 arctangent constants, with no
+per-position host table. XSim exhaustively matches all 524,288 coefficient
+values against the pinned upstream model, including backpressure and reset
+during computation and with output blocked. The constants regeneration check
+also passes. Standalone synthesis estimates +3.597 ns slack at 100 MHz, 2,500
+LUTs, 270 FFs, one RAMB18, and two DSPs. Integration, routed timing and physical
+coefficient testing remain to be done. Evidence:
+[`rope-coefficients-2026-09-11.json`](results/rope-coefficients-2026-09-11.json).
+
 Next-layer implementation: `rtl/bf16_rope_pair.sv` implements half-split RoPE
 with four pipeline stages, separate BF16 product/add rounding, ready/valid
 backpressure, last markers, and non-finite output reporting. XSim passes 28,000
@@ -61,7 +73,9 @@ also passes; see [`vector-resident-2026-09-11.json`](results/vector-resident-202
 All 128 scratch and 112 resident matvec fixtures pass on this vector-enabled
 firmware, including the resident test's final image-hash check. Evidence:
 [`matvec-resident-vector-2026-09-11.json`](results/matvec-resident-vector-2026-09-11.json).
-The final independent model-integrity check is running. See [`matvec-vector-regression-2026-09-11.json`](results/matvec-vector-regression-2026-09-11.json).
+The final independent model-integrity check passes: all 1,179,783,168 DDR bytes
+match after vector and matvec tests (40.121 s readback), and all 542 tensor/file
+hashes pass. See [`model-after-vector-2026-09-11.json`](results/model-after-vector-2026-09-11.json). See [`matvec-vector-regression-2026-09-11.json`](results/matvec-vector-regression-2026-09-11.json).
 
 The next-layer arithmetic audit independently reconstructs all 500 attention
 probabilities and 12,800 weighted-V output elements from the five-token trace

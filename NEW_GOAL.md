@@ -17,7 +17,7 @@ returned IDs, but software must not execute or emulate the transformer.
 
 ## Current verdict
 
-The repository has verified accelerator components, but not complete transformer inference. The vector-enabled build now closes timing at 100 MHz (WNS +0.137 ns, WHS +0.010 ns), packages with a validated build receipt, and is deployed on the KV260 with capability mask `0xff`. Control/IRQ/dot checks and all 70 scratch vector fixtures pass on physical PL, including checkpoint RMSNorm, ReLU², gating, residuals, in-place writes, and expected non-finite results. Twelve malformed vector descriptors are rejected without DMA, all 24 DDR checks pass, and the full model reload/readback passes. All 20 resident normalization fixtures also pass with full model comparison. All 128 scratch and 112 resident matvec regressions pass. Final independent model-integrity verification is running before closing the deployment gate.
+The repository has verified accelerator components, but not complete transformer inference. The vector-enabled build now closes timing at 100 MHz (WNS +0.137 ns, WHS +0.010 ns), packages with a validated build receipt, and is deployed on the KV260 with capability mask `0xff`. Control/IRQ/dot checks and all 70 scratch vector fixtures pass on physical PL, including checkpoint RMSNorm, ReLU², gating, residuals, in-place writes, and expected non-finite results. Twelve malformed vector descriptors are rejected without DMA, all 24 DDR checks pass, and the full model reload/readback passes. All 20 resident normalization fixtures also pass with full model comparison. All 128 scratch and 112 resident matvec regressions pass. Final independent model-integrity verification also passes after all hardware regressions. Proceed with the one-layer implementation.
 
 The earlier −2.717 ns vector timing failure was fixed by shortening FP32 rounding carry paths while preserving arithmetic results. Current build reports and bitstream hashes belong to the same completed build; the earlier pre-vector report is no longer the current timing evidence.
 
@@ -84,8 +84,10 @@ Implement and verify a single layer before attempting all 30 layers. Use the cap
 
 Started: the independent attention model matches the fixed trace, and the
 half-split RoPE pair RTL passes 28,000 simulated pairs and standalone synthesis.
-Next connect a PL coefficient generator and DDR sequencing. The pair block is
-not integrated or deployed; captured coefficients are only test inputs.
+The PL coefficient generator also passes every sine/cosine value over all
+4,096 positions and 64 frequencies, with positive standalone synthesis slack.
+Next connect both blocks and DDR sequencing. Neither is integrated or deployed;
+captured coefficients remain only test inputs for the isolated pair block.
 
 1. Drive input RMSNorm from resident BF16 activations and resident norm weights.
 2. Run resident Q/K/V projections, half-split RoPE (theta 500000), grouped-query causal attention, score scaling, softmax, weighted V, attention sub-normalization, O projection, and residual.

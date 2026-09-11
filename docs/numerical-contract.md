@@ -36,6 +36,22 @@ Run `.venv/bin/python -m tools.sim_rope`. This standalone block still requires
 PL coefficient generation and integration; its synthesis estimate does not
 establish full-design timing or board functionality.
 
+The separate `rtl/rope_coefficients.sv` now generates coefficients from a
+12-bit position and 6-bit half-head dimension. `tools.rope_constants` produces
+64 static FP32 inverse frequencies from the pinned model and 40 Q40 arctangent
+constants. The engine rounds position × frequency to FP32, reduces the angle,
+performs 40 shift/add CORDIC iterations, converts through FP32 to BF16, and
+handles zero angle exactly. Exhaustive XSim matches all 524,288 BF16 results
+for the full context, including signed near-zero results; it also verifies
+ready/valid stalls and reset. No per-position coefficient table is supplied
+by PS. The standalone coefficient block still needs connection to rotation
+and DDR control, full-design timing, and physical verification.
+
+```bash
+.venv/bin/python -m tools.rope_constants --check
+.venv/bin/python -m tools.sim_rope_coefficients
+```
+
 ## Projection quantization
 
 The checkpoint's offline `AutoBitLinear` rounds dequantized activations to BF16

@@ -14,7 +14,7 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## One-sentence status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. All 20 resident normalization fixtures also pass. All 128 scratch and 112 resident matvec regressions also pass. Final model integrity verification is running. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
+Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. All 20 resident normalization fixtures also pass. All 128 scratch and 112 resident matvec regressions also pass. Final model integrity verification also passes. Proceed with RoPE/attention and one-layer integration. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -38,11 +38,21 @@ Current deployed vector design: WNS +0.137 ns, WHS +0.010 ns at 100 MHz; 19,595 
 
 ## Vector integration
 
-`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Matvec regressions also pass; final model-integrity verification is running.
+`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Matvec regressions also pass; final model-integrity verification also passes.
 
 ## Next action
 
-Finish resident-vector and DDR/matvec/model integrity checks on the current firmware, save physical receipts, then implement one complete transformer layer in PL. See [`NEW_GOAL.md`](NEW_GOAL.md). Do not rebuild or redeploy old artifacts unnecessarily; the current build is timing-closed and deployed.
+Both RoPE building blocks now pass standalone simulation and synthesis:
+`bf16_rope_pair` (28,000 pairs) and `rope_coefficients` (all 4,096 positions ×
+64 dimensions, 524,288 BF16 coefficient values). Connect them to a head/DDR
+sequencer next, then integrate causal attention and softmax. These blocks are
+not in the currently deployed vector firmware.
+
+The vector deployment regressions and final model-integrity check pass, with
+physical receipts under `docs/results`. Continue toward one complete transformer
+layer in PL using [`NEW_GOAL.md`](NEW_GOAL.md). A new package will require a fresh
+full build after RoPE integration; the current deployed firmware remains the
+verified vector baseline.
 
 ## Repository map
 
