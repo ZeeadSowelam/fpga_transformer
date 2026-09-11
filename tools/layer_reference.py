@@ -85,9 +85,9 @@ def run(checkpoint_path,output,tokens,index=0,compiled=False):
         def hook(module,args,result):
             value=result[0] if isinstance(result,tuple) else result
             captured[name+'.output']=value.detach().view(torch.uint16).numpy().copy()
+            captured[name+'.input']=args[0].detach().view(torch.uint16).numpy().copy()
             if isinstance(module,ns['AutoBitLinear']):
                 activation=args[0].detach().float().numpy().reshape(-1,module.in_features)
-                captured[name+'.input']=args[0].detach().view(torch.uint16).numpy().copy()
                 weight=module.weight.detach().float().numpy().astype(np.int8)
                 weight_scale=float(module.weight_scale.item())
                 reference=value.detach().float().numpy().reshape(-1,module.out_features)
