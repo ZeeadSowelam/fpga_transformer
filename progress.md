@@ -7,7 +7,7 @@
 
 ## One-sentence status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections are verified on the KV260. A BF16 vector/RMSNorm datapath is integrated in RTL but **not yet in a bitstream**. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop are still missing.
+Board control, reserved DDR, resident model load, and BF16 ternary projections are verified on the KV260. The new BF16 vector/RMSNorm datapath is integrated, simulated, and routed, but its vector-enabled implementation fails timing and has **not been deployed to the board**. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop are still missing. See [`NEW_GOAL.md`](NEW_GOAL.md) for the health-check-driven execution plan.
 
 ## Definition of done
 
@@ -27,7 +27,7 @@ Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
 Geometry: 30 layers, hidden 2560, FFN 6912, 20Q/5KV heads, head 128, vocab 128256, context 4096, ε=`1e-5`, RoPE θ=`500000`.
 
-Last closed bitstream (pre-vector): WNS +0.794 ns, 11,520 LUTs, 34 BRAM, 2 DSP. Capabilities were `0x7f`. Vector DMA raises the intended capability mask to `0xff` once rebuilt.
+Last timing-closed/deployed bitstream is pre-vector: WNS +0.794 ns, 11,520 LUTs, 34 BRAM, 2 DSP, capabilities `0x7f`. The vector-enabled routed run generated a bitstream but failed timing at WNS −2.717 ns with 122 failing setup endpoints; its intended capability mask is `0xff` only after timing closure and deployment.
 
 ## What is in tree but not on the board yet
 
@@ -39,61 +39,16 @@ In this handoff commit, also present:
 - PS `vector_bench`, `tools/board_vector.py`, fixtures/sim/tests
 - Vivado project split: `create_control_project.tcl` (project only), `build_control.tcl` (runs), `open_control_project.sh` (GUI), `probe_control.sh` (OOC synth ~65 s)
 
-Out-of-context probe of `bitnet_control` with vector: ~17.4k LUTs, 37 BRAM, 8 DSP; WNS about −0.24 ns at 10 ns (implementation may still close). **Full bitstream + `board_vector` on KV260 have not been run.**
+The new project generated and routed the vector design, but the routed report is failing: `build/control/project/bitnet_control.runs/impl_1/system_wrapper_timing_summary_routed.rpt` reports WNS −2.717 ns, TNS −73.986 ns, and 122 failing setup endpoints. The positive `build/control/timing.rpt` is stale pre-vector evidence and must not be paired with the vector bitstream. **`board_vector` has not been run on the KV260.**
 
-## Path to a working chatbot
+## Next action
 
-Execute in order. Do not skip board verification between major blocks.
-
-### 0. Land the vector engine (immediate)
-
-1. Build bitstream outside any Cursor sandbox: `scripts/open_control_project.sh` or batch `build_control.tcl`.
-2. Close timing at 100 MHz; keep the RAM-inference gate in the build script.
-3. Package, deploy, reload model, run vector board tests (copy/add/mul/relu²/RMSNorm vs reference).
-4. Record results under `docs/results/` and update `docs/status.md`.
-
-**Sandbox note:** never run Vivado from a sandboxed agent shell. `synth_design` waits on a child via shared memory; if the child cannot start, Vivado hangs after `Finished Part Resource Summary` with near-zero CPU and no error. Same probe finishes in ~65 s outside the sandbox.
-
-### 1. Wire RMSNorm into the layer datapath
-
-- Drive vector DMA from resident activations and norm weights for all four sites (attn_norm, attn_sub_norm, ffn_norm, ffn_sub_norm).
-- Match `build/reference/layer0_norm` and [`docs/numerical-contract.md`](docs/numerical-contract.md).
-- Feed normalized BF16 vectors into existing resident Q/K/V/O and FFN projections.
-
-### 2. Attention block
-
-- Half-split RoPE (θ 500000).
-- Grouped-query causal attention: scores, BF16 scale, softmax, weighted V.
-- Residual add after attention output projection.
-- Prefill vs decode scheduling hooks (even if KV write is stubbed first).
-
-### 3. FFN block
-
-- Gate and up projections → squared ReLU → `ffn_sub_norm` → down → residual.
-- Keep arithmetic bit-exact to the layer oracle.
-
-### 4. KV cache in reserved DDR
-
-- Layout already sized: 314,572,800 bytes, `[30,2,5,4096,128]` BF16 at generated offsets.
-- Validity/position state, sequence limits, prefill fill + decode append.
-- No host fixtures for weights once resident path is used end-to-end.
-
-### 5. Final norm, logits, sample
-
-- Final RMSNorm, tied BF16 embedding / LM-head, vocabulary logits, deterministic argmax (greedy first).
-- Token IDs are uint32 with 17 significant bits on the wire.
-
-### 6. PS chatbot surface
-
-- Tokenizer + chat template from pinned `.cache/model`.
-- Commands: tokenize → run inference → detokenize; plus a simple REPL chatbot.
-- Document reboot: reserved DDR is volatile — redeploy bitstream and `load-model` after every reboot.
-
-### 7. End-to-end proof and polish
-
-- Fixed prompts: hardware token stream == CPU reference.
-- Measure TTFT, prefill tok/s, decode tok/s; tune HP parallelism / overlap if needed.
-- Clean-checkout audit against every `GOAL.md` requirement.
+The next engineer should follow [`NEW_GOAL.md`](NEW_GOAL.md). The first gate is
+truthful vector timing, package provenance, and physical vector validation; only
+then should RMSNorm be connected to a complete transformer layer. Do not use the
+stale pre-vector timing report or bitstream. Vivado should run outside a sandbox;
+the vector-enabled route has already shown that the current architecture needs
+timing work before deployment.
 
 ## Repository map
 
@@ -140,6 +95,8 @@ python3 -m tools.kria_control verify-model
 OOC RTL check (no BD): `scripts/probe_control.sh 4`
 GUI synth: `scripts/open_control_project.sh`
 Full batch bitstream: Vivado batch on `scripts/build_control.tcl`
+
+For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and enter the authorized development password `uiuc1234` interactively. `ConnectionTimeout` is not a valid SSH option. For repeated commands, open a master with `ssh -M -S "$PWD/.cache/kria-ssh.sock" -o ControlPersist=3600 -o ConnectTimeout=8 ubuntu@kria.local hostname`, then use `ssh -S "$PWD/.cache/kria-ssh.sock" ...`; use `ssh -tt` for sudo. Full troubleshooting is in [`.agents/skills/ssh-kria/SKILL.md`](.agents/skills/ssh-kria/SKILL.md).
 
 ## Contracts worth remembering
 

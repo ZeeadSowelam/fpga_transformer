@@ -9,6 +9,31 @@ Transformer inference (attention, FFN, KV cache, logits, tokenizer/chatbot)
 remains unimplemented. The legacy root Vivado prototype and
 `transformer_decode_WIP` were removed.
 
+## 2026-09-10: health check after vector-engine handoff
+
+- The vector/RMSNorm work is productive: 15 host Python tests pass, PS programs
+  compile with `-Wall -Wextra -Werror`, and XSim passes 181 vector-core commands
+  plus 48 vector-DMA commands covering reference arithmetic, in-place writes,
+  bounds, faults, and reset.
+- `scripts/create_control_project.tcl` successfully regenerates the live
+  `build/control/project/bitnet_control.xpr` and block design with HPM0 control,
+  HP0 DDR, HP1 matvec, and HP2 vector paths. The generated project is ignored;
+  the Tcl files are the source of truth.
+- The vector-enabled routed implementation is not timing-closed: the current
+  report has WNS `-2.717 ns`, TNS `-73.986 ns`, and 122 failing setup endpoints.
+  The old `build/control/timing.rpt` still reports the pre-vector WNS `+0.794 ns`
+  design and must not be used to package the vector bitstream.
+- No vector bitstream has been deployed to the KV260 and no physical vector
+  result receipt exists. Timing closure, packaging provenance, and physical
+  vector validation are the next gates.
+- Project generation emits avoidable critical warnings for read-only AXI
+  properties, HP user-width mismatches, and the deprecated `xlconcat` IP. Track
+  their resolution as project hygiene work before using this design as the
+  stable integration baseline.
+
+See [`NEW_GOAL.md`](../NEW_GOAL.md) for the prioritized execution plan and
+[`progress.md`](../progress.md) for the concise handoff.
+
 ## 2026-09-10: resident model loading and physical projections
 
 - Added standard-library model manifest/image validation and a C loader using
@@ -70,9 +95,10 @@ See [resident model loading](resident-model.md) and the
   24 DDR regression commands. Measured PL clock is 100.004 MHz; large DDR reads
   and writes remain at 1.506 and 1.347 GB/s. The live no-map reservation was
   reverified after a board reboot.
-- Transferred the full model image and manifest to board storage and verified
-  both SHA-256 values. Loading them into resident reserved DDR is still pending.
-  Normalization, complete transformer layers and inference remain unimplemented.
+- At this earlier milestone the full model image and manifest had been transferred
+  to board storage and verified by SHA-256, but resident DDR loading was still
+  pending. The later resident-model milestone above supersedes that state;
+  normalization, complete transformer layers and inference remain unimplemented.
 
 See the [activation quantizer](activation-quantizer.md),
 [matrix interface](matvec-bringup.md), and

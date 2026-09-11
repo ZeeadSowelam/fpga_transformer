@@ -11,6 +11,12 @@ output rows match, including 113,920 reference BF16 values from original BF16
 inputs. Complete BF16 projections sustain 5.422–5.963 billion ternary terms/s. A single
 128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
 
+The vector/RMSNorm path has host and XSim coverage but is not yet a board
+milestone. Its current routed implementation fails the 100 MHz target (WNS
+`-2.717 ns`, 122 setup endpoints), and the positive timing report in `build/`
+belongs to the older pre-vector bitstream. Use [`NEW_GOAL.md`](NEW_GOAL.md) for
+the health-check-driven plan and [`progress.md`](progress.md) for handoff details.
+
 ## Reproduce the current checkpoint
 
 Use Python 3.12 with `venv` support and Vivado 2025.2 for RTL checks:
