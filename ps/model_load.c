@@ -18,7 +18,8 @@ int main(int argc,char **argv) {
     check_model_file(file);
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&12)==12,"Matrix/DDR firmware missing");
-    require(!(rd(0x204)&1) && !(rd(0x104)&1),"DDR engine active; reload firmware before model loading");
+    require(!(rd(0x204)&1) && !(rd(0x104)&1) && !(rd(0x304)&1),
+            "DDR engine active; reload firmware before model loading");
     require(BITNET_MODEL_BYTES<=BITNET_MODEL_KV_OFFSET && BITNET_MODEL_BYTES<=BITNET_SCRATCH_BASE-BITNET_DDR_BASE,
             "Model overlaps mutable DDR regions");
     volatile uint32_t *memory=map_reserved_region(0,BITNET_MODEL_BYTES,loading);

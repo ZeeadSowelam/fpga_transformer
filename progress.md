@@ -14,7 +14,7 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## One-sentence status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Resident-vector verification and regression checks are next. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
+Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. Resident-vector verification, matvec regressions, and final model integrity checks are next. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
 

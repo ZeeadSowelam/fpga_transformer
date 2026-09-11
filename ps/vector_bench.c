@@ -38,6 +38,33 @@ static void copy_payload(FILE *source,volatile uint32_t *destination,uint32_t by
 static void address(unsigned reg,uint64_t addr) {
     wr(reg,(uint32_t)addr); wr(reg+4,(uint32_t)(addr>>32));
 }
+static unsigned reject_descriptors(void) {
+    const uint64_t base=BITNET_SCRATCH_BASE;
+    const struct { unsigned op,length; uint64_t a,b,y; } cases[]={
+        {0,0,base,base+128,base+256},
+        {0,7,base,base+128,base+256},
+        {0,6920,base,base+16384,base+32768},
+        {5,8,base,base+128,base+256},
+        {0,8,base+1,base+128,base+256},
+        {0,8,base,base+128,base+257},
+        {1,8,base,base+129,base+256},
+        {0,8,BITNET_DDR_BASE-16,base+128,base+256},
+        {0,16,BITNET_DDR_LIMIT-16,base+128,base+256},
+        {0,16,base,base+128,BITNET_DDR_LIMIT-16},
+        {1,16,base,BITNET_DDR_LIMIT-16,base+256},
+        {1,16,base,base+128,base+144},
+    };
+    for (unsigned i=0;i<sizeof cases/sizeof cases[0];i++) {
+        address(A_LO,cases[i].a); address(B_LO,cases[i].b); address(Y_LO,cases[i].y);
+        wr(LENGTH,cases[i].length); wr(ACK,1); enable_irq();
+        wr(CMD,1|(cases[i].op<<1)); (void)wait_irq();
+        require(rd(STATUS)==6 && rd(READ_BEATS)==0 && rd(WRITE_BEATS)==0 &&
+                (rd(IRQ_STATUS)&16),"Invalid vector descriptor was not rejected before DMA");
+        wr(ACK,1); require(!(rd(IRQ_STATUS)&16),"Rejected vector IRQ did not clear");
+    }
+    printf("PASS: %zu invalid vector descriptors rejected without DMA\n",sizeof cases/sizeof cases[0]);
+    return sizeof cases/sizeof cases[0];
+}
 static void fixture(const char *path,uint64_t weight_offset) {
     const char *name=strrchr(path,'/'); name=name ? name+1 : path;
     for (const char *p=name;*p;p++)
@@ -141,7 +168,8 @@ int main(int argc,char **argv) {
     double model_verify_seconds=0;
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&128),"Vector firmware missing");
-    require(!(rd(STATUS)&1) && !(rd(0x104)&1),"Abandoned command; reload before testing");
+    require(!(rd(STATUS)&1) && !(rd(0x104)&1) && !(rd(0x204)&1),
+            "Abandoned command; reload before testing");
     if (!strcmp(argv[2],"--resident")) {
         require(argc>=6,"Missing resident image/offsets/fixtures");
         first_fixture=5;
@@ -160,6 +188,7 @@ int main(int argc,char **argv) {
     fprintf(results,"{\"clock_hz\":%u,\"resident_model\":%s,\"model_verify_seconds\":%.9f,\"records\":[\n",
             rd(12),resident ? "true" : "false",model_verify_seconds);
     wr(IRQ_ENABLE,16);
+    unsigned rejected=reject_descriptors();
     for (int i=first_fixture;i<argc;i++) {
         uint64_t weight_offset=0;
         if (offsets) require(fscanf(offsets,"%" SCNu64,&weight_offset)==1,"Missing resident tensor offset");
@@ -171,7 +200,7 @@ int main(int argc,char **argv) {
         fclose(offsets);
     }
     wr(IRQ_ENABLE,0);
-    fprintf(results,"\n],\"passed\":true}\n");
+    fprintf(results,"\n],\"rejected_descriptors\":%u,\"passed\":true}\n",rejected);
     if (fclose(results)) fail("write vector results");
     unmap_reserved_scratch(scratch);
     if (resident) unmap_reserved_region(resident,BITNET_MODEL_BYTES);

@@ -31,8 +31,18 @@ rebuilt on host and Kria with warnings as errors, then reran all 70 successfully
 RMSNorm runs at about 31.3–31.7 Melements/s for model dimensions; ReLU² at about
 87 Melements/s. These are vector kernel rates, not chatbot tokens/s.
 
-Resident-vector tests and post-deployment DDR/matvec/model integrity checks
-remain pending. The model reload is running on the deployed firmware.
+Follow-up: the full model load and 1,179,783,168-byte readback pass on boot
+`1de761f4-cb4f-45a5-9cf2-4304ccc5415a` (99.270 s copy, 76.730 s readback).
+The vector benchmark now rejects 12 malformed descriptors before any DMA;
+all 70 valid fixtures then pass again. All 24 DDR checks pass, with about
+1.506 GB/s reads and 1.347 GB/s writes. Evidence is in
+[`vector-regression-2026-09-11.json`](results/vector-regression-2026-09-11.json).
+The PS model loader and vector benchmark now check all three DMA engines for
+abandoned busy commands; host/board compilation passes. The normal idle path
+is exercised on hardware; an abandoned-busy condition was not injected.
+
+Resident-vector testing is running. Matvec regressions and final independent
+model-integrity verification remain pending.
 Earlier status entries below are historical and superseded by this result.
 
 ## 2026-09-10: health check after vector-engine handoff
