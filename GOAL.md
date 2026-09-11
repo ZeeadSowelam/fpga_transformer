@@ -4,6 +4,13 @@ Build a complete, clean, high-performance hardware implementation of:
 
 `microsoft/bitnet-b1.58-2B-4T`
 
+The end product is a **fully working chatbot running on the physical KV260**.
+The complete transformer inference engine must run in FPGA programmable logic:
+embeddings, all 30 transformer layers, attention, FFN, RMSNorm, RoPE, softmax,
+KV-cache management, the LM head, and token selection. The PS may provide the
+tokenizer, chat interface, text transport, and detokenization, but it must not
+perform transformer inference or act as a substitute accelerator.
+
 on the **AMD Kria KV260**, including the PL transformer accelerator, DDR model/KV-cache layout, PS software, deployment flow, and benchmarking.
 
 The final system should operate end-to-end:

@@ -6,9 +6,18 @@
 
 This document replaces the old open-ended handoff plan with a short execution plan based on a repository health check. It is intentionally implementation-focused. Do not start another architecture research branch until the gates below have been measured.
 
+## Product end state
+
+Deliver a fully working chatbot on the physical KV260. A user enters text and
+receives generated text through the PS interface, while the complete pinned
+BitNet transformer runs in FPGA programmable logic: embeddings, all 30 layers,
+RMSNorm, projections, RoPE, attention, softmax, FFN, KV cache, final norm, LM
+head, and token selection. PS software may tokenize prompts and detokenize
+returned IDs, but software must not execute or emulate the transformer.
+
 ## Current verdict
 
-The repository is a credible accelerator bring-up, not a working transformer. The model contract, packed image, reserved DDR, PS/PL control, DDR access, ternary matvec, BF16 activation quantization, BF16 output scaling, resident model loading, FP32 primitives, RMSNorm/elementwise vector core, and vector DMA have source and simulation coverage. Only the older pre-vector control bitstream has a passing timing report and physical board evidence.
+The repository is a credible accelerator bring-up, not the product yet. The model contract, packed image, reserved DDR, PS/PL control, DDR access, ternary matvec, BF16 activation quantization, BF16 output scaling, resident model loading, FP32 primitives, RMSNorm/elementwise vector core, and vector DMA have source and simulation coverage. Only the older pre-vector control bitstream has a passing timing report and physical board evidence.
 
 The new vector design was generated and fully routed from the new Vivado project, but it fails the 100 MHz requirement: the routed report has **WNS −2.717 ns, 122 failing setup endpoints, and TNS −73.986 ns**. The existing positive `build/control/timing.rpt` is from the pre-vector bitstream (WNS `+0.794 ns`) and must not be used to package the vector build. No vector bitstream has been deployed to the KV260 and no vector hardware result record exists.
 

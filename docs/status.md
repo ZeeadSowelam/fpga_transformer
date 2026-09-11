@@ -3,6 +3,11 @@
 The full GOAL.md objective remains active. See [`progress.md`](../progress.md)
 for the engineering handoff and ordered path to a working chatbot.
 
+The product end state is a fully working chatbot on the physical KV260. The
+complete transformer inference engine must execute in FPGA programmable logic;
+PS software is limited to tokenization, chat I/O, token transport, and
+detokenization. Current work has not reached that product boundary.
+
 Board control, BF16 ternary projections and reserved-DDR transfers work on
 physical hardware. A BF16 vector/RMSNorm datapath is in RTL but not yet deployed.
 Transformer inference (attention, FFN, KV cache, logits, tokenizer/chatbot)

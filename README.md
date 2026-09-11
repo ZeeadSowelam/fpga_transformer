@@ -11,6 +11,11 @@ output rows match, including 113,920 reference BF16 values from original BF16
 inputs. Complete BF16 projections sustain 5.422–5.963 billion ternary terms/s. A single
 128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
 
+The product target is a usable chatbot on the physical KV260. The entire
+transformer forward pass must execute in FPGA programmable logic; the PS is only
+the host-facing layer for tokenization, chat I/O, token transport, and
+detokenization, and cannot perform the transformer computation in software.
+
 The vector/RMSNorm path has host and XSim coverage but is not yet a board
 milestone. Its current routed implementation fails the 100 MHz target (WNS
 `-2.717 ns`, 122 setup endpoints), and the positive timing report in `build/`

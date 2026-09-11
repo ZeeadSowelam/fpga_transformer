@@ -5,6 +5,13 @@
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
 
+## Product end state
+
+The target is a fully working chatbot on the physical KV260. The complete
+transformer inference path must run in FPGA programmable logic; the PS provides
+tokenization, chat I/O, token transport, and detokenization only. The PS must
+not execute the transformer or substitute for missing FPGA functionality.
+
 ## One-sentence status
 
 Board control, reserved DDR, resident model load, and BF16 ternary projections are verified on the KV260. The new BF16 vector/RMSNorm datapath is integrated, simulated, and routed, but its vector-enabled implementation fails timing and has **not been deployed to the board**. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop are still missing. See [`NEW_GOAL.md`](NEW_GOAL.md) for the health-check-driven execution plan.
