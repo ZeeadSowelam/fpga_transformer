@@ -39,15 +39,25 @@ void verify_reservation(void) {
     fclose(f);
 }
 
-volatile uint32_t *map_reserved_scratch(void) {
+volatile uint32_t *map_reserved_region(uint64_t offset,uint64_t bytes,int writable) {
     verify_reservation();
-    int fd=open("/dev/mem",O_RDWR|O_SYNC|O_CLOEXEC);
+    uint64_t size=BITNET_DDR_LIMIT-BITNET_DDR_BASE;
+    require(bytes && !(offset%4096) && !(bytes%4096) && offset<size && bytes<=size-offset,
+            "Invalid reserved-memory mapping bounds/alignment");
+    int fd=open("/dev/mem",(writable ? O_RDWR : O_RDONLY)|O_SYNC|O_CLOEXEC);
     if (fd<0) fail("open reserved DDR");
-    void *mapped=mmap(NULL,BITNET_SCRATCH_BYTES,PROT_READ|PROT_WRITE,MAP_SHARED,fd,(off_t)BITNET_SCRATCH_BASE);
-    if (mapped==MAP_FAILED) fail("mmap scratch DDR");
+    void *mapped=mmap(NULL,(size_t)bytes,PROT_READ|(writable ? PROT_WRITE : 0),MAP_SHARED,fd,
+                      (off_t)(BITNET_DDR_BASE+offset));
+    if (mapped==MAP_FAILED) fail("mmap reserved DDR");
     close(fd);
     return mapped;
 }
+void unmap_reserved_region(volatile uint32_t *mapped,uint64_t bytes) {
+    if (munmap((void *)mapped,(size_t)bytes)) fail("munmap reserved DDR");
+}
+volatile uint32_t *map_reserved_scratch(void) {
+    return map_reserved_region(BITNET_SCRATCH_BASE-BITNET_DDR_BASE,BITNET_SCRATCH_BYTES,1);
+}
 void unmap_reserved_scratch(volatile uint32_t *mapped) {
-    if (munmap((void *)mapped,BITNET_SCRATCH_BYTES)) fail("munmap scratch DDR");
+    unmap_reserved_region(mapped,BITNET_SCRATCH_BYTES);
 }

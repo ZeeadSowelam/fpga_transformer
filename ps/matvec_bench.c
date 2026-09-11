@@ -1,11 +1,14 @@
 // Verify complete packed checkpoint projections through DDR -> PL -> DDR.
 #define _POSIX_C_SOURCE 200809L
+#define _FILE_OFFSET_BITS 64
 #include <ctype.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "board_config.h"
+#include "model_config.h"
+#include "model_memory.h"
 #include "reserved_memory.h"
 #include "uio_control.h"
 
@@ -15,6 +18,7 @@ enum { IRQ_ENABLE=0x14, IRQ_STATUS=0x18, CMD=0x200, STATUS=0x204,
        READ_BEATS=0x228, WRITE_BEATS=0x22c, READ_WAIT=0x230, COMPUTE_STALLS=0x234, ACK=0x238, FORMAT=0x23c,
        SCALING=0x240 };
 static volatile uint32_t *scratch;
+static volatile uint32_t *resident;
 static FILE *results;
 static unsigned records;
 
@@ -37,7 +41,7 @@ static void address(unsigned reg,uint64_t addr) {
 static uint32_t output_element(volatile uint32_t *output,uint32_t index,uint32_t bf16) {
     return bf16 ? (output[index/2]>>((index%2)*16))&0xffff : output[index];
 }
-static void fixture(const char *path) {
+static void fixture(const char *path,uint64_t weight_offset,uint64_t scale_offset) {
     const char *name=strrchr(path,'/'); name=name ? name+1 : path;
     for (const char *p=name;*p;p++) require(isalnum((unsigned char)*p)||*p=='_'||*p=='.'||*p=='-',"Invalid fixture filename");
     FILE *f=fopen(path,"rb");
@@ -64,7 +68,26 @@ static void fixture(const char *path) {
     require((uint64_t)roffset+rbytes+16<=BITNET_SCRATCH_BYTES,"Fixture exceeds scratch allocation");
     require(!(rd(STATUS)&1) && !(rd(0x104)&1),"DDR engine still active; reload firmware before testing");
     copy_payload(f,scratch+aoffset/4,abytes);
-    copy_payload(f,scratch+woffset/4,wbytes);
+    uint64_t weight_address=BITNET_SCRATCH_BASE+woffset;
+    if (resident) {
+        require(!(weight_offset%16) && weight_offset<BITNET_MODEL_BYTES && wbytes<=BITNET_MODEL_BYTES-weight_offset &&
+                !(scale_offset%2) && scale_offset<=BITNET_MODEL_BYTES-2,"Resident tensor bounds/alignment invalid");
+        // Consume and compare fixture weights, but leave the resident model in place.
+        unsigned char buffer[16384];
+        for (uint32_t offset=0;offset<wbytes;) {
+            uint32_t count=wbytes-offset<sizeof buffer ? wbytes-offset : sizeof buffer;
+            require(fread(buffer,1,count,f)==count,"Truncated resident weight reference");
+            for (uint32_t i=0;i<count;i+=4)
+                require(resident[(weight_offset+offset+i)/4]==le32(buffer+i),"Resident weights differ from fixture");
+            offset+=count;
+        }
+        weight_address=BITNET_DDR_BASE+weight_offset;
+        if (bf16_output) {
+            uint32_t resident_scale=(resident[scale_offset/4]>>((scale_offset%4)*8))&65535;
+            require(resident_scale==scale,"Resident weight scale differs from fixture");
+            scale=resident_scale;
+        }
+    } else copy_payload(f,scratch+woffset/4,wbytes);
     uint32_t *expected=malloc(rows*sizeof *expected);
     if (!expected) fail("allocate reference results");
     for (uint32_t i=0;i<rows;i++) {
@@ -78,7 +101,7 @@ static void fixture(const char *path) {
     volatile uint32_t *output=scratch+roffset/4;
     for (int i=-4;i<(int)(rbytes/4)+4;i++) output[i]=0xa55a1234;
     barrier();
-    address(ACT_LO,BITNET_SCRATCH_BASE+aoffset); address(WEIGHT_LO,BITNET_SCRATCH_BASE+woffset);
+    address(ACT_LO,BITNET_SCRATCH_BASE+aoffset); address(WEIGHT_LO,weight_address);
     address(RESULT_LO,BITNET_SCRATCH_BASE+roffset); wr(DIMENSIONS,cols|(rows<<16));
     if (rd(8)&16) wr(FORMAT,format);
     if (rd(8)&32) wr(SCALING,(scale<<16)|shift);
@@ -106,26 +129,54 @@ static void fixture(const char *path) {
     printf("PASS: %s %ux%u, %u cycles, %.3f Gterms/s, errors=%u\n",name,rows,cols,cycles,terms,expected_errors);
     fprintf(results,"%s{\"fixture\":\"%s\",\"rows\":%u,\"cols\":%u,\"cycles\":%u,\"read_beats\":%u,"
             "\"write_beats\":%u,\"read_wait\":%u,\"compute_stalls\":%u,\"Gterms_s\":%.6f,"
-            "\"errors\":%u,\"host_seconds\":%.9f,\"activation_bits\":%u,\"output_bits\":%u,\"activation_format\":\"%s\"}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
+            "\"errors\":%u,\"host_seconds\":%.9f,\"activation_bits\":%u,\"output_bits\":%u,\"activation_format\":\"%s\","
+            "\"weight_address\":%" PRIu64 ",\"weight_storage\":\"%s\",\"scale_from_resident\":%s}",records++ ? ",\n" : "",name,rows,cols,cycles,rbeats,wbeats,
             rd(READ_WAIT),rd(COMPUTE_STALLS),terms,expected_errors,elapsed,8*((int16_mode||bf16_input)+1),bf16_output ? 16 : 32,
-            bf16_input ? "bf16" : int16_mode ? "int16" : "int8");
+            bf16_input ? "bf16" : int16_mode ? "int16" : "int8",weight_address,resident ? "model" : "scratch",
+            resident && bf16_output ? "true" : "false");
     wr(ACK,1); require(!(rd(IRQ_STATUS)&8),"Matrix IRQ did not clear");
 }
 int main(int argc,char **argv) {
-    if (argc<3) { fprintf(stderr,"Usage: %s results.json fixture.bin...\n",argv[0]); return EXIT_FAILURE; }
+    if (argc<3) { fprintf(stderr,"Usage: %s results.json [--resident model.bin offsets.txt] fixture.bin...\n",argv[0]); return EXIT_FAILURE; }
+    int first_fixture=2;
+    FILE *offsets=NULL;
+    double model_verify_seconds=0;
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&12)==12,"Matrix/DDR firmware missing");
     require(!(rd(STATUS)&1) && !(rd(0x104)&1),"Abandoned DDR command; reload before testing");
+    if (!strcmp(argv[2],"--resident")) {
+        require(argc>=6,"Missing resident image/offsets/fixtures");
+        first_fixture=5;
+        FILE *model=fopen(argv[3],"rb");
+        if (!model) fail("open resident model reference");
+        check_model_file(model);
+        resident=map_reserved_region(0,BITNET_MODEL_BYTES,0);
+        model_verify_seconds=compare_model(model,resident,0);
+        fclose(model);
+        offsets=fopen(argv[4],"r");
+        if (!offsets) fail("open resident tensor offsets");
+    }
     scratch=map_reserved_scratch();
     results=fopen(argv[1],"w");
     if (!results) fail("open matrix results");
-    fprintf(results,"{\"clock_hz\":%u,\"records\":[\n",rd(12));
+    fprintf(results,"{\"clock_hz\":%u,\"resident_model\":%s,\"model_verify_seconds\":%.9f,\"records\":[\n",
+            rd(12),resident ? "true" : "false",model_verify_seconds);
     wr(IRQ_ENABLE,8);
-    for (int i=2;i<argc;i++) fixture(argv[i]);
+    for (int i=first_fixture;i<argc;i++) {
+        uint64_t weight_offset=0,scale_offset=0;
+        if (offsets) require(fscanf(offsets,"%" SCNu64 " %" SCNu64,&weight_offset,&scale_offset)==2,"Missing resident tensor offsets");
+        fixture(argv[i],weight_offset,scale_offset);
+    }
+    if (offsets) {
+        char extra[2]; require(fscanf(offsets,"%1s",extra)==EOF && !ferror(offsets),"Extra resident tensor offsets");
+        fclose(offsets);
+    }
     wr(IRQ_ENABLE,0);
     fprintf(results,"\n],\"passed\":true}\n");
     if (fclose(results)) fail("write matrix results");
-    unmap_reserved_scratch(scratch); close_control();
+    unmap_reserved_scratch(scratch);
+    if (resident) unmap_reserved_region(resident,BITNET_MODEL_BYTES);
+    close_control();
     printf("PASS: %u DDR matrix-vector fixtures\n",records);
     return EXIT_SUCCESS;
 }

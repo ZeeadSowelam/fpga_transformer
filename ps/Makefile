@@ -1,7 +1,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Werror
 
-all: control_smoke ddr_bench matvec_bench
+all: control_smoke ddr_bench matvec_bench model_load
 
 control_smoke: control_smoke.c uio_control.c uio_control.h
 	$(CC) $(CFLAGS) -o $@ control_smoke.c uio_control.c
@@ -9,10 +9,13 @@ control_smoke: control_smoke.c uio_control.c uio_control.h
 ddr_bench: ddr_bench.c uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
 	$(CC) $(CFLAGS) -o $@ ddr_bench.c uio_control.c reserved_memory.c
 
-matvec_bench: matvec_bench.c uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
-	$(CC) $(CFLAGS) -o $@ matvec_bench.c uio_control.c reserved_memory.c
+matvec_bench: matvec_bench.c model_memory.c model_memory.h model_config.h uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
+	$(CC) $(CFLAGS) -o $@ matvec_bench.c model_memory.c uio_control.c reserved_memory.c
+
+model_load: model_load.c model_memory.c model_memory.h model_config.h uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
+	$(CC) $(CFLAGS) -o $@ model_load.c model_memory.c uio_control.c reserved_memory.c
 
 clean:
-	rm -f control_smoke ddr_bench matvec_bench
+	rm -f control_smoke ddr_bench matvec_bench model_load
 
 .PHONY: all clean

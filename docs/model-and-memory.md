@@ -76,6 +76,9 @@ The first image page starts with little-endian `<8sIIQQQ>`:
 The manifest contains each tensor's name, dimensions, format, offset, byte size,
 and checksum, plus source provenance and the complete image checksum. It is
 required alongside the image; the header does not embed tensor descriptors.
+The [resident model loader](resident-model.md) now loads and verifies this entire
+image on the physical KV260. Matrix tests resolve weight and scale addresses from
+the same manifest; full-model runtime sequencing is still pending.
 
 The BF16 KV layout is `[layer][K_or_V][kv_head][position][head_element]`.
 Its 314572800 bytes cover all 30 layers and 4096 positions without duplicating

@@ -19,6 +19,7 @@
 /ps/control_smoke
 /ps/ddr_bench
 /ps/matvec_bench
+/ps/model_load
 
 # Vivado session logs, crash dumps, and editor state.
 vivado*.jou

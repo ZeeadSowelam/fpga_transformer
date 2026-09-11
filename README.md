@@ -3,7 +3,8 @@
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
 implemented.** Current verified work comprises the target model contract, complete
-checkpoint packing, boot-reserved DDR, PS/PL register/interrupt/arithmetic operation,
+checkpoint packing, full resident-model loading and readback, boot-reserved DDR,
+PS/PL register/interrupt/arithmetic operation,
 independently verified DDR reads/writes, and BF16-input ternary projections with
 activation quantization and output scaling entirely in PL. All 364,616 tested
 output rows match, including 113,920 reference BF16 values from original BF16
@@ -77,3 +78,7 @@ the pinned CPU layer oracle, and the verified shared-exponent coefficient conver
 
 The [activation quantizer](docs/activation-quantizer.md) explains the exact FP32
 operation boundaries, compact ROM construction and physical verification.
+
+The [resident model guide](docs/resident-model.md) covers full-image loading,
+readback and projections using resident weight/scale addresses. All 112 resident
+fixtures pass, verifying 364,544 outputs, including 113,920 complete BF16 outputs.

@@ -4,6 +4,39 @@ The full GOAL.md objective remains active. Board control, BF16 ternary projectio
 and reserved-DDR transfers work on physical hardware; transformer inference
 remains unimplemented.
 
+## 2026-09-10: resident model loading and physical projections
+
+- Added standard-library model manifest/image validation and a C loader using
+  generated model geometry, live reservation checks, the shared UIO lock and
+  aligned Device-memory access. The image magic stays invalid until complete
+  body readback succeeds. Result receipts include image hashes and boot IDs;
+  they are not reused as memory-validity tokens.
+- Regenerated the packed manifest after validation caught stale reference-source
+  metadata. The image hash is unchanged, and independent comparison confirms
+  all 542 tensors still match the pinned original checkpoint.
+- Loaded all 1,179,783,168 image bytes into reserved DDR. Copying took 75.288 s;
+  complete readback took 64.339 s. These are initialization costs, distinct from
+  PL bandwidth and projection execution time.
+- Added a resident benchmark path that verifies the whole image under the UIO
+  lock, compares fixture weights with resident tensors, reads resident BF16
+  scales and programs PL with manifest-derived weight addresses. No fixture
+  weight copy to scratch occurs on this path.
+- All 112 resident projections pass: 364,544 outputs, including 113,920 final
+  BF16 outputs from original BF16 inputs. BF16 execution sustains 5.419–5.963
+  Gterms/s at 100 MHz with zero compute stalls. All 128 scratch fixtures, 24 DDR
+  commands and 67 dot packets/9425 beats also pass with the updated PS software.
+- A separate read-only comparison after those regressions verifies every model
+  byte again in 33.990 s, confirming the resident image was preserved.
+- Eleven Python tests and the full-size C memory test pass. Negative cases
+  cover provenance/layout/hash failures, invalid headers, chunk-boundary and
+  final-word corruption, and deferred header publication.
+- Extended the layer oracle to capture normalization and activation inputs;
+  all 199 existing arrays remain bit-identical in a regenerated trace. RMSNorm
+  and full-layer hardware remain the next arithmetic milestone.
+
+See [resident model loading](resident-model.md) and the
+[physical result record](results/resident-model-2026-09-10.json).
+
 ## 2026-09-10: complete BF16-input projections in PL
 
 - Implemented vector absmax, the FP32 floor/reciprocal/multiply scale, FP32
@@ -263,15 +296,15 @@ Current implementation boundaries:
 
 ## Next milestones and completion gates
 
-1. Load the full model image into reserved DDR with complete readback validation
-   and run projections directly from resident tensor addresses. Implement RMSNorm
-   and connect the verified BF16 projection path toward a complete layer.
+1. Implement RMSNorm and connect the verified BF16 projection path toward a
+   complete layer using resident tensor addresses. Preserve and compare every
+   normalization and projection intermediate with the pinned layer reference.
 2. Extend the measured single-HP baseline with compute overlap and parallel
    streams, choosing datapath width and clock from actual timing/bandwidth evidence.
 3. Use the numerical reference and actual checkpoint vectors to implement
    RMSNorm, remaining BF16 operations, RoPE, attention, softmax, residuals,
    and the exact FFN. Verify a full layer's intermediates.
-4. Implement model loading, shared embedding/LM head, GQA KV addressing, full
+4. Implement shared embedding/LM head, GQA KV addressing, full
    layer sequencing, prefill, decode, argmax, and context lifecycle. Track append,
    processing, prompt boundary, output consumption, and KV validity separately.
 5. Integrate PS tokenization/chat template, MMIO/interrupt driver, output tokens,

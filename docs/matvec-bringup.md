@@ -125,8 +125,11 @@ it excludes loading fixture data from the host into scratch.
 Native BF16 fixtures run activation quantization, coefficient construction,
 matrix accumulation and BF16 output scaling entirely in PL. Integer fixtures
 continue to support intermediate numerical checks. The full model still requires
-normalization, attention, residual/FFN operations, layer sequencing, resident
-model loading, KV/context handling and the PS chatbot.
+normalization, attention, residual/FFN operations, layer sequencing, KV/context
+handling and the PS chatbot. The [resident model path](resident-model.md) loads
+and verifies the full image, then runs 112 model fixtures directly from resident
+weight addresses with scales read from the image. Its result record includes
+364,544 verified outputs; synthetic error fixtures continue to use scratch.
 
 ## Matrix registers
 
