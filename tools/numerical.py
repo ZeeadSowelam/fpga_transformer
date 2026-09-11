@@ -77,11 +77,12 @@ def rms_norm(x_bits,weight_bits,epsilon=np.float32(1e-5)):
     if x.shape[-1]!=weight.shape[-1]:
         raise ValueError('Normalization weight length must match the row length')
     columns=np.float32(x.shape[-1])
-    # BF16 significands are eight bits wide, so each square is exact in FP32.
-    total=serial_sum((x*x).astype(np.float32))[...,None]
-    variance=(total/columns).astype(np.float32)
-    inverse=(np.float32(1)/np.sqrt((variance+epsilon).astype(np.float32))).astype(np.float32)
-    return bf16_bits(bf16(x*inverse)*weight)
+    with np.errstate(over='ignore',invalid='ignore',divide='ignore'):
+        # BF16 significands are eight bits wide, so each square is exact in FP32.
+        total=serial_sum((x*x).astype(np.float32))[...,None]
+        variance=(total/columns).astype(np.float32)
+        inverse=(np.float32(1)/np.sqrt((variance+epsilon).astype(np.float32))).astype(np.float32)
+        return bf16_bits(bf16(x*inverse)*weight)
 
 
 def relu2(x_bits):

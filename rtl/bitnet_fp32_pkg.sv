@@ -26,6 +26,12 @@ package bitnet_fp32_pkg;
         bf16_to_fp32={value,16'd0};
     endfunction
 
+    // torch.maximum propagates a NaN operand, so a negative NaN is not clamped.
+    function automatic logic [15:0] bf16_relu(input logic [15:0] value);
+        bf16_relu=(value[14:7]==255 && value[6:0]!=0) ? value
+                  : (value[15] && value[14:0]!=0) ? 16'd0 : value;
+    endfunction
+
     // Round to nearest, ties to even. Callers keep at most 52 significant bits,
     // so any shift wide enough to overflow the halfway constant yields zero.
     function automatic logic [63:0] fp32_round_shift(input logic [63:0] value, input integer shift);
