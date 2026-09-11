@@ -34,41 +34,49 @@ package bitnet_fp32_pkg;
 
     // Round to nearest, ties to even. Callers keep at most 52 significant bits,
     // so any shift wide enough to overflow the halfway constant yields zero.
-    function automatic logic [63:0] fp32_round_shift(input logic [63:0] value, input integer shift);
-        logic [63:0] retained, remainder, halfway;
+    function automatic logic [63:0] fp32_round_shift(input logic [63:0] value,
+                                                   input logic signed [12:0] shift);
+        logic [63:0] retained;
+        logic guard_bit, sticky;
+        logic [5:0] distance;
         begin
+            distance=6'(shift);
+            guard_bit=0; sticky=0; retained=0;
             if (shift<=0) fp32_round_shift=value << -shift;
             else if (shift>=64) fp32_round_shift=0;
             else begin
-                retained=value >> shift;
-                remainder=value & ((64'd1 << shift)-1);
-                halfway=64'd1 << (shift-1);
-                fp32_round_shift=retained + ((remainder>halfway) || (remainder==halfway && retained[0]));
+                retained=value >> distance;
+                guard_bit=value[distance-6'd1];
+                // Constant bit tests avoid a shifted mask followed by a
+                // 64-bit subtract and magnitude comparison on the round path.
+                for (integer bit_index=0;bit_index<63;bit_index++)
+                    if (7'(bit_index)+7'd1 < {1'b0,distance}) sticky=sticky | value[bit_index];
+                fp32_round_shift=retained + {63'd0,(guard_bit && (sticky || retained[0]))};
             end
         end
     endfunction
 
     function automatic logic [31:0] fp32_round(input fp32_partial_t partial);
-        integer leading, exponent, weight;
+        logic signed [12:0] leading, exponent, weight;
         logic [63:0] rounded;
         begin
             // Reinterpret explicitly: packed struct members are not reliably
             // treated as signed by every tool.
-            weight=integer'($signed(partial.exponent));
+            weight=13'($signed(partial.exponent));
             if (partial.special) fp32_round=partial.value;
             else if (partial.significand==0) fp32_round={partial.sign,31'd0};
             else begin
                 leading=0;
-                for (integer index=0;index<52;index++) if (partial.significand[index]) leading=index;
-                exponent=weight+leading-23;
+                for (integer index=0;index<52;index++) if (partial.significand[index]) leading=13'(index);
+                exponent=weight+leading-13'sd23;
                 if (exponent<=0) begin
                     // Subnormal encoding; a rounding carry promotes the value to
                     // the smallest normal, which this bit pattern already is.
-                    rounded=fp32_round_shift({12'd0,partial.significand},1-weight);
+                    rounded=fp32_round_shift({12'd0,partial.significand},13'sd1-weight);
                     fp32_round={partial.sign,7'd0,rounded[23:0]};
                 end else begin
-                    rounded=fp32_round_shift({12'd0,partial.significand},leading-23);
-                    if (rounded[24]) begin rounded=rounded >> 1; exponent=exponent+1; end
+                    rounded=fp32_round_shift({12'd0,partial.significand},leading-13'sd23);
+                    if (rounded[24]) begin rounded=rounded >> 1; exponent=exponent+13'sd1; end
                     fp32_round=exponent>=255 ? {partial.sign,8'hff,23'd0}
                                              : {partial.sign,8'(exponent),rounded[22:0]};
                 end

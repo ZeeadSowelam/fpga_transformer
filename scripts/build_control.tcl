@@ -2,7 +2,7 @@
 # in create_control_project.tcl so the GUI and this script build the identical
 # design; only the run steps below are specific to the unattended build.
 set build_root [file normalize [file join [file dirname [info script]] ..]]
-exec env -u PYTHONHOME -u LD_LIBRARY_PATH python3 [file join $build_root tools control_build.py] begin
+exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $build_root .venv bin python] [file join $build_root tools control_build.py] begin
 source [file join [file dirname [info script]] create_control_project.tcl]
 # Each out-of-context module synthesis peaks near 4 GB, and the design now has
 # four SmartConnects. Running more than two at once exhausts memory on a 16 GB
@@ -32,5 +32,5 @@ set hold_slack [get_property SLACK [get_timing_paths -max_paths 1 -hold]]
 if {$setup_slack < 0 || $hold_slack < 0} { error "Timing failed: WNS=$setup_slack WHS=$hold_slack" }
 file copy -force [file join $output project bitnet_control.runs impl_1 system_wrapper.bit] [file join $output bitnet-control.bit]
 write_hw_platform -fixed -include_bit -force -file [file join $output bitnet-control.xsa]
-exec env -u PYTHONHOME -u LD_LIBRARY_PATH python3 [file join $root tools control_build.py] finish
+exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $root .venv bin python] [file join $root tools control_build.py] finish
 puts "PASS: board control bitstream built; WNS=$setup_slack WHS=$hold_slack"

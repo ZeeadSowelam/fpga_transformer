@@ -24,6 +24,16 @@ tests cover missing/interrupted receipts, changed inputs, replaced artifacts,
 and newly added RTL. Existing unreceipted outputs are rejected. Vector timing
 closure and physical verification remain pending.
 
+Timing follow-up: the old worst path crosses 35 logic levels (26 carry stages)
+from the vector square partial exponent to its rounded result. FP32 rounding
+now uses guard/sticky tests instead of a wide shifted-mask subtraction and
+comparison, with bounded 13-bit exponent arithmetic. XSim passes 1,603,601 FP32
+cases, 221 vector-core commands (42,041 result beats), 60 vector-DMA commands,
+and integrated AXI-Lite/IRQ/DDR/matvec/vector control tests. Full implementation
+is being measured; these simulation passes do not establish timing closure.
+The build receipt hooks now explicitly use the project virtualenv because
+Vivado's bundled Python fails to load when its library environment is cleared.
+
 - The vector/RMSNorm work is productive: 15 host Python tests pass, PS programs
   compile with `-Wall -Wextra -Werror`, and XSim passes 181 vector-core commands
   plus 48 vector-DMA commands covering reference arithmetic, in-place writes,
