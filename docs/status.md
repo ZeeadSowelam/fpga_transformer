@@ -41,8 +41,18 @@ The PS model loader and vector benchmark now check all three DMA engines for
 abandoned busy commands; host/board compilation passes. The normal idle path
 is exercised on hardware; an abandoned-busy condition was not injected.
 
-Resident-vector testing is running. Matvec regressions and final independent
-model-integrity verification remain pending.
+All 20 resident normalization fixtures now pass, with all 12 descriptor
+rejections and a full model comparison before execution. The final file hash
+also passes; see [`vector-resident-2026-09-11.json`](results/vector-resident-2026-09-11.json).
+All 128 scratch matvec fixtures pass on this vector-enabled firmware. Resident
+matvec testing is running; final independent model-integrity verification remains
+pending. See [`matvec-vector-regression-2026-09-11.json`](results/matvec-vector-regression-2026-09-11.json).
+
+The next-layer arithmetic audit independently reconstructs all 500 attention
+probabilities and 12,800 weighted-V output elements from the five-token trace
+with zero BF16 mismatches. Two focused tests pass against analytic causal/group
+mapping and pinned upstream prefill/decode functions. RoPE coefficients and exp
+are still host reference operations; attention RTL remains to be implemented.
 Earlier status entries below are historical and superseded by this result.
 
 ## 2026-09-10: health check after vector-engine handoff
