@@ -1,6 +1,6 @@
 # FPGA Transformer Handoff
 
-**Updated:** 2026-09-10
+**Updated:** 2026-09-11
 **Repo:** `/home/kyle/fpga_transformer` · **Branch:** `main`
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
@@ -14,7 +14,7 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## One-sentence status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections are verified on the KV260. The new BF16 vector/RMSNorm datapath is integrated, simulated, and routed, but its vector-enabled implementation fails timing and has **not been deployed to the board**. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop are still missing. See [`NEW_GOAL.md`](NEW_GOAL.md) for the health-check-driven execution plan.
+Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Resident-vector verification and regression checks are next. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -34,28 +34,15 @@ Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
 Geometry: 30 layers, hidden 2560, FFN 6912, 20Q/5KV heads, head 128, vocab 128256, context 4096, ε=`1e-5`, RoPE θ=`500000`.
 
-Last timing-closed/deployed bitstream is pre-vector: WNS +0.794 ns, 11,520 LUTs, 34 BRAM, 2 DSP, capabilities `0x7f`. The vector-enabled routed run generated a bitstream but failed timing at WNS −2.717 ns with 122 failing setup endpoints; its intended capability mask is `0xff` only after timing closure and deployment.
+Current deployed vector design: WNS +0.137 ns, WHS +0.010 ns at 100 MHz; 19,595 LUTs, 11,279 FFs, 38 BRAM tiles, 8 DSPs. Packaging validates the completed build's source and artifact hashes. The former −2.717 ns timing failure is resolved.
 
-## What is in tree but not on the board yet
+## Vector integration
 
-Committed earlier: `bf16_vector_core`, FP32 divide/sqrt packages, host sims for RMSNorm/elementwise ops.
-
-In this handoff commit, also present:
-
-- `rtl/vector_dma.sv` + control/wrapper register map (`0x300` block) + third HP port (HP2)
-- PS `vector_bench`, `tools/board_vector.py`, fixtures/sim/tests
-- Vivado project split: `create_control_project.tcl` (project only), `build_control.tcl` (runs), `open_control_project.sh` (GUI), `probe_control.sh` (OOC synth ~65 s)
-
-The new project generated and routed the vector design, but the routed report is failing: `build/control/project/bitnet_control.runs/impl_1/system_wrapper_timing_summary_routed.rpt` reports WNS −2.717 ns, TNS −73.986 ns, and 122 failing setup endpoints. The positive `build/control/timing.rpt` is stale pre-vector evidence and must not be paired with the vector bitstream. **`board_vector` has not been run on the KV260.**
+`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. Resident norm weights and remaining post-deployment regressions still need verification.
 
 ## Next action
 
-The next engineer should follow [`NEW_GOAL.md`](NEW_GOAL.md). The first gate is
-truthful vector timing, package provenance, and physical vector validation; only
-then should RMSNorm be connected to a complete transformer layer. Do not use the
-stale pre-vector timing report or bitstream. Vivado should run outside a sandbox;
-the vector-enabled route has already shown that the current architecture needs
-timing work before deployment.
+Finish resident-vector and DDR/matvec/model integrity checks on the current firmware, save physical receipts, then implement one complete transformer layer in PL. See [`NEW_GOAL.md`](NEW_GOAL.md). Do not rebuild or redeploy old artifacts unnecessarily; the current build is timing-closed and deployed.
 
 ## Repository map
 
@@ -120,3 +107,5 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] Next concrete task is **§0 bitstream + board_vector**, not more probe R&D
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
+
+Physical scratch vector evidence: [`vector-scratch-2026-09-11.json`](docs/results/vector-scratch-2026-09-11.json), including build hashes, timing, and all 70 fixture measurements.

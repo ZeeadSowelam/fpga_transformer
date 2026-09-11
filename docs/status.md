@@ -9,10 +9,31 @@ PS software is limited to tokenization, chat I/O, token transport, and
 detokenization. Current work has not reached that product boundary.
 
 Board control, BF16 ternary projections and reserved-DDR transfers work on
-physical hardware. A BF16 vector/RMSNorm datapath is in RTL but not yet deployed.
+physical hardware. The BF16 vector/RMSNorm datapath now passes scratch tests on physical hardware.
 Transformer inference (attention, FFN, KV cache, logits, tokenizer/chatbot)
 remains unimplemented. The legacy root Vivado prototype and
 `transformer_decode_WIP` were removed.
+
+## 2026-09-11: vector timing closure and first physical tests
+
+The completed Vivado build passes 100 MHz timing: WNS +0.137 ns, WHS +0.010 ns,
+19,595 LUTs, 11,279 FFs, 38 BRAM tiles, and 8 DSPs. Package source/artifact
+hash validation passes. Kria activated the firmware as `/dev/uio4`, reports
+capabilities `0xff`, and passes 1,024 MMIO round trips, IRQ delivery, measured
+100.002 MHz fabric clock, and 67 dot packets / 9,425 beats.
+
+All 70 scratch DDR vector fixtures pass, including checkpoint normalization,
+ReLU², gate multiplication, residuals, in-place operations, canaries, and
+non-finite results. Hardware testing caught a PS benchmark mapping error:
+fixture core errors need three shifts to reach MMIO status (one DMA descriptor
+bit plus busy/done), not two. Fixed that mapping and scratch operand reporting;
+rebuilt on host and Kria with warnings as errors, then reran all 70 successfully.
+RMSNorm runs at about 31.3–31.7 Melements/s for model dimensions; ReLU² at about
+87 Melements/s. These are vector kernel rates, not chatbot tokens/s.
+
+Resident-vector tests and post-deployment DDR/matvec/model integrity checks
+remain pending. The model reload is running on the deployed firmware.
+Earlier status entries below are historical and superseded by this result.
 
 ## 2026-09-10: health check after vector-engine handoff
 
@@ -380,3 +401,5 @@ Current implementation boundaries:
 The old initial worktree changes were `GOAL.txt` deleted, `GOAL.md` untracked, and
 the local SSH skill untracked. The implementation does not rewrite the user's
 goal text or the nested WIP repository.
+
+Physical scratch vector evidence: [`vector-scratch-2026-09-11.json`](results/vector-scratch-2026-09-11.json), including build hashes, timing, and all 70 fixture measurements.

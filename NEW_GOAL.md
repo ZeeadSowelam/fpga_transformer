@@ -1,6 +1,6 @@
 # New Goal: reach a working KV260 transformer quickly
 
-**Prepared:** 2026-09-10  
+**Updated:** 2026-09-11
 **Repository:** `/home/kyle/fpga_transformer`  
 **Requirements source:** [`GOAL.md`](GOAL.md)
 
@@ -17,26 +17,26 @@ returned IDs, but software must not execute or emulate the transformer.
 
 ## Current verdict
 
-The repository is a credible accelerator bring-up, not the product yet. The model contract, packed image, reserved DDR, PS/PL control, DDR access, ternary matvec, BF16 activation quantization, BF16 output scaling, resident model loading, FP32 primitives, RMSNorm/elementwise vector core, and vector DMA have source and simulation coverage. Only the older pre-vector control bitstream has a passing timing report and physical board evidence.
+The repository has verified accelerator components, but not complete transformer inference. The vector-enabled build now closes timing at 100 MHz (WNS +0.137 ns, WHS +0.010 ns), packages with a validated build receipt, and is deployed on the KV260 with capability mask `0xff`. Control/IRQ/dot checks and all 70 scratch vector fixtures pass on physical PL, including checkpoint RMSNorm, ReLU², gating, residuals, in-place writes, and expected non-finite results. Resident-vector verification and post-deployment regressions remain the immediate gate before completing one layer.
 
-The new vector design was generated and fully routed from the new Vivado project, but it fails the 100 MHz requirement: the routed report has **WNS −2.717 ns, 122 failing setup endpoints, and TNS −73.986 ns**. The existing positive `build/control/timing.rpt` is from the pre-vector bitstream (WNS `+0.794 ns`) and must not be used to package the vector build. No vector bitstream has been deployed to the KV260 and no vector hardware result record exists.
+The earlier −2.717 ns vector timing failure was fixed by shortening FP32 rounding carry paths while preserving arithmetic results. Current build reports and bitstream hashes belong to the same completed build; the earlier pre-vector report is no longer the current timing evidence.
 
 ## Health-check evidence
 
 | Area | Standing | Evidence |
 | --- | --- | --- |
 | Model provenance/packing | Verified | 542 tensors; pinned checkpoint and image hashes; host model tests |
-| Host Python tests | Verified | `.venv/bin/python -m unittest discover -s tests -v`: 15 passed |
+| Host Python tests | Verified | `.venv/bin/python -m unittest discover -s tests -v`: 18 passed |
 | PS build | Verified | `make -C ps clean all`; C11 `-Wall -Wextra -Werror` passes |
 | Vector core simulation | Verified | `tools.sim_vector --no-reference`: 181 commands, 21,081 result beats |
 | Vector DMA simulation | Verified | `tools.sim_vector_dma --no-reference`: 48 commands, faults/bounds/reset covered |
 | New Vivado project generation | Verified with warnings | `build/control/project/bitnet_control.xpr` and `system.bd` regenerate from Tcl |
-| New vector full implementation timing | Failing | `system_wrapper_timing_summary_routed.rpt`: WNS −2.717 ns, 122 setup failures |
+| New vector full implementation timing | Passing | `build/control/timing.rpt`: WNS +0.137 ns, WHS +0.010 ns at 100 MHz |
 | Pre-vector physical design | Verified | `docs/results/resident-model-2026-09-10.json`, WNS `+0.794 ns` bitstream |
-| Vector physical deployment | Not done | no `build/board/vector*.json` or tracked vector result |
+| Vector physical deployment | Scratch tests pass; resident tests pending | capability `0xff`; 70 fixtures in `build/board/vector-results.json` |
 | End-to-end inference | Not implemented | attention, FFN sequencing, KV lifecycle, logits, tokenizer, chatbot absent |
 
-The full routed report is under the ignored build tree at `build/control/project/bitnet_control.runs/impl_1/system_wrapper_timing_summary_routed.rpt`. The older summary at `build/control/timing.rpt` must be regenerated in the same run as the bitstream before packaging.
+The full routed report is under the ignored build tree at `build/control/project/bitnet_control.runs/impl_1/system_wrapper_timing_summary_routed.rpt`. The summary at `build/control/timing.rpt` and exported bitstream are bound by `build/control/build-receipt.json`.
 
 ## Vivado project assessment
 
@@ -44,7 +44,7 @@ The new project is repository-owned and reproducible. `scripts/create_control_pr
 
 The project generation log contains avoidable critical warnings because the Tcl tries to set read-only AXI interface properties. It also reports PS/control auto-configuration warnings, HP `ARUSER/AWUSER` width mismatches, and the Vivado 2025.2 deprecation warning for `xlconcat`. These warnings did not stop generation, but they must be resolved or explicitly accepted before treating the block design as stable.
 
-The vector RTL is integrated into `rtl/bitnet_control.sv` and the wrapper, with vector registers at `0x300` and a third HP port. The implementation is currently dominated by the BF16 vector core's FP32 square/reduction paths; the route log's worst paths are in `system_i/control/inst/u_core/vec/core`. Timing closure is the first engineering gate.
+The vector RTL is integrated into `rtl/bitnet_control.sv` and the wrapper, with vector registers at `0x300` and a third HP port. The implementation is currently dominated by the BF16 vector core's FP32 square/reduction paths; the route log's worst paths are in `system_i/control/inst/u_core/vec/core`. Timing closure is now verified; finish physical validation next.
 
 ## Cleanup already completed
 
@@ -64,14 +64,14 @@ Commit `70765a7` removed the obsolete tracked `fpga_transformer.xpr`/`.srcs` pro
    .venv/bin/python -m tools.gen_board_spec --check
    ```
 
-2. Delete or move aside stale `build/control` and `build/firmware` outputs before the next full build. Do not delete the tracked `docs/results` records.
+2. Preserve the current passing build and tracked `docs/results` evidence. Future builds invalidate the previous receipt automatically; do not manufacture receipts for stale outputs.
 3. Run `scripts/build_control.tcl` from an unsandboxed host Vivado process. Require the generated `build/control/timing.rpt` to show the current source set, a 10 ns `clk_pl_0`, zero failing endpoints, and nonnegative setup/hold slack.
 4. Packaging now requires a completed build receipt from `scripts/build_control.tcl`. It records all RTL/ROM/wrapper inputs, project Tcl, board configuration, and output hashes. Existing artifacts without a receipt require a fresh build; do not create a receipt retroactively for them. Tests cover interrupted rebuilds, source changes, replaced artifacts, and newly added RTL.
 5. Remove the read-only AXI property assignments from the project Tcl and decide how to handle the HP user-width warnings and `xlconcat` replacement. Record any intentional remaining warning in the build notes.
 
 ### Gate 1 — make the vector/RMSNorm path deployable
 
-1. Close the vector-enabled design at 100 MHz. Use pipelining or a smaller/serialized arithmetic architecture; preserve the bit-exact contract rather than relaxing the clock requirement.
+1. Done: vector-enabled design closes at 100 MHz after bit-exact FP32 rounding optimization. Preserve this clock and arithmetic contract.
 2. Rebuild, package, and verify that the firmware manifest hashes the current vector sources and timing report. Never deploy the pre-vector bitstream while testing vector software.
 3. Run focused XSim again after timing changes, then use the Kria flow in this order: `push`, `deploy`, `test`, `ddr-test`, `push-model`, `load-model`, `push-vector`, `vector-test`, `vector-resident-test`, `verify-model`.
 4. Save a tracked `docs/results/vector-*.json` receipt with source hashes, bitstream hash, timing, board boot ID, command counts, error counts, and measured throughput. Update [`docs/status.md`](docs/status.md).
@@ -121,3 +121,5 @@ Acceptance gate: deterministic hardware token IDs equal the CPU reference for sh
 - [`scripts/open_control_project.sh`](scripts/open_control_project.sh): GUI regeneration/open helper.
 - [`scripts/probe_control.sh`](scripts/probe_control.sh): out-of-context elaboration/timing probe.
 - [`.agents/skills/ssh-kria/SKILL.md`](.agents/skills/ssh-kria/SKILL.md): direct Ethernet SSH procedure and board troubleshooting.
+
+Physical scratch vector evidence: [`vector-scratch-2026-09-11.json`](docs/results/vector-scratch-2026-09-11.json), including build hashes, timing, and all 70 fixture measurements.

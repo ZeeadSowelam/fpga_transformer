@@ -101,8 +101,10 @@ static void fixture(const char *path,uint64_t weight_offset) {
     wr(ACK,1); enable_irq();
     double start=now(); wr(CMD,1|(operation<<1)); (void)wait_irq(); double elapsed=now()-start;
     uint32_t status=rd(STATUS),cycles=rd(CYCLES),rbeats=rd(READ_BEATS),wbeats=rd(WRITE_BEATS);
-    if (status!=(2|(expected_errors<<2))) {
-        fprintf(stderr,"%s: status=%08x expected=%08x\n",name,status,2|(expected_errors<<2));
+    /* Fixtures carry core errors; DMA inserts descriptor error at bit zero,
+       then MMIO places the DMA errors above busy/done. */
+    if (status!=(2|(expected_errors<<3))) {
+        fprintf(stderr,"%s: status=%08x expected=%08x\n",name,status,2|(expected_errors<<3));
         fail("Vector command error");
     }
     require((rd(IRQ_STATUS)&16) && rbeats==(binary ? 2 : 1)*length/8 && wbeats==length/8 &&
@@ -126,7 +128,7 @@ static void fixture(const char *path,uint64_t weight_offset) {
             "\"host_seconds\":%.9f,\"in_place\":%s,\"second_operand\":\"%s\"}",
             records++ ? ",\n" : "",name,operation,length,cycles,rbeats,wbeats,rd(READ_WAIT),
             rd(INVERSE),rate,expected_errors,elapsed,in_place ? "true" : "false",
-            from_model ? "model" : binary ? "scratch" : "none");
+            from_model && resident ? "model" : binary ? "scratch" : "none");
     wr(ACK,1); require(!(rd(IRQ_STATUS)&16),"Vector IRQ did not clear");
 }
 int main(int argc,char **argv) {
