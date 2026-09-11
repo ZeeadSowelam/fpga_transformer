@@ -11,17 +11,14 @@ feature accepts. It adapts headers, not module implementations.
 From the project root:
 
 ```bash
-# Generate/register wrappers for all sources_1/new/*.sv files.
-python3 scripts/sv_wrapper.py
+# Generate wrappers for selected RTL without editing any XPR (preferred).
+python3 scripts/sv_wrapper.py --no-project rtl/bitnet_control.sv
 
-# Generate/register only selected files.
-python3 scripts/sv_wrapper.py fpga_transformer.srcs/sources_1/new/model_fetch.sv
+# Generate wrappers for every .sv under rtl/.
+python3 scripts/sv_wrapper.py --no-project
 
-# Choose a different project file (does not change the default source folder).
-python3 scripts/sv_wrapper.py path/to/module.sv --project path/to/project.xpr
-
-# Generate wrappers for a repository-owned Tcl build without editing any XPR.
-python3 scripts/sv_wrapper.py rtl/bitnet_control.sv --no-project
+# Optionally register into a Vivado project file (rare; prefer Tcl builds).
+python3 scripts/sv_wrapper.py rtl/bitnet_control.sv --project path/to/project.xpr
 ```
 
 Outputs go beside the input: `<module>_wrapper.v`, and, when an enum input needs
@@ -29,14 +26,10 @@ casting, `<module>_bd_adapter.sv`. Parameters are forwarded and ports connect by
 name. Source timescales are preserved. Generated files are overwritten on rerun;
 handwritten files without the generator marker are protected.
 
-The script directly adds generated files to the `.xpr` sources_1 fileset, with
-Verilog/SystemVerilog file types and synthesis/implementation/simulation usage.
-It does not launch Vivado, refresh its live session, or add original dependencies.
-With `--no-project`, it only writes the wrappers/adapters and does not read or
-modify an XPR; the Tcl build registers those generated sources through Vivado.
-Keep original SV modules and packages registered as Design Sources. Reopen the
-project to load external project-file changes; avoid saving a stale GUI project
-over those changes. Select the `.v` wrapper with **Add Module**.
+With `--no-project`, the script only writes wrappers/adapters. The repository
+Tcl build (`scripts/create_control_project.tcl`) registers those sources. Keep
+original SV modules and packages registered as Design Sources. Select the `.v`
+wrapper with **Add Module**.
 
 ## Opt out
 
@@ -81,40 +74,9 @@ wrapper. Keep type conversions inside SV.
 No AXI protocol logic or interface metadata is added. Check Vivado's inferred
 interface grouping and clock/reset associations separately.
 
-## Troubleshooting and validation history
-
-Successful generation only proves the header was accepted. It does not validate
-the module body, dependencies, synthesis, or block-design insertion.
-
-Earlier versions of axi_read_itf/model_fetch and their generated wrappers passed
-Vivado 2025.2 `xvlog` compilation and `xelab` elaboration using temporary files.
-That check caught and led to fixing missing generated timescales. Later `$clog2`
-checks covered parameters, nesting, package constants, and unknown arguments.
-These checks are historical, not proof that the current evolving RTL passes.
-
-During a subsequent read-only investigation, model_fetch_wrapper had 58 ports.
-The concrete issue found was that model_fetch.sv instantiated
-`trit_decode_stream` four times (decode0 through decode3), while trit_decode.sv
-actually declared `module trit_decode`. No trit_decode_stream definition was found
-in the project sources. This missing dependency was the likely reason the wrapper
-could not be added to the BD; no fix was applied in that investigation. Recheck
-current RTL before assuming the mismatch remains. The declared decoder ports
-matched those instance connections.
-
-AMD documents missing sources and syntax errors as reasons Add Module rejects a
-module. Uncheck **Hide incompatible modules**, then hover over the wrapper to see
-Vivado's reason. The consulted restrictions did not list a port-count limit;
-there was no evidence that 58 ports caused the failure. The `.v` top-level can
-contain ordinary SV children; those are not nested BD module references.
-
-Sources consulted:
-
-- [AMD UG994 2025.2: Referencing a Module](https://docs.amd.com/r/2025.2-English/ug994-vivado-ip-subsystems/Referencing-a-Module)
-- [AMD UG994 2025.2: Module Reference Limitations](https://docs.amd.com/r/2025.2-English/ug994-vivado-ip-subsystems/Limitations-of-the-Module-Reference-Feature)
-
 ## Build integration
 
-The new accelerator flow uses `--no-project` and repository-owned Tcl to register
-sources. The default mode remains available for the legacy GUI project. Run
-`python3 -m unittest discover -s scripts -p 'test_*.py'` for generator regression
-tests; they use temporary fixtures and do not modify the project.
+The accelerator flow uses `--no-project` and repository-owned Tcl to register
+sources. Run `python3 -m unittest discover -s scripts -p 'test_*.py'` for
+generator regression tests; they use temporary fixtures and do not modify the
+project.

@@ -93,7 +93,42 @@ module bitnet_control (
     input logic [1:0] mvm_axi_bresp,
     input logic [5:0] mvm_axi_bid,
     input logic mvm_axi_bvalid,
-    output logic mvm_axi_bready
+    output logic mvm_axi_bready,
+    output logic [39:0] vec_axi_araddr,
+    output logic [7:0] vec_axi_arlen,
+    output logic [2:0] vec_axi_arsize,
+    output logic [1:0] vec_axi_arburst,
+    output logic [5:0] vec_axi_arid,
+    output logic [3:0] vec_axi_arcache,
+    output logic [2:0] vec_axi_arprot,
+    output logic vec_axi_arlock,
+    output logic [3:0] vec_axi_arqos,
+    output logic vec_axi_arvalid,
+    input logic vec_axi_arready,
+    input logic [127:0] vec_axi_rdata,
+    input logic [1:0] vec_axi_rresp,
+    input logic [5:0] vec_axi_rid,
+    input logic vec_axi_rlast, vec_axi_rvalid,
+    output logic vec_axi_rready,
+    output logic [39:0] vec_axi_awaddr,
+    output logic [7:0] vec_axi_awlen,
+    output logic [2:0] vec_axi_awsize,
+    output logic [1:0] vec_axi_awburst,
+    output logic [5:0] vec_axi_awid,
+    output logic [3:0] vec_axi_awcache,
+    output logic [2:0] vec_axi_awprot,
+    output logic vec_axi_awlock,
+    output logic [3:0] vec_axi_awqos,
+    output logic vec_axi_awvalid,
+    input logic vec_axi_awready,
+    output logic [127:0] vec_axi_wdata,
+    output logic [15:0] vec_axi_wstrb,
+    output logic vec_axi_wlast, vec_axi_wvalid,
+    input logic vec_axi_wready,
+    input logic [1:0] vec_axi_bresp,
+    input logic [5:0] vec_axi_bid,
+    input logic vec_axi_bvalid,
+    output logic vec_axi_bready
 );
     logic aw_pending, w_pending;
     logic [15:0] awaddr;
@@ -101,7 +136,7 @@ module bitnet_control (
     logic [3:0] wstrb;
     logic [31:0] scratch, ticks, weights;
     logic [127:0] activations;
-    logic [3:0] irq_enable;
+    logic [4:0] irq_enable;
     logic software_irq, read_pop;
     logic dot_in_valid, dot_in_ready, dot_out_valid, dot_out_ready, dot_error;
     logic signed [31:0] dot_sum;
@@ -169,7 +204,6 @@ module bitnet_control (
     logic mvm_ready, mvm_busy, mvm_done;
     logic [8:0] mvm_errors;
     logic [31:0] mvm_cycles, mvm_read_beats, mvm_write_beats, mvm_read_wait, mvm_compute_stalls;
-    wire [3:0] irq_sources = {mvm_done, ddr_done, dot_out_valid, software_irq};
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
     matvec_dma mvm (
@@ -221,6 +255,60 @@ module bitnet_control (
         .m_axi_bready(mvm_axi_bready)
     );
 
+    logic [39:0] vec_a_addr, vec_b_addr, vec_y_addr;
+    logic [31:0] vec_length, vec_epsilon;
+    logic vec_ready, vec_busy, vec_done;
+    logic [6:0] vec_errors;
+    logic [31:0] vec_cycles, vec_read_beats, vec_write_beats, vec_read_wait, vec_inverse;
+    wire [4:0] irq_sources = {vec_done, mvm_done, ddr_done, dot_out_valid, software_irq};
+    wire vec_start = write_execute && awaddr == 16'h0300 && wstrb[0] && wdata[0];
+    wire vec_ack = write_execute && awaddr == 16'h0338 && wstrb[0] && wdata[0];
+    vector_dma vec (
+        .clk(clk), .resetn(resetn), .cmd_valid(vec_start), .cmd_ready(vec_ready),
+        .cmd_op(wdata[3:1]), .cmd_length(vec_length[15:0]), .cmd_epsilon(vec_epsilon),
+        .cmd_a_addr(vec_a_addr), .cmd_b_addr(vec_b_addr), .cmd_y_addr(vec_y_addr),
+        .ack(vec_ack), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
+        .cycles(vec_cycles), .read_beats(vec_read_beats), .write_beats(vec_write_beats),
+        .read_wait(vec_read_wait), .inverse(vec_inverse),
+        .m_axi_araddr(vec_axi_araddr),
+        .m_axi_arlen(vec_axi_arlen),
+        .m_axi_arsize(vec_axi_arsize),
+        .m_axi_arburst(vec_axi_arburst),
+        .m_axi_arid(vec_axi_arid),
+        .m_axi_arcache(vec_axi_arcache),
+        .m_axi_arprot(vec_axi_arprot),
+        .m_axi_arlock(vec_axi_arlock),
+        .m_axi_arqos(vec_axi_arqos),
+        .m_axi_arvalid(vec_axi_arvalid),
+        .m_axi_arready(vec_axi_arready),
+        .m_axi_rdata(vec_axi_rdata),
+        .m_axi_rresp(vec_axi_rresp),
+        .m_axi_rid(vec_axi_rid),
+        .m_axi_rlast(vec_axi_rlast),
+        .m_axi_rvalid(vec_axi_rvalid),
+        .m_axi_rready(vec_axi_rready),
+        .m_axi_awaddr(vec_axi_awaddr),
+        .m_axi_awlen(vec_axi_awlen),
+        .m_axi_awsize(vec_axi_awsize),
+        .m_axi_awburst(vec_axi_awburst),
+        .m_axi_awid(vec_axi_awid),
+        .m_axi_awcache(vec_axi_awcache),
+        .m_axi_awprot(vec_axi_awprot),
+        .m_axi_awlock(vec_axi_awlock),
+        .m_axi_awqos(vec_axi_awqos),
+        .m_axi_awvalid(vec_axi_awvalid),
+        .m_axi_awready(vec_axi_awready),
+        .m_axi_wdata(vec_axi_wdata),
+        .m_axi_wstrb(vec_axi_wstrb),
+        .m_axi_wlast(vec_axi_wlast),
+        .m_axi_wvalid(vec_axi_wvalid),
+        .m_axi_wready(vec_axi_wready),
+        .m_axi_bresp(vec_axi_bresp),
+        .m_axi_bid(vec_axi_bid),
+        .m_axi_bvalid(vec_axi_bvalid),
+        .m_axi_bready(vec_axi_bready)
+    );
+
     assign s_axi_awready = resetn && !aw_pending && !s_axi_bvalid;
     assign s_axi_wready = resetn && !w_pending && !s_axi_bvalid;
     assign s_axi_arready = resetn && !s_axi_rvalid;
@@ -258,6 +346,8 @@ module bitnet_control (
             mvm_bf16_output <= 0; mvm_scaling <= 0;
             mvm_bf16_input <= 0;
             ddr_addr <= 0; ddr_bytes <= 0; ddr_seed <= 0;
+            vec_a_addr <= 0; vec_b_addr <= 0; vec_y_addr <= 0;
+            vec_length <= 0; vec_epsilon <= 0;
             scratch <= 0;
             ticks <= 0;
             weights <= 0;
@@ -284,7 +374,7 @@ module bitnet_control (
                 s_axi_bresp <= 0;
                 case (awaddr)
                     16'h0010: scratch <= merge_bytes(scratch, wdata, wstrb);
-                    16'h0014: if (wstrb[0]) irq_enable <= wdata[3:0];
+                    16'h0014: if (wstrb[0]) irq_enable <= wdata[4:0];
                     16'h0018: if (wstrb[0] && wdata[0]) software_irq <= 0;
                     16'h001c: if (wstrb[0] && wdata[0]) software_irq <= 1;
                     16'h0040: activations[31:0] <= merge_bytes(activations[31:0], wdata, wstrb);
@@ -311,6 +401,17 @@ module bitnet_control (
                     16'h023c: if (wstrb[0]) begin mvm_int16 <= wdata[0]; mvm_bf16_output <= wdata[1]; mvm_bf16_input <= wdata[2]; end
                     16'h0240: mvm_scaling <= merge_bytes(mvm_scaling,wdata,wstrb) & 32'hffff01ff;
                     16'h0238: ;
+
+                    16'h0300: if (vec_start && !vec_ready) s_axi_bresp <= 2'b10;
+                    16'h0308: vec_a_addr[31:0] <= merge_bytes(vec_a_addr[31:0], wdata, wstrb);
+                    16'h030c: if (wstrb[0]) vec_a_addr[39:32] <= wdata[7:0];
+                    16'h0310: vec_b_addr[31:0] <= merge_bytes(vec_b_addr[31:0], wdata, wstrb);
+                    16'h0314: if (wstrb[0]) vec_b_addr[39:32] <= wdata[7:0];
+                    16'h0318: vec_y_addr[31:0] <= merge_bytes(vec_y_addr[31:0], wdata, wstrb);
+                    16'h031c: if (wstrb[0]) vec_y_addr[39:32] <= wdata[7:0];
+                    16'h0320: vec_length <= merge_bytes(vec_length, wdata, wstrb) & 32'h0000ffff;
+                    16'h0324: vec_epsilon <= merge_bytes(vec_epsilon, wdata, wstrb);
+                    16'h0338: ;
                     default: s_axi_bresp <= 2'b10;
                 endcase
             end
@@ -326,11 +427,11 @@ module bitnet_control (
                 case (s_axi_araddr)
                     16'h0000: s_axi_rdata <= 32'h424e5431;
                     16'h0004: s_axi_rdata <= 1;
-                    16'h0008: s_axi_rdata <= 127; // IRQ, dot, DDR, matrix DMA, int16, BF16 output, BF16 input
+                    16'h0008: s_axi_rdata <= 255; // IRQ, dot, DDR, matrix DMA, int16, BF16 output, BF16 input, vector DMA
                     16'h000c: s_axi_rdata <= 100000000;
                     16'h0010: s_axi_rdata <= scratch;
-                    16'h0014: s_axi_rdata <= {28'd0, irq_enable};
-                    16'h0018: s_axi_rdata <= {28'd0, irq_sources};
+                    16'h0014: s_axi_rdata <= {27'd0, irq_enable};
+                    16'h0018: s_axi_rdata <= {27'd0, irq_sources};
                     16'h0020: s_axi_rdata <= ticks;
                     16'h0040: s_axi_rdata <= activations[31:0];
                     16'h0044: s_axi_rdata <= activations[63:32];
@@ -374,6 +475,20 @@ module bitnet_control (
                     16'h0234: s_axi_rdata <= mvm_compute_stalls;
                     16'h023c: s_axi_rdata <= {29'd0,mvm_bf16_input,mvm_bf16_output,mvm_int16};
                     16'h0240: s_axi_rdata <= mvm_scaling;
+                    16'h0304: s_axi_rdata <= {23'd0, vec_errors, vec_done, vec_busy};
+                    16'h0308: s_axi_rdata <= vec_a_addr[31:0];
+                    16'h030c: s_axi_rdata <= {24'd0, vec_a_addr[39:32]};
+                    16'h0310: s_axi_rdata <= vec_b_addr[31:0];
+                    16'h0314: s_axi_rdata <= {24'd0, vec_b_addr[39:32]};
+                    16'h0318: s_axi_rdata <= vec_y_addr[31:0];
+                    16'h031c: s_axi_rdata <= {24'd0, vec_y_addr[39:32]};
+                    16'h0320: s_axi_rdata <= vec_length;
+                    16'h0324: s_axi_rdata <= vec_epsilon;
+                    16'h0328: s_axi_rdata <= vec_cycles;
+                    16'h032c: s_axi_rdata <= vec_read_beats;
+                    16'h0330: s_axi_rdata <= vec_write_beats;
+                    16'h0334: s_axi_rdata <= vec_read_wait;
+                    16'h033c: s_axi_rdata <= vec_inverse;
                     default: s_axi_rresp <= 2'b10;
                 endcase
             end

@@ -87,6 +87,42 @@ module bitnet_control_tb;
     logic mvm_axi_bvalid;
     logic mvm_axi_bready;
     axi_test_memory mvm_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(mvm_axi_araddr), .arlen(mvm_axi_arlen), .arsize(mvm_axi_arsize), .arburst(mvm_axi_arburst), .arid(mvm_axi_arid), .arcache(mvm_axi_arcache), .arprot(mvm_axi_arprot), .arlock(mvm_axi_arlock), .arqos(mvm_axi_arqos), .arvalid(mvm_axi_arvalid), .arready(mvm_axi_arready), .rdata(mvm_axi_rdata), .rresp(mvm_axi_rresp), .rid(mvm_axi_rid), .rlast(mvm_axi_rlast), .rvalid(mvm_axi_rvalid), .rready(mvm_axi_rready), .awaddr(mvm_axi_awaddr), .awlen(mvm_axi_awlen), .awsize(mvm_axi_awsize), .awburst(mvm_axi_awburst), .awid(mvm_axi_awid), .awcache(mvm_axi_awcache), .awprot(mvm_axi_awprot), .awlock(mvm_axi_awlock), .awqos(mvm_axi_awqos), .awvalid(mvm_axi_awvalid), .awready(mvm_axi_awready), .wdata(mvm_axi_wdata), .wstrb(mvm_axi_wstrb), .wlast(mvm_axi_wlast), .wvalid(mvm_axi_wvalid), .wready(mvm_axi_wready), .bresp(mvm_axi_bresp), .bid(mvm_axi_bid), .bvalid(mvm_axi_bvalid), .bready(mvm_axi_bready));
+    logic [39:0] vec_axi_araddr;
+    logic [7:0] vec_axi_arlen;
+    logic [2:0] vec_axi_arsize;
+    logic [1:0] vec_axi_arburst;
+    logic [5:0] vec_axi_arid;
+    logic [3:0] vec_axi_arcache;
+    logic [2:0] vec_axi_arprot;
+    logic vec_axi_arlock;
+    logic [3:0] vec_axi_arqos;
+    logic vec_axi_arvalid;
+    logic vec_axi_arready;
+    logic [127:0] vec_axi_rdata;
+    logic [1:0] vec_axi_rresp;
+    logic [5:0] vec_axi_rid;
+    logic vec_axi_rlast, vec_axi_rvalid;
+    logic vec_axi_rready;
+    logic [39:0] vec_axi_awaddr;
+    logic [7:0] vec_axi_awlen;
+    logic [2:0] vec_axi_awsize;
+    logic [1:0] vec_axi_awburst;
+    logic [5:0] vec_axi_awid;
+    logic [3:0] vec_axi_awcache;
+    logic [2:0] vec_axi_awprot;
+    logic vec_axi_awlock;
+    logic [3:0] vec_axi_awqos;
+    logic vec_axi_awvalid;
+    logic vec_axi_awready;
+    logic [127:0] vec_axi_wdata;
+    logic [15:0] vec_axi_wstrb;
+    logic vec_axi_wlast, vec_axi_wvalid;
+    logic vec_axi_wready;
+    logic [1:0] vec_axi_bresp;
+    logic [5:0] vec_axi_bid;
+    logic vec_axi_bvalid;
+    logic vec_axi_bready;
+    axi_test_memory vec_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(vec_axi_araddr), .arlen(vec_axi_arlen), .arsize(vec_axi_arsize), .arburst(vec_axi_arburst), .arid(vec_axi_arid), .arcache(vec_axi_arcache), .arprot(vec_axi_arprot), .arlock(vec_axi_arlock), .arqos(vec_axi_arqos), .arvalid(vec_axi_arvalid), .arready(vec_axi_arready), .rdata(vec_axi_rdata), .rresp(vec_axi_rresp), .rid(vec_axi_rid), .rlast(vec_axi_rlast), .rvalid(vec_axi_rvalid), .rready(vec_axi_rready), .awaddr(vec_axi_awaddr), .awlen(vec_axi_awlen), .awsize(vec_axi_awsize), .awburst(vec_axi_awburst), .awid(vec_axi_awid), .awcache(vec_axi_awcache), .awprot(vec_axi_awprot), .awlock(vec_axi_awlock), .awqos(vec_axi_awqos), .awvalid(vec_axi_awvalid), .awready(vec_axi_awready), .wdata(vec_axi_wdata), .wstrb(vec_axi_wstrb), .wlast(vec_axi_wlast), .wvalid(vec_axi_wvalid), .wready(vec_axi_wready), .bresp(vec_axi_bresp), .bid(vec_axi_bid), .bvalid(vec_axi_bvalid), .bready(vec_axi_bready));
     bitnet_control dut(.*);
     logic [160:0] beats [0:65535];
     logic [32:0] expected [0:1023];
@@ -298,6 +334,65 @@ module bitnet_control_tb;
         end
     endtask
 
+    task automatic vec_setup(input [39:0] a, input [39:0] b, input [39:0] y,
+                             input [31:0] length, input [31:0] eps);
+        write_reg('h308,a[31:0]);   write_reg('h30c,{24'd0,a[39:32]});
+        write_reg('h310,b[31:0]);   write_reg('h314,{24'd0,b[39:32]});
+        write_reg('h318,y[31:0]);   write_reg('h31c,{24'd0,y[39:32]});
+        write_reg('h320,length);    write_reg('h324,eps);
+    endtask
+    task automatic vec_tests;
+        // A residual addition through the third AXI master, checked against a
+        // sum computed here in the same double-rounded BF16 arithmetic.
+        localparam logic [39:0] VA=40'h800002000, VB=40'h800003000, VY=40'h800004000;
+        localparam integer LENGTH=128;
+        logic [31:0] status, got, sum;
+        logic [15:0] left, right;
+        write_reg('h14,16);
+        for (int i=0;i<LENGTH/8;i++) begin
+            for (int lane=0;lane<8;lane++) begin
+                vec_mem.memory[((VA+i*16)>>4)&32767][lane*16 +:16]=16'h3f80+8*i+lane;
+                vec_mem.memory[((VB+i*16)>>4)&32767][lane*16 +:16]=16'hbf00+i-lane;
+            end
+        end
+        vec_mem.memory[((VY-16)>>4)&32767]='1;
+        vec_mem.memory[((VY+(LENGTH/8)*16)>>4)&32767]='1;
+        vec_setup(VA,VB,VY,LENGTH,32'h3727c5ac);
+        write_reg('h300,{28'd0,3'd1,1'b1});
+        // A busy submission must be refused without disturbing the transfer.
+        write_reg('h300,{28'd0,3'd1,1'b1},15,0,2);
+        do read_reg('h304,status); while (!status[1]);
+        if (status!==2 || !irq) $fatal(1,"Vector completion/IRQ wrong: %h",status);
+        if (vec_mem.rc || vec_mem.wc || vec_mem.bc)
+            $fatal(1,"Vector completed before traffic drained");
+        read_reg('h32c,got); if (got!==2*LENGTH/8) $fatal(1,"Vector read beats wrong: %0d",got);
+        read_reg('h330,got); if (got!==LENGTH/8) $fatal(1,"Vector write beats wrong: %0d",got);
+        for (int i=0;i<LENGTH/8;i++)
+            for (int lane=0;lane<8;lane++) begin
+                left=vec_mem.memory[((VA+i*16)>>4)&32767][lane*16 +:16];
+                right=vec_mem.memory[((VB+i*16)>>4)&32767][lane*16 +:16];
+                // FP32 sum, then round to nearest even, matching the contract.
+                sum=$shortrealtobits($bitstoshortreal({left,16'd0})+
+                                     $bitstoshortreal({right,16'd0}));
+                sum=sum+32'h7fff+{31'd0,sum[16]};
+                if (vec_mem.memory[((VY+i*16)>>4)&32767][lane*16 +:16]!==sum[31:16])
+                    $fatal(1,"Vector result mismatch at %0d",i*8+lane);
+            end
+        if (vec_mem.memory[((VY-16)>>4)&32767]!=='1 ||
+            vec_mem.memory[((VY+(LENGTH/8)*16)>>4)&32767]!=='1)
+            $fatal(1,"Vector write damaged canary");
+        write_reg('h338,1,0);
+        if (!irq) $fatal(1,"Zero-strobe ack changed vector IRQ");
+        write_reg('h338,1);
+        if (irq) $fatal(1,"Vector ack failed");
+        // A rejected descriptor completes immediately and generates no traffic.
+        vec_setup(VA,VB,VY,LENGTH+4,32'h3727c5ac);
+        write_reg('h300,{28'd0,3'd1,1'b1});
+        do read_reg('h304,status); while (!status[1]);
+        if (status!=={23'd0,7'b0000001,2'b10}) $fatal(1,"Vector rejection not reported: %h",status);
+        write_reg('h338,1); write_reg('h14,3);
+    endtask
+
     initial begin
         #20000000;
         $fatal(1, "Control simulation timeout");
@@ -332,6 +427,7 @@ module bitnet_control_tb;
         if (irq) $fatal(1, "Software IRQ failed to clear");
         ddr_tests();
         mvm_tests();
+        vec_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -356,7 +452,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ/DDR/MVM tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule

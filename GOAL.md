@@ -32,9 +32,9 @@ The finished project should run on the physical KV260 and provide measurable pre
 
 # Engineering Freedom
 
-All existing RTL, Vivado structure, memory maps, interfaces, and code under `transformer_decode_WIP` are **prototypes and suggestions only**.
+Earlier prototype trees (`fpga_transformer.xpr` / `.srcs`, `transformer_decode_WIP`) were removed. The live design lives under `rtl/`, `ps/`, `tools/`, and `scripts/build_control.tcl`.
 
-Do not preserve existing code merely because it exists.
+Do not preserve code merely because it exists.
 
 You may:
 
@@ -644,7 +644,7 @@ A reasonable sequence is:
 
 1. Inspect repository/Git state.
 2. Inspect current Vivado project and block design.
-3. Inspect existing RTL and `transformer_decode_WIP`.
+3. Inspect existing RTL under `rtl/` and the handoff in `progress.md`.
 4. Inspect the target Microsoft model and reference software.
 5. Decide what existing architecture should survive.
 6. Establish clean model constants and memory layout.

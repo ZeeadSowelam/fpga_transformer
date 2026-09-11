@@ -12,7 +12,8 @@ REMOTE = '/home/ubuntu/bitnet'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['push', 'push-matvec', 'push-model', 'load-model', 'verify-model',
-                                          'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test', 'verify-memory'])
+                                          'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
+                                          'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -32,11 +33,11 @@ def main():
         # Validate every local input before starting the transfer.
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
-            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'uio_control.c',
+            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'vector_bench.c', 'uio_control.c',
               'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
               'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
             ([ROOT / 'tools' / name for name in ['board_deploy.py', 'board_memory.py', 'board_matvec.py',
-              'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
+              'board_vector.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
             ([ROOT / 'model' / name for name in ['layout.json','config.json','source.lock.json']], REMOTE + '/model/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
             ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
@@ -55,6 +56,13 @@ def main():
         fixtures=ROOT / 'build/matvec_fixtures'
         if not (fixtures / 'manifest.json').exists():
             parser.error('Run python -m tools.matvec_fixtures first')
+        remote(['mkdir', '-p', REMOTE + '/build'])
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
+                        args.host + ':' + REMOTE + '/build/'], check=True)
+    elif args.command == 'push-vector':
+        fixtures=ROOT / 'build/vector_fixtures'
+        if not (fixtures / 'manifest.json').exists():
+            parser.error('Run python -m tools.vector_fixtures first')
         remote(['mkdir', '-p', REMOTE + '/build'])
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
                         args.host + ':' + REMOTE + '/build/'], check=True)
@@ -90,6 +98,16 @@ def main():
         name='resident-results.json' if resident else 'matvec-results.json'
         remote(['python3', REMOTE + '/tools/board_matvec.py', REMOTE + '/build/matvec_fixtures',
                 REMOTE + '/build/'+name,*(['--resident',REMOTE+'/build/model'] if resident else [])], sudo=True)
+        destination=ROOT / 'build/board'
+        destination.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/'+name,
+                        str(destination/name)], check=True)
+    elif args.command in ['vector-test','vector-resident-test']:
+        resident=args.command=='vector-resident-test'
+        name=('vector-resident-results.json' if resident else 'vector-results.json')
+        remote(['python3', REMOTE + '/tools/board_vector.py', REMOTE + '/build/vector_fixtures',
+                REMOTE + '/build/'+name,
+                *(['--resident',REMOTE+'/build/model'] if resident else [])], sudo=True)
         destination=ROOT / 'build/board'
         destination.mkdir(parents=True, exist_ok=True)
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/'+name,

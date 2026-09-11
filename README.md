@@ -60,11 +60,13 @@ position independently of the packer's conversion routine.
 | `scripts/synth_dot.tcl` | K26 primitive synthesis, placement, routing, timing |
 | `scripts/board_probe.sh` | Read-only board inventory, run as root on the KV260 |
 | `scripts/build_control.tcl` | Fresh PS/PL design and timing-checked bitstream |
+| `scripts/create_control_project.tcl` | Project/block-design only (no runs); GUI and batch share this |
+| `scripts/open_control_project.sh` | Open or recreate the control project in the Vivado GUI |
+| `scripts/probe_control.sh` | Fast out-of-context synth of `bitnet_control` |
 | `boards/kv260/`, `tools/board_memory.py` | Boot reservation configuration and verification |
 | `ps/`, `tools/kria_control.py` | C UIO test application and hardware iteration commands |
-| `scripts/sv_wrapper.py` | Existing SystemVerilog-to-Verilog BD adapter generator |
-| `fpga_transformer.srcs/`, `fpga_transformer.xpr` | Legacy prototype project; not the new inference implementation |
-| `transformer_decode_WIP/` | Earlier experimental design; not numerically compatible with the target |
+| `scripts/sv_wrapper.py` | SystemVerilog-to-Verilog BD adapter generator (`--no-project`) |
+| `progress.md` | Engineering handoff and path to a working chatbot |
 
 See [model and memory design](docs/model-and-memory.md),
 [board bring-up](docs/board-bringup.md), and [development status](docs/status.md).

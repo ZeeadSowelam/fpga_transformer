@@ -1,8 +1,13 @@
 # Development status
 
-The full GOAL.md objective remains active. Board control, BF16 ternary projections
-and reserved-DDR transfers work on physical hardware; transformer inference
-remains unimplemented.
+The full GOAL.md objective remains active. See [`progress.md`](../progress.md)
+for the engineering handoff and ordered path to a working chatbot.
+
+Board control, BF16 ternary projections and reserved-DDR transfers work on
+physical hardware. A BF16 vector/RMSNorm datapath is in RTL but not yet deployed.
+Transformer inference (attention, FFN, KV cache, logits, tokenizer/chatbot)
+remains unimplemented. The legacy root Vivado prototype and
+`transformer_decode_WIP` were removed.
 
 ## 2026-09-10: resident model loading and physical projections
 
