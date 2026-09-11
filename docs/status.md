@@ -16,6 +16,14 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-10: health check after vector-engine handoff
 
+Follow-up implementation: `tools/control_build.py` now snapshots build inputs
+before project creation and records artifact hashes after the batch timing gate
+and XSA export succeed. Packaging validates that receipt before copying any
+artifacts and uses its source hashes, including all vector/FP32 RTL. Three new
+tests cover missing/interrupted receipts, changed inputs, replaced artifacts,
+and newly added RTL. Existing unreceipted outputs are rejected. Vector timing
+closure and physical verification remain pending.
+
 - The vector/RMSNorm work is productive: 15 host Python tests pass, PS programs
   compile with `-Wall -Wextra -Werror`, and XSim passes 181 vector-core commands
   plus 48 vector-DMA commands covering reference arithmetic, in-place writes,

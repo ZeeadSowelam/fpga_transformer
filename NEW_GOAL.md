@@ -66,7 +66,7 @@ Commit `70765a7` removed the obsolete tracked `fpga_transformer.xpr`/`.srcs` pro
 
 2. Delete or move aside stale `build/control` and `build/firmware` outputs before the next full build. Do not delete the tracked `docs/results` records.
 3. Run `scripts/build_control.tcl` from an unsandboxed host Vivado process. Require the generated `build/control/timing.rpt` to show the current source set, a 10 ns `clk_pl_0`, zero failing endpoints, and nonnegative setup/hold slack.
-4. Make packaging fail closed on stale or incomplete provenance. `tools/package_control.py` currently omits `bitnet_fp32_pkg.sv`, `fp32_divide.sv`, `fp32_sqrt.sv`, `bf16_vector_core.sv`, and `vector_dma.sv` from its source hash list; add those files when the implementation phase resumes.
+4. Packaging now requires a completed build receipt from `scripts/build_control.tcl`. It records all RTL/ROM/wrapper inputs, project Tcl, board configuration, and output hashes. Existing artifacts without a receipt require a fresh build; do not create a receipt retroactively for them. Tests cover interrupted rebuilds, source changes, replaced artifacts, and newly added RTL.
 5. Remove the read-only AXI property assignments from the project Tcl and decide how to handle the HP user-width warnings and `xlconcat` replacement. Record any intentional remaining warning in the build notes.
 
 ### Gate 1 — make the vector/RMSNorm path deployable
