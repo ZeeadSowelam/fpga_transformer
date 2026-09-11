@@ -1,5 +1,34 @@
 # BF16 numerical contract and layer reference
 
+## Attention arithmetic audit (2026-09-11)
+
+`tools.attention_reference` reconstructs attention from captured Q/K/V outputs.
+Half-split RoPE rounds each multiply to BF16 before adding and rounding again.
+QK products accumulate in FP32, then round to BF16 before score scaling and
+another BF16 rounding. Softmax uses FP32 max subtraction, exp, sum, and division,
+then rounds probabilities to BF16. Weighted-V products accumulate in FP32 and
+round the result to BF16. Each consecutive group of four query heads shares one
+KV head's stream (20 query heads map to five KV heads).
+
+The serial FP32 candidate matches all 500 attention probabilities and 12,800
+attention output elements in the fixed five-token trace. Two focused tests cover
+causal/group mapping and comparison with the pinned upstream functions for
+prefill and cached-position decode at lengths 1, 5, and 17, including separate
+RoPE comparisons. Run:
+
+```bash
+.venv/bin/python -m tools.attention_reference
+.venv/bin/python -m unittest discover -s tests -p test_attention.py -v
+```
+
+This is a verification model. It currently consumes captured sine/cosine values
+and uses NumPy FP32 exp. Neither hardware coefficient generation nor hardware
+softmax is implemented or verified by this audit. These matches also do not
+prove serial accumulation matches every backend at all context lengths.
+Evidence: [`attention-reference-2026-09-11.json`](results/attention-reference-2026-09-11.json).
+
+## Projection quantization
+
 The checkpoint's offline `AutoBitLinear` rounds dequantized activations to BF16
 **before** the ternary dot product. Moving the activation scale after an int8 dot
 changes results. The checkpoint `weight_scale` then multiplies the BF16 linear
