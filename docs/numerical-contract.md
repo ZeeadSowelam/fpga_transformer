@@ -172,3 +172,96 @@ sideband errors, and reset recovery.
 Matrix format bit 1 selects this stage and BF16 result packing. Quantization,
 coefficient generation and the shared exponent still come from the host. This
 does not implement the BF16 activation-input half of an `AutoBitLinear` layer.
+
+## Normalization, activation and residual contract
+
+Nothing in the model is stored as FP32. The packed image holds 332 BF16 tensors
+and 210 ternary tensors, and the KV cache is BF16. FP32 appears only as
+operator-internal precision that the reference defines, in three places.
+
+`BitNetRMSNorm.forward` casts to FP32 explicitly, so the square, the reduction,
+the division by the row length, the epsilon addition and the reciprocal square
+root are all FP32 before the result returns to BF16:
+
+```text
+x     = FP32(BF16 row)
+total = left-to-right FP32 sum of FP32(x*x)
+var   = FP32(total / FP32(columns))
+inv   = FP32(1) / sqrt(FP32(var + 1e-5))
+y     = BF16(BF16(x*inv) * FP32(BF16 norm weight))
+```
+
+`torch.rsqrt` on an FP32 CPU tensor is **not** a correctly rounded reciprocal
+square root. It is a correctly rounded square root followed by a correctly
+rounded reciprocal, and the two disagree for about a quarter of all FP32 inputs
+(519,548 of 2,000,000 random encodings). Hardware therefore performs the two
+operations separately. `tools.numerical.rms_norm` records this contract.
+
+Each BF16 square is exact in FP32, because two eight-bit significands produce at
+most sixteen product bits. The reduction order is not numerically load-bearing
+for this model: torch's cascade, an exact mean, a rounded sum divided by the
+length and a serial FP32 sum all produce identical BF16 outputs for every
+captured layer-0 normalization row, differing only by a few FP32 units in the
+last place in the variance itself. Hardware uses the serial order because it
+matches the host model bit for bit and needs one accumulator.
+
+BF16 elementwise arithmetic follows torch, which evaluates in FP32 and rounds
+back. That intermediate rounding turns out never to change a result: a product
+of two eight-bit significands is exact in FP32, and for addition a BF16 midpoint
+lies a half unit away, so a nearby addend produces an exact sum of about sixteen
+significant bits. An exact rational comparison over 12,810 adversarial pairs,
+covering midpoint offsets, subnormal and overflow boundaries and both signs,
+found no disagreement between the FP32 path and a single correctly rounded BF16
+addition. The FP32 adder is required regardless, because the sum of squares
+needs far more than eight significand bits.
+
+The verified layer-0 dataflow, with BF16 at every boundary, is:
+
+```text
+embeddings -> input_layernorm -> q/k/v projections
+attention output -> attn_sub_norm -> o_proj
+embeddings + o_proj -> post_attention_layernorm -> gate_proj, up_proj
+relu2(gate) * up -> ffn_sub_norm -> down_proj
+post_attention_layernorm input + down_proj -> layer output
+```
+
+`tools.numerical.rms_norm` and `relu2` reproduce all 72,960 captured
+normalization outputs, all 34,560 activation outputs, all 34,560 gate/up
+products and both residual additions with zero bit mismatches, and match the
+pinned `BitNetRMSNorm` oracle on random rows of both widths.
+
+## FP32 primitives in RTL
+
+`bitnet_fp32_pkg.sv` provides correctly rounded FP32 addition and multiplication,
+each split into an operand-alignment half and a normalize/round half so the
+halves occupy separate pipeline stages. A partial result denotes
+`(-1)**sign * significand * 2**(exponent-150)` or a literal special value, which
+lets addition, multiplication, division and square root share one rounding
+stage. Subnormal operands and results, signed zero, infinities and canonical
+quiet NaNs are supported.
+
+Addition keeps guard, round and sticky bits below the aligned significands.
+Three extra bits suffice because massive cancellation only occurs when the
+exponents differ by at most one, and that case discards nothing.
+
+`fp32_divide.sv` and `fp32_sqrt.sv` are iterative, because RMSNorm needs only
+two divisions and one square root per vector. Division uses restoring long
+division, one quotient bit per cycle for 26 cycles after a single
+pre-subtraction that brings the remainder below the divisor; without that step
+the recurrence is invalid whenever the numerator significand is the larger.
+Square root uses restoring digit recurrence over two radicand bits per cycle for
+25 cycles, with the significand pre-shifted so the radicand always holds an even
+power of two times a value in `[1,4)` and the 25-bit root always lands in
+`[2**24, 2**25)`. Both feed their final remainder into the shared rounding stage
+as a sticky bit below the retained quotient or root.
+
+```bash
+.venv/bin/python -m tools.sim_fp32 --scale 25000
+```
+
+Two SystemVerilog hazards are worth recording, because both produced silently
+wrong arithmetic. A multiplication inside a concatenation is self-determined and
+truncates to the operand width, so the 48-bit product must be assigned through a
+full-width variable. A signed member selected from a packed struct is not
+reliably treated as signed, so the exponent is reinterpreted with `$signed`
+before use.

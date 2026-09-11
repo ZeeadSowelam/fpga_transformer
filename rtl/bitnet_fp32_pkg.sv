@@ -1,0 +1,171 @@
+`timescale 1ns / 1ps
+// Correctly rounded IEEE-754 binary32 addition and multiplication. Each
+// operation is split into an operand-alignment half and a normalize/round half
+// so the halves can occupy separate pipeline stages. A partial result denotes
+// (-1)**sign * significand * 2**(exponent-150), or a literal special value.
+package bitnet_fp32_pkg;
+    localparam logic [31:0] FP32_QNAN=32'h7fc00000;
+
+    typedef struct packed {
+        logic special;
+        logic [31:0] value;
+        logic sign;
+        logic signed [11:0] exponent;
+        logic [51:0] significand;
+    } fp32_partial_t;
+
+    function automatic logic fp32_is_nan(input logic [31:0] value);
+        fp32_is_nan=value[30:23]==255 && value[22:0]!=0;
+    endfunction
+
+    function automatic logic fp32_is_inf(input logic [31:0] value);
+        fp32_is_inf=value[30:23]==255 && value[22:0]==0;
+    endfunction
+
+    function automatic logic [31:0] bf16_to_fp32(input logic [15:0] value);
+        bf16_to_fp32={value,16'd0};
+    endfunction
+
+    // Round to nearest, ties to even. Callers keep at most 52 significant bits,
+    // so any shift wide enough to overflow the halfway constant yields zero.
+    function automatic logic [63:0] fp32_round_shift(input logic [63:0] value, input integer shift);
+        logic [63:0] retained, remainder, halfway;
+        begin
+            if (shift<=0) fp32_round_shift=value << -shift;
+            else if (shift>=64) fp32_round_shift=0;
+            else begin
+                retained=value >> shift;
+                remainder=value & ((64'd1 << shift)-1);
+                halfway=64'd1 << (shift-1);
+                fp32_round_shift=retained + ((remainder>halfway) || (remainder==halfway && retained[0]));
+            end
+        end
+    endfunction
+
+    function automatic logic [31:0] fp32_round(input fp32_partial_t partial);
+        integer leading, exponent, weight;
+        logic [63:0] rounded;
+        begin
+            // Reinterpret explicitly: packed struct members are not reliably
+            // treated as signed by every tool.
+            weight=integer'($signed(partial.exponent));
+            if (partial.special) fp32_round=partial.value;
+            else if (partial.significand==0) fp32_round={partial.sign,31'd0};
+            else begin
+                leading=0;
+                for (integer index=0;index<52;index++) if (partial.significand[index]) leading=index;
+                exponent=weight+leading-23;
+                if (exponent<=0) begin
+                    // Subnormal encoding; a rounding carry promotes the value to
+                    // the smallest normal, which this bit pattern already is.
+                    rounded=fp32_round_shift({12'd0,partial.significand},1-weight);
+                    fp32_round={partial.sign,7'd0,rounded[23:0]};
+                end else begin
+                    rounded=fp32_round_shift({12'd0,partial.significand},leading-23);
+                    if (rounded[24]) begin rounded=rounded >> 1; exponent=exponent+1; end
+                    fp32_round=exponent>=255 ? {partial.sign,8'hff,23'd0}
+                                             : {partial.sign,8'(exponent),rounded[22:0]};
+                end
+            end
+        end
+    endfunction
+
+    function automatic fp32_partial_t fp32_special(input logic [31:0] value);
+        fp32_special='{special:1'b1,value:value,sign:1'b0,exponent:12'sd0,significand:52'd0};
+    endfunction
+
+    // Guard, round and sticky bits below the aligned significands. Massive
+    // cancellation only happens when the exponents differ by at most one, and
+    // that case discards nothing, so three extra bits round correctly.
+    function automatic fp32_partial_t fp32_add_partial(input logic [31:0] a, b);
+        logic [31:0] major, minor;
+        logic [8:0] major_exponent, minor_exponent;
+        logic [26:0] aligned;
+        logic [51:0] extended;
+        logic [27:0] sum;
+        integer shift;
+        logic sticky, sign;
+        begin
+            if (fp32_is_nan(a) || fp32_is_nan(b)) fp32_add_partial=fp32_special(FP32_QNAN);
+            else if (fp32_is_inf(a) && fp32_is_inf(b))
+                fp32_add_partial=fp32_special(a[31]==b[31] ? a : FP32_QNAN);
+            else if (fp32_is_inf(a)) fp32_add_partial=fp32_special(a);
+            else if (fp32_is_inf(b)) fp32_add_partial=fp32_special(b);
+            else begin
+                major=b[30:0]>a[30:0] ? b : a;
+                minor=b[30:0]>a[30:0] ? a : b;
+                major_exponent=major[30:23]==0 ? 9'd1 : {1'b0,major[30:23]};
+                minor_exponent=minor[30:23]==0 ? 9'd1 : {1'b0,minor[30:23]};
+                shift=integer'(major_exponent)-integer'(minor_exponent);
+                if (shift>31) shift=31;
+                aligned={major[30:23]!=0,major[22:0],3'd0};
+                extended={25'd0,minor[30:23]!=0,minor[22:0],3'd0};
+                sticky=(extended & ((52'd1 << shift)-1))!=0;
+                extended=(extended >> shift) | {51'd0,sticky};
+                sum=major[31]==minor[31] ? {1'b0,aligned}+{1'b0,extended[26:0]}
+                                         : {1'b0,aligned}-{1'b0,extended[26:0]};
+                // An exact cancellation is +0 under round to nearest; two zero
+                // operands keep a negative sign only when both are negative.
+                sign=sum==0 ? (a[31] && b[31]) : major[31];
+                fp32_add_partial='{special:1'b0,value:32'd0,sign:sign,
+                                   exponent:$signed({3'd0,major_exponent})-12'sd3,
+                                   significand:{24'd0,sum}};
+            end
+        end
+    endfunction
+
+    function automatic fp32_partial_t fp32_mul_partial(input logic [31:0] a, b);
+        logic [8:0] a_exponent, b_exponent;
+        logic [23:0] a_significand, b_significand;
+        logic [47:0] product;
+        begin
+            if (fp32_is_nan(a) || fp32_is_nan(b)) fp32_mul_partial=fp32_special(FP32_QNAN);
+            else if (fp32_is_inf(a)) fp32_mul_partial=fp32_special(b[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else if (fp32_is_inf(b)) fp32_mul_partial=fp32_special(a[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else begin
+                a_exponent=a[30:23]==0 ? 9'd1 : {1'b0,a[30:23]};
+                b_exponent=b[30:23]==0 ? 9'd1 : {1'b0,b[30:23]};
+                a_significand={a[30:23]!=0,a[22:0]};
+                b_significand={b[30:23]!=0,b[22:0]};
+                // Assign through a full-width variable: a concatenated product
+                // would be self-determined and truncate to 24 bits.
+                product={24'd0,a_significand}*{24'd0,b_significand};
+                fp32_mul_partial='{special:1'b0,value:32'd0,sign:a[31]^b[31],
+                                   exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
+                                   significand:{4'd0,product}};
+            end
+        end
+    endfunction
+
+    function automatic integer fp32_leading(input logic [23:0] value);
+        begin
+            fp32_leading=0;
+            for (integer index=0;index<24;index++) if (value[index]) fp32_leading=index;
+        end
+    endfunction
+
+    // Significand and exponent of a finite nonzero operand, with subnormals
+    // shifted up so the implicit bit is always present.
+    function automatic logic [23:0] fp32_normal_significand(input logic [31:0] value);
+        logic [23:0] raw;
+        begin
+            raw={value[30:23]!=0,value[22:0]};
+            fp32_normal_significand=value[30:23]!=0 ? raw : raw << (23-fp32_leading(raw));
+        end
+    endfunction
+
+    function automatic integer fp32_normal_exponent(input logic [31:0] value);
+        begin
+            fp32_normal_exponent=value[30:23]!=0 ? integer'(value[30:23])
+                                                 : 1-(23-fp32_leading({1'b0,value[22:0]}));
+        end
+    endfunction
+
+    function automatic logic [31:0] fp32_add(input logic [31:0] a, b);
+        fp32_add=fp32_round(fp32_add_partial(a,b));
+    endfunction
+
+    function automatic logic [31:0] fp32_mul(input logic [31:0] a, b);
+        fp32_mul=fp32_round(fp32_mul_partial(a,b));
+    endfunction
+endpackage

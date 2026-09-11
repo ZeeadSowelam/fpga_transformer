@@ -1,7 +1,7 @@
 import importlib.util
 import unittest
 import numpy as np
-from tools.numerical import activation_quant,bf16,bf16_bits,bf16_float,shared_exponent
+from tools.numerical import activation_quant,bf16,bf16_bits,bf16_float,relu2,rms_norm,shared_exponent
 
 
 class NumericalTests(unittest.TestCase):
@@ -45,6 +45,53 @@ class NumericalTests(unittest.TestCase):
             reference=ns['ActQuant'].apply(torch.from_numpy(a).to(torch.bfloat16)).float().numpy()
             _,_,actual=activation_quant(a)
             np.testing.assert_array_equal(bf16_bits(actual),bf16_bits(reference))
+
+    def test_rsqrt_is_square_root_then_reciprocal(self):
+        # BitNetRMSNorm's torch.rsqrt is not a correctly rounded reciprocal
+        # square root; hardware must reproduce the two-operation sequence.
+        rng=np.random.default_rng(5)
+        bits=rng.integers(1,0x7f800000,size=200000,dtype=np.uint32)
+        value=bits.view(np.float32)
+        contract=(np.float32(1)/np.sqrt(value)).astype(np.float32)
+        exact=(1.0/np.sqrt(value.astype(np.float64))).astype(np.float32)
+        self.assertGreater(np.count_nonzero(contract.view(np.uint32)!=exact.view(np.uint32)),0)
+        if importlib.util.find_spec('torch'):
+            import torch
+            actual=torch.rsqrt(torch.from_numpy(value.copy())).numpy()
+            np.testing.assert_array_equal(actual.view(np.uint32),contract.view(np.uint32))
+
+    def test_rms_norm_rejects_mismatched_weight(self):
+        with self.assertRaises(ValueError):
+            rms_norm(np.zeros(4,dtype=np.uint16),np.zeros(5,dtype=np.uint16))
+
+    def test_relu2_boundaries(self):
+        x=np.array([0,0x8000,0x3f80,0xbf80,0x4040,0x0001,0x7f7f,0x0080],dtype=np.uint16)
+        with np.errstate(over='ignore'):
+            expected=bf16_bits(np.maximum(bf16_float(x),np.float32(0))**2)
+        np.testing.assert_array_equal(relu2(x),expected)
+        np.testing.assert_array_equal(relu2(x)[:2],[0,0])
+
+    @unittest.skipUnless(importlib.util.find_spec('torch'),'Install reference requirements for the PyTorch oracle')
+    def test_pinned_normalization_and_activation_oracle(self):
+        import torch
+        from tools.reference_oracle import definitions
+        ns=definitions()
+        rng=np.random.default_rng(2560)
+        for columns in [2560,6912]:
+            module=ns['BitNetRMSNorm'](columns,eps=1e-5)
+            for exponent in [-14,-3,0,7]:
+                x=bf16_bits(np.ldexp(rng.normal(size=(3,columns)).astype(np.float32),exponent))
+                w=bf16_bits(rng.normal(size=columns).astype(np.float32))
+                module.weight=torch.nn.Parameter(torch.from_numpy(w).view(torch.bfloat16),requires_grad=False)
+                with torch.inference_mode():
+                    reference=module(torch.from_numpy(x).view(torch.bfloat16)).view(torch.uint16).numpy()
+                np.testing.assert_array_equal(rms_norm(x,w),reference)
+        activation=ns['ACT2FN']['relu2']
+        x=np.arange(65536,dtype=np.uint16)
+        finite=x[(x&0x7f80)!=0x7f80]
+        with torch.inference_mode():
+            reference=activation(torch.from_numpy(finite).view(torch.bfloat16)).view(torch.uint16).numpy()
+        np.testing.assert_array_equal(relu2(finite),reference)
 
 
 if __name__=='__main__':

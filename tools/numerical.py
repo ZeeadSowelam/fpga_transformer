@@ -59,6 +59,38 @@ def shared_exponent(value):
     return coefficients.astype(np.int16),maximum-127-14
 
 
+def serial_sum(value):
+    """Left-to-right FP32 accumulation, matching the hardware accumulator."""
+    return np.cumsum(np.asarray(value,dtype=np.float32),axis=-1,dtype=np.float32)[...,-1]
+
+
+def rms_norm(x_bits,weight_bits,epsilon=np.float32(1e-5)):
+    """BitNetRMSNorm over BF16 rows, with every FP32 boundary made explicit.
+
+    `torch.rsqrt` on FP32 CPU tensors is a correctly rounded square root
+    followed by a correctly rounded reciprocal, not a correctly rounded
+    reciprocal square root; the two disagree for about a quarter of all FP32
+    inputs. Hardware therefore reproduces the two-operation sequence.
+    """
+    x=bf16_float(x_bits)
+    weight=bf16_float(weight_bits)
+    if x.shape[-1]!=weight.shape[-1]:
+        raise ValueError('Normalization weight length must match the row length')
+    columns=np.float32(x.shape[-1])
+    # BF16 significands are eight bits wide, so each square is exact in FP32.
+    total=serial_sum((x*x).astype(np.float32))[...,None]
+    variance=(total/columns).astype(np.float32)
+    inverse=(np.float32(1)/np.sqrt((variance+epsilon).astype(np.float32))).astype(np.float32)
+    return bf16_bits(bf16(x*inverse)*weight)
+
+
+def relu2(x_bits):
+    """ReLUSquaredActivation on BF16: exact square of the clamped value."""
+    x=np.maximum(bf16_float(x_bits),np.float32(0))
+    with np.errstate(over='ignore'):
+        return bf16_bits(x*x)
+
+
 def projection(activation,weights,weight_scale):
     """BF16 ActQuant, exact integer accumulation, BF16 linear and scale casts."""
     q,scale,dequantized=activation_quant(activation)
