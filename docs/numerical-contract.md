@@ -27,6 +27,15 @@ softmax is implemented or verified by this audit. These matches also do not
 prove serial accumulation matches every backend at all context lengths.
 Evidence: [`attention-reference-2026-09-11.json`](results/attention-reference-2026-09-11.json).
 
+`rtl/bf16_rope_pair.sv` now implements the two half-split output elements as a
+four-stage pipeline with global backpressure. One pair can be accepted each
+cycle when the output is ready. `tools.sim_rope` checks synthetic BF16 bit
+patterns and all Q/K checkpoint pairs, including non-finite values, last markers,
+stalls, and reset. The cosine and sine inputs apply to both halves of a pair.
+Run `.venv/bin/python -m tools.sim_rope`. This standalone block still requires
+PL coefficient generation and integration; its synthesis estimate does not
+establish full-design timing or board functionality.
+
 ## Projection quantization
 
 The checkpoint's offline `AutoBitLinear` rounds dequantized activations to BF16

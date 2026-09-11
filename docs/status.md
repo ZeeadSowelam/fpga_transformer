@@ -16,6 +16,20 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Next-layer implementation: `rtl/bf16_rope_pair.sv` implements half-split RoPE
+with four pipeline stages, separate BF16 product/add rounding, ready/valid
+backpressure, last markers, and non-finite output reporting. XSim passes 28,000
+pairs (20,000 synthetic bit patterns and 8,000 checkpoint pairs), output-stall
+stability, and reset with work in flight. Standalone synthesis uses 4,076 LUTs,
+342 FFs, and 8 DSPs, with estimated WNS +3.149 ns at 100 MHz. This is not routed
+timing or physical evidence. The block needs a hardware coefficient generator
+and DDR/layer integration before deployment. See
+[`rope-pair-2026-09-11.json`](results/rope-pair-2026-09-11.json).
+
+The new RTL is not part of the currently deployed build receipt. A future
+package must come from a fresh full build; retain the deployed build's recorded
+hashes as historical physical evidence.
+
 The completed Vivado build passes 100 MHz timing: WNS +0.137 ns, WHS +0.010 ns,
 19,595 LUTs, 11,279 FFs, 38 BRAM tiles, and 8 DSPs. Package source/artifact
 hash validation passes. Kria activated the firmware as `/dev/uio4`, reports
@@ -44,9 +58,10 @@ is exercised on hardware; an abandoned-busy condition was not injected.
 All 20 resident normalization fixtures now pass, with all 12 descriptor
 rejections and a full model comparison before execution. The final file hash
 also passes; see [`vector-resident-2026-09-11.json`](results/vector-resident-2026-09-11.json).
-All 128 scratch matvec fixtures pass on this vector-enabled firmware. Resident
-matvec testing is running; final independent model-integrity verification remains
-pending. See [`matvec-vector-regression-2026-09-11.json`](results/matvec-vector-regression-2026-09-11.json).
+All 128 scratch and 112 resident matvec fixtures pass on this vector-enabled
+firmware, including the resident test's final image-hash check. Evidence:
+[`matvec-resident-vector-2026-09-11.json`](results/matvec-resident-vector-2026-09-11.json).
+The final independent model-integrity check is running. See [`matvec-vector-regression-2026-09-11.json`](results/matvec-vector-regression-2026-09-11.json).
 
 The next-layer arithmetic audit independently reconstructs all 500 attention
 probabilities and 12,800 weighted-V output elements from the five-token trace

@@ -14,7 +14,7 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## One-sentence status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. All 20 resident normalization fixtures also pass. Matvec regressions and final model integrity checks are next. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
+Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. All 20 resident normalization fixtures also pass. All 128 scratch and 112 resident matvec regressions also pass. Final model integrity verification is running. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -38,7 +38,7 @@ Current deployed vector design: WNS +0.137 ns, WHS +0.010 ns at 100 MHz; 19,595 
 
 ## Vector integration
 
-`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Remaining matvec and model-integrity regressions are pending.
+`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Matvec regressions also pass; final model-integrity verification is running.
 
 ## Next action
 
