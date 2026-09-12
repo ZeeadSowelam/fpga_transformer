@@ -1,5 +1,23 @@
 # Development status
 
+## 2026-09-12 — corrected decoder passes on physical KV260
+
+The deployed cascade reduction removes the layer-17 defect. Its independent
+probe matches 58,880 BF16 elements, and the five-token decoder suite passes
+985,600 comparisons across embeddings, thirty layers, final norm and KV state.
+No errors or missed captures occur; complete model readbacks pass before and
+after. All five captured hidden-state traces independently match the CPU NPZ.
+PL execution is 382.393–393.622 ms per token at contexts 1–5, excluding LM head.
+
+Final 100 MHz timing is WNS +0.320 ns / WHS +0.012 ns, with 43,391 LUTs,
+28,399 registers, 45 BRAM and 48 DSPs. Installed firmware matches its receipt.
+The build and physical tests are terminal and successful.
+[Deployment evidence](decoder-cascade-deployment.md).
+
+In the isolated `lm-head-arithmetic` worktree, a three-stage exact-sum-to-BF16
+rounder passes 14,407 boundary/random/stall/reset cases. It is not merged into
+the deployed design; product accumulation, DMA and token selection remain next.
+
 ## 2026-09-12 — eight autoregressive LM-head choices match
 
 The new host audit verifies prompt-layer outputs and KV continuity against the

@@ -21,56 +21,38 @@ A collection of accelerator fixtures is not a finished transformer.
 ## Verified baseline
 
 The token-ID decoder is deployed with capabilities `0xfff`, passing 100 MHz
-routed timing: WNS +0.332 ns, WHS +0.012 ns. It uses 42,019 LUTs, 26,261
+routed timing: WNS +0.320 ns, WHS +0.012 ns. It uses 43,391 LUTs, 28,399
 registers, 45 BRAM tiles and 48 DSPs. The installed manifest matches the receipt;
 physical MMIO/IRQ/clock and dot-product smoke tests pass.
 
-The first token runs embedding, all thirty layers and final norm without engine
-errors, but numerical verification fails. Embedding and layers 0–16 match
-exactly; layer 17 is the first divergence (935 BF16 output differences).
-No capture windows were missed. Full model readbacks pass before and after.
-The failing capture is archived and context has been cleared.
-[Current deployment and evidence](docs/decoder-deployment.md).
+All five reference tokens pass embedding, all thirty layers, final norm and
+KV-prefix verification: 985,600 exact BF16 comparisons, no errors or missed
+capture windows, and full model readbacks before and after. Execution takes
+382.393–393.622 ms per token at context lengths 1–5, excluding the LM head.
+The RMSNorm reduction defect is corrected and context is cleared after testing.
+[Current deployment and evidence](docs/decoder-cascade-deployment.md).
 
 The earlier five-token layer-0 deployment remains the independently verified
 component baseline, with 294,400 exact intermediate comparisons and complete
 component regressions. [Historical layer evidence](docs/layer-deployment.md).
-The full model is not numerically correct yet. LM head, token selection and
-chatbot integration also remain unfinished.
+LM head, token selection, autoregressive control and chatbot integration remain
+unfinished. The fixed-token pass is not a complete-model performance result.
 
 ## Next milestone — full model and generated tokens
 
-1. Deploy and verify the RMSNorm reduction correction. The independent layer-17 probe
-   isolated 17 BF16 differences in input normalization; the current serial
-   software model reproduces them exactly. A candidate matching the CPU cascade
-   passes 287 rows. The standalone RTL reducer passes 1,021 PyTorch comparisons
-   and is integrated with an elastic square pipeline. Vector-core tests pass
-   396 commands with layer-0 traces and 364 with layer-17 traces; 104 vector
-   DMA commands also pass. The complete public-layer simulation passes all
-   434,560 BF16 intermediate comparisons. A fresh Vivado build is running; routed timing and
-   physical layer-17/full-token verification remain required.
-   [Root cause and correction plan](docs/rms-reduction-fix.md).
-   Verify vector arithmetic, independent layer 17 and the full-token suites.
-   The [public token controller](docs/decoder-control.md) is integrated and
-   deployed; preserve shared-engine ownership and generated resident addresses.
-2. Compare each layer's output on hardware against the new
-   [full-model CPU trace](docs/model-reference.md), which passes batch/stream
-   comparisons through all 30 layers, final norm and BF16 logits.
-   Preserve separate token append, processing,
-   prompt-boundary and committed KV positions. Reject context overflow
-   cleanly at 4096 positions and invalidate all state on context reset.
-3. Add BF16 LM-head computation and deterministic greedy argmax; final RMSNorm
-   is already integrated and awaits corrected-decoder physical verification.
+1. Add BF16 LM-head computation and deterministic greedy argmax.
    Exact LM-head accumulation matches all five full-vocabulary winners, with
    106 / 641,280 differing logits. Eight autoregressive choices also match.
    Implement the initial exact-accumulation/BF16-rounding contract, preserving
    CPU comparisons and expanding prompt/context coverage during integration.
    Use the proven full finite-input accumulator bound rather than sample widths.
    The LM head aliases the embedding table; it is not a ternary projection.
-   The [sampled accumulation audit](docs/lm-head.md) found small BF16 differences
-   for both exact-sum and sequential-FP32 alternatives. Validate the chosen
-   reduction against full-vocabulary CPU traces before adopting its contract.
-4. Implement prefill and autoregressive decode in PL, returning generated IDs
+   [Contract and validation](docs/lm-head.md).
+2. Preserve separate token append, processing, prompt-boundary, output-consumption
+   and committed KV positions. Reject context overflow cleanly at 4096 positions
+   and invalidate all state on context reset. Reuse the verified public decoder
+   and preserve shared-engine ownership.
+3. Implement prefill and autoregressive decode in PL, returning generated IDs
    through command/status/IRQ control. Validate token IDs across several
    decode steps against the CPU reference on physical hardware.
 

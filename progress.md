@@ -15,11 +15,12 @@ not execute the transformer or substitute for missing FPGA functionality.
 ## Current status
 
 The full-token decoder is deployed on Kria with capabilities `0xfff` and passing
-100 MHz routed timing (WNS +0.332 ns, WHS +0.012 ns). Its first token completes
-all thirty layers and final norm, but numerical verification fails at layer 17.
-Embedding and layers 0–16 match exactly; layer 17 has 935 mismatched BF16 outputs.
-There are no missed captures, and full model readbacks pass before and after.
-[Current deployment and debugging step](docs/decoder-deployment.md).
+100 MHz routed timing (WNS +0.320 ns, WHS +0.012 ns). All five reference tokens
+pass embedding, all thirty layers, final norm and KV verification: 985,600 exact
+BF16 comparisons. There are no errors or missed captures, and full model
+readbacks pass before and after. Execution is 382.393–393.622 ms per token at
+contexts 1–5, excluding the LM head. The layer-17 numerical defect is fixed.
+[Current deployment](docs/decoder-cascade-deployment.md).
 
 The earlier complete resident-layer deployment was independently verified:
 All five sequential layer-0 reference tokens pass, with 294,400 exact BF16
@@ -33,7 +34,7 @@ reboot and fully read back; full model comparisons also pass before/after the
 layer suite. Component regressions and the final post-regression readback pass.
 [Deployment details and archived evidence](docs/layer-deployment.md).
 
-All-layer numerical correctness, LM head/selection, prefill/decode and the
+Broader prompt/context verification, LM head/selection, prefill/decode and the
 tokenizer/chat loop remain unfinished. Follow [NEW_GOAL.md](NEW_GOAL.md).
 
 ## Definition of done
@@ -49,6 +50,7 @@ Done means: a prompt on the PS is tokenized, prefills and decodes in PL with the
 | Full model image in DDR (1,179,783,168 bytes, 542 tensors) | `load-model` / `verify-model` |
 | BF16→quantize→ternary matvec→BF16 scale in PL | 112 resident fixtures, 364,544 outputs |
 | Complete resident layer 0 | Five sequential tokens / 294,400 exact BF16 intermediates |
+| Token-ID embedding, all 30 layers, final norm and KV | Five tokens / 985,600 exact BF16 comparisons |
 | HP bandwidth | ~1.51 GB/s read, ~1.35 GB/s write |
 
 Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b4f7ed73975b`
@@ -65,17 +67,15 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Finish the build and deploy the [RMSNorm correction](docs/rms-reduction-fix.md).
-The reducer is integrated; vector tests pass 396 commands with layer-0 traces,
-364 with layer-17 traces and 104 DMA commands. The complete public-layer
-simulation passes 20 commands / 434,560 BF16 intermediate comparisons.
-All 26 host tests pass.
-The fresh build log is `build/rms-cascade-vivado.log`; poll its live process,
-never restart merely because a wait times out. Passing routed timing, then
-the independent physical layer and full-token decoder suites, remain required.
-The benchmark and fixtures
-are ready on Kria. Keep full-model readback and capture-window checks.
-Then implement BF16 LM head/selection, prefill/decode and the PS chatbot.
+Implement BF16 LM head/selection, generated-token control and the PS chatbot.
+The RMSNorm build and physical decoder verification are complete. Keep the
+full-model readback and capture-window checks as regressions.
+The exact [LM-head contract](docs/lm-head.md) has full-vocabulary and eight-step
+autoregressive host evidence. Its rounding RTL passes 14,407 standalone cases
+on branch `lm-head-arithmetic`, in `.cache/lm-head-worktree`; commits `7b0bec3`
+and `e86d870` are intentionally isolated from the verified deployment inputs.
+Continue product/accumulator and DMA integration there, then merge and build
+the complete head. No Vivado or physical benchmark remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
 fault recovery through context clear. Supporting contracts:

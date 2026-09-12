@@ -2,21 +2,20 @@
 
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
-implemented.** A complete resident layer now runs on the physical KV260 and
-matches five sequential reference tokens, with 294,400 exact BF16 intermediate
-comparisons. Routed timing passes at 100 MHz (+0.175 ns setup, +0.011 ns hold).
-The layer benchmark supplies input embeddings; embedding lookup, full-model
-sequencing and token generation remain unfinished.
+implemented.** Token-ID embedding lookup, all thirty layers, final normalization
+and KV state now pass five sequential reference tokens on physical KV260:
+985,600 exact BF16 comparisons. Routed timing passes at 100 MHz (+0.320 ns setup,
++0.012 ns hold). LM head, token selection and chatbot integration remain unfinished.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only
 the host-facing layer for tokenization, chat I/O, token transport, and
 detokenization, and cannot perform the transformer computation in software.
 
-Next add PL embedding lookup, all 30 layers and token generation. Use
+Next add the PL LM head and token generation. Use
 [`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
-[layer deployment](docs/layer-deployment.md) for hardware evidence and limitations.
+[decoder deployment](docs/decoder-cascade-deployment.md) for hardware evidence and limitations.
 
 ## Reproduce the current checkpoint
 

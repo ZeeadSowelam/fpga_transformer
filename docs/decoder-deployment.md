@@ -1,5 +1,8 @@
 # Decoder deployment and first numerical failure — 2026-09-12
 
+Historical failure report. The RMSNorm defect is corrected and the five-token
+physical decoder now passes; see [current deployment](decoder-cascade-deployment.md).
+
 The token-ID decoder firmware is active on physical KV260 at `0x600`, with
 capabilities `0xfff`. The completed build passes 100 MHz routed timing:
 WNS +0.332 ns, WHS +0.012 ns, zero failing setup/hold endpoints. It uses

@@ -41,8 +41,14 @@ pipeline that holds pending values during cascade flushes. The software
 numerical model follows the same order; independent CPU traces are unchanged.
 The layer-17 vector regression can be run with
 `.venv/bin/python -m tools.sim_vector --layer 17 --reference build/reference/layer17_probe`.
-Integrated simulation, fresh routed timing and physical revalidation must pass
-before the deployed defect is considered fixed. Preserve the original failing captures and
+The corrected design now passes routed 100 MHz timing (WNS +0.320 ns,
+WHS +0.012 ns) and is deployed. The independent physical layer-17 probe matches
+all sixteen retained stages, including input RMSNorm and final layer output;
+full model readbacks pass before and after. The five-token decoder benchmark
+also passes all 985,600 comparisons with no errors or missed captures and full
+model readbacks. [Decoder deployment](decoder-cascade-deployment.md).
+[Corrected layer-17 evidence](results/layer17-cascade-2026-09-12.json).
+Preserve the original failing captures and
 CPU targets. This short-row correction does not resolve the separate
 long-context weighted-V discrepancy or the unfinished LM head.
 

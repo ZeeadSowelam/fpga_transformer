@@ -2,9 +2,9 @@
 
 The control design now exposes embedding lookup, all thirty layers and final
 RMSNorm at `0x600`, capability bit 11 (`0xfff` with earlier features) and IRQ
-bit 7. The design has passed routed timing and is deployed. The first physical
-token completes but diverges numerically at layer 17; see the
-[deployment result and next debugging step](decoder-deployment.md).
+bit 7. The corrected design passes routed timing and is deployed. All five
+reference tokens pass embedding, layer outputs, final norm and KV comparisons;
+see the [current deployment evidence](decoder-cascade-deployment.md).
 
 `decoder_engine` reuses one layer/cache controller for both full-token commands
 and the existing `0x500` layer diagnostics. It arbitrates vector ownership among
