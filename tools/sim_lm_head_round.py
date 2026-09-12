@@ -14,6 +14,8 @@ def main():
     out.mkdir(parents=True,exist_ok=True)
     (out/'results.json').unlink(missing_ok=True)
     values=[0,1,-1,(1<<314)-1,-(1<<314)]
+    for v in [(1<<36)-1,1<<36,(1<<36)+1]:
+        values.extend([v,-v])
     # Probe around rounding midpoints throughout the representable BF16 range.
     for exponent in range(-133,128):
         for significand in [1,127,128,129,254,255]:
