@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "cases": 14401,
+  "sources": {
+    "rtl/lm_head_round.sv": "257a5454e28d99f518118ba658a81e721dfc20a498700c71252fea76575b0c11",
+    "tests/lm_head_round_tb.sv": "43def44a06c517ae6c43785a2701b975ce49f87d48d705f6ba7a64a98013c7f5",
+    "tools/sim_lm_head_round.py": "d9760b453cf44aa6d64521894577b4286c6f3fd2e68d60cb3ac32d951c4cc486",
+    "tools/lm_head_audit.py": "fb4a2f153904543bac366776adb31e6a851a9bda721bec84aa5138e8fb7c7c68"
+  },
+  "vectors_sha256": "57e3a4353fe2515413b6b4087dab1f914ee16c3c048cfa76a28c3e9135a87594",
+  "scope": "Standalone 315-bit signed exact-sum to BF16 rounding; boundary/random values, input/output stalls, held output and active reset. No products, accumulation, DMA or deployment."
+}
