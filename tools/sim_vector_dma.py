@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import numpy as np
 from tools.numerical import bf16_bits, bf16_float, relu2, rms_norm
 from tools.sim_vector import (NORMALIZATION_SITES, OP_ADD, OP_COPY, OP_MUL, OP_RELU2,
@@ -18,10 +19,10 @@ def cases(reference, manifest, image, rng):
     """One command per row: operation, operands and the expected result."""
     entries=[]
 
-    def add(operation, a, b, expected, epsilon=EPSILON, in_place=False):
+    def add(operation, a, b, expected, epsilon=EPSILON, in_place=False, position=0):
         a=np.asarray(a,dtype=np.uint16); expected=np.asarray(expected,dtype=np.uint16)
         b=np.zeros(len(a),dtype=np.uint16) if b is None else np.asarray(b,dtype=np.uint16)
-        entries.append((operation,len(a),epsilon,in_place,a,b,expected))
+        entries.append((operation,len(a),epsilon,in_place,a,b,expected,position))
 
     # Moderate magnitudes: this test covers the AXI plumbing, and the core test
     # already pins overflow, subnormal and NaN behaviour.
@@ -58,6 +59,27 @@ def cases(reference, manifest, image, rng):
             output=trace['layer_output'].reshape(-1,2560)
             add(OP_ADD,left[0],right[0],output[0])
             add(OP_ADD,left[1],right[1],output[1],in_place=True)
+    # Real position-driven RoPE, with no coefficient operands supplied to PL.
+    import torch
+    from types import SimpleNamespace
+    from tools.reference_oracle import definitions
+    from tools.model_spec import config
+    ns=definitions(); rotary=ns['BitNetRotaryEmbedding'](SimpleNamespace(**config()))
+    def rope_case(position, bits, in_place=False):
+        x=torch.from_numpy(bits.copy()).view(torch.bfloat16).reshape(1,-1,1,128)
+        cos,sin=rotary(x,torch.tensor([[position]]))
+        y,_=ns['apply_rotary_pos_emb'](x,x,cos,sin)
+        add(5,bits.reshape(-1),None,bf16_bits(y.float().numpy()).reshape(-1),
+            in_place=in_place,position=position)
+    for position,heads in [(0,1),(1,20),(1,5),(4095,25),(4095,1),(2048,5)]:
+        bits=bf16_bits(rng.uniform(-4,4,(heads,128)).astype(np.float32))
+        rope_case(position,bits,in_place=False)
+        rope_case(position,bits,in_place=True)
+    if reference is not None:
+        with np.load(reference/'layer_vectors.npz') as trace:
+            for position in [0,4]:
+                for name in ['q','k']:
+                    rope_case(position,trace['self_attn.'+name+'_proj.output'][0,position],True)
     return entries
 
 
@@ -67,8 +89,8 @@ def generate(output, reference, manifest, image):
     output.mkdir(parents=True,exist_ok=True)
     lines=[]
     payload={'a':[],'b':[],'y':[]}
-    for operation,length,epsilon,in_place,a,b,expected in entries:
-        lines.append(f'{operation} {length} {epsilon:08x} {int(in_place)}')
+    for operation,length,epsilon,in_place,a,b,expected,position in entries:
+        lines.append(f'{operation} {length} {epsilon:08x} {int(in_place)} {position}')
         for name,vector in (('a',a),('b',b),('y',expected)):
             for beat in np.asarray(vector,dtype='<u2').reshape(-1,8):
                 payload[name].append(f'{int.from_bytes(beat.tobytes(),"little"):032x}')
@@ -96,8 +118,10 @@ def main():
     # bitnet_float_pkg carries the timescale directive the other packages inherit.
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_board_pkg.sv','rtl/bitnet_fp32_pkg.sv',
              'rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/bf16_vector_core.sv',
-             'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/vector_dma.sv',
+             'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv','rtl/bf16_rope_pair.sv','rtl/rope_head_engine.sv','rtl/vector_dma.sv',
              'tests/axi_test_memory.sv','tests/vector_dma_tb.sv']
+    for name in ['rope_frequency.mem','rope_atan.mem']:
+        shutil.copyfile(ROOT/'rtl'/name,output/name)
     for command in [
         ['xvlog','--sv',*[str(ROOT/source) for source in sources]],
         ['xelab','vector_dma_tb','-s','vector_dma_sim'],

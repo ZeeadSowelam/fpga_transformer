@@ -7,7 +7,7 @@ module vector_dma_tb;
     always #5 clk=~clk;
     logic resetn=0, cmd_valid=0, cmd_ready, busy, done, ack=0;
     logic [2:0] cmd_op=0;
-    logic [15:0] cmd_length=0;
+    logic [15:0] cmd_length=0, cmd_position=0;
     logic [31:0] cmd_epsilon=0;
     logic [39:0] cmd_a_addr, cmd_b_addr, cmd_y_addr;
     logic [6:0] errors;
@@ -49,7 +49,7 @@ module vector_dma_tb;
 
     localparam logic [39:0] A=40'h800001000, B=40'h800009000, Y=40'h800011000;
     logic [127:0] expected [0:863];
-    integer cases, count, length, operation, place, checked=0, tick=0;
+    integer cases, count, length, operation, place, position=0, checked=0, tick=0;
     integer file_cases, file_a, file_b, file_y;
     logic [31:0] epsilon;
     logic [39:0] check_y;
@@ -70,7 +70,7 @@ module vector_dma_tb;
     task automatic finish(input [6:0] expected_error, input logic check_data);
         wait (done); @(negedge clk); #1;
         if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
-            $fatal(1,"DMA drain or error mismatch: got %b expected %b",errors,expected_error);
+            $fatal(1,"DMA drain or error mismatch: op=%0d length=%0d position=%0d got %b expected %b",operation,length,position,errors,expected_error);
         if (!expected_error[0]) begin
             if (check_data)
                 for (int index=0;index<count;index++)
@@ -92,7 +92,7 @@ module vector_dma_tb;
     endtask
 
     task automatic defaults;
-        cmd_op=operation; cmd_length=length; cmd_epsilon=epsilon;
+        cmd_op=operation; cmd_length=length; cmd_epsilon=epsilon; cmd_position=position;
         cmd_a_addr=A; cmd_b_addr=B; cmd_y_addr=place ? A : Y; check_y=place ? A : Y;
     endtask
 
@@ -104,7 +104,7 @@ module vector_dma_tb;
         if (!file_cases || !file_a || !file_b || !file_y) $fatal(1,"Missing vectors");
         repeat (3) @(negedge clk); #1; resetn=1;
         for (int c=0;c<cases;c++) begin
-            if ($fscanf(file_cases,"%d %d %h %d",operation,length,epsilon,place)!=4)
+            if ($fscanf(file_cases,"%d %d %h %d %d",operation,length,epsilon,place,position)!=5)
                 $fatal(1,"Missing case");
             count=length/8;
             for (int i=0;i<count;i++) begin
@@ -119,7 +119,7 @@ module vector_dma_tb;
                 if (i<0 || i==count) mem.memory[(((place ? A : Y)+i*16)>>4)&32767]='1;
             defaults(); launch();
             // Changing the descriptor after acceptance cannot alter this command.
-            cmd_op=0; cmd_length=0; cmd_epsilon=0; cmd_a_addr=0; cmd_b_addr=0; cmd_y_addr=0;
+            cmd_op=0; cmd_length=0; cmd_epsilon=0; cmd_position=6000; cmd_a_addr=0; cmd_b_addr=0; cmd_y_addr=0;
             finish(0,1);
         end
         // AXI read and write faults reach the status word.
@@ -139,7 +139,7 @@ module vector_dma_tb;
                     0: cmd_length=0;
                     1: cmd_length=6920;
                     2: cmd_length=12;
-                    3: cmd_op=5;
+                    3: cmd_op=6;
                     4: cmd_op=7;
                     5: cmd_a_addr=A+16'd8;
                     6: begin cmd_y_addr=Y+16'd8; check_y=cmd_y_addr; end
@@ -153,8 +153,33 @@ module vector_dma_tb;
             if (mem.accepted_ar!=before_ar || mem.accepted_aw!=before_aw)
                 $fatal(1,"Rejected command touched AXI");
         end
+        // Reject partial-head geometry, positions outside the context, and
+        // overlap that could overwrite the next head before it is buffered.
+        operation=5; length=2560; position=4095; place=0;
+        for (int i=0;i<5;i++) begin
+            defaults();
+            case (i)
+                0: cmd_position=4096;
+                1: cmd_length=136;
+                2: cmd_length=3328;
+                3: cmd_y_addr=A+16;
+                4: cmd_y_addr=A-16;
+            endcase
+            launch(); finish(1,0);
+        end
+        // RoPE must drain read/write response faults as the vector core does.
+        operation=5; length=128; position=0; count=16; place=0;
+        for (int i=-1;i<=count;i++) if (i<0 || i==count) mem.memory[((Y+i*16)>>4)&32767]='1;
+        for (int f=1;f<=2;f++) begin
+            fault=f; defaults(); launch(); finish(f==1 ? 7'b0100000 : 7'b1000000,0);
+        end
+        fault=0;
         // Reset while the reduction and the second pass are in flight.
         operation=4; length=2560; epsilon=32'h3727c5ac; place=0; count=length/8;
+        for (int i=0;i<count;i++) begin
+            mem.memory[((A+i*16)>>4)&32767]={8{16'h3f80}};
+            mem.memory[((B+i*16)>>4)&32767]={8{16'h3f80}};
+        end
         defaults(); launch(); repeat (200) @(negedge clk); #1;
         if (!busy) $fatal(1,"Reset case never started");
         resetn=0; repeat (3) @(negedge clk); #1;

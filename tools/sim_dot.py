@@ -24,10 +24,10 @@ def main():
     top = 'bitnet_control_tb' if args.control else 'ternary_dot_tb'
     sources = [ROOT / 'rtl/ternary_dot.sv']
     if args.control:
-        for name in ['quant_scale.mem','quant_coeff.mem']: shutil.copyfile(ROOT/'rtl'/name,work/name)
+        for name in ['quant_scale.mem','quant_coeff.mem','rope_frequency.mem','rope_atan.mem']: shutil.copyfile(ROOT/'rtl'/name,work/name)
         sources.extend(ROOT / f'rtl/{name}' for name in ['bitnet_float_pkg.sv','bf16_quant_params.sv','bf16_quant_element.sv','bf16_quantizer.sv','bf16_mul.sv','bf16_projection_scale.sv','bitnet_board_pkg.sv', 'bitnet_model_pkg.sv', 'axi_read_stream.sv',
                        'axi_write_stream.sv', 'ddr_test_engine.sv', 'ternary_matvec.sv', 'matvec_dma.sv', 'bitnet_fp32_pkg.sv',
-                       'fp32_divide.sv', 'fp32_sqrt.sv', 'bf16_vector_core.sv', 'vector_dma.sv', 'bitnet_control.sv'])
+                       'fp32_divide.sv', 'fp32_sqrt.sv', 'bf16_vector_core.sv', 'bitnet_rope_pkg.sv', 'rope_coefficients.sv', 'bf16_rope_pair.sv', 'rope_head_engine.sv', 'vector_dma.sv', 'bitnet_control.sv'])
         sources.append(ROOT / 'tests/axi_test_memory.sv')
     sources.append(ROOT / f'tests/{top}.sv')
     for command in [

@@ -385,6 +385,31 @@ module bitnet_control_tb;
         if (!irq) $fatal(1,"Zero-strobe ack changed vector IRQ");
         write_reg('h338,1);
         if (irq) $fatal(1,"Vector ack failed");
+        // RoPE uses the same HP path and IRQ, with a latched position register.
+        read_reg('h8,got); if (!(got&32'h100)) $fatal(1,"RoPE capability missing");
+        for (int i=0;i<16;i++) vec_mem.memory[((VA+i*16)>>4)&32767]=0;
+        vec_mem.memory[(VA>>4)&32767][15:0]=16'h3f80;
+        vec_setup(VA,VB,VY,128,0);
+        write_reg('h340,32'hffff0001);
+        read_reg('h340,got); if (got!=1) $fatal(1,"RoPE position readback wrong");
+        write_reg('h340,4096,0);
+        read_reg('h340,got); if (got!=1) $fatal(1,"Zero-strobe position write changed value");
+        write_reg('h300,11);
+        write_reg('h340,4096); // Must affect only the next command.
+        do read_reg('h304,status); while (!status[1]);
+        if (status!=2 || !irq) $fatal(1,"RoPE status/IRQ wrong");
+        for (int i=0;i<16;i++) begin
+            if (vec_mem.memory[((VY+i*16)>>4)&32767]!==
+                (i==0 ? 128'h3f0a : i==8 ? 128'h3f57 : 128'd0))
+                $fatal(1,"Position-one RoPE result wrong at beat %0d",i);
+        end
+        read_reg('h32c,got); if (got!=16) $fatal(1,"RoPE read counter wrong");
+        read_reg('h330,got); if (got!=16) $fatal(1,"RoPE write counter wrong");
+        write_reg('h338,1);
+        write_reg('h300,11);
+        do read_reg('h304,status); while (!status[1]);
+        if (status!=6) $fatal(1,"Out-of-context RoPE position not rejected");
+        write_reg('h338,1);
         // A rejected descriptor completes immediately and generates no traffic.
         vec_setup(VA,VB,VY,LENGTH+4,32'h3727c5ac);
         write_reg('h300,{28'd0,3'd1,1'b1});

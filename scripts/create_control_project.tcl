@@ -14,7 +14,7 @@ exec python3 [file join $root tools gen_board_spec.py] --check
 # Vivado exports PYTHONHOME for its bundled Python; the project's NumPy check
 # must run with the project interpreter and its own runtime libraries.
 exec env -u PYTHONHOME -u LD_LIBRARY_PATH PYTHONPATH=$root [file join $root .venv bin python] -m tools.gen_quant_tables --check
-foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv bf16_quant_element.sv bf16_quantizer.sv quant_scale.mem quant_coeff.mem ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv bf16_vector_core.sv vector_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
+foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv bf16_quant_element.sv bf16_quantizer.sv quant_scale.mem quant_coeff.mem ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv bf16_vector_core.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv rope_frequency.mem rope_atan.mem vector_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
     add_files [file join $root rtl $source]
 }
 set clock_xdc [file join $root boards kv260 pl_clock.xdc]

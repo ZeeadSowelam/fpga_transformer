@@ -4,6 +4,8 @@
 // the second is fetched while results drain, so one AXI read port serves both
 // passes. A result may overlap the first operand, which makes residual and
 // normalization updates in place legal; overlapping the second operand is not.
+// Operation 5 instead streams 128-element heads through position-generated
+// RoPE. It permits exact in-place output, but rejects partial input overlap.
 module vector_dma #(
     parameter integer MAX_LEN=6912
 ) (
@@ -12,6 +14,7 @@ module vector_dma #(
     output logic cmd_ready,
     input logic [2:0] cmd_op,
     input logic [15:0] cmd_length,
+    input logic [15:0] cmd_position,
     input logic [31:0] cmd_epsilon,
     input logic [39:0] cmd_a_addr, cmd_b_addr, cmd_y_addr,
     input logic ack,
@@ -60,14 +63,14 @@ module vector_dma #(
     state_t state;
     logic [39:0] a_addr, b_addr, y_addr;
     logic [31:0] vector_bytes, epsilon;
-    logic [15:0] length;
+    logic [15:0] length, position;
     logic [2:0] operation;
     logic binary;
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
     logic [127:0] rd_data;
     logic rd_valid, rd_take, rd_last;
     logic [31:0] rd_beats, rd_wait, wr_beats;
-    logic core_ready, core_busy, core_done, core_a_ready, core_b_ready;
+    logic core_ready, core_done, core_a_ready, core_b_ready;
     logic [3:0] core_errors;
     logic [127:0] core_data;
     logic core_valid, core_last;
@@ -76,29 +79,57 @@ module vector_dma #(
 
     wire [31:0] new_bytes={15'd0,cmd_length,1'b0};
     wire new_binary=cmd_op==3'd1 || cmd_op==3'd2 || cmd_op==3'd4;
+    wire new_rope=cmd_op==3'd5;
+    wire rope=operation==3'd5;
     wire [40:0] a_end={1'b0,cmd_a_addr}+{9'd0,new_bytes};
     wire [40:0] b_end={1'b0,cmd_b_addr}+{9'd0,new_bytes};
     wire [40:0] y_end={1'b0,cmd_y_addr}+{9'd0,new_bytes};
-    wire valid_command=cmd_length!=0 && cmd_length<=MAX_LEN && cmd_length[2:0]==0 && cmd_op<=3'd4 &&
+    wire valid_command=cmd_length!=0 && cmd_length<=MAX_LEN && cmd_length[2:0]==0 && cmd_op<=3'd5 &&
+                       (!new_rope || (cmd_length[6:0]==0 && cmd_length<=3200 && cmd_position<4096)) &&
                        cmd_a_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
                        (!new_binary || cmd_b_addr[3:0]==0) &&
                        {1'b0,cmd_a_addr}>=DDR_BASE && a_end<=DDR_LIMIT &&
                        {1'b0,cmd_y_addr}>=DDR_BASE && y_end<=DDR_LIMIT &&
                        (!new_binary || ({1'b0,cmd_b_addr}>=DDR_BASE && b_end<=DDR_LIMIT)) &&
-                       (!new_binary || y_end<={1'b0,cmd_b_addr} || {1'b0,cmd_y_addr}>=b_end);
+                       (!new_binary || y_end<={1'b0,cmd_b_addr} || {1'b0,cmd_y_addr}>=b_end) &&
+                       // RoPE buffers one head, so partial overlap can corrupt
+                       // a later head. Exact in-place or disjoint is legal.
+                       (!new_rope || cmd_y_addr==cmd_a_addr || y_end<={1'b0,cmd_a_addr} ||
+                        {1'b0,cmd_y_addr}>=a_end);
     wire start_fire=state==START && rd_ready && wr_ready && core_ready;
     wire second_start=state==SECOND_START && rd_ready;
 
     assign cmd_ready=resetn && !busy;
     assign rd_take=state==FIRST ? core_a_ready : state==SECOND && core_b_ready;
 
+    logic vec_ready,vec_done,vec_a_ready,vec_valid,vec_last;
+    logic [3:0] vec_errors;
+    logic [127:0] vec_data,rope_data;
+    logic [31:0] vec_inverse;
+    logic rope_ready,rope_done,rope_a_ready,rope_valid,rope_last;
+    logic [2:0] rope_errors;
+    assign core_ready=rope ? rope_ready : vec_ready;
+    assign core_done=rope ? rope_done : vec_done;
+    assign core_a_ready=rope ? rope_a_ready : vec_a_ready;
+    assign core_errors=rope ? {rope_errors[2],1'b0,rope_errors[1:0]} : vec_errors;
+    assign core_data=rope ? rope_data : vec_data;
+    assign core_valid=rope ? rope_valid : vec_valid;
+    assign core_last=rope ? rope_last : vec_last;
+    assign inverse=rope ? 32'd0 : vec_inverse;
     bf16_vector_core #(.MAX_LEN(MAX_LEN)) core (
-        .clk(clk),.resetn(resetn),.cmd_valid(start_fire),.cmd_ready(core_ready),
+        .clk(clk),.resetn(resetn),.cmd_valid(start_fire && !rope),.cmd_ready(vec_ready),
         .cmd_op(operation),.cmd_length(length),.cmd_epsilon(epsilon),.ack(ack),
-        .busy(core_busy),.done(core_done),.errors(core_errors),.out_inverse(inverse),
-        .a_data(rd_data),.a_valid(rd_valid && state==FIRST),.a_last(rd_last),.a_ready(core_a_ready),
+        .busy(),.done(vec_done),.errors(vec_errors),.out_inverse(vec_inverse),
+        .a_data(rd_data),.a_valid(rd_valid && state==FIRST && !rope),.a_last(rd_last),.a_ready(vec_a_ready),
         .b_data(rd_data),.b_valid(rd_valid && state==SECOND),.b_last(rd_last),.b_ready(core_b_ready),
-        .out_data(core_data),.out_valid(core_valid),.out_last(core_last),.out_ready(wr_take)
+        .out_data(vec_data),.out_valid(vec_valid),.out_last(vec_last),.out_ready(wr_take && !rope)
+    );
+    rope_head_engine rotation (
+        .clk(clk),.resetn(resetn),.cmd_valid(start_fire && rope),.cmd_ready(rope_ready),
+        .cmd_position(position),.cmd_heads(length[12:7]),.ack(ack),
+        .busy(),.done(rope_done),.errors(rope_errors),
+        .in_data(rd_data),.in_valid(rd_valid && state==FIRST && rope),.in_last(rd_last),.in_ready(rope_a_ready),
+        .out_data(rope_data),.out_valid(rope_valid),.out_last(rope_last),.out_ready(wr_take && rope)
     );
     axi_read_stream reader (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire || second_start),.cmd_ready(rd_ready),
@@ -155,7 +186,7 @@ module vector_dma #(
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0;
             a_addr<=0; b_addr<=0; y_addr<=0; vector_bytes<=0; binary<=0;
-            operation<=0; length<=0; epsilon<=0;
+            operation<=0; length<=0; epsilon<=0; position<=0;
             cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
             core_finished<=0; write_finished<=0;
         end else begin
@@ -163,7 +194,7 @@ module vector_dma #(
             if (cmd_valid && cmd_ready) begin
                 a_addr<=cmd_a_addr; b_addr<=cmd_b_addr; y_addr<=cmd_y_addr;
                 vector_bytes<=new_bytes; binary<=new_binary;
-                operation<=cmd_op; length<=cmd_length; epsilon<=cmd_epsilon;
+                operation<=cmd_op; length<=cmd_length; epsilon<=cmd_epsilon; position<=cmd_position;
                 done<=0; errors<=0; core_finished<=0; write_finished<=0;
                 cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
                 if (valid_command) begin state<=START; busy<=1; end

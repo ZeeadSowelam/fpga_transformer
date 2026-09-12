@@ -256,7 +256,7 @@ module bitnet_control (
     );
 
     logic [39:0] vec_a_addr, vec_b_addr, vec_y_addr;
-    logic [31:0] vec_length, vec_epsilon;
+    logic [31:0] vec_length, vec_epsilon, vec_position;
     logic vec_ready, vec_busy, vec_done;
     logic [6:0] vec_errors;
     logic [31:0] vec_cycles, vec_read_beats, vec_write_beats, vec_read_wait, vec_inverse;
@@ -266,6 +266,7 @@ module bitnet_control (
     vector_dma vec (
         .clk(clk), .resetn(resetn), .cmd_valid(vec_start), .cmd_ready(vec_ready),
         .cmd_op(wdata[3:1]), .cmd_length(vec_length[15:0]), .cmd_epsilon(vec_epsilon),
+        .cmd_position(vec_position[15:0]),
         .cmd_a_addr(vec_a_addr), .cmd_b_addr(vec_b_addr), .cmd_y_addr(vec_y_addr),
         .ack(vec_ack), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
         .cycles(vec_cycles), .read_beats(vec_read_beats), .write_beats(vec_write_beats),
@@ -347,7 +348,7 @@ module bitnet_control (
             mvm_bf16_input <= 0;
             ddr_addr <= 0; ddr_bytes <= 0; ddr_seed <= 0;
             vec_a_addr <= 0; vec_b_addr <= 0; vec_y_addr <= 0;
-            vec_length <= 0; vec_epsilon <= 0;
+            vec_length <= 0; vec_epsilon <= 0; vec_position <= 0;
             scratch <= 0;
             ticks <= 0;
             weights <= 0;
@@ -411,6 +412,7 @@ module bitnet_control (
                     16'h031c: if (wstrb[0]) vec_y_addr[39:32] <= wdata[7:0];
                     16'h0320: vec_length <= merge_bytes(vec_length, wdata, wstrb) & 32'h0000ffff;
                     16'h0324: vec_epsilon <= merge_bytes(vec_epsilon, wdata, wstrb);
+                    16'h0340: vec_position <= merge_bytes(vec_position, wdata, wstrb) & 32'h0000ffff;
                     16'h0338: ;
                     default: s_axi_bresp <= 2'b10;
                 endcase
@@ -427,7 +429,7 @@ module bitnet_control (
                 case (s_axi_araddr)
                     16'h0000: s_axi_rdata <= 32'h424e5431;
                     16'h0004: s_axi_rdata <= 1;
-                    16'h0008: s_axi_rdata <= 255; // IRQ, dot, DDR, matrix DMA, int16, BF16 output, BF16 input, vector DMA
+                    16'h0008: s_axi_rdata <= 511; // Previous features plus PL RoPE through vector DMA
                     16'h000c: s_axi_rdata <= 100000000;
                     16'h0010: s_axi_rdata <= scratch;
                     16'h0014: s_axi_rdata <= {27'd0, irq_enable};
@@ -489,6 +491,7 @@ module bitnet_control (
                     16'h0330: s_axi_rdata <= vec_write_beats;
                     16'h0334: s_axi_rdata <= vec_read_wait;
                     16'h033c: s_axi_rdata <= vec_inverse;
+                    16'h0340: s_axi_rdata <= vec_position;
                     default: s_axi_rresp <= 2'b10;
                 endcase
             end
