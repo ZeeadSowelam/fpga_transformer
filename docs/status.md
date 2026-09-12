@@ -1,5 +1,20 @@
 # Development status
 
+## 2026-09-12 — resident LM-head DMA verified
+
+Isolated branch `lm-head-arithmetic`, commit `47c8d4f`, reads the hidden vector
+from scratch, streams the resident embedding-weight range, and optionally
+captures packed BF16 logits while selecting argmax. All 42 commands pass:
+model cases, disabled/in-place/partial-beat capture, padding/canaries, unchanged
+weights, invalid descriptors, busy-command isolation, read/write and last-marker
+faults, phase-specific read errors, stale inactive-writer status, and joint reset.
+Completion waits for all required AXI responses and suppresses selection on error.
+
+Synthesis estimates 19,008 LUTs, 11,590 registers, two BRAM tiles, no DSPs and
++4.201 ns internal slack at 100 MHz. Routed and integrated timing remain unproven.
+Next add public control/AXI ownership, integrated tests and physical full-vocabulary
+verification. The deployed thirty-layer decoder remains unchanged.
+
 ## 2026-09-12 — cached LM-head stream and argmax verified
 
 Isolated branch `lm-head-arithmetic`, commit `dd415c2`, adds one-time hidden

@@ -81,8 +81,12 @@ including 414 sampled model rows. It consumes eight products per beat and takes
 timing is unproven. Commit `dd415c2` adds hidden-row caching, vocabulary
 sequencing, a backpressured logit stream and lowest-index argmax. Its 23-command
 suite passes 73 logits; synthesis infers two BRAM tiles, 18,052 LUTs and 10,680
-registers for the complete engine. Continue AXI reading, optional packed-logit
-writing and error draining there, then merge and build the complete head.
+registers for the complete engine. Commit `47c8d4f` adds resident AXI reading,
+optional packed-logit capture and error draining; all 42 DMA commands pass.
+The DMA synthesis estimate is 19,008 LUTs, 11,590 registers, two BRAM tiles and
++4.201 ns internal slack at 100 MHz, without routed/integrated timing proof.
+Next expose public control with exclusive AXI ownership, run integrated tests,
+then build/deploy for full-vocabulary comparisons and decoder chaining.
 No Vivado or physical benchmark remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
