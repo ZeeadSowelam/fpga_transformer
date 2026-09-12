@@ -59,6 +59,9 @@ LM head, token selection and chatbot integration remain unfinished.
    cleanly at 4096 positions and invalidate all state on context reset.
 3. Add final RMSNorm, BF16 LM-head computation and deterministic greedy argmax.
    The LM head aliases the embedding table; it is not a ternary projection.
+   The [sampled accumulation audit](docs/lm-head.md) found small BF16 differences
+   for both exact-sum and sequential-FP32 alternatives. Validate the chosen
+   reduction against full-vocabulary CPU traces before adopting its contract.
 4. Implement prefill and autoregressive decode in PL, returning generated IDs
    through command/status/IRQ control. Validate token IDs across several
    decode steps against the CPU reference on physical hardware.
