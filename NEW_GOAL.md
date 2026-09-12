@@ -61,10 +61,12 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
    speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
    sustains 3.009 GB/s with exact fixture results and unchanged model data.
-   The `parallel-lm-head` branch (`ac71ae3`) now includes public control integration
+   The `parallel-lm-head` branch (`58a056d`) now includes public control integration
    and passes dual-port ownership/IRQ/fault tests plus 434,560 exact BF16 public
    layer comparisons. Component evidence includes 94 controller and 58 actual
-   dual-DMA commands. The routed build is active; next pass timing and physical
+   dual-DMA commands. The routed build has reached placement. Fresh single-head baselines pass
+   (451.465 ms/head and 1.162 tokens/s continuation), and the board verifier now
+   checks capability-dependent traffic. Next pass timing and physical
    full-vocabulary/chat regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
    Long-context attention also needs attention: the existing
    4096-token attention-head benchmark is 19.13 ms, whose serial repetition over

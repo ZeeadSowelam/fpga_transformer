@@ -73,13 +73,18 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
 complete the clean-checkout audit. The concurrent-port bandwidth gate passes;
 the parallel LM-head component is implemented on branch `parallel-lm-head`
-(commit `ac71ae3`) in `.cache/parallel-head-worktree`. It passes 94 controller
+(commit `58a056d`) in `.cache/parallel-head-worktree`. It passes 94 controller
 and 58 real dual-DMA simulation commands and standalone synthesis (38,473 LUTs,
 23,720 registers, four BRAM tiles). Public control/HP1 ownership and capability/counter updates are integrated.
 Public dual-port/generation tests and 20 full-layer commands pass (126 stages,
 434,560 exact BF16 comparisons). The routed build is active in that worktree,
 log `build/parallel-control-build.log`, tool session `12529`, Vivado PID `582096`
-when checked. Poll this run; do not restart on an observation timeout. After
+when checked. It has reached placement. Fresh single-head head/autonomous
+baselines pass and are archived on the branch, with full model integrity.
+Baseline rates remain 451.465 ms/head and 1.162 tokens/s continuation. Updated
+head benchmark/verifier are already compiled/installed on Kria; both old and
+new capability counts are supported. Head/generation fixtures are prepared in
+that worktree. No physical test is running. Poll this run; do not restart on an observation timeout. After
 passing routed timing, deploy and verify full logits and chat performance. The current passing
 single-head deployment remains active. Read the branch’s `docs/parallel-lm-head.md`
 for contracts, tests, receipts and the remaining integration steps. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
