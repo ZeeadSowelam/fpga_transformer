@@ -46,8 +46,12 @@ choices. Broader prompt/context correctness remains to be established.
    The isolated `pl-generation` branch in `.cache/generation-worktree` now has
    the standalone scheduler: 21 command tests pass, including multiple turns,
    FIFO stalls, faults, reset and the exact context boundary. Synthesis infers
-   two BRAM tiles, 257 LUTs and 141 registers. Next connect its child interfaces
-   and public MMIO ownership; the deployed arithmetic firmware is unchanged.
+   two BRAM tiles, 257 LUTs and 141 registers. Child interfaces and public MMIO
+   are now connected; public tests cover token queues, multi-turn descriptors,
+   retained ownership, delayed output reads and real decoder faults. The full
+   layer regression and integrated Vivado build are running. Next prepare and
+   run the autonomous board test after timing/deployment gates; the deployed
+   arithmetic firmware remains unchanged.
 2. Maintain separate token append, processing, prompt-boundary, output-consumption
    and committed KV positions. Retain the last generated but unprocessed token
    across turns. Implement output queues, EOS/limit stopping, clean context reset,
