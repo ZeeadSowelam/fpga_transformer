@@ -1,6 +1,10 @@
 # Measured autonomous performance baseline
 
-The current short-context continuation rate is **1.162 tokens/s**, measured over
+This is the historical single-head baseline. The [current parallel-head
+measurement](parallel-lm-head.md) halves head latency and reaches 1.575 tokens/s
+in the same short-context continuation test.
+
+The single-head short-context continuation rate is **1.162 tokens/s**, measured over
 four generated tokens in 3.442 seconds. The initial five-token prompt plus eight
 outputs takes 8.386 seconds, with first output at 2.392 seconds. These figures
 come from actual autonomous execution, excluding model load/readback overhead.

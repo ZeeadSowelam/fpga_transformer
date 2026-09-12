@@ -1,7 +1,7 @@
 # Deployed decoder and LM head — 2026-09-12
 
 This records an earlier verified milestone. The current firmware and product
-state are documented in [autonomous chatbot deployment](autonomous-deployment.md).
+state are documented in [parallel-head chatbot deployment](parallel-lm-head.md).
 
 The physical KV260 now runs capabilities `0x1fff`: resident embedding, all thirty
 decoder layers, final RMSNorm, full BF16 vocabulary head and greedy argmax.

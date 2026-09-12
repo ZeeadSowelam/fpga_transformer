@@ -20,63 +20,60 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-A working chatbot is deployed on physical KV260 with capabilities `0x3fff`.
+A working chatbot is deployed on physical KV260 with capabilities `0x7fff`.
 All transformer arithmetic and prefill/decode/token scheduling run in PL. PS
-performs pinned tokenization, chat formatting, text I/O and control transport.
-The autonomous firmware passes 100 MHz timing: WNS +0.218 ns, WHS +0.010 ns,
-using 63,572 LUTs, 40,324 registers, 49 BRAM tiles and 48 DSPs.
+provides pinned tokenization, chat formatting, text I/O and control transport.
+The dual-head firmware passes 100 MHz routed timing: WNS +0.061 ns, WHS +0.011 ns,
+using 83,418 LUTs, 52,472 registers, 51 BRAM tiles and 48 DSPs.
 
-The autonomous suite passes 23 output-ID comparisons and 7680 exact final hidden
-values across uninterrupted generation, pause/resume and a second prompt. Full
-model readbacks pass before/after, including after the chat demonstrations.
-The earlier standalone decoder/head tests retain full intermediate/logit evidence.
+Parallel vocabulary partitions halve full-head latency from 451.465 ms to
+225.735 ms. Measured short-context continuation improves from 1.162 to
+**1.575 tokens/s** (35.6%); first-token latency for the five-token fixture falls
+from 2.392 to 2.166 seconds. Full captured vocabulary logits match across all
+13 fixtures (1,667,328 BF16 values), with unchanged model data.
 
-Real text examples pass, including `Hello!` and a two-turn conversation that
-retains the user's name. All 31 physical chat output IDs now match independent
-CPU/exact-head choices, including retained history and EOS. The measured four-token continuation is 3.442 seconds, about
-1.162 tokens/s at short context. Performance is not yet characterized broadly.
-[Current deployment and evidence](docs/autonomous-deployment.md).
+Autonomous tests pass 23 output-ID comparisons and 7680 exact final hidden
+values across uninterrupted generation, pause/resume and a second prompt.
+A two-turn text chat retains the user's name; all 21 output IDs match the prior
+independent CPU/exact-head audit. Full model readback passes again after chat.
+[Current deployment, contracts and evidence](docs/parallel-lm-head.md).
 
-## Next milestone — validate and harden the working chatbot
+The implementation is merged into main. Main's packaged artifacts verify against
+main sources, and its generated GUI project has been refreshed. The completed
+implementation project remains in `.cache/parallel-head-worktree`. No build or
+physical benchmark is active.
 
-1. Expand the [passing CPU chat audit](docs/chat-reference-audit.md) beyond the
-   current 31 outputs and capture additional physical intermediates where useful.
-   Preserve independent CPU/exact-head outputs and stop at the first divergence.
-2. Expand physical prompt/context coverage, EOS and capacity behavior, output
-   queue backpressure, restart/reset and fault recovery. Exercise more than the
-   short fixed traces already verified. Resolve the long-context arithmetic
-   discrepancy below or validate the accepted contract against complete traces.
-3. Make the chat dependency/model setup and launch repeatable from a clean
-   checkout. Check all commands, assets, source hashes and build/deploy steps;
-   keep documentation aligned with the deployed product. An exported checkout
-   passes all 37 Python tests in a fresh venv and reproduces the exact packed
-   image/manifest; the full build/deploy/demo gate remains open. The working generation
-   branch is merged into main; a routed parallel-head build is active in `.cache/parallel-head-worktree`
-   (`build/parallel-control-build.log`). No physical test is active.
+## Next milestone — broader correctness and measured performance
 
-## Performance and completion
+1. Broaden prompt/context coverage and the independent CPU audit beyond the
+   existing short traces. Resolve the weighted-V discrepancy below, or establish
+   and validate the accepted arithmetic contract on complete inference traces.
+   Preserve independent expectations and stop at the first divergence.
+2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
+   reset and fault recovery beyond the existing short cases. Verify context and
+   KV semantics through every transition, including the final unprocessed token.
+3. Measure prefill rate, time to first token and decode rate versus context;
+   collect stage traffic, AXI/compute utilization and memory/compute stalls, plus
+   power where practical. Separate model loading and verification from inference.
+4. Choose the next optimization from those measurements while preserving the
+   passing product. The head now sustains 2.909 GB/s; decoder and attention need
+   separate profiling. The existing 4096-token attention-head test is 19.13 ms,
+   whose serial repetition over 600 heads would be about 11.48 seconds per token
+   (an extrapolation, not measured full-model throughput).
 
-1. Measure prefill tokens/s, time to first token and decode tokens/s versus
-   context, plus DDR traffic/stalls, compute utilization, resources and power
-   where practical. Separate startup/verification overhead from active inference.
-2. Optimize measured bottlenecks while retaining correctness. The dense BF16 head
-   delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
-   speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
-   sustains 3.009 GB/s with exact fixture results and unchanged model data.
-   The `parallel-lm-head` branch (`d2572bf`) now includes public control integration
-   and passes dual-port ownership/IRQ/fault tests plus 434,560 exact BF16 public
-   layer comparisons. Component evidence includes 94 controller and 58 actual
-   dual-DMA commands. Routing is complete; final reports/bitstream are being generated. Fresh single-head baselines pass
-   (451.465 ms/head and 1.162 tokens/s continuation), and the board verifier now
-   checks capability-dependent traffic. Next pass timing and physical
-   full-vocabulary/chat regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
-   Long-context attention also needs attention: the existing
-   4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
-   600 heads would be about 11.48 seconds per token (an extrapolation, not a
-   measured full-model rate).
-3. Complete a requirement-by-requirement clean-checkout build/deploy/demo and
-   benchmark audit against GOAL.md. A working short chat does not establish all
-   correctness, performance or reproducibility requirements.
+## Reproducibility and completion
+
+An exported checkout passes all 37 Python tests without skips in a newly
+installed venv. Fresh packing reproduces the exact image/manifest and independent
+verification matches all 542 tensors. The README's missing pinned-reference
+fetch prerequisite is fixed. These checks reuse hash-verified checkpoint/tokenizer
+inputs; they do not replace the final full build/deploy/demo requirements audit.
+
+Complete that audit against every requirement in GOAL.md: verify the documented
+commands, assets, source/artifact hashes, deployment, usable chat and benchmark
+outputs from the checked-out source. Keep the handoff and current-state docs
+aligned with the verified product. A working short chat and one speedup do not
+establish all context, performance or reproducibility requirements.
 
 ## Numerical constraint still open
 
@@ -91,7 +88,8 @@ See [numerical contract](docs/numerical-contract.md),
 ## Build and operating rules
 
 - The source of truth is `scripts/create_control_project.tcl`: HPM0 control,
-  HP0 DDR diagnostic, HP1 matvec, HP2 vector/RoPE, HP3 attention.
+  HP0 DDR diagnostic/head-left, HP1 matvec/head-right, HP2 vector/RoPE and
+  HP3 attention. Both head ports remain owned until all responses drain.
   The generated `build/control/project/bitnet_control.xpr` is disposable.
 - `scripts/build_control.tcl` must produce a matching completed receipt and
   passing 100 MHz setup/hold timing before packaging. Never manufacture a

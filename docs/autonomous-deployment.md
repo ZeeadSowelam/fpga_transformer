@@ -1,5 +1,9 @@
 # Autonomous FPGA chatbot deployment — 2026-09-12
 
+This records the first working single-head chatbot deployment. The current
+`0x7fff` firmware and measured speedup are documented in
+[parallel-head deployment](parallel-lm-head.md).
+
 The physical KV260 now runs a working chatbot with the complete transformer
 in PL, including autonomous prefill, decode and token selection. PS provides the
 pinned tokenizer/chat template, text I/O and control transport. The first real

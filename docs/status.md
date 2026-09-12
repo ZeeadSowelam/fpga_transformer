@@ -1,5 +1,22 @@
 # Development status
 
+## 2026-09-12 — parallel head deployed and merged
+
+Firmware `0x7fff` passes routed 100 MHz timing (+0.061 ns setup, +0.011 ns hold),
+using 83,418 LUTs, 52,472 registers, 51 BRAM tiles and 48 DSPs. Full-vocabulary
+head latency falls from 451.465 to 225.735 ms (2.00×); tested autonomous
+continuation rises from 1.162 to 1.575 tokens/s (35.6%). All 1,667,328 captured
+logits, 23 autonomous output IDs and 7680 hidden values pass. A two-turn chat
+matches all 21 previously CPU-audited IDs; the full model remains unchanged.
+The implementation is merged into main, whose package matches the installed
+firmware. Main's generated GUI project is refreshed; no job is active.
+
+An exported checkout also passes all 37 Python tests in a fresh venv and
+reproduces the exact packed model/manifest, with all 542 tensors independently
+verified. README now includes the missing pinned-reference fetch prerequisite.
+Broader context/fault checks, context-dependent profiling and final acceptance
+remain. [Current contracts, evidence and commands](parallel-lm-head.md).
+
 ## 2026-09-12 — autonomous PL chatbot deployed
 
 Firmware `0x3fff` passes 100 MHz timing (+0.218 ns setup, +0.010 ns hold).

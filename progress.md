@@ -14,19 +14,28 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-A working autonomous FPGA chatbot is deployed on Kria (`0x3fff`). PL owns all
+A working autonomous FPGA chatbot is deployed on Kria (`0x7fff`). PL owns all
 transformer operations and token scheduling; PS owns tokenizer/chat I/O and
-transport. Fixed-token autonomous tests pass 23 generated IDs and 7680 exact
-hidden values. A real two-turn chat retains the user's name. Full model readbacks
-pass before/after testing and again after chat. Normal exit clears context.
-[Current deployment and metrics](docs/autonomous-deployment.md).
+transport. Parallel vocabulary partitions halve head latency to 225.735 ms and
+raise measured short-context continuation to 1.575 tokens/s (35.6% faster).
+Routed timing passes at 100 MHz: WNS +0.061 ns, WHS +0.011 ns; 83,418 LUTs,
+52,472 registers, 51 BRAM tiles and 48 DSPs.
 
-The `pl-generation` branch is merged into main. Active build/package artifacts
-verify against main and match the installed firmware. The generated Vivado project
-for this build remains in `.cache/generation-worktree/build/control/project`;
-main's older generated project must be regenerated before use. Earlier packages
-are preserved in `build/lm-head-package` and `build/decoder-cascade-package`.
-No build or physical benchmark remains active. Build log: `build/generation-vivado.log`.
+Physical head tests match 1,667,328 captured BF16 logits. Autonomous tests pass
+23 output IDs and 7680 exact hidden values. The two-turn name-retention chat
+matches all 21 previously CPU-audited IDs and context counters. Full model
+readbacks pass before/after regressions and again after chat. `/quit` clears
+context. [Current deployment and evidence](docs/parallel-lm-head.md).
+
+`parallel-lm-head` is merged into main. Main's current build/package artifacts
+verify against main and match the installed firmware. Main's generated GUI
+project has been refreshed from current source; it is unsynthesized. The actual
+completed implementation remains in `.cache/parallel-head-worktree/build/control/project`,
+with build log `.cache/parallel-head-worktree/build/parallel-control-build.log`.
+The single-head rollback package and receipt are preserved in
+`build/single-head-0x3fff-package`; earlier packages remain in
+`build/lm-head-package` and `build/decoder-cascade-package`.
+No build or physical benchmark is active.
 
 On Kria, launch with `sudo .chat-venv/bin/python tools/chat.py` from
 `/home/ubuntu/bitnet`. Use `/reset` and `/quit`. Dependencies and assets are
@@ -70,31 +79,17 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
-complete the clean-checkout audit. The concurrent-port bandwidth gate passes;
-the parallel LM-head component is implemented on branch `parallel-lm-head`
-(commit `d2572bf`) in `.cache/parallel-head-worktree`. It passes 94 controller
-and 58 real dual-DMA simulation commands and standalone synthesis (38,473 LUTs,
-23,720 registers, four BRAM tiles). Public control/HP1 ownership and capability/counter updates are integrated.
-Public dual-port/generation tests and 20 full-layer commands pass (126 stages,
-434,560 exact BF16 comparisons). The routed build is active in that worktree,
-log `build/parallel-control-build.log`, tool session `12529`, Vivado PID `582096`
-when checked. It has completed routing and is generating reports/bitstream; final timing
-and receipt are not yet confirmed. Fresh single-head head/autonomous
-baselines pass and are archived on the branch, with full model integrity.
-Baseline rates remain 451.465 ms/head and 1.162 tokens/s continuation. Updated
-head benchmark/verifier are already compiled/installed on Kria; both old and
-new capability counts are supported. Head/generation fixtures are prepared in
-that worktree. An exported checkout also passes 37 Python tests without skips
-in a freshly installed venv, and regenerates the identical model image/manifest;
-all 542 tensors pass independent comparison. The README now includes the
-previously missing pinned-reference download prerequisite. Full build/deploy/demo
-acceptance remains open. No physical test is running. Poll this run; do not restart on an observation timeout. After
-passing routed timing, deploy and verify full logits and chat performance. The current passing
-single-head deployment remains active. Read the branch’s `docs/parallel-lm-head.md`
-for contracts, tests, receipts and the remaining integration steps. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
-are now implemented and physically demonstrated. The parallel-head build is
-running; no physical test is active.
+Broaden CPU/context and physical queue/fault verification, profile decoder and
+attention versus context, then optimize measured bottlenecks and complete the
+requirements audit. The parallel-head implementation, full routed build and
+physical head/autonomous/chat regressions are complete and merged. Do not repeat
+that build solely because an old progress note mentions a running session.
+
+Fresh-checkout preparation also advanced: an exported commit passes all 37 Python
+tests in a new venv and regenerates the exact packed model/manifest, with all 542
+tensors independently checked. README now includes the required upstream source
+fetch. The final build/deploy/demo acceptance audit remains open.
+See [NEW_GOAL.md](NEW_GOAL.md) and [parallel-head details](docs/parallel-lm-head.md).
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
 fault recovery through context clear. Supporting contracts:

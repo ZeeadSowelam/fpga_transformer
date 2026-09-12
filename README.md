@@ -5,7 +5,8 @@ logic. The full objective is [GOAL.md](GOAL.md). A working chatbot now runs on
 physical KV260: PL owns embeddings, all thirty layers, final norm, the BF16 LM
 head, greedy selection and autonomous token scheduling. PS handles tokenization,
 text I/O and control transport. Fixed-token autonomous tests and an actual
-multi-turn chat pass. Broader CPU/prompt/context validation, optimization and a
+multi-turn chat pass. The deployed parallel LM head is 2× faster, lifting measured
+short-context continuation to 1.575 tokens/s. Broader CPU/prompt/context validation, optimization and a
 clean-checkout audit remain before the full project is complete.
 
 The product target is a usable chatbot on the physical KV260. The entire
@@ -16,7 +17,7 @@ detokenization, and cannot perform the transformer computation in software.
 Next validate broader chat/context traces and optimize measured performance. Use
 [`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
-[autonomous chatbot deployment](docs/autonomous-deployment.md) for hardware evidence and limitations.
+[current parallel-head chatbot deployment](docs/parallel-lm-head.md) for hardware evidence and limitations.
 
 ## Reproduce the current checkpoint
 
