@@ -62,7 +62,9 @@ The [embedding controller](docs/embedding-controller.md) passes independent
 control and real-DMA simulation. The [token sequencer](docs/decoder-controller.md)
 passes control tests for embedding, all 30 layers and final norm. Its children
 and shared-engine arbitration are connected at [control `0x600`](docs/decoder-control.md).
-The complete-layer regression passes through this hierarchy. Build/deploy, then compare physical
+The complete-layer regression passes through this hierarchy. Vivado is placing
+the design; the token-ID benchmark and five fixtures are compiled/prepared on
+Kria. Finish build/deploy, then compare physical
 outputs against the new [full-model CPU trace](docs/model-reference.md).
 Add the BF16 LM head and greedy selection, followed by prefill/decode and physical
 token-ID comparisons. PS must remain transport/control/tokenization only.

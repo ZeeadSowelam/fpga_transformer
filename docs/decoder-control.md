@@ -75,7 +75,7 @@ tests pass. The complete-layer numerical regression through this new public
 control hierarchy passes 20 commands, 126 stages and 434,560 exact BF16
 intermediate elements, including AXI faults, recovery and shared ownership.
 
-Next build and deploy the verified design, add the token-ID benchmark and compare
+Next finish the build and deploy the verified design, run the token-ID benchmark and compare
 physical embeddings, all thirty layer outputs and final norm against the
 [full-model CPU trace](model-reference.md). Preserve the full model with readback
 before and after physical tests.
@@ -88,3 +88,36 @@ The packer verifies CPU source/vector hashes, the model image hash and each
 embedding against its resident row. All five binary payloads were independently
 parsed and compared back to the CPU vectors.
 [Current integration evidence](results/decoder-integration-2026-09-12.json).
+
+## Physical benchmark preparation
+
+`ps/decoder_bench.c` and `tools/board_decoder.py` are compiled/prepared on host
+and Kria. Source and fixture-manifest hashes match across both machines. They
+have not been run against decoder firmware yet. After a timing-passing build,
+normal packaging, push and deployment:
+
+```bash
+.venv/bin/python -m tools.kria_control push-decoder
+.venv/bin/python -m tools.kria_control decoder-test
+```
+
+The benchmark sends token IDs only. It poisons scratch input buffers, compares
+32 hidden vectors per token, checks every processed KV prefix and unchanged
+next cache slots, and verifies canaries and five invalid descriptors. A complete
+five-token pass requires 985,600 BF16 comparisons and full resident-model
+comparisons before and after. It keeps the UIO lock throughout and waits for
+decoder IRQ completion. After a mismatch it drains the transaction, preserves
+actual output dumps, clears context and completes model verification.
+
+Intermediate capture polls the completed-layer count and copies each buffer
+before the following layer completes. If Linux scheduling misses that window,
+the benchmark fails with `missed_captures`; it does not accept potentially
+overwritten output as a valid comparison. Captures are 32 vectors of 2,560
+little-endian BF16 elements in embedding/layer/final-norm order, saved beside
+`decoder-results.json` as `.tokenN.bin`. The transport command retrieves failure
+results and dumps too.
+
+`python -m tools.sim_decoder_bench` tests the PS transport against a synthetic
+MMIO replay peer. Normal capture, corrupted output, missed capture and damaged
+canaries all produce the expected outcomes and cleanup. This validates the
+benchmark, not FPGA arithmetic. [Evidence](results/decoder-bench-transport-2026-09-12.json).

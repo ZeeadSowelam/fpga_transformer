@@ -51,6 +51,7 @@ xsim.jou
 
 # Python caches and local virtual environments.
 __pycache__/
+ps/decoder_bench
 *.py[cod]
 .venv/
 venv/

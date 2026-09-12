@@ -1,5 +1,20 @@
 # Development status
 
+## 2026-09-12 — physical decoder benchmark prepared; placement running
+
+The token-ID-only benchmark builds with warnings as errors on host and Kria.
+Five fixtures and benchmark source hashes match across machines. It checks
+embeddings, all thirty layers, final norm, complete processed KV prefixes,
+canaries and unchanged future cache slots, with full model comparisons before
+and after. It preserves actual output dumps on mismatch and distinguishes a
+missed Linux capture window from a numerical comparison. Four synthetic MMIO
+transport cases pass. No physical decoder result is claimed yet.
+
+Vivado has reached placement in the existing `decoder-vivado-build.log` build.
+All recorded RTL/build inputs still match current sources. Wait for routed
+timing and the completed receipt before packaging/deploying, then run
+`python -m tools.kria_control decoder-test`. [Workflow](decoder-control.md).
+
 ## 2026-09-12 — decoder children and public control integrated
 
 `decoder_engine` connects embedding, layer/cache and final-norm sequencing to
