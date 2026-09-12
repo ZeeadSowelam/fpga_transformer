@@ -1,5 +1,19 @@
 # Development status
 
+## 2026-09-12 — implementation resumed after laptop reboot
+
+The development host rebooted during placement, terminating the build process
+and its execution session. Synthesis and `system_wrapper_opt.dcp` survived.
+Current sources match the original `build-inputs.json`. The new resume script
+uses Vivado's supported reset-from-placement flow; the optimized checkpoint
+has reopened and placement is running again. No live build was cancelled and
+no synthesis was repeated. Track `build/layer-vivado-resume.log`.
+
+The script rejects a still-existing recorded worker PID or changed inputs,
+and gates artifact publication on routed 100 MHz setup/hold and the original
+receipt verification. Kria's boot ID is unchanged and its layer benchmark and
+fixtures remain prepared. Physical layer verification is still pending.
+
 ## 2026-09-12 — public layer control and PS benchmark
 
 The resident layer is connected to `bitnet_control` at `0x500`, with capability

@@ -116,6 +116,14 @@ the next hardware milestone, not full inference.
 
 ## Timing status
 
+The laptop reboot interrupted the full build during placement. The original
+worker/session no longer existed; the saved source hashes matched and the
+optimized checkpoint reopened successfully. `scripts/resume_control.tcl`
+resumes from placement without repeating synthesis. Track the active run in
+`build/layer-vivado-resume.log`. The script refuses a still-existing recorded
+worker PID and changed sources, and retains the normal setup/hold and artifact
+receipt checks before publishing a deployable build.
+
 Standalone synthesis of the integrated control block estimates WNS -0.337 ns
 at 100 MHz. The failing path is in the existing vector core, from its cached
 BRAM word into `first_partial_q`, rather than the new ownership mux. This is

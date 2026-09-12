@@ -64,8 +64,10 @@ binds every regression to the build and software hashes.
    and compare the five-token layer trace on Kria. Recheck existing component
    fixtures and resident model contents. Standalone synthesis estimates
    WNS -0.337 ns in the vector core; routed 100 MHz setup/hold must pass before
-   packaging. Inspect the existing build in `build/layer-vivado-build.log`
-   and its live process; do not restart a running job after an observation
+   packaging. The laptop reboot interrupted placement; synthesis and the
+   optimized checkpoint survived. Implementation has resumed using
+   `scripts/resume_control.tcl`; inspect `build/layer-vivado-resume.log`
+   and its live process. Do not restart a running job after an observation
    timeout. Layer/cache/multi-head control and resident scales are not deployed.
 
 Acceptance: the complete layer runs from resident inputs/weights in PL and

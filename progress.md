@@ -69,10 +69,13 @@ complete 20-command numerical/fault suite plus AXI-Lite arbitration checks.
 The PS layer benchmark and five fixtures are prepared, transferred to Kria,
 and compiled on host and board. [Public layer ABI](docs/layer-control.md).
 
-Next finish the live routed build (`build/layer-vivado-build.log`), then package,
+Next finish the resumed routed build (`build/layer-vivado-resume.log`), then package,
 deploy and run physical layer/component/model checks. Standalone integrated
 synthesis estimates WNS -0.337 ns in the vector core; routed timing is still
 unknown. Preserve the live build and inspect its process before any restart.
+The laptop rebooted during placement. `scripts/resume_control.tcl` verified
+the saved inputs and reopened the optimized checkpoint, preserving completed
+synthesis. The original interrupted log is `build/layer-vivado-build.log`.
 The complete layer is not deployed; the attention bitstream remains the
 physical baseline. Supporting contracts:
 [cache](docs/kv-cache.md), [multi-head attention](docs/multihead-attention.md),
@@ -142,6 +145,11 @@ python3 -m tools.kria_control verify-model
 OOC RTL check (no BD): `scripts/probe_control.sh 4`
 GUI synth: `scripts/open_control_project.sh`
 Full batch bitstream: Vivado batch on `scripts/build_control.tcl`
+
+After a confirmed stopped implementation with an intact optimized checkpoint,
+use Vivado batch on `scripts/resume_control.tcl`. It refuses a still-existing
+recorded worker PID or changed source inputs, resumes at placement, and applies
+the normal 100 MHz timing and build-receipt gates. It is not a timeout retry.
 
 For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and enter the authorized development password `uiuc1234` interactively. `ConnectionTimeout` is not a valid SSH option. For repeated commands, open a master with `ssh -M -S "$PWD/.cache/kria-ssh.sock" -o ControlPersist=3600 -o ConnectTimeout=8 ubuntu@kria.local hostname`, then use `ssh -S "$PWD/.cache/kria-ssh.sock" ...`; use `ssh -tt` for sudo. Full troubleshooting is in [`.agents/skills/ssh-kria/SKILL.md`](.agents/skills/ssh-kria/SKILL.md).
 
