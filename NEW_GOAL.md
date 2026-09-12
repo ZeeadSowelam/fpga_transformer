@@ -49,9 +49,11 @@ choices. Broader prompt/context correctness remains to be established.
    two BRAM tiles, 257 LUTs and 141 registers. Child interfaces and public MMIO
    are now connected; public tests cover token queues, multi-turn descriptors,
    retained ownership, delayed output reads and real decoder faults. The full
-   layer regression and integrated Vivado build are running. Next prepare and
-   run the autonomous board test after timing/deployment gates; the deployed
-   arithmetic firmware remains unchanged.
+   layer regression passes 434,560 exact BF16 comparisons. The autonomous board
+   test is prepared and compiles on Kria, covering uninterrupted generation,
+   pause/resume and a second prompt. The integrated Vivado build is running;
+   execute the board test after timing/deployment gates. Deployed firmware is
+   still the verified arithmetic design.
 2. Maintain separate token append, processing, prompt-boundary, output-consumption
    and committed KV positions. Retain the last generated but unprocessed token
    across turns. Implement output queues, EOS/limit stopping, clean context reset,
