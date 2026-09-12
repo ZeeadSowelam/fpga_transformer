@@ -58,3 +58,17 @@ Fresh packing from the hash-verified checkpoint reproduces the deployed model
 image, manifest and both generated RTL packages byte-for-byte; independent
 verification passes all 542 tensors. [Receipt and logs](results/fresh-host-release-2026-09-12/results.json).
 No FPGA build or board state was changed during this check.
+
+## Source-to-board provenance follow-up
+
+All 62 hardware inputs match across the delivered checkout, fresh host export
+and completed frozen Vivado build. The four build artifact hashes still verify;
+the firmware manifest and payloads match the tested archive. Freshly packed
+model files match that archive, and both generated RTL packages match the
+synthesized inputs. Archive identity connects to board extraction and successful
+physical launcher receipts. [Rechecked provenance chain](results/release-candidate-2026-09-12/provenance-chain.json).
+
+This establishes agreement across the completed build, fresh host preparation
+and fresh board installation. It is stronger than unrelated passing runs, but
+does not claim a second independent Vivado rebuild or cross-build bitstream
+determinism. Full-context and instrumentation requirements are still incomplete.
