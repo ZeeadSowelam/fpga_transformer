@@ -44,10 +44,13 @@ binds every regression to the build and software hashes.
 
 1. Preserve the completed component regression, prefix-attention evidence and
    final model readback as the baseline for the next hardware change.
-2. Implement PL cache append/read addressing using the generated DDR layout:
+2. Cache controller implemented and simulated: it passes 9,125 metadata and
+   1,219 real-vector-DMA commands, plus standalone synthesis. Integrate it with
+   multi-head attention and explicit engine ownership next. Its generated layout is
    BF16 `[30,2,5,4096,128]`, head-major contiguous token rows. Track the valid
    prefix and reject invalid layer/head/position/counts before memory traffic.
    A reset invalidates cached state; stale DDR content must never become valid.
+   See [cache controller](docs/kv-cache.md); it is not yet deployed.
 3. Implement a PL sequencer that reuses the verified engines and takes model
    weights/scales from resident DDR. Start with one layer and one token, then
    all five tokens of the captured layer-0 trace. PS submits commands and

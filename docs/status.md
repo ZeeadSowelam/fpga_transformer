@@ -1,5 +1,29 @@
 # Development status
 
+## 2026-09-11 — transactional PL cache controller
+
+`kv_cache_controller` owns per-layer valid prefixes and emits vector COPY
+descriptors for all five K and five V heads. Only ten successful completed
+transfers commit a position; faults leave the previous prefix usable and the
+new position invalid. Lookup maps all 20 query heads to five KV heads and
+returns only the requested committed prefix. Clear invalidates all metadata
+without clearing DDR.
+
+Simulation passes 9,125 metadata commands and 1,219 commands with the actual
+vector DMA/queued AXI memory. It covers all layer/head/position mappings,
+descriptor limits, all ten failure positions, complete DDR prefix contents,
+late AXI faults, retry, clear and global reset. Standalone synthesis estimates
++6.178 ns at 100 MHz: 434 LUTs, 686 FFs, two DSPs, no BRAM. The first integrated
+test exposed a testbench inline-comparison evaluation issue; explicit captured
+operands preserve the exact comparison, and a deliberate bit corruption is
+detected by the checker.
+
+This module is not yet in the deployed design. Next integrate it with PL
+multi-head attention and the layer sequencer, with exclusive shared-engine
+ownership. [Contract and evidence](kv-cache.md). Adding the new RTL invalidates
+packaging against current sources until the next full build; the existing
+physical attention result remains a valid historical baseline.
+
 ## 2026-09-11 — attention deployed and prefix behavior verified
 
 The full design passes routed 100 MHz timing (WNS +0.308 ns, WHS +0.011 ns),

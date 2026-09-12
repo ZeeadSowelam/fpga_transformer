@@ -53,8 +53,12 @@ completed build's source and artifact hashes. See [build notes](docs/attention-b
 
 ## Next action
 
-Implement PL cache append/read addressing and state, then multi-head and layer
-sequencing using the verified engines. The complete attention-head stream passes
+The new PL cache controller passes 9,125 metadata and 1,219 real-vector-DMA
+simulation commands, with standalone synthesis (+6.178 ns). It commits a
+position only after all ten K/V head copies succeed. Integrate it with
+multi-head and layer sequencing using the verified engines; it is not yet
+deployed. See [cache controller](docs/kv-cache.md).
+The complete attention-head stream passes
 213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
 cases also pass on Kria, so a cache containing only processed tokens reproduces
 the required short trace. The ABI and test commands are in
