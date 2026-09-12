@@ -32,16 +32,16 @@ model readbacks pass before/after, including after the chat demonstrations.
 The earlier standalone decoder/head tests retain full intermediate/logit evidence.
 
 Real text examples pass, including `Hello!` and a two-turn conversation that
-retains the user's name. These newly formatted prompts still need independent
-CPU comparison. The measured four-token continuation is 3.442 seconds, about
+retains the user's name. All 31 physical chat output IDs now match independent
+CPU/exact-head choices, including retained history and EOS. The measured four-token continuation is 3.442 seconds, about
 1.162 tokens/s at short context. Performance is not yet characterized broadly.
 [Current deployment and evidence](docs/autonomous-deployment.md).
 
 ## Next milestone — validate and harden the working chatbot
 
-1. Run the exact submitted chat token histories against the pinned CPU oracle.
-   Preserve independent CPU and exact-head outputs; compare generated IDs and
-   selected intermediate/hidden/logit values, without rewriting the oracle.
+1. Expand the [passing CPU chat audit](docs/chat-reference-audit.md) beyond the
+   current 31 outputs and capture additional physical intermediates where useful.
+   Preserve independent CPU/exact-head outputs and stop at the first divergence.
 2. Expand physical prompt/context coverage, EOS and capacity behavior, output
    queue backpressure, restart/reset and fault recovery. Exercise more than the
    short fixed traces already verified. Resolve the long-context arithmetic
@@ -56,9 +56,11 @@ CPU comparison. The measured four-token continuation is 3.442 seconds, about
 1. Measure prefill tokens/s, time to first token and decode tokens/s versus
    context, plus DDR traffic/stalls, compute utilization, resources and power
    where practical. Separate startup/verification overhead from active inference.
-2. Optimize measured bottlenecks while retaining correctness. Dense BF16 head
-   reads and decoder weight traffic are likely important at short context;
-   quantify them. Long-context attention also needs attention: the existing
+2. Optimize measured bottlenecks while retaining correctness. The dense BF16 head
+   delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
+   speedup is bounded near 1.10×. Measure concurrent-port bandwidth before testing
+   parallel vocabulary partitions. [Measured baseline](docs/performance-baseline.md).
+   Long-context attention also needs attention: the existing
    4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
    600 heads would be about 11.48 seconds per token (an extrapolation, not a
    measured full-model rate).

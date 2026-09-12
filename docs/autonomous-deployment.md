@@ -38,9 +38,9 @@ operations, not long-context performance claims.
 
 All three stop on EOS. The last two share retained PL context, reaching append
 position 43 and committed/processed prefix 42; normal exit clears context.
-These are physical end-to-end observations, not yet independent CPU comparisons
-for those newly formatted chat prompts. The fixed-token autonomous suite has the
-audited CPU/exact-head references described above.
+All 31 output IDs now also match an [independent CPU/exact-head audit](chat-reference-audit.md),
+including the retained second-turn history and EOS. That audit compares selected
+IDs; it does not establish physical hidden/logit equality for these chat prompts.
 
 ## Reproduce and continue
 

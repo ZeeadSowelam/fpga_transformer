@@ -34,7 +34,9 @@ installed; [chat setup/howtos](docs/chat.md) describe reproduction. The autonomo
 suite is `tools.kria_control autonomous-test`; [board verification](docs/generation-board.md)
 describes fixtures, recorded counters and captures.
 
-Next independently compare the formatted chat traces with CPU, expand
+All 31 formatted-chat output IDs match independent CPU/exact-head choices;
+[audit evidence](docs/chat-reference-audit.md) covers retained history and EOS.
+Next expand
 prompt/context/fault coverage, profile/optimize measured performance, and complete
 a clean-checkout requirements audit. Follow [NEW_GOAL.md](NEW_GOAL.md).
 
@@ -68,8 +70,7 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Validate the actual chat token histories against the pinned CPU oracle, broaden
-physical context/queue/fault coverage, then optimize measured bottlenecks and
+Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
 complete the clean-checkout audit. Autonomous PL scheduling and the PS chatbot
 are now implemented and physically demonstrated. No job remains running.
 

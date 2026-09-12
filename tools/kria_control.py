@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Transfer, deploy, and test control firmware using an authenticated SSH master."""
 import argparse
+import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 
@@ -15,9 +17,10 @@ def main():
                                           'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
                                           'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory',
                                           'push-attention', 'attention-test', 'push-layer', 'layer-test',
-                                          'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test', 'push-generation', 'autonomous-test'])
+                                          'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test', 'push-generation', 'autonomous-test', 'push-chat'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
+    parser.add_argument('--assets', type=Path, default=ROOT / '.cache/model', help='Pinned tokenizer files for push-chat')
     args = parser.parse_args()
     socket = str(args.socket.resolve())
     check = subprocess.run(['ssh', '-S', socket, '-O', 'check', args.host], capture_output=True)
@@ -54,6 +57,48 @@ def main():
             subprocess.run(['scp', '-o', 'ControlPath=' + socket, *(['-r'] if recursive else []),
                             *map(str, sources), args.host + ':' + destination], check=True)
         remote(['make', '-C', REMOTE + '/ps'])
+    elif args.command == 'push-chat':
+        from tools.model_image import sha256
+        names = ['tokenizer.json', 'tokenizer_config.json', 'generation_config.json']
+        lock = {e['name']: e for e in json.loads((ROOT/'model/source.lock.json').read_text())['files']}
+        for name in names:
+            path = args.assets/name
+            if not path.is_file() or path.stat().st_size != lock[name]['bytes'] or sha256(path) != lock[name]['sha256']:
+                parser.error(f'Missing or stale tokenizer asset: {path}')
+        required = set()
+        for line in (ROOT/'requirements-chat-board.lock').read_text().splitlines():
+            if not line or line.startswith('#'):
+                continue
+            match = re.fullmatch(r'\S+==\S+ --hash=sha256:([a-f0-9]{64})', line)
+            if not match:
+                parser.error('Invalid chat wheel lock format')
+            required.add(match[1])
+        wheels = sorted((ROOT/'build/chat_wheels').glob('*.whl'))
+        if not required or {sha256(path) for path in wheels} != required:
+            parser.error('Download the exact ARM64 wheels from requirements-chat-board.lock; see docs/chat.md')
+        groups = [([args.assets/name for name in names], REMOTE+'/build/tokenizer/'),
+                  (wheels, REMOTE+'/build/chat_wheels/'),
+                  ([ROOT/'.cache/pip.pyz', ROOT/'requirements-chat-board.lock'], REMOTE+'/build/'),
+                  ([ROOT/'tools/chat.py', ROOT/'tools/chat_tokenizer.py'], REMOTE+'/tools/'),
+                  ([ROOT/'model/source.lock.json'], REMOTE+'/model/'),
+                  ([ROOT/'ps'/name for name in ['token_transport.c', 'uio_control.c', 'uio_control.h', 'Makefile']], REMOTE+'/ps/')]
+        for paths, _ in groups:
+            for path in paths:
+                if not path.is_file():
+                    parser.error(f'Missing chat input: {path}')
+        remote(['mkdir', '-p', *[destination for _, destination in groups]])
+        for paths, destination in groups:
+            subprocess.run(['scp', '-o', 'ControlPath='+socket, *map(str, paths), args.host+':'+destination], check=True)
+        remote(['make', '-C', REMOTE+'/ps', 'token_transport'])
+        remote(['python3', '-m', 'venv', '--without-pip', REMOTE+'/.chat-venv'])
+        remote([REMOTE+'/.chat-venv/bin/python', REMOTE+'/build/pip.pyz', 'install', '--disable-pip-version-check',
+                '--no-index', '--require-hashes', '--find-links', REMOTE+'/build/chat_wheels',
+                '-r', REMOTE+'/build/requirements-chat-board.lock'])
+        remote([REMOTE+'/.chat-venv/bin/python', '-c',
+                'import sys;sys.path.insert(0,sys.argv[1]);from chat_tokenizer import ChatTokenizer;'
+                't=ChatTokenizer(sys.argv[2]);assert t.encode_chat([dict(role="user",content="Hello!")])=='
+                '[1502,25,22691,0,128009,72803,25,220];print("PASS: installed pinned chat tokenizer")',
+                REMOTE+'/tools', REMOTE+'/build/tokenizer'])
     elif args.command == 'push-matvec':
         fixtures=ROOT / 'build/matvec_fixtures'
         if not (fixtures / 'manifest.json').exists():

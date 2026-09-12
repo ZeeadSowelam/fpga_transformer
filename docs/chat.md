@@ -36,7 +36,13 @@ The board uses Python 3.10. Reproduce its offline wheel set from the host:
   --abi cp310 --abi abi3 --dest build/chat_wheels -r requirements-chat-board.lock
 ```
 
-Transfer that directory, `.cache/pip.pyz` and `requirements-chat-board.lock` to
+Then run `.venv/bin/python -m tools.kria_control push-chat`. It verifies the
+tokenizer asset hashes and exact wheel set before transfer, compiles the token
+transport, installs the locked dependencies offline and checks known chat token
+IDs on Kria. This command has been verified on the current board. Use `--assets`
+if the pinned files are outside `.cache/model`.
+
+For the equivalent manual setup, transfer that directory, `.cache/pip.pyz` and `requirements-chat-board.lock` to
 `/home/ubuntu/bitnet/build/`. Transfer `chat.py` and `chat_tokenizer.py` to its
 `tools/`, and the three locked files `tokenizer.json`, `tokenizer_config.json`,
 `generation_config.json` to `build/tokenizer/`. The normal firmware/software push
