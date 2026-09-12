@@ -90,11 +90,14 @@ for existing counter semantics and the remaining utilization/stall requirements.
 
 ## Reproducibility and completion
 
-An exported checkout passes all 37 Python tests without skips in a newly
-installed venv. Fresh packing reproduces the exact image/manifest and independent
-verification matches all 542 tensors. The README's missing pinned-reference
-fetch prerequisite is fixed. These checks reuse hash-verified checkpoint/tokenizer
-inputs; they do not replace the final full build/deploy/demo requirements audit.
+A fresh tracked-source export of `d0dfb78` passes all 54 Python tests with no
+skips, using the existing pinned virtualenv plus explicitly supplied tokenizer
+assets and hash-verified upstream reference files. The first run omitted those
+reference files and failed four tests; supplying the documented prerequisite
+resolved all four. [Receipts and logs](docs/results/source-export-2026-09-12/results.json).
+This verifies source-export independence, not a fresh dependency installation.
+Earlier fresh packing reproduced the exact image/manifest and all 542 tensors.
+The final clean environment, full build/deploy/demo audit remains open.
 
 Complete that audit against every requirement in GOAL.md: verify the documented
 commands, assets, source/artifact hashes, deployment, usable chat and benchmark

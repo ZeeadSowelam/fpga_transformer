@@ -253,3 +253,8 @@ NEW_GOAL.md after inspecting the live Git, build and board state.
 The repository skill is `ssh-kria`, linked above; it owns connection and
 troubleshooting instructions. Global Codex skills are environment-provided and
 are not required to build this project.
+
+Latest host reproducibility check: a fresh source export of `d0dfb78` passes
+all 54 tests with no skips using the existing pinned virtualenv and documented
+reference/tokenizer prerequisites. See the [receipt](docs/results/source-export-2026-09-12/results.json).
+A fresh dependency installation and final physical acceptance remain open.

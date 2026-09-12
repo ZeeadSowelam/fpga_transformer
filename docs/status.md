@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — all 54 tests pass from a fresh source export
+
+A tracked-source export of `d0dfb78` passes all 54 Python tests without skips.
+It uses the existing pinned virtualenv, explicit tokenizer assets and five
+hash-verified upstream reference files. An initial run without those documented
+reference prerequisites failed four tests; both runs are preserved. This is
+source-export validation, not a fresh dependency install or board acceptance.
+[Receipt](results/source-export-2026-09-12/results.json),
+[test log](results/source-export-2026-09-12/tests.log).
+The full build remains in placement; all 62 frozen source hashes still match.
+
 ## 2026-09-12 — build in implementation; counter report added
 
 The frozen SLEEF build completed synthesis and entered implementation/placement.
