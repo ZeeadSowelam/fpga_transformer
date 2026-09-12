@@ -3,7 +3,9 @@
 
 On 2026-09-12, all six physical runs passed transport invariants and repeated
 output-ID comparisons (54 outputs total). The deployed parallel-head firmware
-remained unchanged. Mean rates/latencies across two runs are:
+remained unchanged. A subsequent [independent CPU audit](context-reference-audit.md)
+finds a token divergence in the 128-token case at position 133; repeat agreement
+therefore does not establish numerical correctness for that case. Mean rates/latencies across two runs are:
 
 | Prompt tokens | Decode attention lengths | Prefill + overhead tokens/s | First token (s) | Decode tokens/s | Prefill SOM W | Decode SOM W |
 | --- | --- | --- | --- | --- | --- | --- |

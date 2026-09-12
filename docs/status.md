@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — longer-context correctness failure isolated before head
+
+An independent CPU/exact-head audit matches 24 choices, then diverges at
+position 133 in the 128-token prompt case: CPU/exact choose 578, PL chooses 720.
+It stops immediately. Physical replay reproduces the prefix and captures a
+final hidden vector with 2487/2560 BF16 differences (maximum absolute 0.03125).
+An independent full-vocabulary exact head on the physical vector selects 720,
+placing the observed difference before the head. Model readback remains exact.
+Two adapter tests and a tampered-history rejection check pass. The audit is
+recorded as failed, and its remaining choices are unverified. Root cause remains
+open; trace layer outputs/KV state before further throughput optimization.
+[Failure, reproduction and diagnostic evidence](context-reference-audit.md).
+
 ## 2026-09-12 — context and SOM power measured
 
 Added a reproducible physical generation profiler, installed by `push-chat`.

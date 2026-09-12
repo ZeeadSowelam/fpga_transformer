@@ -7,7 +7,9 @@ head, greedy selection and autonomous token scheduling. PS handles tokenization,
 text I/O and control transport. Fixed-token autonomous tests and an actual
 multi-turn chat pass. The deployed parallel LM head is 2× faster, lifting measured
 short-context continuation to 1.575 tokens/s. Broader CPU/prompt/context validation, optimization and a
-clean-checkout audit remain before the full project is complete.
+clean-checkout audit remain before the full project is complete. A longer-context
+[audit](docs/context-reference-audit.md) now identifies a decoder-side token
+divergence at position 133; fixing it is the current priority.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only

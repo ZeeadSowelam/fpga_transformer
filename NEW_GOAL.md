@@ -45,10 +45,14 @@ physical benchmark is active.
 
 ## Next milestone — broader correctness and measured performance
 
-1. Broaden prompt/context coverage and the independent CPU audit beyond the
-   existing short traces. Resolve the weighted-V discrepancy below, or establish
-   and validate the accepted arithmetic contract on complete inference traces.
-   Preserve independent expectations and stop at the first divergence.
+1. Fix the [new context-128 divergence](docs/context-reference-audit.md): at
+   position 133 CPU and exact-head select 578, but PL selects 720. The preceding
+   24 choices match. Captured final hidden differs in 2487/2560 BF16 values;
+   the independent exact head selects 720 from that physical hidden. Trace
+   layer outputs and KV state to locate the first decoder difference, fix it,
+   and rerun this failing trace plus the passing short regressions.
+   Preserve independent expectations and stop at the first divergence. The
+   separate weighted-V discrepancy below also remains open.
 2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
    reset and fault recovery beyond the existing short cases. Verify context and
    KV semantics through every transition, including the final unprocessed token.
@@ -57,6 +61,9 @@ physical benchmark is active.
    tokens/s including overhead and 1.562/1.413/1.024 continuation tokens/s,
    with SOM power sampling. Collect stage traffic, AXI/compute utilization and
    memory/compute stalls. Keep loading and verification outside inference timing.
+   Existing engine counters retain only the latest command. Add generation-scoped
+   64-bit totals for engine cycles, traffic and stalls before assigning bottlenecks
+   across all 30 layers; distinguish reader wait from downstream backpressure.
 4. Choose the next optimization from those measurements while preserving the
    passing product. The head now sustains 2.909 GB/s; decoder and attention need
    separate profiling. The existing 4096-token attention-head test is 19.13 ms,
