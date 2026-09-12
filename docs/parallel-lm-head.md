@@ -152,3 +152,19 @@ This check reused the host Python environment and pinned tokenizer assets.
 It does not establish fresh dependency installation, full model preparation or
 the complete clean-checkout build/deploy/chat gate. [Receipt and environment](results/parallel-head-2026-09-12/source-checkout-tests.json)
 and [test output](results/parallel-head-2026-09-12/source-checkout-tests.log).
+
+The same exported checkout subsequently passed all 37 tests in a **new venv**
+with freshly installed NumPy, CPU PyTorch, tokenizer and Jinja dependencies.
+The pinned tokenizer assets were copied into that checkout after hash checks;
+there was no dependency on the development venv during this run.
+[Fresh-environment receipt](results/parallel-head-2026-09-12/fresh-environment-tests.json),
+[test log](results/parallel-head-2026-09-12/fresh-environment-tests.log), and
+[resolved host packages](results/parallel-head-2026-09-12/host-environment.txt).
+
+Fresh model packing in that environment reproduced the 1,179,783,168-byte image
+and manifest byte for byte. Independent verification compared all 542 tensors
+to the pinned checkpoint. Both generated model/layer packages match the existing
+model package or committed RTL, respectively. This reused only the hash-verified
+checkpoint input, not the packed output. [Reproduction receipt](results/parallel-head-2026-09-12/fresh-model-reproduction.json)
+and [independent verification](results/parallel-head-2026-09-12/fresh-model-reproduction.log).
+Full routed build, deployment and demo acceptance remain separate gates.

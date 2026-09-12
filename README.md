@@ -57,7 +57,8 @@ without changing the system Python (this was used on the development host):
 python3 -m venv --without-pip .venv
 mkdir -p .cache
 curl --fail --location https://bootstrap.pypa.io/pip/pip.pyz --output .cache/pip.pyz
-.venv/bin/python .cache/pip.pyz install -r requirements.txt
+.venv/bin/python .cache/pip.pyz install -r requirements.txt -r requirements-chat.txt
+.venv/bin/python .cache/pip.pyz install --index-url https://download.pytorch.org/whl/cpu -r requirements-reference.txt
 ```
 
 The source checkpoint is never executed. Its safetensors inventory is validated
