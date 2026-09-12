@@ -29,7 +29,7 @@ def generate(image, manifest_path, output, reference):
     rng=np.random.default_rng(524287)
 
     def emit(name, operation, a, b, expected, epsilon=EPSILON, in_place=False, tensor=None,
-             errors=0, token=None, site=None):
+             errors=0, token=None, site=None, position=0):
         a=np.asarray(a,dtype='<u2'); expected=np.asarray(expected,dtype='<u2')
         binary=operation in (OP_ADD,OP_MUL,OP_RMSNORM)
         if len(a)!=len(expected) or (binary and len(b)!=len(a)) or (not binary and b is not None):
@@ -37,10 +37,10 @@ def generate(image, manifest_path, output, reference):
         payload=a.tobytes()+(np.asarray(b,dtype='<u2').tobytes() if binary else b'')
         path=output/(name+'.bin')
         path.write_bytes(struct.pack('<8s6I',b'BNTVEC1\0',operation,len(a),epsilon,
-                                     int(in_place)|(int(tensor is not None)<<1),errors,0)+
+                                     int(in_place)|(int(tensor is not None)<<1),errors,position)+
                          payload+expected.tobytes())
         records.append(dict(file=path.name,op=operation,length=len(a),epsilon=epsilon,
-                            in_place=in_place,tensor=tensor,errors=errors,reference_token=token,
+                            in_place=in_place,tensor=tensor,errors=errors,reference_token=token,position=position,
                             site=site,bytes=path.stat().st_size,sha256=sha256(path)))
 
     with np.load(reference/'layer_vectors.npz',allow_pickle=False) as trace, image.open('rb') as packed:
@@ -99,6 +99,22 @@ def generate(image, manifest_path, output, reference):
          epsilon=0,errors=8)
     huge=np.full(128,0x7f00,dtype=np.uint16)
     emit('relu2_overflow',OP_RELU2,huge,None,relu2(huge),errors=8)
+    import torch
+    from types import SimpleNamespace
+    from tools.reference_oracle import definitions
+    ns=definitions();rope=ns['BitNetRotaryEmbedding'](SimpleNamespace(**settings))
+    with np.load(reference/'layer_vectors.npz',allow_pickle=False) as trace:
+        for position in [0,1,2,3,4,4095]:
+            for site in ['q','k']:
+                token=min(position,4)
+                bits=trace['self_attn.'+site+'_proj.output'][0,token].reshape(-1)
+                x=torch.from_numpy(bits.copy()).view(torch.bfloat16).reshape(1,-1,1,128)
+                cos,sin=rope(x,torch.tensor([[position]]))
+                y,_=ns['apply_rotary_pos_emb'](x,x,cos,sin)
+                emit(f'rope_{site}_position{position}',5,bits,None,
+                     bf16_bits(y.float().numpy()).reshape(-1),epsilon=0,
+                     position=position,token=token,site='self_attn.'+site+'_proj',
+                     in_place=position%2==1)
     result=dict(packed_image_sha256=manifest['image_sha256'],
                 reference_vectors_sha256=record['vectors_sha256'],fixtures=records)
     (output/'manifest.json').write_text(json.dumps(result,indent=2)+'\n')

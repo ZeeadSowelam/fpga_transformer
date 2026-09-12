@@ -38,3 +38,11 @@ Validation commands:
 The coefficient, head, DMA, and control simulations pass. Full routed timing
 and physical RoPE results are not established yet; the deployed firmware is
 still the verified vector-only baseline with capabilities `0xff`.
+
+After a timing-passing build, package, push and deploy using the existing Kria
+flow. Run `tools.vector_fixtures` to generate 82 fixture files, then
+`tools.kria_control push-vector` and `tools.kria_control vector-test` to compare
+DDR results on the board. The fixture header's final 32-bit word now carries
+position for operation 5; it remains zero for the existing vector operations.
+The PS benchmark rejects RoPE fixtures if capability bit 8 is absent. Resident
+normalization tests continue to select only model-weight fixtures.

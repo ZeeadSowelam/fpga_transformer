@@ -46,8 +46,11 @@ Both RoPE building blocks now pass standalone simulation and synthesis:
 `bf16_rope_pair` (28,000 pairs) and `rope_coefficients` (all 4,096 positions ×
 64 dimensions, 524,288 BF16 coefficient values). Their combined `rope_head_engine`
 also passes 21 stream commands and reset/cache tests, with positive standalone
-synthesis slack. Connect the head engine to DMA/control next, then integrate
-causal attention and softmax. RoPE is not in the deployed vector firmware.
+synthesis slack. DMA/control integration now passes simulation, and the full
+RoPE-enabled Vivado build is running (`build/rope-control-build.console.log`).
+Require routed timing before packaging/deployment, then run the 82 generated
+vector fixtures, including RoPE. Causal attention and softmax remain next.
+RoPE is not in the deployed vector firmware.
 
 The vector deployment regressions and final model-integrity check pass, with
 physical receipts under `docs/results`. Continue toward one complete transformer

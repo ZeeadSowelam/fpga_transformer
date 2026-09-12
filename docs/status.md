@@ -16,6 +16,23 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+RoPE DMA/control integration now passes simulation: operation 5 uses the HP2
+vector path, position is latched from `0x340`, and capability bit 8 advertises
+the feature. Eighty-three DMA commands pass, including checkpoint rotations,
+exact in-place results, position/head bounds, partial-overlap rejection, AXI
+faults, and the existing vector regressions. The integrated AXI-Lite test checks
+position readback/strobes, changing position while busy, position-one output,
+counters, rejection and IRQs; all 67 dot packets / 9,425 beats still pass.
+Evidence: [`rope-dma-2026-09-11.json`](results/rope-dma-2026-09-11.json).
+
+A full build is running from these sources; preserve its live process and
+inspect `build/rope-control-build.console.log`. Its routed timing is not yet
+known. PS `vector_bench` now accepts position-bearing RoPE fixtures and checks
+capability bit 8; compilation with warnings as errors passes. Generated hardware
+fixtures total 82 commands / 260,168 elements, including 12 RoPE cases at
+positions 0–4 and 4095. They have not run on physical RoPE hardware yet. The
+currently deployed `0xff` firmware remains the verified vector baseline.
+
 Combined RoPE head engine: `rtl/rope_head_engine.sv` accepts 1–25 contiguous
 128-element heads through a 128-bit stream, computes coefficients in PL,
 caches them by position, and rotates each head with the pipelined pair unit.

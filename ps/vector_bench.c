@@ -16,7 +16,7 @@
 enum { IRQ_ENABLE=0x14, IRQ_STATUS=0x18, CMD=0x300, STATUS=0x304,
        A_LO=0x308, A_HI=0x30c, B_LO=0x310, B_HI=0x314, Y_LO=0x318, Y_HI=0x31c,
        LENGTH=0x320, EPSILON=0x324, CYCLES=0x328, READ_BEATS=0x32c,
-       WRITE_BEATS=0x330, READ_WAIT=0x334, ACK=0x338, INVERSE=0x33c };
+       WRITE_BEATS=0x330, READ_WAIT=0x334, ACK=0x338, INVERSE=0x33c, POSITION=0x340 };
 static volatile uint32_t *scratch;
 static volatile uint32_t *resident;
 static FILE *results;
@@ -44,7 +44,7 @@ static unsigned reject_descriptors(void) {
         {0,0,base,base+128,base+256},
         {0,7,base,base+128,base+256},
         {0,6920,base,base+16384,base+32768},
-        {5,8,base,base+128,base+256},
+        {6,8,base,base+128,base+256},
         {0,8,base+1,base+128,base+256},
         {0,8,base,base+128,base+257},
         {1,8,base,base+129,base+256},
@@ -76,12 +76,18 @@ static void fixture(const char *path,uint64_t weight_offset) {
             "Wrong fixture header");
     uint32_t operation=le32(header+8),length=le32(header+12),epsilon=le32(header+16);
     uint32_t flags=le32(header+20),expected_errors=le32(header+24);
+    uint32_t position=le32(header+28);
     uint32_t in_place=flags&1,from_model=(flags>>1)&1;
     uint32_t binary=operation==1||operation==2||operation==4;
-    require(operation<=4 && length && length<=6912 && !(length%8) && flags<=3 &&
+    require(operation<=5 && length && length<=6912 && !(length%8) && flags<=3 &&
             !(expected_errors&~8u) && (!from_model || binary) && (!resident || from_model),
             "Invalid fixture descriptor");
     require(rd(8)&128,"Firmware lacks the vector engine");
+    if (operation==5) {
+        require((rd(8)&256) && position<4096 && length<=3200 && !(length%128),
+                "RoPE firmware missing or invalid position/head count");
+        wr(POSITION,position);
+    } else require(position==0,"Non-RoPE fixture has a position");
     uint32_t bytes=length*2;
     // Deliberately cross page boundaries; a separate destination sits outside
     // both operand spans unless the fixture asks for an in-place result.
@@ -152,10 +158,10 @@ static void fixture(const char *path,uint64_t weight_offset) {
     printf("PASS: %s op %u length %u, %u cycles, %.3f Melem/s\n",name,operation,length,cycles,rate);
     fprintf(results,"%s{\"fixture\":\"%s\",\"op\":%u,\"length\":%u,\"cycles\":%u,\"read_beats\":%u,"
             "\"write_beats\":%u,\"read_wait\":%u,\"inverse\":%u,\"Melem_s\":%.6f,\"errors\":%u,"
-            "\"host_seconds\":%.9f,\"in_place\":%s,\"second_operand\":\"%s\"}",
+            "\"host_seconds\":%.9f,\"in_place\":%s,\"second_operand\":\"%s\",\"position\":%u}",
             records++ ? ",\n" : "",name,operation,length,cycles,rbeats,wbeats,rd(READ_WAIT),
             rd(INVERSE),rate,expected_errors,elapsed,in_place ? "true" : "false",
-            from_model && resident ? "model" : binary ? "scratch" : "none");
+            from_model && resident ? "model" : binary ? "scratch" : "none",position);
     wr(ACK,1); require(!(rd(IRQ_STATUS)&16),"Vector IRQ did not clear");
 }
 int main(int argc,char **argv) {
