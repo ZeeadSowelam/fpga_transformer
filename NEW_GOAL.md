@@ -34,7 +34,7 @@ Build and installed firmware manifests match. See [build notes](docs/attention-b
 | Attention | 207 physical fixtures, including 100 full-row and 100 prefix checkpoint heads, plus two 4096-token rows; 14 rejected descriptors |
 | Prefix attention | 100 shortened-cache cases match the fixed trace in simulation and on Kria |
 | Host/PS tools | 24 host tests; PS C11 build passes on host and Kria |
-| Full inference | No complete layer, KV lifecycle, model sequencer, logits or chatbot yet |
+| Full inference | No complete layer on hardware, model sequencer, logits or chatbot yet |
 
 Full model verification and the final 1,179,783,168-byte readback after the
 expanded prefix suite pass. [Deployment evidence](docs/results/attention-deployment-2026-09-11.json)
@@ -44,32 +44,25 @@ binds every regression to the build and software hashes.
 
 1. Preserve the completed component regression, prefix-attention evidence and
    final model readback as the baseline for the next hardware change.
-2. Cache and multi-head controllers are implemented and simulated. Cache passes
-   9,125 metadata / 1,219 real-vector-DMA commands; multi-head control passes
-   4,295 commands and its real-DMA path passes 61 commands / 76,800 output
-   elements. Integrate them into the layer sequencer with explicit engine
-   ownership and MMIO arbitration. The generated cache layout is
-   BF16 `[30,2,5,4096,128]`, head-major contiguous token rows. Track the valid
-   prefix and reject invalid layer/head/position/counts before memory traffic.
-   A reset invalidates cached state; stale DDR content must never become valid.
-   See [cache controller](docs/kv-cache.md) and
-   [multi-head attention](docs/multihead-attention.md); neither is deployed yet.
-3. Resident scale fetching now passes 113 matvec DMA commands and standalone
-   synthesis. The generated layer package covers all 540 decoder tensor
-   addresses. Implement a PL layer sequencer using these addresses/scales and
-   the verified engines. [Resident scale contract](docs/resident-scale.md).
-   Start with one layer and one token, then
-   all five tokens of the captured layer-0 trace. PS submits commands and
-   inspects results; it does not execute intermediate arithmetic.
-4. Sequence the exact model dataflow:
-   input RMSNorm → Q/K/V projections → half-split RoPE → cache append →
-   grouped-query causal attention (20 Q / 5 KV heads) → attention sub-norm →
-   O projection → residual → post-attention RMSNorm → gate/up projections →
-   squared ReLU and multiply → FFN sub-norm → down projection → residual.
-5. Compare every intermediate and layer output bit-for-bit with the pinned
-   five-token oracle. Check partial commands, errors, reset/recovery, in-place
-   buffers and model/cache bounds. Run simulation before each hardware change,
-   then routed timing and physical layer verification.
+2. The complete PL layer controller now contains cache and multi-head control,
+   sequences all 18 stages, and fetches resident weights/scales through the
+   generated layer tensor addresses. Control simulation passes 4,621 commands.
+   Real-DMA simulation passes 20 commands and checks 126 intermediates /
+   434,560 BF16 elements, including all five sequential layer-0 reference
+   tokens, in-place output, cache prefixes and AXI failure recovery.
+   [Layer contract and verification](docs/layer-controller.md).
+3. **Next: integrate the layer controller into `bitnet_control`.** Add a small
+   layer command/status/IRQ ABI and explicit ownership of all three engines.
+   Reject conflicting public engine/DDR commands, protect internal ACKs and
+   suppress child completion IRQs while the layer owns them. Check arbitration
+   and stale completion handling through the actual AXI-Lite control path.
+4. Add PS fixture transport and a layer benchmark that submits inputs and reads
+   complete outputs/intermediates. It must perform no transformer arithmetic.
+   Keep clear/context-reset behavior consistent across controller, cache and PS.
+5. Re-run the integrated regressions, build and route at 100 MHz, then deploy
+   and compare the five-token layer trace on Kria. Recheck existing component
+   fixtures and resident model contents. The private layer/cache/multi-head
+   controllers and resident scale mode are not yet deployed.
 
 Acceptance: the complete layer runs from resident inputs/weights in PL and
 matches the reference, without host-prepared arithmetic coefficients or

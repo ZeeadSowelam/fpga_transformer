@@ -20,8 +20,9 @@ Attention is deployed with capability mask `0x3ff`. The full design passes
 descriptors, control/IRQ/67 dot packets, and all 24 DDR tests. The same deployment
 passes 82 scratch vector/RoPE, 20 resident normalization, 128 scratch matvec and
 112 resident matvec fixtures, plus full model verification and a final readback
-after the expanded prefix suite. No complete layer, cache lifecycle,
-full-model inference, logits, tokenizer or chatbot loop exists yet.
+after the expanded prefix suite. A complete PL layer now matches the five-token
+trace in simulation, but is not deployed. Full-model inference, logits,
+tokenizer and chatbot integration remain unfinished.
 Follow [`NEW_GOAL.md`](NEW_GOAL.md). Current physical evidence:
 [attention deployment](docs/results/attention-deployment-2026-09-11.json).
 
@@ -53,20 +54,22 @@ completed build's source and artifact hashes. See [build notes](docs/attention-b
 
 ## Next action
 
-The new PL cache controller passes 9,125 metadata and 1,219 real-vector-DMA
-simulation commands, with standalone synthesis (+6.178 ns). It commits a
-position only after all ten K/V head copies succeed. It is now connected to a
-PL multi-head sequencer, which passes 4,295 control and 61 real-DMA commands,
-including 76,800 exact checkpoint output elements and fault/reset recovery.
-Neither controller is deployed yet. See [cache controller](docs/kv-cache.md)
-and [multi-head attention](docs/multihead-attention.md).
+The complete layer controller now sequences all 18 stages using resident
+weights/scales and the real vector, matvec and attention engines. Control
+simulation passes 4,621 commands. Real-DMA simulation passes 20 commands and
+126 intermediate comparisons / 434,560 exact BF16 elements, including the
+five-token layer-0 trace and failure recovery. Standalone controller synthesis
+estimates +6.178 ns at 100 MHz, 1,611 LUTs, 1,590 registers and three DSPs.
+This includes cache/multi-head control, but excludes the arithmetic engines.
+All 26 host tests pass. [Layer contract](docs/layer-controller.md).
 
-Resident scale fetching now passes 113 matvec DMA commands, control regression
-and standalone synthesis (+0.670 ns). A generated layer package covers all
-540 decoder tensor addresses; all 26 host tests pass. Next sequence the complete
-layer using these addresses/scales, with explicit engine ownership and MMIO
-arbitration. The new scale mode is internal and not yet deployed.
-See [resident scale contract](docs/resident-scale.md).
+Next connect the layer controller to the public control block with exclusive
+engine ownership, protected ACKs and layer completion IRQ. Add PS layer fixture
+transport/benchmark, then run integrated simulation, routed build and physical
+verification. The complete layer and its private controllers are not deployed;
+the attention bitstream remains the physical baseline. Supporting contracts:
+[cache](docs/kv-cache.md), [multi-head attention](docs/multihead-attention.md),
+and [resident scales](docs/resident-scale.md).
 The complete attention-head stream passes
 213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
 cases also pass on Kria, so a cache containing only processed tokens reproduces
@@ -110,6 +113,9 @@ Vivado: `/tools/Xilinx/2025.2/Vivado/bin`. Board: `ubuntu@kria.local` over direc
 python3 -m tools.gen_model_spec --check
 python3 -m tools.gen_board_spec --check
 make -C ps
+# Complete-layer checks (DMA needs the packed image and captured layer-0 trace):
+.venv/bin/python -m tools.sim_layer
+.venv/bin/python -m tools.sim_layer --dma
 # After a successful bitstream:
 python3 -m tools.package_control
 python3 -m tools.kria_control push
@@ -140,7 +146,8 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] `git status` understood; no surprise leftovers from the deleted prototype project
 - [ ] Vivado + venv paths work on this host
 - [ ] `kria.local` reachable before changing boot/reservation
-- [ ] Implement PL cache management and complete-layer sequencing
+- [x] Implement and simulate PL cache management and complete-layer sequencing
+- [ ] Integrate public layer control/engine arbitration and verify on Kria
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
 

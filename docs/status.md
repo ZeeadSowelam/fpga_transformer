@@ -1,5 +1,27 @@
 # Development status
 
+## 2026-09-11 — complete resident layer in simulation
+
+The PL layer controller sequences all 18 decoder stages, including the two
+residuals, PL-generated Q/K RoPE, cache append/all 20 attention heads, and seven
+projections using resident scales and weights. It validates scratch bounds and
+per-layer position order before DMA, preserves a completed-layer prefix, and
+requires a context clear after any execution failure.
+
+Control simulation passes 4,621 commands across all layers/positions and every
+stage/copy/head failure point. The real-DMA suite passes 20 commands with
+126 intermediate comparisons / 434,560 exact BF16 elements. All five sequential
+layer-0 reference tokens match at every stage. It also checks in-place output,
+cache prefixes, memory canaries, unchanged model bytes, queue ownership,
+input-norm RRESP, resident-scale RLAST and final-residual BRESP failures, and
+clear/retry behavior. All 26 host tests pass.
+
+Standalone controller synthesis, including cache/multi-head control, estimates
++6.178 ns at 100 MHz with 1,611 LUTs, 1,590 registers, three DSPs and no BRAM.
+This is not a routed design or physical complete layer. Next integrate the
+layer ABI and engine/MMIO arbitration, add PS fixture transport, then build,
+deploy and verify the layer on Kria. [Contract](layer-controller.md).
+
 ## 2026-09-11 — resident scales and generated layer addresses
 
 Matvec can fetch its weight scale from the low BF16 lane of an aligned model

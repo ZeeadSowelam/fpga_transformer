@@ -1,0 +1,88 @@
+"""Verify the resident decoder-layer controller with stalled engine peers."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+from tools.fetch_model import sha256
+from tools.model_spec import ROOT
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
+    parser.add_argument('--vivado-bin', type=Path,
+                        default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
+    args = parser.parse_args()
+    out = ROOT / ('build/layer_dma_sim' if args.dma else 'build/layer_sim')
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'results.json').unlink(missing_ok=True)
+    sources = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
+               'rtl/kv_cache_controller.sv', 'rtl/multihead_attention_controller.sv',
+               'rtl/layer_controller.sv']
+    extra_inputs = []
+    fixtures = None
+    top = 'layer_dma_tb' if args.dma else 'layer_controller_tb'
+    if args.dma:
+        from tools.layer_fixtures import generate
+        fixtures = generate(out)
+        sources += ['rtl/bitnet_float_pkg.sv', 'rtl/bitnet_fp32_pkg.sv',
+                    'rtl/fp32_divide.sv', 'rtl/fp32_sqrt.sv', 'rtl/bf16_vector_core.sv',
+                    'rtl/bitnet_rope_pkg.sv', 'rtl/rope_coefficients.sv', 'rtl/bf16_rope_pair.sv',
+                    'rtl/rope_head_engine.sv', 'rtl/axi_read_stream.sv', 'rtl/axi_write_stream.sv',
+                    'rtl/vector_dma.sv', 'rtl/bitnet_exp_pkg.sv', 'rtl/fp32_exp_negative.sv',
+                    'rtl/bf16_attention_score.sv', 'rtl/attention_qk_engine.sv', 'rtl/softmax_row_engine.sv',
+                    'rtl/attention_probability_engine.sv', 'rtl/attention_weighted_v.sv',
+                    'rtl/attention_head_engine.sv', 'rtl/attention_dma.sv',
+                    'rtl/bf16_quant_params.sv', 'rtl/bf16_quant_element.sv', 'rtl/bf16_quantizer.sv',
+                    'rtl/bf16_mul.sv', 'rtl/bf16_projection_scale.sv', 'rtl/ternary_dot.sv',
+                    'rtl/ternary_matvec.sv', 'rtl/matvec_dma.sv', 'tests/axi_test_memory.sv']
+        for name in ['rope_frequency.mem', 'rope_atan.mem', 'quant_scale.mem', 'quant_coeff.mem']:
+            shutil.copyfile(ROOT / 'rtl' / name, out / name)
+            extra_inputs.append('rtl/' + name)
+        extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
+                         'model/layout.json', 'model/source.lock.json']
+    sources += [f'tests/{top}.sv']
+    completed = None
+    verified = None
+    measurements = []
+    source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
+    for command in [['xvlog', '--sv', *[str(ROOT / p) for p in sources]],
+                    ['xelab', top, '-s', 'layer_sim', '--timescale', '1ns/1ps'],
+                    ['xsim', 'layer_sim', '-runall']]:
+        result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(result.stdout, end='', flush=True)
+        if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout:
+            raise SystemExit(f'{command[0]} failed')
+        if command[0] == 'xsim':
+            completed = re.search(r'PASS: (\d+) layer commands', result.stdout)
+            if not completed:
+                raise SystemExit('Layer simulation did not complete')
+            if args.dma:
+                verified = re.search(r'VERIFIED: (\d+) stages / (\d+) BF16 intermediate elements', result.stdout)
+                if not verified or int(verified[1]) < 90 or int(verified[2]) < fixtures['compared_elements_per_token'] * 5:
+                    raise SystemExit('Missing full-layer intermediate comparisons')
+                measurements = [dict(zip(['command', 'error', 'stages', 'cycles', 'read_beats', 'write_beats'],
+                                         map(int, row))) for row in re.findall(
+                    r'LAYER: command=(\d+) error=(\d+) stages=(\d+) cycles=(\d+) reads=(\d+) writes=(\d+)',
+                    result.stdout)]
+                if len(measurements) != int(completed[1]):
+                    raise SystemExit('Missing per-command measurements')
+    if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
+        raise SystemExit('Simulation sources changed during the run')
+    record = dict(passed=True, commands=int(completed[1]),
+                  scope=('Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'
+                         if args.dma else 'Complete layer command sequencing with behavioral engine peers; '
+                         'not DMA arithmetic, complete-layer numerical validation or deployment'),
+                  fixtures=fixtures, verified_stages=int(verified[1]) if verified else None,
+                  verified_elements=int(verified[2]) if verified else None,
+                  measurements=measurements, sources=source_hashes)
+    (out / 'results.json').write_text(json.dumps(record, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    main()

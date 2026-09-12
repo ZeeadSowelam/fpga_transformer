@@ -2,25 +2,22 @@
 
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
-implemented.** Current verified work comprises the target model contract, complete
-checkpoint packing, full resident-model loading and readback, boot-reserved DDR,
-PS/PL register/interrupt/arithmetic operation,
-independently verified DDR reads/writes, and BF16-input ternary projections with
-activation quantization and output scaling entirely in PL. All 364,616 tested
-output rows match, including 113,920 reference BF16 values from original BF16
-inputs. Complete BF16 projections sustain 5.422–5.963 billion ternary terms/s. A single
-128-bit HP0 stream at 100 MHz sustains about 1.506 GB/s reads and 1.347 GB/s writes.
+implemented.** The deployed design verifies resident-model loading/readback,
+DDR, PS/PL control and interrupts, BF16-input ternary projections, vector
+operations/RMSNorm/RoPE and causal attention. Routed timing passes at 100 MHz
+(+0.308 ns setup, +0.011 ns hold). A complete resident layer now matches the
+five-token layer-0 trace in simulation, including every intermediate, but has
+not yet been integrated into the public control block or deployed.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only
 the host-facing layer for tokenization, chat I/O, token transport, and
 detokenization, and cannot perform the transformer computation in software.
 
-The vector/RMSNorm path has host and XSim coverage but is not yet a board
-milestone. Its current routed implementation fails the 100 MHz target (WNS
-`-2.717 ns`, 122 setup endpoints), and the positive timing report in `build/`
-belongs to the older pre-vector bitstream. Use [`NEW_GOAL.md`](NEW_GOAL.md) for
-the health-check-driven plan and [`progress.md`](progress.md) for handoff details.
+Next integrate the layer command ABI and engine ownership, then build and
+verify the complete layer on Kria. Use [`NEW_GOAL.md`](NEW_GOAL.md) for the
+development plan, [`progress.md`](progress.md) for handoff details, and the
+[layer contract](docs/layer-controller.md) for simulation and dataflow.
 
 ## Reproduce the current checkpoint
 
