@@ -58,8 +58,10 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    where practical. Separate startup/verification overhead from active inference.
 2. Optimize measured bottlenecks while retaining correctness. The dense BF16 head
    delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
-   speedup is bounded near 1.10×. Measure concurrent-port bandwidth before testing
-   parallel vocabulary partitions. [Measured baseline](docs/performance-baseline.md).
+   speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
+   sustains 3.009 GB/s with exact fixture results and unchanged model data.
+   Implement and validate parallel vocabulary partitions next; this measurement
+   does not establish the resulting head speedup. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
    Long-context attention also needs attention: the existing
    4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
    600 heads would be about 11.48 seconds per token (an extrapolation, not a

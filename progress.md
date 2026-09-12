@@ -54,7 +54,7 @@ Done means: a prompt on the PS is tokenized, prefills and decodes in PL with the
 | BF16→quantize→ternary matvec→BF16 scale in PL | 112 resident fixtures, 364,544 outputs |
 | Complete resident layer 0 | Five sequential tokens / 294,400 exact BF16 intermediates |
 | Token-ID embedding, all 30 layers, final norm and KV | Five tokens / 985,600 exact BF16 comparisons |
-| HP bandwidth | ~1.51 GB/s read, ~1.35 GB/s write |
+| HP bandwidth | ~1.51 GB/s single-port read, ~1.35 GB/s write; [3.009 GB/s concurrent HP0/HP1 reads](docs/port-bandwidth.md) |
 
 Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b4f7ed73975b`
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
@@ -71,7 +71,9 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 ## Next action
 
 Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
-complete the clean-checkout audit. Autonomous PL scheduling and the PS chatbot
+complete the clean-checkout audit. The concurrent-port bandwidth gate passes;
+next implement and validate a parallel LM head while preserving the current
+passing deployment. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
 are now implemented and physically demonstrated. No job remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent

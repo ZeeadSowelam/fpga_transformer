@@ -20,8 +20,10 @@ other head overhead could improve the head by at most about **1.10×**. This is
 an interface bound from measured traffic and cycles, not a claim that the entire
 transformer or DDR controller is memory-bound.
 
-The next useful optimization investigation is to measure concurrent-port read
-bandwidth, then evaluate splitting vocabulary rows across parallel head engines.
+The [concurrent-port benchmark](port-bandwidth.md) now measures 3.009 GB/s
+aggregate reads on HP0/HP1 with negligible slowdown relative to separate runs.
+The next optimization is to implement and evaluate parallel vocabulary rows
+across head engines; the bandwidth test does not establish a head speedup.
 Preserve exact arithmetic and lowest-index tie selection, drain all ports before
 completion and suppress selection on either partition's failure. Extra arithmetic
 on the same read interface alone cannot provide a large speedup. Removing

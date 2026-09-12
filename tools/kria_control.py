@@ -14,7 +14,7 @@ REMOTE = '/home/ubuntu/bitnet'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['push', 'push-matvec', 'push-model', 'load-model', 'verify-model',
-                                          'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
+                                          'deploy', 'test', 'ddr-test', 'port-bandwidth-test', 'matvec-test', 'resident-test',
                                           'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory',
                                           'push-attention', 'attention-test', 'push-layer', 'layer-test',
                                           'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test', 'push-generation', 'autonomous-test', 'push-chat'])
@@ -38,7 +38,7 @@ def main():
         # Validate every local input before starting the transfer.
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
-            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'layer_bench.c', 'uio_control.c',
+            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'port_bandwidth_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'layer_bench.c', 'uio_control.c',
               'decoder_bench.c', 'head_bench.c', 'generation_bench.c', 'token_transport.c', 'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
               'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
             ([ROOT / 'tools' / name for name in ['board_deploy.py', 'board_memory.py', 'board_matvec.py',
@@ -136,12 +136,14 @@ def main():
     elif args.command == 'test':
         remote([REMOTE + '/ps/control_smoke', REMOTE + '/build/vectors/dot_beats.hex',
                 REMOTE + '/build/vectors/dot_expected.hex'], sudo=True)
-    elif args.command == 'ddr-test':
-        remote([REMOTE + '/ps/ddr_bench', REMOTE + '/build/ddr-results.json'], sudo=True)
+    elif args.command in ['ddr-test', 'port-bandwidth-test']:
+        name = 'ddr' if args.command == 'ddr-test' else 'port-bandwidth'
+        binary = 'ddr_bench' if name == 'ddr' else 'port_bandwidth_bench'
+        remote([REMOTE + '/ps/' + binary, REMOTE + '/build/' + name + '-results.json'], sudo=True)
         destination = ROOT / 'build/board'
         destination.mkdir(parents=True, exist_ok=True)
-        subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/ddr-results.json',
-                        str(destination / 'ddr-results.json')], check=True)
+        subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/' + name + '-results.json',
+                        str(destination / (name + '-results.json'))], check=True)
     elif args.command in ['matvec-test','resident-test']:
         resident=args.command=='resident-test'
         name='resident-results.json' if resident else 'matvec-results.json'
