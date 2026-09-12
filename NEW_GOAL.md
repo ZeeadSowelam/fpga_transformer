@@ -89,7 +89,9 @@ post-test model readback pass. [Evidence and steps](docs/qk-interleaved.md).
    It passes on both the previous and new firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal
    streaming. Extend EOS/capacity boundaries, restart, reset and fault recovery
-   beyond the existing short cases. Verify context and KV semantics through every
+   beyond the existing short cases. Host tests of the actual C transport now
+   cover full-context rejection, capacity stop and clear/restart with mock UIO;
+   physical full-capacity inference remains open. Verify context and KV semantics through every
    transition, including the final unprocessed token.
 3. Extend the [context/power benchmark](docs/context-performance.md) beyond
    8/32/128 prompt tokens. Those runs now measure 2.549/2.348/1.785 prefill

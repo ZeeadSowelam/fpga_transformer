@@ -1,5 +1,10 @@
 # Physical output FIFO backpressure
 
+The current SLEEF deployment also passes the two-second FIFO hold and drains to
+the same 32 outputs as immediate streaming. [Current physical receipts](results/sleef-physical-2026-09-12/fifo-results.jsonl).
+The serial weighted-V measurements below are historical. Full physical context
+capacity and broader fault/reset coverage remain open.
+
 `ps/generation_backpressure.c` checks the autonomous generator on the physical
 board while holding the shared UIO lock. It uses token/control registers only;
 the complete inference runs in PL. The diagnostic clears context before each
@@ -61,10 +66,24 @@ sudo python3 tools/board_model.py verify build/model \
 Require process exit zero and all three JSON records to report `passed: true`.
 The model must already have a successful resident-DDR verification on the
 current boot before testing; also verify it afterward. Preserve receipts and
-firmware/source hashes with the result. Rerun this test after deploying the
-weighted-V fix. Physical capacity, injected faults and reset recovery remain
+firmware/source hashes with the result. Rerun this test after each firmware deployment. Physical capacity, injected faults and reset recovery remain
 separate coverage gates.
 
 Do not deliberately issue rejected append writes through raw UIO. A later
 experimental invalid-MMIO test coincided with the board becoming unreachable;
 that test was removed. [Incident and recovery](board-recovery.md).
+
+## Host transport capacity guard
+
+The actual `ps/token_transport.c` now has a focused host test that rejects a
+4096-token prompt before append writes, accepts a 4095-token prompt with room
+for one output, reports capacity stop with append 4096 and processing/KV 4095,
+and rejects continuation or another prompt until clear. After clear, a fresh
+generation succeeds. Mock UIO asserts that invalid append/start requests never
+reach its register interface. Both transport tests pass.
+[Source-bound test evidence](results/token-capacity-2026-09-12/results.json).
+
+This verifies parsing, cursor handling and register-call guards on the host;
+it does not prove 4096-token inference on the board. Physical testing must use
+valid requests and the supported transport, without deliberate rejected raw
+MMIO writes.

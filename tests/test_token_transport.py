@@ -29,6 +29,30 @@ class TokenTransportTest(unittest.TestCase):
             self.assertTrue(all(e['clock_hz'] == 100000000 and e['last_head_cycles'] == 22500000 for e in completed))
             self.assertEqual(events[-1]['event'], 'cleared')
 
+    def test_full_context_stops_and_requires_clear(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'transport'
+            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-o', str(binary),
+                            str(ROOT/'ps/token_transport.c'), str(ROOT/'tests/token_transport_mock.c')], check=True)
+            commands = ['clear',
+                        'generate 1 4096 '+ ' '.join(['10']*4096),
+                        'generate 2 4095 '+ ' '.join(['10']*4095),
+                        'generate 1 0', 'generate 1 1 10',
+                        'clear', 'generate 1 1 10', 'quit']
+            result = subprocess.run([str(binary)], input='\n'.join(commands)+'\n', text=True,
+                                    capture_output=True, timeout=5, check=True)
+            events = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual(len([e for e in events if e['event']=='error']), 3)
+            completed = [e for e in events if e['event']=='done']
+            self.assertEqual(len(completed), 2)
+            full, recovered = completed
+            self.assertEqual((full['reason'], full['generated_count'], full['append_position'],
+                              full['processing_position'], full['kv_prefix']), (3, 1, 4096, 4095, 4095))
+            self.assertEqual((recovered['reason'], recovered['append_position'],
+                              recovered['processing_position'], recovered['kv_prefix']), (2, 2, 1, 1))
+            self.assertEqual([e['id'] for e in events if e['event']=='token'], [1000, 1001])
+            self.assertEqual(events[-1]['event'], 'cleared')
+
 
 if __name__ == '__main__':
     unittest.main()
