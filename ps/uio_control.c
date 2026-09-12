@@ -58,7 +58,7 @@ static uint64_t read_number(const char *path) {
     fclose(f);
     return strtoull(data, NULL, 0);
 }
-void open_control(void) {
+static void open_control_impl(int generation_owner) {
     glob_t matches;
     require(glob("/sys/class/uio/uio*/name", 0, NULL, &matches) == 0, "No UIO devices found");
     char sysfs[512] = {0};
@@ -91,14 +91,16 @@ void open_control(void) {
     if (rd(0)==0x424e5431) {
         uint32_t capabilities = rd(8);
         if (capabilities & 8192)
-            require(!(rd(0x804)&0x101), "Generation owns active or retained context; clear it through its owner before using diagnostic clients");
+            require(!(rd(0x804)&(generation_owner ? 1 : 0x101)), "Generation owns active or retained context; clear it through its owner before using diagnostic clients");
         if (capabilities & 1024)
             require(!(rd(0x504)&1), "Layer command is still active; wait for completion or reload firmware");
         if (capabilities & 4096)
             require(!(rd(0x704)&1), "LM-head command is still active; wait for completion or reload firmware");
     }
-    printf("Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
+    fprintf(generation_owner ? stderr : stdout,"Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
 }
+void open_control(void) { open_control_impl(0); }
+void open_generation_control(void) { open_control_impl(1); }
 void enable_irq(void) {
     uint32_t enable = 1;
     if (write(device_fd, &enable, sizeof enable) != sizeof enable) fail("enable UIO IRQ");
