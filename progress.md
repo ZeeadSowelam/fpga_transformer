@@ -14,11 +14,11 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-**Board recovery needed:** Kria stopped responding during an invalid-MMIO test;
-Ethernet carrier remains up, but ARP/ping and SSH fail. The user has been asked
-to power-cycle it. The unsupported test was removed locally; restore the remote
-diagnostic source and reload/verify the volatile model after reconnecting.
-[Incident and recovery steps](docs/board-recovery.md). The local Vivado build has completed; its package is not deployed.
+**Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
+SSH works on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic
+source is restored and rebuilt. The new package is active as `/dev/uio4` with
+matching manifest and passing control smoke. Model reload/readback is running;
+physical numerical acceptance is next. [Deployment evidence](docs/results/sleef-physical-2026-09-12/board.json).
 
 The weighted-V fix from frozen commit `732eb31` has built and deployed from
 `.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed

@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — board recovered; SLEEF firmware deployed
+
+The user rebooted Kria. SSH works at `10.42.0.67` on boot
+`060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe backpressure diagnostic is
+restored and rebuilt, and the SLEEF package is active as `/dev/uio4` with
+capabilities `0x7fff`. Its installed manifest matches the verified package;
+control smoke and all 401 transferred fixture-file hashes pass. Model reload
+and readback verification are underway before physical numerical tests.
+[Board/package identity](results/sleef-physical-2026-09-12/board.json);
+[control smoke](results/sleef-physical-2026-09-12/control-smoke.log).
+
 ## 2026-09-12 — SLEEF full build and package pass
 
 Frozen commit `01b8d88` completed its full build in `.cache/sleef-worktree`

@@ -1,5 +1,12 @@
 # Board recovery after the invalid-MMIO test
 
+**Recovered on 2026-09-12:** the user rebooted Kria; SSH and direct Ethernet
+work again at `10.42.0.67`. New boot ID:
+`060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic source has been restored
+and rebuilt. The verified SLEEF firmware is activated and control smoke passes;
+model reload/readback and physical validation are underway. The incident and
+recovery procedure below remain for reference.
+
 On 2026-09-12 the Kria stopped responding during a new physical limits test.
 The test attempted to append token ID 128256 through register `0x808`.
 `bitnet_control.sv` returns AXI SLVERR when an append is unavailable, including

@@ -59,10 +59,11 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    commands pass. The frozen full build from `01b8d88` completed in
    `.cache/sleef-worktree` with passing 100 MHz setup/hold (+0.014/+0.009 ns),
    source/artifact verification and packaging. Session 65087 has exited.
-   Deploy the verified package after board recovery and execute the physical gates. Preserve the CPU oracle.
+   The package is deployed and control smoke passes; finish model reload/readback
+   and execute the physical numerical gates. Preserve the CPU oracle.
    [Current integration evidence](docs/sleef-integration.md).
-   Restore [board access and model residency](docs/board-recovery.md) after the
-   invalid-MMIO incident; the user has been asked to power-cycle Kria.
+   [Board access is restored](docs/board-recovery.md) after the user rebooted Kria.
+   The safe diagnostic source is restored; model residency verification is underway.
    Require routed timing, physical attention and isolated-layer checks,
    autonomous/FIFO tests, context profiling and an independent CPU audit through
    and beyond position 133 before calling the numerical issue resolved.

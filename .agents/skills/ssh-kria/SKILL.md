@@ -13,7 +13,7 @@ description: Connect to the Kria Linux board as ubuntu over the laptop's direct 
 - Laptop Ethernet interface: `enx00e04cb33560` (check again if the USB Ethernet adapter changes).
 - Laptop Ethernet address: `10.42.0.1/24`; IPv4 method: `shared`.
 - Kria Ethernet interface: `eth0`; observed MAC: `00:0a:35:28:d3:f8`.
-- Last verified Kria address: `10.42.0.67` on 2026-09-10. DHCP can change this address; prefer the hostname.
+- Last verified Kria address: `10.42.0.67` on 2026-09-12. DHCP can change this address; prefer the hostname.
 
 The laptop assigns the board an address through DHCP. SSH traffic travels directly over the Ethernet cable. The saved profile connects automatically and can also share the laptop's Wi-Fi internet connection with the board.
 

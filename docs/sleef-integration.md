@@ -63,9 +63,10 @@ only the final reports establish timing acceptance.
 [utilization](results/sleef-rtl-2026-09-12/full-build/utilization.rpt) and
 [raw Vivado log](results/sleef-rtl-2026-09-12/full-build/vivado.log) are archived.
 Preserve this frozen checkout and the prior rollback packages. The new package
-has **not** been deployed or physically validated.
+is now deployed with passing control smoke and a matching installed manifest;
+physical numerical validation remains pending.
 
-Kria remains unreachable. After access is restored, follow
+Kria has recovered on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. Follow
 [board recovery](board-recovery.md): restore the safe diagnostic source, activate
 verified firmware, reload the volatile model and verify all DDR data. Repeat
 physical attention, isolated layers, autonomous/FIFO tests, context profiling
