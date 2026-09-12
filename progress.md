@@ -21,8 +21,8 @@ checks. It needs full routed timing with explicit post-route optimization,
 verified packaging and physical acceptance. Its simulated 4096-token head
 uses 44.8% fewer cycles than SLEEF; this is not a measured chatbot speedup.
 The board retains validated SLEEF firmware. Its 1024-token profile and full model
-readback pass; independent CPU audit session 91228 is active. Finish the audit
-before reprogramming.
+readback pass, and all nine independent CPU/exact-head choices match through
+position 1031. The combined build remains the next deployment gate.
 [Candidate details](docs/weighted-v-four-lanes.md).
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;

@@ -38,8 +38,9 @@ optimization (`AggressiveExplore`), retaining the same 100 MHz setup/hold gate.
 
 The physical board retains validated SLEEF firmware. Its 1024-token baseline
 completed at 0.272716 continuation tokens/s and 1950.695 s to first token;
-full model readback passes. The independent CPU audit runs as session 91228.
-Complete that audit before reprogramming the board.
+full model readback passes. All nine CPU/exact-head choices match through
+position 1031; audit session 91228 exited successfully.
+[Acceptance](results/sleef-physical-2026-09-12/context-1024-acceptance.json).
 
 All 408 existing `build/qk_validation` input files were reverified byte-for-byte
 on the host and board for this candidate. The original preparation receipt
