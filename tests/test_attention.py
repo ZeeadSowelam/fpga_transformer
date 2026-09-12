@@ -3,10 +3,20 @@ import unittest
 from types import SimpleNamespace
 import numpy as np
 from tools.attention_reference import attention,rotate
-from tools.numerical import bf16_bits,bf16_float
+from tools.numerical import bf16_bits,bf16_float,lane_sum
 
 
 class AttentionTests(unittest.TestCase):
+    def test_lane_reduction_schedule(self):
+        # Cancellations distinguish the interleaved schedule from serial sum;
+        # the 17-element row also exercises zero padding of the final group.
+        row=np.zeros(17,dtype=np.float32)
+        row[0]=2**24;row[1]=-2**24;row[16]=1
+        self.assertEqual(float(lane_sum(row)),0)
+        self.assertEqual(float(lane_sum(np.arange(19,dtype=np.float32))),171)
+        with self.assertRaises(ValueError):lane_sum([])
+        with self.assertRaises(ValueError):lane_sum([1],3)
+
     def test_causal_group_mapping(self):
         q=bf16_bits(np.ones((4,2,4)))
         k=bf16_bits(np.ones((2,3,4)))
@@ -47,6 +57,25 @@ class AttentionTests(unittest.TestCase):
                 np.testing.assert_array_equal(got['probabilities'],prob[0].view(torch.uint16).numpy())
                 np.testing.assert_array_equal(got['output'].transpose(1,0,2),
                                               expected[0].view(torch.uint16).numpy())
+
+    @unittest.skipUnless(importlib.util.find_spec('torch'),'reference PyTorch not installed')
+    def test_decode_probabilities_long_and_partial_rows(self):
+        import torch
+        from tools.reference_oracle import definitions
+        torch.set_num_threads(1)
+        ns=definitions();rng=np.random.default_rng(409620)
+        def tensor(bits):return torch.from_numpy(bits.copy()).view(torch.bfloat16)[None]
+        for length in (128,512,4096,17,127,511,513,4095):
+            q=bf16_bits(rng.normal(size=(20,1,128)))
+            k=bf16_bits(rng.normal(size=(5,length,128)))
+            v=bf16_bits(rng.normal(size=(5,length,128)))
+            _,prob=ns['eager_attention_forward'](
+                SimpleNamespace(num_key_value_groups=4,training=False),
+                tensor(q),tensor(k),tensor(v),None,128**-0.5)
+            got=attention(q,k,v,[length-1])
+            # Weighted-V long-context equivalence is tracked separately by
+            # audit_attention_decode and is not asserted by this test.
+            np.testing.assert_array_equal(got['probabilities'],prob[0].view(torch.uint16).numpy())
 
 
 if __name__=='__main__':

@@ -99,9 +99,9 @@ physical RoPE fixtures before continuing the hardware milestone.
 4. Compare every intermediate and final layer output against the CPU oracle for fixed token traces. Keep a host-only reference test beside each new RTL block.
 
 Before fixing the attention reduction architecture, run
-`tools.audit_attention_decode`. The serial candidate matches the short trace
-but diverges in softmax and weighted-V at long context (512/4096). The audit
-isolates those differences while QK/scaled logits match; resolve or explicitly
+`tools.audit_attention_decode`. The candidate matches the short trace. A 16-lane
+softmax reduction resolves the audited probability mismatches, but five
+weighted-V outputs still differ at context 4096. Resolve or explicitly
 validate the chosen arithmetic against the required inference traces. Do not
 infer full-context correctness from the five-token pass.
 

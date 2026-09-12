@@ -64,6 +64,25 @@ def serial_sum(value):
     return np.cumsum(np.asarray(value,dtype=np.float32),axis=-1,dtype=np.float32)[...,-1]
 
 
+def lane_sum(value,lanes=16):
+    """Interleaved FP32 accumulators followed by a fixed half-to-half tree.
+
+    Lane j accumulates x[j], x[j+lanes], ... in order. Missing tail entries
+    contribute zero. This explicit schedule can be reproduced in RTL without
+    depending on a NumPy/backend reduction implementation.
+    """
+    a=np.asarray(value,dtype=np.float32)
+    if a.ndim==0 or a.shape[-1]==0 or lanes<1 or lanes&(lanes-1):
+        raise ValueError('Expected a nonempty row and power-of-two lane count')
+    padded=np.pad(a,[(0,0)]*(a.ndim-1)+[(0,(-a.shape[-1])%lanes)])
+    grouped=padded.reshape(*a.shape[:-1],-1,lanes)
+    totals=np.cumsum(grouped,axis=-2,dtype=np.float32)[...,-1,:]
+    while totals.shape[-1]>1:
+        half=totals.shape[-1]//2
+        totals=totals[...,:half]+totals[...,half:]
+    return totals[...,0]
+
+
 def rms_norm(x_bits,weight_bits,epsilon=np.float32(1e-5)):
     """BitNetRMSNorm over BF16 rows, with every FP32 boundary made explicit.
 

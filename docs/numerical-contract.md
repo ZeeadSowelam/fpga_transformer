@@ -6,15 +6,17 @@
 Half-split RoPE rounds each multiply to BF16 before adding and rounding again.
 QK products accumulate in FP32, then round to BF16 before score scaling and
 another BF16 rounding. Softmax uses FP32 max subtraction, exp, sum, and division,
+with 16 interleaved sums followed by a fixed half-to-half reduction tree,
 then rounds probabilities to BF16. Weighted-V products accumulate in FP32 and
 round the result to BF16. Each consecutive group of four query heads shares one
 KV head's stream (20 query heads map to five KV heads).
 
-The serial FP32 candidate matches all 500 attention probabilities and 12,800
-attention output elements in the fixed five-token trace. Two focused tests cover
+The current candidate matches all 500 attention probabilities and 12,800
+attention output elements in the fixed five-token trace. Four focused tests cover
 causal/group mapping and comparison with the pinned upstream functions for
 prefill and cached-position decode at lengths 1, 5, and 17, including separate
-RoPE comparisons. Run:
+RoPE comparisons, the explicit lane-reduction schedule, and decode probabilities
+at lengths 128, 512, 4096, 17, 127, 511, 513, and 4095. Run:
 
 ```bash
 .venv/bin/python -m tools.attention_reference
@@ -68,22 +70,23 @@ and physical verification.
 The fixed five-token match does not establish long-context equivalence.
 `tools.audit_attention_decode` now reproduces synthetic cached decode with the
 actual 20-query/5-KV-head geometry on the pinned one-thread AVX512 CPU reference.
-At context 128, all candidate intermediates match. At context 512, QK/scaled
-logits match but two probability values and 16 output values differ. At context
-4096, QK/scaled logits still match, while 14 probabilities and 31 outputs differ.
-Even with reference probabilities supplied, serial weighted-V accumulation
-differs in five output elements at context 4096.
+The initial serial-softmax audit found mismatches at 512 and 4096. Replacing
+that denominator with 16 interleaved FP32 sums and a fixed reduction tree makes
+all probabilities match in those cases. All intermediates now match at 128 and
+512; five weighted-V output elements still differ at 4096, including when
+reference probabilities are supplied. The five-token trace still matches.
 
-This isolates work needed on softmax and weighted-V reduction before freezing
-the attention RTL. It does not invalidate the separate RoPE results. No error
-tolerance has been substituted for the fixed-trace acceptance requirement.
+This leaves weighted-V reduction as an unresolved arithmetic choice for
+attention RTL. NumPy exp is still a host oracle and needs a separately verified
+hardware implementation. No error tolerance has replaced the fixed-trace
+acceptance requirement. The original serial audit remains historical evidence.
 The following audit intentionally exits nonzero while these differences exist:
 
 ```bash
 .venv/bin/python -m tools.audit_attention_decode
 ```
 
-The tracked [audit result](results/attention-decode-audit-2026-09-11.json) includes
+The tracked [lane-sum audit](results/attention-lane-sum-2026-09-11.json) includes
 the deterministic seed, geometry, backend, source hashes and maximum errors.
 
 ## Projection arithmetic

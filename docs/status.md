@@ -16,6 +16,17 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Attention follow-up: the host candidate now sums softmax exponentials through
+16 interleaved FP32 accumulators and an explicit reduction tree, using
+`tools.numerical.lane_sum`. Four focused tests pass, including long and partial
+rows, and the five-token checkpoint trace still matches exactly. The repeated
+decode audit now matches all probabilities at 128/512/4096 and all outputs at
+128/512. Five weighted-V outputs still differ at 4096; the audit intentionally
+remains failing. This improves the numerical candidate without claiming hardware
+softmax or universal CPU equivalence. Current evidence:
+[`attention-lane-sum-2026-09-11.json`](results/attention-lane-sum-2026-09-11.json).
+The earlier serial audit below is preserved as historical evidence.
+
 While the full RoPE build runs, a longer-context attention audit found a gap in
 the serial host candidate. Synthetic decode matches at context 128. At 512,
 two probabilities and 16 outputs differ from the pinned CPU backend; at 4096,
