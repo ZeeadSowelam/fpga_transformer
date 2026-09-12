@@ -1,7 +1,9 @@
 `timescale 1ns / 1ps
 // Test-only queued AXI slave, 512 KiB aliasing storage, deterministic stalls.
 // Full addresses are range-checked; the caller checks contents independently.
-module axi_test_memory (
+module axi_test_memory #(
+    parameter integer ADDRESS_BITS=15
+) (
     input logic clk, resetn,
     input logic [1:0] fault,
     input logic [39:0] araddr,
@@ -41,7 +43,8 @@ module axi_test_memory (
     input logic bready
 );
     import bitnet_board_pkg::*;
-    logic [127:0] memory [0:32767];
+    localparam integer MASK=(1<<ADDRESS_BITS)-1;
+    logic [127:0] memory [0:MASK];
     logic [39:0] rq_addr [0:63], wq_addr [0:63];
     integer rq_len [0:63], wq_len [0:63];
     integer rh=0, rt=0, rc=0, wh=0, wt=0, wc=0, bc=0;
@@ -63,8 +66,8 @@ module axi_test_memory (
             if (!rvalid || previous_r_fire) begin
                 rvalid=rc>0 && rng[19:16]<11;
                 if (rc>0) begin
-                    rdata=memory[((rq_addr[rh]+ri*16)>>4)&32767];
-                    rlast=ri==rq_len[rh]; rresp=fault==1 ? 2 : 0;
+                    rdata=memory[((rq_addr[rh]+ri*16)>>4)&MASK];
+                    rlast=(ri==rq_len[rh]) ^ (fault==3 && ri==0); rresp=fault==1 ? 2 : 0;
                 end
             end
             if (!bvalid || previous_b_fire) begin
@@ -104,7 +107,7 @@ module axi_test_memory (
             end
             if (wvalid && wready) begin
                 if (!wc || wstrb!==16'hffff || wlast!==(wi==wq_len[wh])) $fatal(1,"Invalid W");
-                memory[((wq_addr[wh]+wi*16)>>4)&32767]=wdata;
+                memory[((wq_addr[wh]+wi*16)>>4)&MASK]=wdata;
                 if (wlast) begin wh=(wh+1)%64; wi=0; wc--; bc++; end
                 else wi++;
             end

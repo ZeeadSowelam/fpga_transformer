@@ -128,12 +128,15 @@ Weighted V now implements the explicit per-dimension serial FP32 sum and matches
 all 100 checkpoint heads / 12,800 outputs. Its standalone synthesis estimate is
 +2.899 ns at 100 MHz. The complete attention-head stream now passes 113 commands,
 including all 100 checkpoint heads, and standalone synthesis (+1.069 ns at
-100 MHz). Add DMA/control and physical validation next, followed by DDR cache
+100 MHz). The DMA wrapper now passes 145 queued-AXI commands and standalone
+synthesis (+1.137 ns at 100 MHz). Add MMIO/IRQ, Vivado integration and the PS
+fixture runner next, then routed timing and physical validation, followed by DDR cache
 management and multi-head/layer sequencing; keep the five
 long-context weighted-V mismatches visible until the chosen reduction is validated.
 See [weighted V](docs/weighted-v.md).
 The current integration contract and next DMA requirements are in
 [attention head](docs/attention-head.md).
+The transfer and alias contract is in [attention DMA](docs/attention-dma.md).
 
 Acceptance gate: one complete layer matches the CPU reference bit-for-bit for the fixed five-token trace, with no host-prepared coefficients or fixture-only weights.
 

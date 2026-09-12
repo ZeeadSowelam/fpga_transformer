@@ -15,6 +15,7 @@ from tools.model_spec import ROOT
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--generate-only',action='store_true',help='Generate checked fixtures without running XSim')
     parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args(); torch.set_num_threads(1)
     rng=np.random.default_rng(201284096); cases=[]
@@ -87,6 +88,13 @@ def main():
                                 checkpoint_mismatches=mismatch,synthetic_cpu_output_mismatches=cpu_differences))
             tokens+=len(k)
     if checkpoint_mismatches: raise ValueError('Complete attention differs from captured checkpoint')
+    fixture_record=dict(commands=len(cases),probabilities=tokens,records=records,
+                        reference_sha256=sha256(source),checkpoint_mismatches=checkpoint_mismatches,
+                        files={name:sha256(out/name) for name in ['commands.hex','q.hex','k.hex','v.hex','probabilities.hex','outputs.hex']})
+    (out/'fixtures.json').write_text(json.dumps(fixture_record,indent=2)+'\n')
+    if args.generate_only:
+        print(f'PASS: generated {len(cases)} checked attention-head fixtures')
+        return
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/bitnet_exp_pkg.sv','rtl/fp32_exp_negative.sv',
              'rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','rtl/softmax_row_engine.sv',
              'rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv','rtl/attention_head_engine.sv','tests/attention_head_tb.sv']

@@ -16,6 +16,15 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Attention DMA follow-up: Q/K/V reads and result writes now pass 145 queued-AXI
+commands, including exact checkpoint outputs, in-place Q, protected K/V cache,
+overflow/boundary rejection, read/write/RLAST faults, omitted ACK and reset.
+The shared AXI memory model still passes the 67-command vector/RoPE regression.
+Standalone synthesis estimates +1.137 ns at 100 MHz (10,333 LUTs, 6,661 FFs,
+6.5 BRAM tiles, 27 DSPs). MMIO/IRQ, Vivado wiring and PS runner integration are
+next; the deployed firmware remains the verified RoPE-enabled baseline.
+See [attention DMA](attention-dma.md).
+
 Complete attention-head follow-up: QK, causal masking, softmax and weighted V
 now run as one stream pipeline. XSim passes 113 commands, 8,746 internal
 probabilities and 14,464 output elements, including every captured head. Tests

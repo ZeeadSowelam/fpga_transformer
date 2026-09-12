@@ -55,7 +55,9 @@ softmax also passes 18 commands / 8,397 probabilities. Weighted V now matches
 all 100 checkpoint heads / 12,800 outputs and synthesizes with estimated
 +2.899 ns slack. The complete attention-head stream now passes 113 commands,
 including all captured probabilities and outputs, with estimated +1.069 ns
-slack at 100 MHz. Add DMA/control and physical validation next, followed by
+slack at 100 MHz. Attention DMA now passes 145 queued-AXI tests and standalone
+synthesis (+1.137 ns). Add MMIO/IRQ, Vivado wiring and the PS fixture runner next,
+then routed timing and physical validation, followed by
 DDR cache management and multi-head/layer sequencing. These new attention
 blocks remain simulation milestones; Kria still runs the verified RoPE firmware.
 
@@ -64,7 +66,7 @@ at 100 MHz (8,324 LUTs, 5,513 FFs, six BRAM tiles, 25 DSPs). Details and test
 commands are in [`docs/softmax.md`](docs/softmax.md) and
 [`docs/attention-score.md`](docs/attention-score.md); weighted-V behavior and the
 remaining five long-context CPU differences are in [`docs/weighted-v.md`](docs/weighted-v.md). Preserve the existing
-physical RoPE receipts while implementing the [attention-head DMA](docs/attention-head.md).
+physical RoPE receipts while integrating the [attention DMA](docs/attention-dma.md).
 Follow [`NEW_GOAL.md`](NEW_GOAL.md) through one layer and then full-model inference.
 
 ## Repository map

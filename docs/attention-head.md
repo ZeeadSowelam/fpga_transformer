@@ -52,7 +52,7 @@ Standalone synthesis estimates WNS +1.069 ns at 100 MHz, using 9,862 LUTs,
 [attention-head results](results/attention-head-2026-09-11.json).
 
 This module does not generate RoPE inputs, address or update DDR, select GQA
-heads, or sequence layers. It is not deployed on Kria. Next add DMA/control for
-Q/K/V reads and result writes, with reservation bounds, alias checks, fault
-draining and reset tests. Then close full-design timing and validate on the
-physical board before proceeding to multi-head and complete-layer sequencing.
+heads, or sequence layers. It is not deployed on Kria. The separate
+[DMA wrapper](attention-dma.md) now passes bounds, alias, fault-draining and
+reset tests. Add MMIO/IRQ and Vivado integration next, then close full-design
+timing and validate on the board before multi-head and complete-layer sequencing.
