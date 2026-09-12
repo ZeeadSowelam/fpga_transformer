@@ -11,7 +11,9 @@ Physical attention and isolated layers now match the captured CPU regression.
 The new full-model context profile still returns token 720 at position 133 on
 the same prefix for which the existing independent CPU audit selects 578.
 The layer-7 regression is fixed, but the full-model correctness issue remains.
-A fresh independent audit is also running; do not merge this as a complete fix.
+The fresh independent audit confirms that divergence. The next
+[softmax correction](softmax-normalization.md) passes simulation and standalone
+synthesis; do not merge either as a complete fix yet.
 
 ## Validation
 
@@ -37,6 +39,10 @@ A fresh independent audit is also running; do not merge this as a complete fix.
 - Physical isolated layers 0–8, positions 0–15: all 144 commands and 368,640
   BF16 output values match the unchanged CPU trace. Layer 7, position 15 now
   has zero mismatches (previously 1786).
+- Autonomous generation: five commands pass 23 token choices and 7680 exact
+  final hidden values across normal generation, pause/resume and a second prompt.
+- The 16-token FIFO hold/drain test passes again on this firmware, followed by
+  full model verification on the unchanged boot.
 
 The contract was checked against the pinned PyTorch 2.8.0 CPU/oneDNN 3.7.1
 behavior. The observed kernel is `brg_matmul:avx512_core_bf16`.
@@ -61,7 +67,10 @@ Physical evidence: [control smoke](results/weighted-v-fix-2026-09-12/smoke.log),
 [model readback](results/weighted-v-fix-2026-09-12/model-before.json),
 [attention results](results/weighted-v-fix-2026-09-12/attention-results.json),
 [attention log](results/weighted-v-fix-2026-09-12/attention.log), and
-[isolated layer comparison](results/weighted-v-fix-2026-09-12/isolated-layer-comparison.json).
+[isolated layer comparison](results/weighted-v-fix-2026-09-12/isolated-layer-comparison.json),
+[autonomous generation](results/weighted-v-fix-2026-09-12/autonomous-results.json),
+[FIFO backpressure](results/weighted-v-fix-2026-09-12/backpressure.jsonl), and
+[post-test model verification](results/weighted-v-fix-2026-09-12/model-after.json).
 Raw layer captures remain in `build/weighted_v_fix/layers` on the host and board;
 their hashes and the unchanged CPU trace hash are bound by the comparison.
 
@@ -81,7 +90,7 @@ are archived. The manifest SHA-256 is
 `b2ec8fafba6d92d7e4eceaa7234b3116472d4896572ee90fb3042794ddd7f228`;
 the installed board manifest matches. Deployment activated `/dev/uio4` at
 `0xa4000000` on boot `fbe16a3c-05d1-484e-bddb-3183a73c37be`.
-Root checkout remains on `weighted-v-reduction-fix`; the completed detached
+The deployed source is on `weighted-v-reduction-fix`; the completed detached
 worktree holds the corresponding build and package. The prior parallel-head
 package remains available in `.cache/parallel-head-worktree` for rollback.
 
@@ -93,11 +102,11 @@ is approximately 1.554/1.402/1.009 tokens/s. At context 128 its prompt and outpu
 prefix through position 133 match the earlier failing history, including PL
 token 720 where CPU selects 578. Its last measured output changes from 16 to
 791, which is not evidence of improved accuracy. The independent audit of this
-fresh profile is running in host session 96262, output
+fresh profile completed with the same divergence in host session 96262, output
 `build/weighted_v_fix/context_reference`; log `build/weighted_v_fix/context-reference.log`.
 
-Normal autonomous/FIFO regressions and post-test model verification are running
-in board session 46631. After that session exits, replay the new prefix with
-`tools.context_hidden_capture --kv` into a new directory and compare with the
-validated CPU layer trace. Locate the next earliest KV/layer difference, then
-isolate its arithmetic stage. Preserve old failing records unchanged.
+Normal autonomous/FIFO regressions and post-test model verification passed;
+session 46631 exited. New prefix replay/capture completed in session 36500,
+output `build/weighted_v_fix/kv_capture`. Comparison with the validated CPU trace
+isolates the [remaining softmax differences](softmax-normalization.md).
+All physical probes/model checks have exited; preserve their evidence unchanged.

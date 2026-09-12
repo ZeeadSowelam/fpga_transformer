@@ -1,5 +1,21 @@
 # Development status
 
+## 2026-09-12 — remaining divergence isolated; softmax fix passes integration
+
+The fresh full-model audit confirms CPU 578 versus PL 720 at position 133 after
+24 matching choices. New KV captures and isolated layer sequences identify
+softmax probability rounding at layer 28/position 29 and layer 3/position 133.
+A 40-row unchanged CPU fixture reproduces the RTL failure. Branch
+`softmax-normalization-fix` now uses one rounded reciprocal followed by FP32
+products, matching the pinned CPU normalization sequence. Final tests pass:
+40 directed rows, 222 broad softmax rows, 273 attention heads, 305 DMA commands,
+20 public-layer commands / 434560 intermediate comparisons, two independent host
+tests and the cached-attention CPU audit. A dedicated synchronous-memory boundary
+preserves six BRAM tiles; synthesis is 4036 LUTs, 1079 registers, 23 DSPs and
++0.745 ns setup at 100 MHz. The CPU reference is unchanged. The board retains
+the previous firmware; full routing and physical validation are next.
+[Diagnosis, source contract and evidence](softmax-normalization.md).
+
 ## 2026-09-12 — weighted-V fix routed, deployed and passes physical layers
 
 Frozen commit `732eb31` completed the full Vivado build at 100 MHz with

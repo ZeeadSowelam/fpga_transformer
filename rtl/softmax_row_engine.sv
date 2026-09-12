@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// BF16 score row -> FP32 max/subtract/exp/reduce/divide -> BF16 probabilities.
+// BF16 score row -> FP32 max/subtract/exp/reduce/reciprocal/multiply -> BF16.
 // Sixteen interleaved FP32 lane sums, followed by a half-to-half reduction tree.
 module softmax_row_engine (
     input logic clk,resetn,
@@ -19,12 +19,11 @@ module softmax_row_engine (
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,
-        SUM_ROUND,TREE_PART,TREE_ROUND,DIV_READ,DIV_REQ,DIV_WAIT,EMIT} state_t;
+        SUM_ROUND,TREE_PART,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT} state_t;
     state_t state;
     (* ram_style="block" *) logic [15:0] scores[0:4095];
-    (* ram_style="block" *) logic [31:0] exponentials[0:4095];
     logic [15:0] score_q,maximum;
-    logic [31:0] exp_q,shifted,denominator;
+    logic [31:0] exp_q,shifted,denominator,reciprocal;
     logic [31:0] lanes[0:15];
     logic [12:0] length,index;
     logic [3:0] tree_index,half;
@@ -40,7 +39,12 @@ module softmax_row_engine (
     );
     fp32_divide divider (
         .clk(clk),.resetn(resetn),.in_valid(state==DIV_REQ),.in_ready(divide_ready),
-        .in_a(exp_q),.in_b(denominator),.out_valid(divide_valid),.out_value(divide_value)
+        .in_a(32'h3f800000),.in_b(denominator),.out_valid(divide_valid),.out_value(divide_value)
+    );
+    // Preserve the synchronous RAM boundary when the multiplier is optimized.
+    (* keep_hierarchy="yes" *) softmax_exponential_buffer exp_buffer (
+        .clk(clk), .write_enable(resetn && state==EXP_WAIT && exp_valid),
+        .address(index[11:0]), .write_data(exp_value), .read_data(exp_q)
     );
     function automatic logic greater(input logic [15:0] a,b);
         if (a[15]!=b[15]) greater=!a[15];
@@ -54,15 +58,13 @@ module softmax_row_engine (
     // for every command; reset never needs to clear either memory.
     always_ff @(posedge clk) begin
         score_q<=scores[index[11:0]];
-        exp_q<=exponentials[index[11:0]];
         if (resetn && state==LOAD && in_valid) scores[index[11:0]]<=in_score;
-        if (resetn && state==EXP_WAIT && exp_valid) exponentials[index[11:0]]<=exp_value;
     end
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; poison<=0;
             length<=0; index<=0; maximum<=16'hff7f; shifted<=0;
-            denominator<=0; tree_index<=0; half<=0; out_probability<=0;
+            denominator<=0; reciprocal<=0; tree_index<=0; half<=0; out_probability<=0;
             for (integer i=0;i<16;i++) lanes[i]<=0;
         end else begin
             if (ack) done<=0;
@@ -105,7 +107,7 @@ module softmax_row_engine (
                 TREE_ROUND: begin
                     lanes[tree_index]<=rounded;
                     if (half==1) begin
-                        denominator<=rounded; index<=0; state<=DIV_READ;
+                        denominator<=rounded; index<=0; state<=DIV_REQ;
                         if (rounded[30:23]==255 || rounded[30:0]==0) errors[2]<=1;
                     end else begin
                         if (tree_index==half-1) begin tree_index<=0; half<=half>>1; end
@@ -113,19 +115,41 @@ module softmax_row_engine (
                         state<=TREE_PART;
                     end
                 end
-                DIV_READ: state<=DIV_REQ;
                 DIV_REQ: if (divide_ready) state<=DIV_WAIT;
                 DIV_WAIT: if (divide_valid) begin
-                    out_probability<=fp32_to_bf16(divide_value);
+                    reciprocal<=divide_value;
                     if (divide_value[30:23]==255) errors[2]<=1;
+                    state<=MUL_READ;
+                end
+                MUL_READ: state<=MUL_PART;
+                MUL_PART: begin
+                    partial<=fp32_mul_partial(exp_q,reciprocal);
+                    state<=MUL_ROUND;
+                end
+                MUL_ROUND: begin
+                    out_probability<=fp32_to_bf16(rounded);
+                    if (rounded[30:23]==255) errors[2]<=1;
                     state<=EMIT;
                 end
                 EMIT: if (out_ready) begin
                     if (index==length-1) begin busy<=0; done<=1; state<=IDLE; end
-                    else begin index<=index+1; if (!poison) state<=DIV_READ; end
+                    else begin index<=index+1; if (!poison) state<=MUL_READ; end
                 end
                 default: state<=IDLE;
             endcase
         end
+    end
+endmodule
+
+module softmax_exponential_buffer (
+    input logic clk,write_enable,
+    input logic [11:0] address,
+    input logic [31:0] write_data,
+    output logic [31:0] read_data
+);
+    (* ram_style="block" *) logic [31:0] memory[0:4095];
+    always_ff @(posedge clk) begin
+        read_data<=memory[address];
+        if(write_enable) memory[address]<=write_data;
     end
 endmodule

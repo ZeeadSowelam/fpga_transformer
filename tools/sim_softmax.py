@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import numpy as np
 import torch
-from tools.sim_exp_negative import approximate
+from tools.exp_approximation import approximate
+from tools.softmax_contract import normalize_exponentials
 from tools.numerical import bf16_bits,bf16_float,lane_sum
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
@@ -54,17 +55,29 @@ def main():
         tk=torch.from_numpy(np.repeat(k,4,axis=0)).to(torch.bfloat16)
         scores=((tq@tk.transpose(-1,-2))*(128**-0.5)).view(torch.uint16).numpy()
         rows.extend((row,0,'decode') for row in scores.reshape(-1,n))
+    captured_expected={}
+    regression=ROOT/'docs/results/softmax-normalization-2026-09-12/softmax-case.npz'
+    provenance=json.loads(regression.with_name('fixture-provenance.json').read_text())
+    if sha256(regression)!=provenance['fixture_sha256']:
+        raise ValueError('Captured softmax fixture changed')
+    with np.load(regression) as data:
+        for layer in (28,3):
+            for row,expected in zip(data[f'layer{layer}_logits'],data[f'layer{layer}_probabilities']):
+                captured_expected[len(rows)]=expected.copy()
+                rows.append((row.copy(),0,'captured_regression'))
     commands=[]; inputs=[]; outputs=[]; records=[]; checkpoint_index=0
-    for row,flags,kind in rows:
+    for row_index,(row,flags,kind) in enumerate(rows):
         x=bf16_float(row)
         nonfinite=not np.isfinite(x).all()
         if nonfinite: result=np.full(len(row),0x7fc0,dtype=np.uint16)
         else:
             with np.errstate(all='ignore'): shifted=(x-x.max()).astype(np.float32)
             exponentials=np.array([approximate(v)[0] for v in shifted.view(np.uint32)],dtype=np.uint32).view(np.float32)
-            result=bf16_bits(exponentials/lane_sum(exponentials))
+            result=normalize_exponentials(exponentials)
             oracle=torch.softmax(torch.from_numpy(x),dim=-1).to(torch.bfloat16).view(torch.uint16).numpy()
             if not np.array_equal(result,oracle): raise ValueError(f'CPU probability mismatch: {kind}, length {len(row)}')
+        if row_index in captured_expected and not np.array_equal(result,captured_expected[row_index]):
+            raise ValueError('Captured CPU softmax probabilities differ')
         if kind=='checkpoint':
             if not np.array_equal(result,checkpoint_expected[checkpoint_index]):
                 raise ValueError('Captured checkpoint probabilities differ')
@@ -92,10 +105,10 @@ def main():
         if command[0]=='xsim' and 'PASS:' not in result.stdout:
             raise SystemExit('Simulation did not complete')
     record=dict(passed=True,rows=len(rows),probabilities=len(outputs),records=records,
-                checkpoint_rows=checkpoint_index,reference_sha256=sha256(source),
+                checkpoint_rows=checkpoint_index,regression_sha256=sha256(regression),reference_sha256=sha256(source),
                 attention_vectors_sha256=sha256(attention_dir/'attention_vectors.npz'),
                 torch=torch.__version__,cpu_capability=torch.backends.cpu.get_cpu_capability(),
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_softmax.py','tools/sim_exp_negative.py',
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_softmax.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py',
                          'tools/exp_constants.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 

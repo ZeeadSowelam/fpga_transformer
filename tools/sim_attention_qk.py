@@ -8,7 +8,8 @@ import numpy as np
 import torch
 from tools.attention_reference import rotate
 from tools.numerical import bf16_bits, bf16_float, lane_sum
-from tools.sim_exp_negative import approximate
+from tools.exp_approximation import approximate
+from tools.softmax_contract import normalize_exponentials
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
 
@@ -75,7 +76,7 @@ def main():
             else:
                 with np.errstate(all='ignore'): shifted=(logits-logits.max()).astype(np.float32)
                 exps=np.array([approximate(v)[0] for v in shifted.view(np.uint32)],dtype=np.uint32).view(np.float32)
-                result=bf16_bits(exps/lane_sum(exps))
+                result=normalize_exponentials(exps)
                 oracle=torch.softmax(torch.from_numpy(logits),dim=-1).to(torch.bfloat16).view(torch.uint16).numpy()
                 if not np.array_equal(result,oracle): raise ValueError('Combined probability oracle mismatch')
         errors=(2 if flags else 0)|(4 if nonfinite else 0)
@@ -107,7 +108,7 @@ def main():
                 output_kind='probabilities' if args.softmax else 'scores',
                 reference_sha256=sha256(source),
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_qk.py',
-                         'tools/sim_exp_negative.py','tools/exp_constants.py','tools/numerical.py']})
+                         'tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py','tools/exp_constants.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

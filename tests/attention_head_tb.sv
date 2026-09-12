@@ -14,8 +14,8 @@ module attention_head_tb;
         .q_last(last[0]),.k_last(last[1]),.v_last(last[2]),
         .q_ready(ready[0]),.k_ready(ready[1]),.v_ready(ready[2]),
         .out_data(out_data),.out_valid(out_valid),.out_last(out_last),.out_ready(out_ready));
-    logic [34:0] commands[0:255];
-    logic [127:0] queries[0:4095],keys[0:262143],values[0:262143],outputs[0:4095];
+    logic [34:0] commands[0:511];
+    logic [127:0] queries[0:8191],keys[0:262143],values[0:262143],outputs[0:8191];
     logic [15:0] probabilities[0:16383];
     integer count,tokens,case_index,length,flags,base=0,indices[0:2],prob_index,out_index,cycles=0;
     logic active=0,stalled=0,prob_stalled=0;
@@ -84,7 +84,7 @@ module attention_head_tb;
         @(negedge clk); #1; valid[stream]=0;
     endtask
     initial begin
-        if (!$value$plusargs("CASES=%d",count) || !$value$plusargs("TOKENS=%d",tokens) || count>256 || tokens>16384)
+        if (!$value$plusargs("CASES=%d",count) || !$value$plusargs("TOKENS=%d",tokens) || count>512 || tokens>16384)
             $fatal(1,"Missing/oversized head vectors");
         $readmemh("commands.hex",commands,0,count-1); $readmemh("q.hex",queries,0,count*16-1);
         $readmemh("k.hex",keys,0,tokens*16-1); $readmemh("v.hex",values,0,tokens*16-1);

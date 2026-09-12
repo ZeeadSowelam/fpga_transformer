@@ -47,18 +47,17 @@ and control smoke; physical numerical validation is underway. See the
 
 ## Next milestone — broader correctness and measured performance
 
-1. Physically validate the [weighted-V reduction fix](docs/weighted-v-reduction-fix.md).
-   The branch RTL passes the unchanged captured CPU regression, broad weighted-V,
-   complete attention/DMA and public-layer tests. The old context-4096 CPU audit
-   also passes with the new contract. The complete 100 MHz routed build passes
-   and is deployed. Physical attention (227 fixtures) and isolated layers 0–8
-   (144 commands, 368,640 BF16 outputs) pass, including the former layer-7 failure.
-   The fresh context profile still emits 720 at position 133 on the same history
-   where the existing CPU audit selects 578; the local fix does not resolve full
-   inference. Finish the fresh independent audit and autonomous/FIFO checks, then
-   capture the new valid KV prefix and isolate the next numerical difference.
-2. Repeat the [physical FIFO backpressure test](docs/generation-backpressure.md)
-   after deploying the fix. It passes on the previous firmware: a full 16-token
+1. Finish and deploy the [softmax normalization fix](docs/softmax-normalization.md).
+   The weighted-V fix is deployed and passes its captured failure, but the fresh
+   CPU audit still diverges at position 133. New captures isolate softmax
+   probability rounding at layer 28/position 29 and layer 3/position 133.
+   Reciprocal-then-multiply RTL passes directed and broad integration checks;
+   a dedicated memory boundary restores exponential-buffer BRAM inference.
+   Finish final synthesis/integration checks, then require a full 100 MHz routed
+   build and repeat physical attention, both isolated layers, autonomous/FIFO,
+   context profiling and independent CPU audit through and beyond position 133.
+2. Extend the [physical FIFO backpressure test](docs/generation-backpressure.md).
+   It passes on both the previous and new firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal
    streaming. Extend EOS/capacity boundaries, restart, reset and fault recovery
    beyond the existing short cases. Verify context and KV semantics through every

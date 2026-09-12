@@ -7,7 +7,8 @@ import subprocess
 import numpy as np
 import torch
 from tools.attention_reference import rotate
-from tools.sim_exp_negative import approximate
+from tools.exp_approximation import approximate
+from tools.softmax_contract import normalize_exponentials
 from tools.numerical import bf16_bits,bf16_float,lane_sum
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
@@ -52,6 +53,12 @@ def main():
         for h in range(20):
             cases.append((data['q'][h,0],data['k'][h//4],data['v'][h//4],15,0,
                           'checkpoint_regression',data['probabilities'][h,0],data['cpu'][h,0]))
+    for layer in (28,3):
+        regression=ROOT/f'docs/results/softmax-normalization-2026-09-12/layer{layer}-attention.npz'
+        with np.load(regression) as data:
+            for h in range(20):
+                cases.append((data['q'][h,0],data['k'][h//4],data['v'][h//4],data['k'].shape[1]-1,0,
+                              'checkpoint_softmax_regression',data['probabilities'][h,0],data['cpu'][h,0]))
     out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
     records=[]; tokens=0; checkpoint_mismatches=0
     def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))
@@ -74,7 +81,7 @@ def main():
                 else:
                     shifted=(x-x.max()).astype(np.float32)
                     exps=np.array([approximate(a)[0] for a in shifted.view(np.uint32)],dtype=np.uint32).view(np.float32)
-                    p=bf16_bits(exps/lane_sum(exps))
+                    p=normalize_exponentials(exps)
                 y,weighted_bad=weighted_sum(p,v); bad|=weighted_bad
             if kind.startswith('checkpoint'):
                 mismatch=int(np.count_nonzero(y!=y_expected))+int(np.count_nonzero(p!=p_expected))
@@ -117,7 +124,7 @@ def main():
     record=dict(passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
                 checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),
                 scope='Single-head QK/softmax/weighted-V streams; no DDR or multi-head sequencing',
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py',
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py',
                          'tools/numerical.py','tools/exp_constants.py','tools/attention_reference.py','tools/weighted_v_contract.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 

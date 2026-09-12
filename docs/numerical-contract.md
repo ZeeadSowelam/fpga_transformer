@@ -1,5 +1,13 @@
 # BF16 numerical contract and layer reference
 
+Current contracts are documented in [weighted V](weighted-v.md),
+[softmax normalization](softmax-normalization.md), and the
+[deployed parallel head](parallel-lm-head.md). The sections below retain the
+bring-up audits. In particular, the branch now uses the RTL exponential model
+and reciprocal-then-multiply softmax normalization; the deployed board still
+uses the preceding direct-division softmax. The weighted-V pair/block reduction
+is deployed, but full-model CPU equivalence remains unresolved at position 133.
+
 ## Initial dense LM-head contract (2026-09-12)
 
 The planned dense BF16 head accumulates products exactly as signed integers,

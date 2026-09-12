@@ -1,7 +1,8 @@
 # Softmax implementation
 
-The exponential primitive, complete softmax row engine, and QK-to-probability
-stream pipeline now pass simulation. They are not yet deployed on Kria.
+The exponential, softmax and QK-to-probability pipeline are deployed within the
+chatbot. A [softmax normalization correction](softmax-normalization.md) is now
+under test on the branch; the board still uses direct division per probability.
 
 ## Negative FP32 exponential
 
@@ -56,7 +57,11 @@ FP32 exponentials. The maximum is tracked while loading. A second pass subtracts
 the maximum in FP32, computes exponentials, and accumulates lane `index % 16`.
 The lanes reduce in stages 8/4/2/1, each pairing the lower and upper halves.
 Unused lanes start at zero, including for rows shorter than 16 or partial tails.
-Each stored exponential is divided by the FP32 denominator before BF16 rounding.
+The branch computes one rounded FP32 reciprocal of the denominator, multiplies
+each exponential by it with FP32 rounding, then rounds to BF16. The previous
+direct division per probability differs from the pinned CPU near some BF16
+rounding boundaries. The correction preserves six BRAM tiles in standalone
+synthesis; routed/physical validation remains pending. See the linked record.
 
 Descriptors and last-marker errors follow the QK engine's conventions. Input
 scores must be finite; a non-finite input sets error bit 2 and emits canonical

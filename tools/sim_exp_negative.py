@@ -6,31 +6,12 @@ from pathlib import Path
 import subprocess
 import numpy as np
 import torch
-from tools.exp_constants import constants
 from tools.numerical import bf16_bits,bf16_float,lane_sum
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
 
-LN2,LOG2E,COEFFICIENTS=constants()
-
-
-def approximate(bits):
-    bits=int(bits); mag=bits&0x7fffffff
-    if mag>0x7f800000 or (not bits>>31 and mag): return 0x7fc00000,1
-    if mag==0: return 0x3f800000,0
-    if mag>=0x42d00000: return 0,0
-    exponent=mag>>23; mantissa=(mag&0x7fffff)|0x800000
-    shift=exponent-102
-    x=mantissa<<shift if shift>=0 else mantissa>>-shift
-    power=(x*LOG2E)>>96
-    residual=x-power*LN2
-    polynomial=COEFFICIENTS[-1]
-    for coefficient in reversed(COEFFICIENTS[:-1]):
-        polynomial=((polynomial*residual)>>48)+coefficient
-    # The Q48 significand is exactly representable in binary64; ldexp scales
-    # it exactly. Conversion to FP32 is the final nearest-even rounding.
-    result=np.float32(np.ldexp(float(polynomial),-48-power))
-    return int(result.view(np.uint32)),0
+from tools.exp_approximation import approximate
+from tools.softmax_contract import normalize_exponentials
 
 
 def main():
@@ -82,7 +63,7 @@ def main():
     ulps=np.abs(outputs[valid,0].astype(np.int64)-reference_exp[valid].astype(np.int64))
     if ulps.max()>1: raise ValueError(f'Approximation exceeds one FP32 ULP: {ulps.max()}')
     exp=outputs[-shifted.size:,0].view(np.float32).reshape(shifted.shape)
-    probabilities=bf16_bits(exp/lane_sum(exp)[...,None])
+    probabilities=normalize_exponentials(exp)
     with np.load(source) as trace:
         expected=trace['attention_probabilities'][0]
     mismatches=int(np.count_nonzero(probabilities!=expected))
@@ -90,7 +71,7 @@ def main():
     decode_records=[]; offset=len(prefix)
     for x,expected_long in decode:
         values=outputs[offset:offset+x.size,0].view(np.float32).reshape(x.shape)
-        probabilities_long=bf16_bits(values/lane_sum(values)[...,None])
+        probabilities_long=normalize_exponentials(values)
         decode_records.append(dict(context=x.shape[-1],probabilities=x.size,
                                    mismatches=int(np.count_nonzero(probabilities_long!=expected_long))))
         offset+=x.size
@@ -119,7 +100,7 @@ def main():
                 reference_sha256=sha256(source),
                 attention_vectors_sha256=sha256(attention_dir/'attention_vectors.npz'),
                 torch=torch.__version__,cpu_capability=torch.backends.cpu.get_cpu_capability(),
-                sources={p:sha256(ROOT/p) for p in sources+['tools/exp_constants.py',
+                sources={p:sha256(ROOT/p) for p in sources+['tools/exp_constants.py','tools/exp_approximation.py','tools/softmax_contract.py',
                          'tools/sim_exp_negative.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
     if any(r['mismatches'] for r in decode_records):

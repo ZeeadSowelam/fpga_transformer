@@ -60,7 +60,7 @@ def main():
     passed=all(not metric['bit_mismatches'] for row in records for key,metric in row.items() if key!='context')
     report=dict(passed=passed,seed=args.seed,torch=torch.__version__,cpu_capability=torch.backends.cpu.get_cpu_capability(),
         geometry=dict(query_heads=qh,kv_heads=kh,head_dim=dim),records=records,
-        source_sha256={name:sha256(ROOT/name) for name in ['tools/attention_reference.py','tools/audit_attention_decode.py','tools/numerical.py','tools/weighted_v_contract.py']},
+        source_sha256={name:sha256(ROOT/name) for name in ['tools/attention_reference.py','tools/audit_attention_decode.py','tools/numerical.py','tools/weighted_v_contract.py','tools/softmax_contract.py','tools/exp_approximation.py','tools/exp_constants.py']},
         scope='Synthetic cached decode, last query position; no RoPE or end-to-end inference claim')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')

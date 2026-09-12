@@ -1,7 +1,7 @@
 # FPGA Transformer Handoff
 
 **Updated:** 2026-09-12
-**Repo:** `/home/kyle/fpga_transformer` · **Branch:** `weighted-v-reduction-fix`
+**Repo:** `/home/kyle/fpga_transformer` · **Branch:** `softmax-normalization-fix`
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
 
@@ -21,15 +21,19 @@ and physical control smoke pass. All 227 physical attention fixtures and 144
 isolated layer commands / 368,640 BF16 outputs now match, including the former
 layer-7 failure. The fresh context profile still emits 720 at position 133 on
 the prior failing prefix (CPU 578), so full-model correctness remains open.
-Host independent audit session 96262 and board autonomous/FIFO/model-verification
-session 46631 are active. Recheck those handles; after the board workflow exits,
-capture the new prefix's KV state and isolate the next numerical difference.
+The fresh independent audit and physical probes have completed. The next
+differences are isolated to [softmax normalization](docs/softmax-normalization.md)
+at layer 28/position 29 and layer 3/position 133. Reciprocal-then-multiply RTL
+passes directed and broad attention/layer simulations. A dedicated synchronous
+memory boundary restores all six BRAM tiles; standalone synthesis passes
++0.745 ns setup at 100 MHz. Finish final integration checks and launch the full
+routed build before deployment; the board retains the earlier softmax.
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
 [Physical output FIFO backpressure](docs/generation-backpressure.md) now passes
-on the previous serial weighted-V firmware: the full 16-token queue holds stable for two seconds,
+on both deployed revisions: the full 16-token queue holds stable for two seconds,
 then drains to exactly the same 32 tokens as immediate streaming. Model readback
-passes afterward. The diagnostic has exited; rerun it on the weighted-V fix.
+passes afterward. The diagnostic has exited.
 
 **Current correctness issue:** the [independent context audit](docs/context-reference-audit.md)
 finds a divergence at position 133: CPU selects 578, PL selects 720. The prior

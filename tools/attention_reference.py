@@ -11,6 +11,7 @@ from tools.numerical import bf16, bf16_bits, bf16_float, serial_sum, lane_sum
 from tools.model_spec import ROOT, config
 from tools.fetch_model import sha256
 from tools.weighted_v_contract import weighted_sum
+from tools.softmax_contract import probabilities
 
 
 def rotate(x_bits, cos_bits, sin_bits):
@@ -28,8 +29,8 @@ def attention(q_bits,k_bits,v_bits,query_positions):
 
     Each BF16 product is exact in FP32. QK reduces serially; weighted-V
     uses reversed pairs within 512-token FP32 blocks; softmax sums use 16 interleaved accumulators and a fixed tree. The
-    upstream BF16 matmul and scaling boundaries remain explicit. FP32 exp is a numerical
-    reference only; a hardware approximation must be verified separately.
+    upstream BF16 matmul and scaling boundaries remain explicit. The exponential uses the RTL Q48 polynomial; normalization rounds one
+    FP32 reciprocal and then each product before BF16 conversion.
     """
     q,k,v=map(bf16_float,(q_bits,k_bits,v_bits))
     if q.ndim!=3 or k.ndim!=3 or k.shape!=v.shape or q.shape[-1]!=k.shape[-1]:
@@ -53,8 +54,7 @@ def attention(q_bits,k_bits,v_bits,query_positions):
             masked=np.where(np.arange(k.shape[1])<=positions[t],scaled,
                             bf16_float(np.uint16(0xff7f)))
             logits[h,t]=masked
-            exp=np.exp((masked-np.max(masked)).astype(np.float32))
-            probs[h,t]=bf16(exp/lane_sum(exp))
+            probs[h,t]=bf16_float(probabilities(bf16_bits(masked)))
             output[h,t]=bf16_float(weighted_sum(bf16_bits(probs[h,t]),v_bits[h//groups])[0])
     return dict(logits=bf16_bits(logits),probabilities=bf16_bits(probs),output=bf16_bits(output))
 
