@@ -1,5 +1,29 @@
 # Development status
 
+## 2026-09-12 — public layer control and PS benchmark
+
+The resident layer is connected to `bitnet_control` at `0x500`, with capability
+bit 10 and IRQ bit 6. It takes exclusive ownership of the arithmetic engines,
+rejects competing diagnostic/engine commands and ACKs, clears old DMA status
+on acceptance, and suppresses intermediate IRQs. Public configuration remains
+latched independently from an executing layer.
+
+The complete layer passes 20 commands / 126 stage comparisons / 434,560 BF16
+elements through actual AXI-Lite control and DMA. Additional checks exercise
+every real engine's admission exclusion, repeated competing starts/ACKs,
+stale completions, queued configuration and layer-only IRQ. Existing control
+and component tests including 67 dot packets pass; all 26 host tests pass.
+
+The PS layer benchmark and five transferred fixtures compile on host and Kria.
+They are prepared to compare 294,400 preserved BF16 intermediates, cache
+prefixes, untouched next slots, canaries and full resident model readback.
+Physical layer execution is pending. The board boot ID is unchanged.
+
+Standalone integrated synthesis estimates WNS -0.337 ns at 100 MHz in the
+vector core, with 36,470 LUTs, 19,713 registers, 45 BRAM tiles and 48 DSPs.
+The full routed build is running; no new bitstream has been deployed.
+[Public ABI and workflow](layer-control.md).
+
 ## 2026-09-11 — complete resident layer in simulation
 
 The PL layer controller sequences all 18 decoder stages, including the two

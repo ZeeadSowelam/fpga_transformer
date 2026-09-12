@@ -1,6 +1,6 @@
 # Goal: a working FPGA transformer chatbot
 
-**Updated:** 2026-09-11
+**Updated:** 2026-09-12
 
 **Requirements:** [GOAL.md](GOAL.md)
 
@@ -51,18 +51,22 @@ binds every regression to the build and software hashes.
    434,560 BF16 elements, including all five sequential layer-0 reference
    tokens, in-place output, cache prefixes and AXI failure recovery.
    [Layer contract and verification](docs/layer-controller.md).
-3. **Next: integrate the layer controller into `bitnet_control`.** Add a small
-   layer command/status/IRQ ABI and explicit ownership of all three engines.
-   Reject conflicting public engine/DDR commands, protect internal ACKs and
-   suppress child completion IRQs while the layer owns them. Check arbitration
-   and stale completion handling through the actual AXI-Lite control path.
-4. Add PS fixture transport and a layer benchmark that submits inputs and reads
-   complete outputs/intermediates. It must perform no transformer arithmetic.
-   Keep clear/context-reset behavior consistent across controller, cache and PS.
-5. Re-run the integrated regressions, build and route at 100 MHz, then deploy
+3. Public layer control is integrated at `0x500`, capability `0x400`, IRQ bit 6.
+   The complete layer passes the same 20-command numerical suite through
+   AXI-Lite, with competing starts/ACKs, all four engine admission checks,
+   stale completion flags, queued configuration and IRQ isolation.
+   [Public ABI and workflow](docs/layer-control.md).
+4. PS fixture transport and `layer_bench` are ready and compile on host/Kria.
+   The five fixtures compare sixteen preserved intermediates per token,
+   294,400 BF16 values total, plus cache prefixes and full model readback.
+   Physical execution remains unverified.
+5. **Next: finish the running routed build**, then deploy
    and compare the five-token layer trace on Kria. Recheck existing component
-   fixtures and resident model contents. The private layer/cache/multi-head
-   controllers and resident scale mode are not yet deployed.
+   fixtures and resident model contents. Standalone synthesis estimates
+   WNS -0.337 ns in the vector core; routed 100 MHz setup/hold must pass before
+   packaging. Inspect the existing build in `build/layer-vivado-build.log`
+   and its live process; do not restart a running job after an observation
+   timeout. Layer/cache/multi-head control and resident scales are not deployed.
 
 Acceptance: the complete layer runs from resident inputs/weights in PL and
 matches the reference, without host-prepared arithmetic coefficients or

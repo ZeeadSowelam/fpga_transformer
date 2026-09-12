@@ -6,8 +6,9 @@ vector, matvec and attention DMA command interfaces. Every projection reads
 its BF16 scale and packed weights from the generated resident tensor addresses;
 RoPE coefficients come from the PL position generator.
 
-This is an internal controller. Public MMIO ownership arbitration and physical
-deployment remain to be implemented. Kria still runs the attention baseline.
+The [public MMIO integration](layer-control.md) now passes complete-layer
+simulation, including engine ownership and IRQ checks. Physical deployment
+is pending; Kria still runs the attention baseline.
 
 ## Commands and engine ownership
 

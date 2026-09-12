@@ -463,7 +463,7 @@ module bitnet_control_tb;
             attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
         end
         attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
-        read_reg('h8,got); if(got!=1023) $fatal(1,"Attention capability missing");
+        read_reg('h8,got); if(got!=2047) $fatal(1,"Layer capability missing");
         write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
         read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
         write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);

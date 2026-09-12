@@ -1,6 +1,6 @@
 # FPGA Transformer Handoff
 
-**Updated:** 2026-09-11
+**Updated:** 2026-09-12
 **Repo:** `/home/kyle/fpga_transformer` · **Branch:** `main`
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
@@ -63,11 +63,18 @@ estimates +6.178 ns at 100 MHz, 1,611 LUTs, 1,590 registers and three DSPs.
 This includes cache/multi-head control, but excludes the arithmetic engines.
 All 26 host tests pass. [Layer contract](docs/layer-controller.md).
 
-Next connect the layer controller to the public control block with exclusive
-engine ownership, protected ACKs and layer completion IRQ. Add PS layer fixture
-transport/benchmark, then run integrated simulation, routed build and physical
-verification. The complete layer and its private controllers are not deployed;
-the attention bitstream remains the physical baseline. Supporting contracts:
+The public layer ABI is now integrated at `0x500` with exclusive engine
+ownership, protected ACKs and IRQ bit 6. Its real-DMA simulation passes the
+complete 20-command numerical/fault suite plus AXI-Lite arbitration checks.
+The PS layer benchmark and five fixtures are prepared, transferred to Kria,
+and compiled on host and board. [Public layer ABI](docs/layer-control.md).
+
+Next finish the live routed build (`build/layer-vivado-build.log`), then package,
+deploy and run physical layer/component/model checks. Standalone integrated
+synthesis estimates WNS -0.337 ns in the vector core; routed timing is still
+unknown. Preserve the live build and inspect its process before any restart.
+The complete layer is not deployed; the attention bitstream remains the
+physical baseline. Supporting contracts:
 [cache](docs/kv-cache.md), [multi-head attention](docs/multihead-attention.md),
 and [resident scales](docs/resident-scale.md).
 The complete attention-head stream passes
@@ -116,6 +123,8 @@ make -C ps
 # Complete-layer checks (DMA needs the packed image and captured layer-0 trace):
 .venv/bin/python -m tools.sim_layer
 .venv/bin/python -m tools.sim_layer --dma
+.venv/bin/python -m tools.sim_layer --control
+.venv/bin/python -m tools.layer_board_fixtures
 # After a successful bitstream:
 python3 -m tools.package_control
 python3 -m tools.kria_control push
@@ -124,6 +133,8 @@ python3 -m tools.kria_control test
 python3 -m tools.kria_control ddr-test
 python3 -m tools.kria_control push-model
 python3 -m tools.kria_control load-model
+python3 -m tools.kria_control push-layer
+python3 -m tools.kria_control layer-test
 python3 -m tools.kria_control resident-test
 python3 -m tools.kria_control verify-model
 ```
@@ -147,7 +158,8 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] Vivado + venv paths work on this host
 - [ ] `kria.local` reachable before changing boot/reservation
 - [x] Implement and simulate PL cache management and complete-layer sequencing
-- [ ] Integrate public layer control/engine arbitration and verify on Kria
+- [x] Integrate public layer control/engine arbitration and verify in simulation
+- [ ] Finish routed timing and verify the complete layer on Kria
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
 

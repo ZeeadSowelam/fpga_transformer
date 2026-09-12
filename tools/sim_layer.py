@@ -14,10 +14,12 @@ from tools.model_spec import ROOT
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
+    parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
-    out = ROOT / ('build/layer_dma_sim' if args.dma else 'build/layer_sim')
+    args.dma = args.dma or args.control
+    out = ROOT / ('build/layer_control_dma_sim' if args.control else 'build/layer_dma_sim' if args.dma else 'build/layer_sim')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     sources = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
@@ -25,7 +27,7 @@ def main():
                'rtl/layer_controller.sv']
     extra_inputs = []
     fixtures = None
-    top = 'layer_dma_tb' if args.dma else 'layer_controller_tb'
+    top = 'layer_control_dma_tb' if args.control else 'layer_dma_tb' if args.dma else 'layer_controller_tb'
     if args.dma:
         from tools.layer_fixtures import generate
         fixtures = generate(out)
@@ -45,6 +47,8 @@ def main():
             extra_inputs.append('rtl/' + name)
         extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
                          'model/layout.json', 'model/source.lock.json']
+    if args.control:
+        sources += ['rtl/ddr_test_engine.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
@@ -75,7 +79,8 @@ def main():
     if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
     record = dict(passed=True, commands=int(completed[1]),
-                  scope=('Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'
+                  scope=('Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'
+                         if args.control else 'Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'
                          if args.dma else 'Complete layer command sequencing with behavioral engine peers; '
                          'not DMA arithmetic, complete-layer numerical validation or deployment'),
                   fixtures=fixtures, verified_stages=int(verified[1]) if verified else None,

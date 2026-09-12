@@ -6,16 +6,16 @@ implemented.** The deployed design verifies resident-model loading/readback,
 DDR, PS/PL control and interrupts, BF16-input ternary projections, vector
 operations/RMSNorm/RoPE and causal attention. Routed timing passes at 100 MHz
 (+0.308 ns setup, +0.011 ns hold). A complete resident layer now matches the
-five-token layer-0 trace in simulation, including every intermediate, but has
-not yet been integrated into the public control block or deployed.
+five-token layer-0 trace in simulation, including every intermediate through
+the public control block. It is not deployed.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only
 the host-facing layer for tokenization, chat I/O, token transport, and
 detokenization, and cannot perform the transformer computation in software.
 
-Next integrate the layer command ABI and engine ownership, then build and
-verify the complete layer on Kria. Use [`NEW_GOAL.md`](NEW_GOAL.md) for the
+Next finish the routed build and verify the complete layer on Kria using the
+prepared PS benchmark. Use [`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
 [layer contract](docs/layer-controller.md) for simulation and dataflow.
 

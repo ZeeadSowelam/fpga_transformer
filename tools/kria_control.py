@@ -14,7 +14,7 @@ def main():
     parser.add_argument('command', choices=['push', 'push-matvec', 'push-model', 'load-model', 'verify-model',
                                           'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
                                           'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory',
-                                          'push-attention', 'attention-test'])
+                                          'push-attention', 'attention-test', 'push-layer', 'layer-test'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -34,11 +34,11 @@ def main():
         # Validate every local input before starting the transfer.
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
-            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'uio_control.c',
+            ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'layer_bench.c', 'uio_control.c',
               'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
               'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
             ([ROOT / 'tools' / name for name in ['board_deploy.py', 'board_memory.py', 'board_matvec.py',
-              'board_vector.py', 'board_attention.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
+              'board_vector.py', 'board_attention.py', 'board_layer.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
             ([ROOT / 'model' / name for name in ['layout.json','config.json','source.lock.json']], REMOTE + '/model/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
             ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
@@ -60,11 +60,12 @@ def main():
         remote(['mkdir', '-p', REMOTE + '/build'])
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
                         args.host + ':' + REMOTE + '/build/'], check=True)
-    elif args.command in ['push-vector','push-attention']:
+    elif args.command in ['push-vector','push-attention','push-layer']:
         engine=args.command.removeprefix('push-')
         fixtures=ROOT / f'build/{engine}_fixtures'
         if not (fixtures / 'manifest.json').exists():
-            parser.error(f'Run python -m tools.{engine}_fixtures first')
+            generator='layer_board_fixtures' if engine=='layer' else f'{engine}_fixtures'
+            parser.error(f'Run python -m tools.{generator} first')
         remote(['mkdir', '-p', REMOTE + '/build'])
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
                         args.host + ':' + REMOTE + '/build/'], check=True)
@@ -104,6 +105,13 @@ def main():
         destination.mkdir(parents=True, exist_ok=True)
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/'+name,
                         str(destination/name)], check=True)
+    elif args.command == 'layer-test':
+        name='layer-results.json'
+        remote(['python3',REMOTE+'/tools/board_layer.py',REMOTE+'/build/layer_fixtures',
+                REMOTE+'/build/model',REMOTE+'/build/'+name],sudo=True)
+        destination=ROOT/'build/board'; destination.mkdir(parents=True,exist_ok=True)
+        subprocess.run(['scp','-o','ControlPath='+socket,args.host+':'+REMOTE+'/build/'+name,
+                        str(destination/name)],check=True)
     elif args.command == 'attention-test':
         name='attention-results.json'
         remote(['python3',REMOTE+'/tools/board_attention.py',REMOTE+'/build/attention_fixtures',
