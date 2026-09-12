@@ -18,8 +18,7 @@ not execute the transformer or substitute for missing FPGA functionality.
 Ethernet carrier remains up, but ARP/ping and SSH fail. The user has been asked
 to power-cycle it. The unsupported test was removed locally; restore the remote
 diagnostic source and reload/verify the volatile model after reconnecting.
-[Incident and recovery steps](docs/board-recovery.md). The local Vivado build
-continues independently.
+[Incident and recovery steps](docs/board-recovery.md). The local Vivado build has completed; its package is not deployed.
 
 The weighted-V fix from frozen commit `732eb31` has built and deployed from
 `.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed
@@ -34,9 +33,12 @@ at layer 28/position 29 and layer 3/position 133. Reciprocal-then-multiply RTL
 passes directed and broad attention/layer simulations. A dedicated synchronous
 memory boundary restores all six BRAM tiles; standalone synthesis passes
 +0.745 ns setup at 100 MHz. Final integration checks pass. The full routed build
-is active from `c07146e` in `.cache/softmax-worktree`, session 52982 / observed
-Vivado PID 824488; log `build-control.log` in that worktree. Preserve its inputs
-and poll the existing process. The board retains the earlier softmax.
+from `c07146e` has completed in `.cache/softmax-worktree`: 100 MHz setup/hold
++0.051/+0.010 ns, with source/artifact verification and packaging passing.
+The board retains the earlier softmax. A broader host audit of all 30 layers
+and 134 positions finds 27 failing attention cases; QK pair order and the pinned
+CPU SLEEF exponential need further corrections before final acceptance.
+[Full trace evidence and next steps](docs/attention-trace-audit.md).
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
 [Physical output FIFO backpressure](docs/generation-backpressure.md) now passes

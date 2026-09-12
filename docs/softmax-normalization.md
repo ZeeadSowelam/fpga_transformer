@@ -1,23 +1,28 @@
 # Remaining divergence: softmax normalization
 
-## Active build
+## Completed build; broader correctness remains open
 
-The final source and evidence are committed as `c07146e` on
-`softmax-normalization-fix`. A full Vivado build is active in detached worktree
-`.cache/softmax-worktree`, execution session 52982 / observed Vivado PID 824488.
-Log: `.cache/softmax-worktree/build-control.log`; project:
-`.cache/softmax-worktree/build/control/project/bitnet_control.xpr`.
-Keep that checkout frozen and poll the existing run; do not restart on an
-observation timeout. No CPU audit is active. The board became unreachable during
-a later invalid-MMIO diagnostic; follow [recovery steps](board-recovery.md)
-before further physical testing. The deployed
-weighted-V package remains in `.cache/weighted-v-worktree` for rollback.
+Frozen commit `c07146e` completed the full Vivado build in
+`.cache/softmax-worktree` on 2026-09-12. Session 52982 exited successfully.
+100 MHz routed timing passes: WNS +0.051 ns, WHS +0.010 ns; utilization is
+83,920 LUTs, 52,481 registers, 51.5 BRAM tiles and 50 DSPs. Source/artifact
+verification and packaging pass. The package is
+`.cache/softmax-worktree/build/firmware/bitnet-control`; it is not deployed.
+[Receipt](results/softmax-normalization-2026-09-12/build-receipt.json),
+[timing](results/softmax-normalization-2026-09-12/timing.rpt), and
+[raw build log](results/softmax-normalization-2026-09-12/full-vivado.log).
 
-Require the completed source-bound receipt and passing 100 MHz setup/hold before
-packaging/deployment. Then verify model integrity, rerun updated physical
-attention fixtures, layer 28 through position 29 and layer 3 through position
-133, autonomous/FIFO tests, and a fresh context profile plus independent CPU
-audit. Preserve the prior failing captures and histories.
+A subsequent [full attention trace audit](attention-trace-audit.md) finds
+additional QK accumulation and exponential rounding differences. This package
+is a completed checkpoint, not a numerically accepted final implementation.
+Preserve its frozen inputs and the weighted-V rollback package in
+`.cache/weighted-v-worktree`.
+
+Kria remains unreachable following the invalid-MMIO incident; follow
+[recovery steps](board-recovery.md). After the additional arithmetic corrections,
+require full trace and integration checks, a verified routed package, model
+integrity checks, physical attention and isolated layers, autonomous/FIFO tests,
+and a fresh context profile with independent CPU audit.
 
 ## Diagnosis and correction
 

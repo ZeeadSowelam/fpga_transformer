@@ -42,23 +42,23 @@ The implementation is merged into main. Main's packaged artifacts verify against
 main sources, and its generated GUI project has been refreshed. The completed
 implementation project remains in `.cache/parallel-head-worktree`. The weighted-V fix from commit `732eb31` has now built, packaged and deployed
 from `.cache/weighted-v-worktree`. It passes 100 MHz setup/hold (+0.010/+0.011 ns)
-and control smoke; physical numerical validation is underway. See the
+and control smoke; 227 physical attention fixtures and 144 isolated layer commands pass. See the
 [build status](docs/weighted-v-reduction-fix.md).
 
 ## Next milestone — broader correctness and measured performance
 
-1. Finish and deploy the [softmax normalization fix](docs/softmax-normalization.md).
-   The weighted-V fix is deployed and passes its captured failure, but the fresh
-   CPU audit still diverges at position 133. New captures isolate softmax
-   probability rounding at layer 28/position 29 and layer 3/position 133.
-   Reciprocal-then-multiply RTL passes directed and broad integration checks;
-   a dedicated memory boundary restores exponential-buffer BRAM inference.
-   Final synthesis/integration checks pass; the full build from `c07146e` is
-   active in `.cache/softmax-worktree` (session 52982). Require 100 MHz routed
-   timing and repeat physical attention, both isolated layers, autonomous/FIFO,
-   context profiling and independent CPU audit through and beyond position 133.
-   First restore [board access and model residency](docs/board-recovery.md)
-   after the invalid-MMIO incident; the user has been asked to power-cycle Kria.
+1. Complete the remaining attention arithmetic corrections, then deploy.
+   The [softmax normalization fix](docs/softmax-normalization.md) from `c07146e`
+   has built and packaged with passing 100 MHz routed timing (+0.051/+0.010 ns).
+   It is not deployed. A [full CPU attention trace audit](docs/attention-trace-audit.md)
+   covers 4020 layer/position combinations and finds 27 failing cases. Implement
+   and regress QK adjacent-pair ordering and pinned SLEEF exponential rounding;
+   rerun the entire trace before another full FPGA build. Preserve the CPU oracle.
+   Restore [board access and model residency](docs/board-recovery.md) after the
+   invalid-MMIO incident; the user has been asked to power-cycle Kria.
+   Require routed timing, physical attention and isolated-layer checks,
+   autonomous/FIFO tests, context profiling and an independent CPU audit through
+   and beyond position 133 before calling the numerical issue resolved.
 2. Extend the [physical FIFO backpressure test](docs/generation-backpressure.md).
    It passes on both the previous and new firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal

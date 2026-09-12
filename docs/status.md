@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — softmax build completed; wider attention audit fails
+
+The frozen `c07146e` build passes 100 MHz routed timing (+0.051/+0.010 ns),
+source/artifact verification and packaging. It is not deployed; Kria remains
+unreachable. A host audit of 4020 layer/position combinations finds 27 failing
+cases: 22 logits, 129 probabilities and 196 attention output values differ.
+QK pair ordering and SLEEF exponential rounding are the next corrections.
+[Audit and next steps](attention-trace-audit.md);
+[completed build](softmax-normalization.md). Earlier running-build notes below
+are historical.
+
 ## 2026-09-12 — host tests pass; board recovery needed
 
 All 47 host tests pass, and 267 updated physical attention fixtures are staged
