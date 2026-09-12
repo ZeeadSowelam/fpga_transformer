@@ -107,3 +107,11 @@ tokens/s. [First-history evidence](results/weighted-v-four-lanes-2026-09-12/cont
 is bound to a completed case extracted from an explicitly incomplete two-repeat
 profile. The second physical repeat and final readback remain active as session
 66701; full repeat acceptance is not yet claimed.
+
+The complete 512-token two-repeat profile is now accepted: both histories
+exactly match the independently audited first history, and full model readback
+passes. Mean decode is 0.694114 tokens/s versus 0.466471 (48.80% faster), with
+406.656 s TTFT versus 585.624 s.
+[Hash-bound acceptance](results/weighted-v-four-lanes-2026-09-12/context-512-acceptance.json).
+The matched single-repeat 1024-token candidate run is active as session 82594,
+followed by model readback and a separate independent CPU audit.
