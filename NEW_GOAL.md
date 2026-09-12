@@ -44,15 +44,20 @@ binds every regression to the build and software hashes.
 
 1. Preserve the completed component regression, prefix-attention evidence and
    final model readback as the baseline for the next hardware change.
-2. Cache controller implemented and simulated: it passes 9,125 metadata and
-   1,219 real-vector-DMA commands, plus standalone synthesis. Integrate it with
-   multi-head attention and explicit engine ownership next. Its generated layout is
+2. Cache and multi-head controllers are implemented and simulated. Cache passes
+   9,125 metadata / 1,219 real-vector-DMA commands; multi-head control passes
+   4,295 commands and its real-DMA path passes 61 commands / 76,800 output
+   elements. Integrate them into the layer sequencer with explicit engine
+   ownership and MMIO arbitration. The generated cache layout is
    BF16 `[30,2,5,4096,128]`, head-major contiguous token rows. Track the valid
    prefix and reject invalid layer/head/position/counts before memory traffic.
    A reset invalidates cached state; stale DDR content must never become valid.
-   See [cache controller](docs/kv-cache.md); it is not yet deployed.
-3. Implement a PL sequencer that reuses the verified engines and takes model
-   weights/scales from resident DDR. Start with one layer and one token, then
+   See [cache controller](docs/kv-cache.md) and
+   [multi-head attention](docs/multihead-attention.md); neither is deployed yet.
+3. Add PL fetching of resident projection scales: matvec currently receives
+   its BF16 scale as a command value. Implement a PL layer sequencer that reuses
+   the verified engines and takes weights/scales from resident DDR.
+   Start with one layer and one token, then
    all five tokens of the captured layer-0 trace. PS submits commands and
    inspects results; it does not execute intermediate arithmetic.
 4. Sequence the exact model dataflow:

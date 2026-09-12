@@ -1,5 +1,25 @@
 # Development status
 
+## 2026-09-11 — PL multi-head attention sequencing
+
+`multihead_attention_controller` appends the current K/V token, performs all
+20 grouped-query attention heads, and writes the full BF16 attention vector.
+It supports in-place Q or reuse of consumed K/V source storage. Copy failure
+permits retry without advancing the valid prefix; attention failure after
+cache commit faults the context until an explicit clear.
+
+Control simulation passes 4,295 commands, including every layer/position and
+every copy/head failure point. The real vector-DMA/cache/attention-DMA path
+passes 61 commands and compares 30 full vectors / 76,800 output elements to the
+pinned trace, with preserved cache prefixes, aliasing, nonfinite/AXI faults,
+exact traffic counters and reset recovery. Standalone synthesis including cache
+control estimates +6.178 ns at 100 MHz, 627 LUTs, 1068 FFs and two DSPs.
+
+This remains simulation work; Kria still runs the verified single-head
+attention deployment. Next provide PL reads of resident matvec scale values
+and integrate the full layer with shared-engine ownership/MMIO arbitration.
+[Contract and evidence](multihead-attention.md).
+
 ## 2026-09-11 — transactional PL cache controller
 
 `kv_cache_controller` owns per-layer valid prefixes and emits vector COPY

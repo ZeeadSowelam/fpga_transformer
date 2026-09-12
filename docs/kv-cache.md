@@ -80,7 +80,8 @@ Standalone synthesis at 100 MHz estimates WNS +6.178 ns, using 434 LUTs,
 Evidence: [metadata](results/kv-cache-controller-2026-09-11.json) and
 [DMA integration](results/kv-cache-dma-2026-09-11.json).
 
-Next connect cache append/lookup to a PL multi-head attention sequencer, then
-the full layer sequencer. Reuse the existing vector and attention engines;
-their ownership and external MMIO arbitration must be explicit before deploying
-the integrated design.
+Cache append/lookup is now connected to the simulated
+[multi-head attention sequencer](multihead-attention.md), which reuses the
+vector and attention engines and matches complete checkpoint attention vectors.
+Next integrate the full layer sequencer. Shared-engine ownership and external
+MMIO arbitration must be explicit before deploying the integrated design.

@@ -55,9 +55,16 @@ completed build's source and artifact hashes. See [build notes](docs/attention-b
 
 The new PL cache controller passes 9,125 metadata and 1,219 real-vector-DMA
 simulation commands, with standalone synthesis (+6.178 ns). It commits a
-position only after all ten K/V head copies succeed. Integrate it with
-multi-head and layer sequencing using the verified engines; it is not yet
-deployed. See [cache controller](docs/kv-cache.md).
+position only after all ten K/V head copies succeed. It is now connected to a
+PL multi-head sequencer, which passes 4,295 control and 61 real-DMA commands,
+including 76,800 exact checkpoint output elements and fault/reset recovery.
+Neither controller is deployed yet. See [cache controller](docs/kv-cache.md)
+and [multi-head attention](docs/multihead-attention.md).
+
+Next add PL fetching of resident projection scales, then sequence the complete
+layer with explicit engine ownership and MMIO arbitration. The current matvec
+command accepts a BF16 scale value; the full layer must fetch that value from
+resident DDR without PS supplying arithmetic parameters.
 The complete attention-head stream passes
 213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
 cases also pass on Kria, so a cache containing only processed tokens reproduces
