@@ -100,3 +100,10 @@ model readback passes. Continuation rates are 1.599/1.506/1.221 tokens/s;
 binds identical prompts/output histories and both raw profiles. Candidate
 512-token profiling remains active as session 66701; 1024-token candidate
 profiling and wider product gates remain open.
+
+The first 512-token candidate history passes all nine independent CPU/exact-head
+choices through position 519. It measures 406.656 s TTFT and 0.694112 decode
+tokens/s. [First-history evidence](results/weighted-v-four-lanes-2026-09-12/context-512-first/reference/results.json)
+is bound to a completed case extracted from an explicitly incomplete two-repeat
+profile. The second physical repeat and final readback remain active as session
+66701; full repeat acceptance is not yet claimed.
