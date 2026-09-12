@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — physical output FIFO backpressure passes
+
+Added a dedicated token-register-only diagnostic. The existing firmware holds a
+full 16-token FIFO and stable append/processing/KV cursors for 2.000718 seconds,
+then resumes to the same 32 IDs as immediate draining. Completion leaves the
+last selected token appended but unprocessed, as required. Both runs clear
+context afterward. Full 1179783168-byte model readback and all 542 tensor hashes
+pass on the same boot. This validates transport flow control, not the pending
+weighted-V numerical fix. The diagnostic has exited; the separate frozen Vivado
+build has reached routing. [Reproduction and evidence](generation-backpressure.md).
+
 ## 2026-09-12 — weighted-V fix passes integration simulation
 
 Branch `weighted-v-reduction-fix` implements reversed adjacent pairs inside

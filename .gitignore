@@ -57,6 +57,7 @@ ps/generation_bench
 ps/token_transport
 ps/layer_probe
 ps/layer_sequence_probe
+ps/generation_backpressure
 *.py[cod]
 .venv/
 venv/

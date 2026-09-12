@@ -53,9 +53,12 @@ from commit `732eb31` in `.cache/weighted-v-worktree`; see the
    then rerun physical layer 7, autonomous regressions, a fresh context profile
    and its independent CPU audit through and beyond position 133. The deployed
    firmware still has the original failure; do not claim it fixed on hardware yet.
-2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
-   reset and fault recovery beyond the existing short cases. Verify context and
-   KV semantics through every transition, including the final unprocessed token.
+2. Repeat the [physical FIFO backpressure test](docs/generation-backpressure.md)
+   after deploying the fix. It passes on the previous firmware: a full 16-token
+   FIFO holds stable for two seconds and drains to the same 32 outputs as normal
+   streaming. Extend EOS/capacity boundaries, restart, reset and fault recovery
+   beyond the existing short cases. Verify context and KV semantics through every
+   transition, including the final unprocessed token.
 3. Extend the [context/power benchmark](docs/context-performance.md) beyond
    8/32/128 prompt tokens. Those runs now measure 2.549/2.348/1.785 prefill
    tokens/s including overhead and 1.562/1.413/1.024 continuation tokens/s,
@@ -108,6 +111,8 @@ See [numerical contract](docs/numerical-contract.md),
   model assets out of Git. Commit source, tests, contracts and measured evidence.
 - Serialize physical clients through the shared UIO lock. Verify the model
   after deployment/regressions. DDR is volatile across board reboot.
+- Keep all web interaction read-only, as requested by the user. This does not
+  change authorized local development or SSH work on the Kria.
 - The obsolete tracked Vivado/WIP trees have been removed. Remaining intentional
   generation warnings are explained in the attention build notes.
 - Keep this plan focused on unfinished gates. Detailed history belongs in

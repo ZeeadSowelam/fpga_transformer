@@ -20,6 +20,11 @@ execution session 72537 / observed Vivado PID 699326. Recheck the existing
 process and preserve its source checkout until it completes. The board still
 runs the previous firmware. [Build and validation status](docs/weighted-v-reduction-fix.md).
 
+[Physical output FIFO backpressure](docs/generation-backpressure.md) now passes
+on that previous firmware: the full 16-token queue holds stable for two seconds,
+then drains to exactly the same 32 tokens as immediate streaming. Model readback
+passes afterward. The diagnostic has exited; rerun it on the weighted-V fix.
+
 **Current correctness issue:** the [independent context audit](docs/context-reference-audit.md)
 finds a divergence at position 133: CPU selects 578, PL selects 720. The prior
 24 audited choices match. Physical final hidden differs in 2487/2560 BF16
@@ -59,7 +64,7 @@ with build log `.cache/parallel-head-worktree/build/parallel-control-build.log`.
 The single-head rollback package and receipt are preserved in
 `build/single-head-0x3fff-package`; earlier packages remain in
 `build/lm-head-package` and `build/decoder-cascade-package`.
-No build or physical benchmark is active.
+See the current build state above; the old parallel-head build has completed.
 
 On Kria, launch with `sudo .chat-venv/bin/python tools/chat.py` from
 `/home/ubuntu/bitnet`. Use `/reset` and `/quit`. Dependencies and assets are
