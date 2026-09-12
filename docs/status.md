@@ -1,5 +1,15 @@
 # Development status
 
+## 2026-09-12 — CPU-order square reduction passes standalone RTL simulation
+
+`fp32_cascade_sum` matches pinned PyTorch for all 1,021 tested rows, covering
+every supported aligned length, 155 full-model hidden vectors and zero/constant
+inputs. Protocol tests include stalls, busy start rejection, held completion
+and reset during a command. The module shares one two-stage adder across its
+two accumulator banks. It is not yet connected to the vector core or deployed;
+integration and physical layer-17 verification are next.
+[Evidence and workflow](rms-reduction-fix.md).
+
 ## 2026-09-12 — layer-17 failure traced to RMSNorm reduction order
 
 The independent physical probe reproduces the full decoder's layer-17 output

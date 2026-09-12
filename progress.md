@@ -65,9 +65,11 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Implement the [RMSNorm reduction correction](docs/rms-reduction-fix.md). The
+Integrate the [RMSNorm reduction correction](docs/rms-reduction-fix.md). The
 layer-17 probe identifies the first mismatch at input normalization; the CPU
-cascade candidate matches all 287 tested rows. Reverify vector arithmetic,
+cascade candidate matches all 287 tested rows, and its standalone RTL reducer
+passes 1,021 PyTorch comparisons across all supported lengths. Connect the
+reducer to the vector core's square pipeline, then reverify vector arithmetic,
 the independent layer and full-token decoder suites. The benchmark and fixtures
 are ready on Kria. Keep full-model readback and capture-window checks.
 Then implement BF16 LM head/selection, prefill/decode and the PS chatbot.

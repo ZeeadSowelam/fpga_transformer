@@ -43,7 +43,9 @@ chatbot integration also remain unfinished.
 1. Correct the RMSNorm reduction order in RTL. The independent layer-17 probe
    isolated 17 BF16 differences in input normalization; the current serial
    software model reproduces them exactly. A candidate matching the CPU cascade
-   passes 287 rows. [Root cause and correction plan](docs/rms-reduction-fix.md).
+   passes 287 rows. The standalone RTL reducer passes 1,021 PyTorch comparisons;
+   connect it to the vector square pipeline next, preserving backpressure.
+   [Root cause and correction plan](docs/rms-reduction-fix.md).
    Verify vector arithmetic, independent layer 17 and the full-token suites.
    The [public token controller](docs/decoder-control.md) is integrated and
    deployed; preserve shared-engine ownership and generated resident addresses.

@@ -27,8 +27,16 @@ zero FP32 sum or BF16 norm differences against pinned PyTorch; the serial model
 has 46 BF16 differences across those cases.
 [Candidate evidence](results/rms-reduction-audit-2026-09-12.json).
 
-The RTL has not been corrected yet. Implement the verified order, including
-partial groups and lengths 8–6912, then verify the vector engine, independent
+The standalone `rtl/fp32_cascade_sum.sv` implements this order with two banks
+of 32 FP32 accumulators and a shared two-stage adder. It passes 1,021 comparisons
+against pinned PyTorch: every aligned length 8–6912, 155 full-model hidden rows,
+and zero/constant rows. Tests also cover stalled input, busy command rejection,
+held completion and active reset. Reproduce with
+`.venv/bin/python -m tools.sim_cascade_sum`.
+[Standalone RTL evidence](results/cascade-sum-2026-09-12.json).
+
+The vector engine still uses the old serial reduction. Integrate the verified
+module with square-pipeline backpressure, then verify the vector engine, independent
 layer 17 and all-layer token path. Preserve the original failing captures and
 CPU targets. This short-row correction does not resolve the separate
 long-context weighted-V discrepancy or the unfinished LM head.
