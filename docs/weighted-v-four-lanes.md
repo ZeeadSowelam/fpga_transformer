@@ -61,3 +61,10 @@ The accelerator out-of-context synthesis checkpoint uses 85,797 LUTs,
 48,727 registers, 54.5 BRAM tiles and 37 DSPs. This excludes the rest of the
 block design and is not final routed fit/timing acceptance.
 [Report and scope](results/weighted-v-four-lanes-2026-09-12/accelerator-synthesis.json).
+
+The full `bcc052a` build completed successfully: 100 MHz setup +0.001 ns,
+hold +0.007 ns, 91,665 LUTs, 55,117 registers, 54.5 BRAM tiles and 37 DSPs.
+The package in `.cache/weighted-v-four-worktree/build/firmware/bitnet-control`
+verifies against its frozen source and artifacts. Session 84033 has exited.
+[Completed build and package evidence](results/weighted-v-four-lanes-2026-09-12/build-completed.json).
+Physical deployment and acceptance are next.
