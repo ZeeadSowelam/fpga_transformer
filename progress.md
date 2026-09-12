@@ -61,10 +61,12 @@ including 76,800 exact checkpoint output elements and fault/reset recovery.
 Neither controller is deployed yet. See [cache controller](docs/kv-cache.md)
 and [multi-head attention](docs/multihead-attention.md).
 
-Next add PL fetching of resident projection scales, then sequence the complete
-layer with explicit engine ownership and MMIO arbitration. The current matvec
-command accepts a BF16 scale value; the full layer must fetch that value from
-resident DDR without PS supplying arithmetic parameters.
+Resident scale fetching now passes 113 matvec DMA commands, control regression
+and standalone synthesis (+0.670 ns). A generated layer package covers all
+540 decoder tensor addresses; all 26 host tests pass. Next sequence the complete
+layer using these addresses/scales, with explicit engine ownership and MMIO
+arbitration. The new scale mode is internal and not yet deployed.
+See [resident scale contract](docs/resident-scale.md).
 The complete attention-head stream passes
 213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
 cases also pass on Kria, so a cache containing only processed tokens reproduces

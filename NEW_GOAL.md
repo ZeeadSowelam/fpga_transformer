@@ -54,9 +54,10 @@ binds every regression to the build and software hashes.
    A reset invalidates cached state; stale DDR content must never become valid.
    See [cache controller](docs/kv-cache.md) and
    [multi-head attention](docs/multihead-attention.md); neither is deployed yet.
-3. Add PL fetching of resident projection scales: matvec currently receives
-   its BF16 scale as a command value. Implement a PL layer sequencer that reuses
-   the verified engines and takes weights/scales from resident DDR.
+3. Resident scale fetching now passes 113 matvec DMA commands and standalone
+   synthesis. The generated layer package covers all 540 decoder tensor
+   addresses. Implement a PL layer sequencer using these addresses/scales and
+   the verified engines. [Resident scale contract](docs/resident-scale.md).
    Start with one layer and one token, then
    all five tokens of the captured layer-0 trace. PS submits commands and
    inspects results; it does not execute intermediate arithmetic.

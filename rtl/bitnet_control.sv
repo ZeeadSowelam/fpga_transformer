@@ -247,6 +247,7 @@ module bitnet_control (
         .cmd_cols(mvm_dimensions[15:0]), .cmd_rows(mvm_dimensions[31:16]),
         .cmd_int16(mvm_int16),
         .cmd_bf16_output(mvm_bf16_output), .cmd_shift(mvm_scaling[8:0]), .cmd_weight_scale(mvm_scaling[31:16]),
+        .cmd_scale_from_ddr(1'b0), .cmd_scale_addr(40'd0),
         .cmd_bf16_input(mvm_bf16_input),
         .ack(mvm_ack), .busy(mvm_busy), .done(mvm_done), .errors(mvm_errors),
         .cycles(mvm_cycles), .read_beats(mvm_read_beats), .write_beats(mvm_write_beats),

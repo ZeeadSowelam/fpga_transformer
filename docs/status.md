@@ -1,5 +1,25 @@
 # Development status
 
+## 2026-09-11 — resident scales and generated layer addresses
+
+Matvec can fetch its weight scale from the low BF16 lane of an aligned model
+beat before projection DMA. The existing reader is reused. Failed scalar reads
+drain and stop before output writes; descriptor bounds reject non-model scale
+addresses and output overlap. The public MMIO path keeps immediate scales;
+the internal mode is ready for the PL layer sequencer.
+
+Simulation passes 113 matvec DMA commands, 59 core matrices / 294 row results,
+and full control regression including 67 dot packets. Actual scales from all
+seven layer-0 projections are exercised. Standalone synthesis estimates
++0.670 ns at 100 MHz, 6635 LUTs, 2670 FFs, 34 BRAM tiles and two DSPs.
+
+The common model generator also emits a layer tensor package and verifies all
+540 decoder tensor offsets against a uniform per-layer layout. Shape, format,
+size and address drift are rejected. All 26 host tests pass. The new matvec
+mode and private sequencers are not deployed; the next task is the complete
+PL layer controller and shared-engine/MMIO arbitration.
+[Contract and evidence](resident-scale.md).
+
 ## 2026-09-11 — PL multi-head attention sequencing
 
 `multihead_attention_controller` appends the current K/V token, performs all

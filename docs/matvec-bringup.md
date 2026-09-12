@@ -1,5 +1,9 @@
 # DDR matrix-vector computation
 
+New internal layer support: matvec can fetch its BF16 weight scale directly
+from resident DDR. Simulation and standalone synthesis pass; the public MMIO
+path still selects immediate scales. See [resident scales](resident-scale.md).
+
 Physical KV260 verification passes all 128 fixtures and 364,616 output rows.
 This includes 113,920 reference BF16 outputs from original BF16 inputs with
 activation quantization, ternary accumulation and output scaling entirely in PL,

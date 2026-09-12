@@ -71,7 +71,13 @@ def generate(output: Path, checkpoint: Path | None = None):
                     codes[index] = (np.frombuffer(source.read(cols),dtype=np.uint8)>>(plane*2))&3
                 add(name,codes)
                 add(name+'_int16',codes,int16=True)
-                checkpoint_rows += 2*len(selected)
+                scale_entry=header[name.removesuffix('.weight')+'.weight_scale']
+                if scale_entry['dtype']!='BF16' or scale_entry['data_offsets'][1]-scale_entry['data_offsets'][0]!=2:
+                    raise ValueError('Projection weight scale must be one BF16 scalar')
+                source.seek(start+scale_entry['data_offsets'][0])
+                weight_scale=int.from_bytes(source.read(2),'little')
+                add(name+'_native_scale',codes,bf16_input=True,bf16_output=True,scale=weight_scale)
+                checkpoint_rows += 3*len(selected)
     for rows,cols in [(1,64),(5,2560),(9,6912)]:
         add(f'bf16_input_{rows}x{cols}',rng.integers(0,3,size=(rows,cols),dtype=np.uint8),bf16_input=True,bf16_output=True)
     for name,pattern in [('tiny',[0,1,127,128]),('floor',[0x3727,0xb727,0x3728,0xb728]),

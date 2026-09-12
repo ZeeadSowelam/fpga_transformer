@@ -83,8 +83,7 @@ not full-design routed timing. Evidence:
 [control](results/multihead-controller-2026-09-11.json) and
 [real DMA](results/multihead-dma-2026-09-11.json).
 
-Next add PL fetching of resident projection scales and complete-layer
-sequencing. The current matvec command takes the BF16 scale as an input value;
-the layer path must obtain it from resident DDR rather than PS arithmetic
-parameters. Integrate engine ownership and direct-MMIO arbitration, then
-rebuild and validate the complete layer on Kria.
+Matvec now has a verified internal [resident scale mode](resident-scale.md),
+and generated constants identify every layer tensor. Next implement the full
+layer sequencer using these interfaces. Integrate engine ownership and
+direct-MMIO arbitration, then rebuild and validate the complete layer on Kria.

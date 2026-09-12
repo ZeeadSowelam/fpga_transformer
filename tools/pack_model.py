@@ -9,7 +9,7 @@ import struct
 import numpy as np
 
 from tools.fetch_model import sha256
-from tools.model_spec import ROOT, config, layout, sv_package, validate_header
+from tools.model_spec import ROOT, config, layout, sv_package, layer_sv_package, validate_header
 
 
 def read_header(path):
@@ -96,6 +96,7 @@ def pack(source, output):
         partial.replace(output / 'model.bin')
         (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
         (output / 'bitnet_model_pkg.sv').write_text(sv_package(cfg, manifest))
+        (output / 'bitnet_layer_pkg.sv').write_text(layer_sv_package(cfg, manifest))
         print(f'Packed {len(manifest["tensors"])} tensors; model {manifest["model_bytes"]:,} bytes; '
               f'model/KV/scratch {manifest["used_bytes"]:,} / {manifest["region_bytes"]:,} bytes')
     finally:
