@@ -46,6 +46,11 @@ before the deployed defect is considered fixed. Preserve the original failing ca
 CPU targets. This short-row correction does not resolve the separate
 long-context weighted-V discrepancy or the unfinished LM head.
 
+The refreshed public-control simulation also passes AXI-Lite/IRQ and all 67
+checkpoint packets with the corrected RTL. The physical probe analyzer removes
+stale comparison output before checking inputs and returns a failing exit code
+on numerical differences; it still writes the detailed comparison JSON.
+
 ## Reproduce the probe
 
 `python -m tools.layer_probe_reference --layer 17` creates the CPU trace and

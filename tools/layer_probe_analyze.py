@@ -16,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--layer', type=int, default=17)
     args = parser.parse_args()
+    output = ROOT / f'build/board/layer{args.layer}-probe-comparison.json'
+    output.unlink(missing_ok=True)
     reference_dir = ROOT / f'build/reference/layer{args.layer}_probe'
     reference = json.loads((reference_dir / 'results.json').read_text())
     path = ROOT / f'build/board/layer{args.layer}-probe-capture.bin'
@@ -60,7 +62,9 @@ def main():
                   sources={p:sha256(ROOT/p) for p in ['tools/layer_probe_analyze.py', 'tools/attention_reference.py',
                                                      'tools/layer_board_fixtures.py', 'ps/layer_probe.c']},
                   scope='Physical position-zero layer probe using verified full-model input; retained stages only')
-    (path.parent / f'layer{args.layer}-probe-comparison.json').write_text(json.dumps(result, indent=2) + '\n')
+    output.write_text(json.dumps(result, indent=2) + '\n')
+    if not result['passed']:
+        raise SystemExit('Physical layer probe differs from the CPU reference; inspect the comparison JSON')
 
 
 if __name__ == '__main__':
