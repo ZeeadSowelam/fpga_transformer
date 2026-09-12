@@ -19,7 +19,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT/'build/attention_trace_audit')
     parser.add_argument('--layers', type=int, nargs='+', default=list(range(30)))
     parser.add_argument('--sleef-candidate', action='store_true',
-                        help='Audit the proposed SLEEF host model, which is not implemented in RTL yet')
+                        help='Use the explicit SLEEF adapter (same exponential as current RTL model)')
     args = parser.parse_args()
     trace = json.loads((args.trace/'results.json').read_text())
     if not trace['passed'] or sha256(args.trace/'vectors.npz') != trace['vectors_sha256']:
@@ -37,7 +37,7 @@ def main():
         raise ValueError('Pinned CPU PyTorch required')
     names = list(trace['sources']) + ['tools/audit_attention_trace.py', 'tools/attention_reference.py',
              'tools/weighted_v_contract.py', 'tools/softmax_contract.py', 'tools/exp_approximation.py',
-             'tools/exp_constants.py', 'tools/qk_contract.py', 'tools/sleef_exp_contract.py']
+             'tools/qk_contract.py', 'tools/sleef_exp_contract.py']
     sources = {name: sha256(ROOT/name) for name in names}
     options = {}
     if args.sleef_candidate:
@@ -103,7 +103,7 @@ def main():
         raise ValueError('Sources changed during audit')
     result = dict(passed=passed, requested_layers=args.layers, requested_positions=trace['positions'],
                   compared_positions=compared, records=records, sources=sources,
-                  exponential='proposed_sleef_host_candidate' if args.sleef_candidate else 'current_rtl_q48',
+                  exponential='explicit_sleef_adapter' if args.sleef_candidate else 'current_rtl_sleef',
                   trace_sha256=sha256(args.trace/'results.json'), checkpoint_sha256=sha256(checkpoint_path),
                   failures=failures,all_logits_equal=all(not r['mismatches']['logits'] for r in records),
                   all_probabilities_equal=all(not r['mismatches']['probabilities'] for r in records),

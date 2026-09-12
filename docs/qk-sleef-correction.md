@@ -1,9 +1,9 @@
 # QK ordering and SLEEF rounding correction
 
-The QK ordering correction is implemented in the streaming wrapper. The
-SLEEF exponential is a verified host candidate; its RTL integration is next.
-Neither change has been deployed. The completed `c07146e` softmax package uses
-the earlier QK order and Q48 exponential.
+**Current follow-up:** the SLEEF sequence is now integrated in RTL and passes
+native, softmax, attention and public-layer regressions. See
+[SLEEF integration and full-build status](sleef-integration.md).
+The evidence below records the preceding QK/host-candidate checkpoint.
 
 ## QK implementation and evidence
 
@@ -51,7 +51,8 @@ proof over all FP32 values. Run:
 ```
 
 The explicit `--sleef-candidate` option selects proposed arithmetic for a host
-trace audit. Without it, the auditor uses the current Q48 RTL model. Neither
+trace audit. At this checkpoint, the default used the Q48 RTL model; both adapters now use
+the integrated SLEEF sequence. Neither
 path changes the independent CPU oracle or adds inference to PS software.
 
 `rtl/fp32_fma.sv` supplies a standalone fused operator: full 48-bit product,
@@ -70,7 +71,7 @@ synthesis estimates 2170 LUTs, 198 registers and two DSPs, with +0.239 ns setup
 slack at 100 MHz. All 50 host tests pass. Source-bound evidence is archived in
 [the correction results directory](results/qk-sleef-2026-09-12/).
 
-## Next work
+## Next work at this checkpoint (superseded by the integration record)
 
 1. Complete the SLEEF exponential RTL using the fused operator. Preserve the
    nonpositive-input/error interface and all intermediate rounding boundaries.

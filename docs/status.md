@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — SLEEF exponential integrated; pre-build regressions pass
+
+The FPGA exponential now preserves the pinned SLEEF FP32/FMA boundaries. Native
+exponential, directed/broad softmax, combined QK, 373 complete heads and public
+layer tests pass, alongside all 4020 host trace comparisons and 50 host tests.
+Standalone softmax synthesis retains six BRAM tiles and passes +0.389 ns at
+100 MHz (5381 LUTs, 1262 registers, four DSPs). The unused Q48 package/generator
+are removed. All 405 expanded DMA commands pass before the new frozen full
+build. Kria remains unreachable; no new firmware is deployed.
+[Integration and evidence](sleef-integration.md).
+
 ## 2026-09-12 — QK RTL corrected; full SLEEF host trace passes
 
 The QK pair-order correction passes 22 captured failing heads / 1783 scores,

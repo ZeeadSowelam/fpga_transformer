@@ -30,7 +30,7 @@ and [weighted V](weighted-v.md).
 .venv/bin/python -m tools.sim_attention_head
 /tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -nojournal -nolog \
   -source scripts/probe_synth.tcl -tclargs attention_head_engine \
-  bitnet_float_pkg.sv bitnet_fp32_pkg.sv bitnet_exp_pkg.sv fp32_exp_negative.sv \
+  bitnet_float_pkg.sv bitnet_fp32_pkg.sv fp32_fma.sv fp32_exp_negative.sv \
   fp32_divide.sv bf16_attention_score.sv attention_qk_engine.sv softmax_row_engine.sv \
   attention_probability_engine.sv attention_weighted_v.sv attention_head_engine.sv
 ```

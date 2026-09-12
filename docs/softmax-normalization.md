@@ -1,5 +1,9 @@
 # Remaining divergence: softmax normalization
 
+**Follow-up:** QK ordering and the SLEEF exponential are now corrected in RTL;
+see the [current integration and build status](sleef-integration.md). This page
+preserves the earlier reciprocal-normalization checkpoint.
+
 ## Completed build; broader correctness remains open
 
 Frozen commit `c07146e` completed the full Vivado build in

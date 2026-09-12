@@ -85,7 +85,7 @@ def main():
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv',
              'rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','tests/attention_qk_tb.sv']
     if args.softmax:
-        sources[2:2]=['rtl/bitnet_exp_pkg.sv','rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv',
+        sources[2:2]=['rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv',
                       'rtl/softmax_row_engine.sv','rtl/attention_probability_engine.sv']
     for command in [
         ['xvlog','--sv',*(['--define','SOFTMAX_PIPELINE'] if args.softmax else []),*[str(ROOT/p) for p in sources]],
@@ -104,7 +104,7 @@ def main():
                 output_kind='probabilities' if args.softmax else 'scores',
                 reference_sha256=sha256(source),
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_qk.py',
-                         'tools/qk_contract.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py','tools/exp_constants.py','tools/numerical.py']})
+                         'tools/qk_contract.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/softmax_contract.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

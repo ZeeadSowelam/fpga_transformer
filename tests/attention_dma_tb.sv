@@ -45,12 +45,12 @@ module attention_dma_tb;
     localparam integer MASK=(1<<19)-1;
     localparam logic [39:0] Q=40'h800000ff0,K=40'h80010fff0,V=40'h80030fff0,Y=40'h800500ff0;
     logic [127:0] expected[0:15],beat;
-    integer cases,length,position,flags,core_error,checked=0,ticks=0;
+    integer cases,total_tokens,length,position,flags,core_error,checked=0,ticks=0;
     integer cf,qf,kf,vf,yf;
     logic [39:0] destination;
     always @(posedge clk) begin
         ticks++;
-        if (ticks>12000000) $fatal(1,"Attention DMA timeout");
+        if (ticks>total_tokens*1024+cases*1024+1000000) $fatal(1,"Attention DMA timeout");
     end
     task automatic defaults;
         cmd_tokens=length; cmd_position=position;
@@ -94,7 +94,8 @@ module attention_dma_tb;
         canaries();
     endtask
     initial begin
-        if(!$value$plusargs("CASES=%d",cases)) $fatal(1,"Missing attention DMA cases");
+        if(!$value$plusargs("CASES=%d",cases) || !$value$plusargs("TOKENS=%d",total_tokens))
+            $fatal(1,"Missing attention DMA fixture sizes");
         cf=$fopen("commands.hex","r"); qf=$fopen("q.hex","r"); kf=$fopen("k.hex","r");
         vf=$fopen("v.hex","r"); yf=$fopen("outputs.hex","r");
         if(!cf || !qf || !kf || !vf || !yf) $fatal(1,"Missing attention DMA fixtures");

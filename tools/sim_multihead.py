@@ -45,8 +45,8 @@ def main():
         (out/'fixtures.json').write_text(json.dumps(fixture_record,indent=2)+'\n')
         sources += ['rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv',
                     'rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv','rtl/bf16_rope_pair.sv','rtl/rope_head_engine.sv',
-                    'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/vector_dma.sv','rtl/bitnet_exp_pkg.sv',
-                    'rtl/fp32_exp_negative.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv',
+                    'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/vector_dma.sv',
+                    'rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv',
                     'rtl/softmax_row_engine.sv','rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv',
                     'rtl/attention_head_engine.sv','rtl/attention_dma.sv','tests/axi_test_memory.sv']
         for name in ['rope_frequency.mem','rope_atan.mem']:

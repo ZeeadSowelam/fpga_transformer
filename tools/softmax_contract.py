@@ -12,7 +12,7 @@ def normalize_exponentials(exponentials):
 
 
 def probabilities(logits):
-    """Finite BF16 rows through the exact RTL polynomial and normalization."""
+    """Finite BF16 rows through the RTL SLEEF exponential and normalization."""
     values = bf16_float(logits)
     if not np.isfinite(values).all():
         raise ValueError('Finite softmax rows required')

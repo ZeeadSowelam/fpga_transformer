@@ -60,6 +60,18 @@ def main():
             for h in range(20):
                 cases.append((data['q'][h,0],data['k'][h//4],data['v'][h//4],data['k'].shape[1]-1,0,
                               'checkpoint_softmax_regression',data['probabilities'][h,0],data['cpu'][h,0]))
+    capture_dir=ROOT/'docs/results/qk-sleef-2026-09-12/attention_trace_qk_final'
+    capture_report=json.loads((capture_dir/'results.json').read_text())
+    captured_sources={}
+    for item in capture_report['failures']:
+        path=capture_dir/'failures'/Path(item['file']).name
+        if sha256(path)!=item['sha256']:
+            raise ValueError('Captured SLEEF failure changed')
+        captured_sources[str(path.relative_to(ROOT))]=item['sha256']
+        with np.load(path) as data:
+            for h in range(20):
+                cases.append((data['q'][h,0],data['k'][h//4],data['v'][h//4],data['k'].shape[1]-1,0,
+                              'checkpoint_sleef_regression',data['cpu_probabilities'][h,0],data['cpu_output'][h,0]))
     out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
     records=[]; tokens=0; checkpoint_mismatches=0
     def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))
@@ -101,14 +113,14 @@ def main():
                                 checkpoint_mismatches=mismatch,synthetic_cpu_output_mismatches=cpu_differences))
             tokens+=len(k)
     if checkpoint_mismatches: raise ValueError('Complete attention differs from captured checkpoint')
-    fixture_record=dict(commands=len(cases),probabilities=tokens,records=records,
+    fixture_record=dict(captured_sources=captured_sources,commands=len(cases),probabilities=tokens,records=records,
                         reference_sha256=sha256(source),checkpoint_mismatches=checkpoint_mismatches,
                         files={name:sha256(out/name) for name in ['commands.hex','q.hex','k.hex','v.hex','probabilities.hex','outputs.hex']})
     (out/'fixtures.json').write_text(json.dumps(fixture_record,indent=2)+'\n')
     if args.generate_only:
         print(f'PASS: generated {len(cases)} checked attention-head fixtures')
         return
-    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/bitnet_exp_pkg.sv','rtl/fp32_exp_negative.sv',
+    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv',
              'rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','rtl/softmax_row_engine.sv',
              'rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv','rtl/attention_head_engine.sv','tests/attention_head_tb.sv']
     for command in [
@@ -119,11 +131,11 @@ def main():
         print(result.stdout,end='',flush=True)
         if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout: raise SystemExit(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout: raise SystemExit('Simulation did not complete')
-    record=dict(passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
+    record=dict(captured_sources=captured_sources,passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
                 checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),
                 scope='Single-head QK/softmax/weighted-V streams; no DDR or multi-head sequencing',
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py',
-                         'tools/numerical.py','tools/qk_contract.py','tools/exp_constants.py','tools/attention_reference.py','tools/weighted_v_contract.py']})
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/softmax_contract.py',
+                         'tools/numerical.py','tools/qk_contract.py','tools/attention_reference.py','tools/weighted_v_contract.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

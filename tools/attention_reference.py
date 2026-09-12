@@ -30,7 +30,7 @@ def attention(q_bits,k_bits,v_bits,query_positions,*,softmax=probabilities):
 
     Each BF16 product is exact in FP32. QK reduces in reversed adjacent pairs; weighted-V
     uses reversed pairs within 512-token FP32 blocks; softmax sums use 16 interleaved accumulators and a fixed tree. The
-    upstream BF16 matmul and scaling boundaries remain explicit. The exponential uses the RTL Q48 polynomial; normalization rounds one
+    upstream BF16 matmul and scaling boundaries remain explicit. The exponential uses the RTL SLEEF FP32/FMA sequence; normalization rounds one
     FP32 reciprocal and then each product before BF16 conversion.
     """
     q,k,v=map(bf16_float,(q_bits,k_bits,v_bits))
@@ -83,7 +83,7 @@ def main():
     np.savez(args.output/'attention_vectors.npz',q_rotated=q,k_rotated=k,**result)
     summary=dict(reference_sha256=sha256(source),tokens=q.shape[1],mismatches=mismatches,
                  passed=not any(mismatches.values()),
-                 limitation='Captured coefficients; FP32 NumPy exp; no hardware inference claim')
+                 limitation='Captured coefficients; SLEEF-sequence exponential; no hardware inference claim')
     (args.output/'results.json').write_text(json.dumps(summary,indent=2)+'\n')
     print(json.dumps(summary,indent=2))
     if not summary['passed']:

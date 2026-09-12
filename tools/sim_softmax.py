@@ -1,4 +1,4 @@
-"""Validate complete softmax rows, including the polynomial exponential RTL."""
+"""Validate complete softmax rows, including the SLEEF exponential RTL."""
 import argparse
 import json
 import os
@@ -89,8 +89,8 @@ def main():
     out=ROOT/'build/softmax_sim'; out.mkdir(parents=True,exist_ok=True)
     for name,values,width in [('commands',commands,5),('inputs',inputs,4),('outputs',outputs,4)]:
         (out/(name+'.hex')).write_text(''.join(f'{int(value):0{width}x}\n' for value in values))
-    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/bitnet_exp_pkg.sv',
-             'rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv','rtl/softmax_row_engine.sv','tests/softmax_row_tb.sv']
+    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv',
+             'rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv','rtl/softmax_row_engine.sv','tests/softmax_row_tb.sv']
     for command in [
         ['xvlog','--sv',*[str(ROOT/p) for p in sources]],
         ['xelab','softmax_row_tb','-s','softmax_sim'],
@@ -108,8 +108,8 @@ def main():
                 checkpoint_rows=checkpoint_index,regression_sha256=sha256(regression),reference_sha256=sha256(source),
                 attention_vectors_sha256=sha256(attention_dir/'attention_vectors.npz'),
                 torch=torch.__version__,cpu_capability=torch.backends.cpu.get_cpu_capability(),
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_softmax.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py',
-                         'tools/exp_constants.py','tools/numerical.py']})
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_softmax.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/softmax_contract.py',
+                         'tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

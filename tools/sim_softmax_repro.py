@@ -9,7 +9,7 @@ from tools.model_spec import ROOT
 
 FIXTURE = ROOT/'docs/results/softmax-normalization-2026-09-12/softmax-case.npz'
 SOURCES = ['rtl/bitnet_float_pkg.sv', 'rtl/bitnet_fp32_pkg.sv',
-           'rtl/bitnet_exp_pkg.sv', 'rtl/fp32_exp_negative.sv',
+           'rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv',
            'rtl/fp32_divide.sv', 'rtl/softmax_row_engine.sv',
            'tests/softmax_row_tb.sv']
 
@@ -29,6 +29,19 @@ def main():
             if logits.shape != (20, length) or expected.shape != logits.shape:
                 raise ValueError('Captured probability geometry changed')
             commands.extend([length]*20)
+            inputs.extend(logits.ravel()); outputs.extend(expected.ravel())
+    capture_dir=ROOT/'docs/results/qk-sleef-2026-09-12/attention_trace_qk_final'
+    capture_report=json.loads((capture_dir/'results.json').read_text())
+    captured_sources={}
+    for item in capture_report['failures']:
+        path=capture_dir/'failures'/Path(item['file']).name
+        if sha256(path)!=item['sha256']:
+            raise ValueError('Captured SLEEF failure changed')
+        captured_sources[str(path.relative_to(ROOT))]=item['sha256']
+        with np.load(path) as data:
+            logits=data['cpu_logits'][:,0]
+            expected=data['cpu_probabilities'][:,0]
+            commands.extend([logits.shape[1]]*20)
             inputs.extend(logits.ravel()); outputs.extend(expected.ravel())
     args.output.mkdir(parents=True, exist_ok=True)
     for name, values, width in [('commands', commands, 5), ('inputs', inputs, 4), ('outputs', outputs, 4)]:
@@ -54,7 +67,7 @@ def main():
         raise ValueError('Sources changed during simulation')
     (args.output/'run.log').write_text(''.join(logs))
     result = dict(passed=passed, rows=len(commands), probabilities=len(outputs),
-                  fixture_sha256=sha256(FIXTURE), sources=sources,
+                  fixture_sha256=sha256(FIXTURE), captured_sources=captured_sources, sources=sources,
                   log_sha256=sha256(args.output/'run.log'))
     (args.output/'results.json').write_text(json.dumps(result, indent=2)+'\n')
     if not passed:

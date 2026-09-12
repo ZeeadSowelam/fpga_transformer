@@ -52,12 +52,13 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    has built and packaged with passing 100 MHz routed timing (+0.051/+0.010 ns).
    It is not deployed. A [full CPU attention trace audit](docs/attention-trace-audit.md)
    initially found 27 failing cases across 4020 layer/position combinations.
-   QK adjacent-pair ordering is now corrected and passes RTL regression. The
-   proposed SLEEF host model passes the entire trace; its standalone fused RTL
-   operator passes 48,859 native comparisons and synthesis. Next integrate the
-   SLEEF exponential in RTL, regress all arithmetic/integration boundaries and
-   verify fit/timing before another full FPGA build. Preserve the CPU oracle.
-   [Current correction evidence](docs/qk-sleef-correction.md).
+   QK ordering and the SLEEF exponential are now corrected in RTL. Native
+   exponential, directed/broad softmax, expanded attention and public-layer
+   regressions pass; all 4020 host trace comparisons match. Standalone softmax
+   synthesis passes at 100 MHz with six BRAM tiles. All 405 expanded DMA
+   commands pass. Freeze a new full build; require routed timing and source-bound
+   packaging before deployment. Preserve the CPU oracle.
+   [Current integration evidence](docs/sleef-integration.md).
    Restore [board access and model residency](docs/board-recovery.md) after the
    invalid-MMIO incident; the user has been asked to power-cycle Kria.
    Require routed timing, physical attention and isolated-layer checks,

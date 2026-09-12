@@ -21,14 +21,15 @@ def main():
     for name,digest in manifest['files'].items():
         if sha256(fixtures/name)!=digest:raise ValueError('Attention DMA fixture changed')
         shutil.copyfile(fixtures/name,out/name)
-    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_board_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/bitnet_exp_pkg.sv',
-             'rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv',
+    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_board_pkg.sv','rtl/bitnet_fp32_pkg.sv',
+             'rtl/fp32_fma.sv','rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv',
              'rtl/softmax_row_engine.sv','rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv',
              'rtl/attention_head_engine.sv','rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/attention_dma.sv',
              'tests/axi_test_memory.sv','tests/attention_dma_tb.sv']
     for command in [
         ['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_dma_tb','-s','attention_dma_sim'],
-        ['xsim','attention_dma_sim','-runall','-testplusarg',f'CASES={manifest["commands"]}'],
+        ['xsim','attention_dma_sim','-runall','-testplusarg',f'CASES={manifest["commands"]}',
+         '-testplusarg',f'TOKENS={manifest["probabilities"]}'],
     ]:
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=out,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         print(result.stdout,end='',flush=True)
@@ -37,7 +38,7 @@ def main():
     record=dict(passed=True,fixture_commands=manifest['commands'],extra_completed_commands=32,
                 fixture_manifest=manifest,scope='Queued AXI simulation, not physical deployment',
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_dma.py','tools/sim_attention_head.py',
-                         'tools/attention_reference.py','tools/weighted_v_contract.py','tools/softmax_contract.py','tools/exp_approximation.py','tools/exp_constants.py','tools/sim_exp_negative.py','tools/exp_constants.py','tools/numerical.py']})
+                         'tools/attention_reference.py','tools/weighted_v_contract.py','tools/softmax_contract.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/sim_exp_negative.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

@@ -1,9 +1,9 @@
-"""Host-only candidate for pinned SLEEF's negative FP32 exponential.
+"""Host verification model for pinned SLEEF's negative FP32 exponential.
 
 Adapted from SLEEF xexpf, commit 5a1d179df9cf652951b59010a2d2075372d67f68.
 Copyright (c) 2010-2024 Naoki Shibata and contributors.
 Boost Software License 1.0: see third_party/sleef/LICENSE.txt.
-This candidate is not the current RTL exponential and is not a PS fallback.
+The operation sequence matches fp32_exp_negative.sv; this is not a PS fallback.
 """
 import struct
 
@@ -95,7 +95,7 @@ def approximate(encoded):
 
 
 def probabilities(logits):
-    """Explicit host candidate for trace auditing; default RTL model stays Q48."""
+    """Explicit SLEEF trace adapter; the default RTL model uses the same exponential."""
     import numpy as np
     from tools.numerical import bf16_float
     from tools.softmax_contract import normalize_exponentials

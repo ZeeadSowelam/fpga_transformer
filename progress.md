@@ -37,12 +37,12 @@ from `c07146e` has completed in `.cache/softmax-worktree`: 100 MHz setup/hold
 +0.051/+0.010 ns, with source/artifact verification and packaging passing.
 The board retains the earlier softmax. A broader host audit of all 30 layers
 and 134 positions initially found 27 failing attention cases. QK pair ordering
-is now corrected in RTL and passes directed/broad regressions. The remaining
-five softmax cases disappear with the proposed SLEEF host model, which passes
-all 4020 full-trace comparisons. A standalone fused RTL operator passes 48,859
-native comparisons and 100 MHz synthesis (+0.239 ns); connecting the SLEEF
-exponential sequence to RTL is next. No new physical validation is claimed.
-[Implementation and next steps](docs/qk-sleef-correction.md).
+and the SLEEF exponential are now corrected in RTL. All 4020 host trace
+comparisons pass, as do native exponential, directed/broad softmax, 373-head
+attention and public-layer regressions. Standalone softmax synthesis passes
++0.389 ns at 100 MHz with six BRAM tiles, 5381 LUTs and four DSPs. All 405 expanded DMA
+commands pass; freeze a new full build; no new physical validation is
+claimed. [Current integration and next steps](docs/sleef-integration.md).
 [Full trace evidence and next steps](docs/attention-trace-audit.md).
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
