@@ -76,3 +76,11 @@ head drops from 2,033,061 to 1,108,961 cycles (45.45% less time).
 [Physical acceptance and matched comparison](results/weighted-v-four-lanes-2026-09-12/physical-attention-acceptance.json).
 All 30 isolated-layer sequences are running as session 18196; full-model
 correctness and chatbot speed remain to be validated on this firmware.
+
+All 30 physical layers now match all 134 CPU-trace positions each: 4020
+commands and 10,291,200 exact BF16 outputs.
+[Hash-bound comparison](results/weighted-v-four-lanes-2026-09-12/all-layer-comparison.json)
+binds each raw board result, input and capture. Captures remain in
+`build/qk_validation/layers`; raw board JSON is archived alongside the report.
+Autonomous/FIFO validation and subsequent model readback are active as session
+36196. Context profiling and independent full-model audits remain pending.
