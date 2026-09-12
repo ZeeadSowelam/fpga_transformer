@@ -118,7 +118,11 @@ heads, including 500 checkpoint combinations, and standalone synthesis at
 The Q-reuse/K-stream wrapper now passes 17 commands / 8,395 scores, including
 full 4,096-token rows and causal masking, with standalone estimated WNS +2.068 ns
 at 100 MHz. DDR addressing and multi-head sequencing remain unimplemented.
-Next implement the softmax row buffer, max subtraction, a verified exponential datapath,
+The negative FP32 exponential primitive now passes 169,359 simulated inputs
+and standalone synthesis (+5.251 ns at 100 MHz). Host normalization using its
+outputs preserves all checkpoint and audited long-context probabilities; see
+[softmax implementation](docs/softmax.md). Next implement the softmax row buffer,
+max subtraction, connect the exponential datapath, and implement
 the explicit 16-lane denominator reduction, division, and BF16 probabilities.
 Follow with weighted V and layer sequencing; keep the five long-context
 weighted-V mismatches visible until the chosen reduction is validated.

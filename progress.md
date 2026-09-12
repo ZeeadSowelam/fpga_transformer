@@ -49,6 +49,12 @@ Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LU
 
 ## Next action
 
+The softmax exponential primitive now passes 169,359 XSim inputs and standalone
+synthesis (+5.251 ns at 100 MHz). Its outputs preserve checkpoint and audited
+long-context probabilities when normalized on the host. Implement the score
+row buffer, maximum/subtraction, 16-lane reduction, and probability division
+in RTL next. See [`docs/softmax.md`](docs/softmax.md); this primitive is not deployed.
+
 The standalone QK dot/score RTL now passes 1,540 heads in XSim and synthesis
 with estimated +1.872 ns slack at 100 MHz. It preserves the serial FP32 sum and
 both BF16 rounding boundaries. The Q-reuse/K-stream wrapper also passes 17

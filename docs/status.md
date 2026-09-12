@@ -16,6 +16,14 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Softmax follow-up: the Q48 range-reduced negative exponential primitive passes
+169,359 XSim inputs. All 169,154 valid sampled outputs match the FP64-derived
+FP32 reference. Host normalization preserves 500 checkpoint probabilities and
+94,720 probabilities across contexts 128/512/4096. Standalone synthesis estimates
++5.251 ns at 100 MHz (1,125 LUTs, 204 FFs, 21 DSPs). This is not a full softmax
+engine or a physical deployment. See [softmax](softmax.md) for the numerical
+scope and remaining row-buffer/reduction/division work.
+
 QK stream follow-up: `attention_qk_engine` reuses one query across up to 4,096
 streamed K heads and emits a causally masked score row. It passes 17 commands /
 8,395 scores, including full-context rows, six checkpoint commands, separate
