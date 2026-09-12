@@ -115,8 +115,10 @@ infer full-context correctness from the five-token pass.
 The standalone 128-element BF16 QK dot/score block now passes 1,540 simulated
 heads, including 500 checkpoint combinations, and standalone synthesis at
 100 MHz (estimated WNS +1.872 ns). See [attention score](docs/attention-score.md).
-Next connect Q reuse and K-cache streaming and verify cached-decode sequences
-before adding softmax. Then implement max subtraction, a verified exponential datapath,
+The Q-reuse/K-stream wrapper now passes 17 commands / 8,395 scores, including
+full 4,096-token rows and causal masking, with standalone estimated WNS +2.068 ns
+at 100 MHz. DDR addressing and multi-head sequencing remain unimplemented.
+Next implement the softmax row buffer, max subtraction, a verified exponential datapath,
 the explicit 16-lane denominator reduction, division, and BF16 probabilities.
 Follow with weighted V and layer sequencing; keep the five long-context
 weighted-V mismatches visible until the chosen reduction is validated.

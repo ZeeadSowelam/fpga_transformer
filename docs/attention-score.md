@@ -36,7 +36,48 @@ There are 1,022 finite-result heads. Standalone synthesis uses 2,052 LUTs,
 
 This is a standalone arithmetic block. It is not connected to DDR/control or
 deployed on Kria; the deployed firmware remains the verified RoPE build.
-The synthesis estimate does not prove routed full-design timing. Next comes
-Q reuse and K-cache streaming, then causal bounds, softmax, weighted V, and
-complete layer sequencing. The long-context weighted-V audit limitation remains
-separate from this QK result.
+The synthesis estimate does not prove routed full-design timing. The
+long-context weighted-V audit limitation remains separate from this QK result.
+
+## Query and cached-key stream engine
+
+`rtl/attention_qk_engine.sv` now wraps the score primitive. A command supplies
+`cmd_tokens` (1–4096) and `cmd_position` (0 through tokens−1). Both are latched
+when `cmd_valid && cmd_ready`; invalid commands set descriptor error and done
+without accepting any stream data. Query data is one 128-element head, loaded
+once through sixteen 128-bit beats. Key data is `cmd_tokens` contiguous heads,
+also in 128-bit beats. Query reuse is internal to PL.
+
+The engine emits one BF16 score per key with ready/valid handshaking. Scores
+after the query position are replaced with `0xff7f`, matching the causal mask.
+`out_last` marks the final score. This scalar stream will feed the softmax row
+buffer. The engine buffers one Q and one K head; it stalls K input while scoring
+the current key. Q and K `last` markers belong to their entire command streams,
+so K `last` must appear only on the final beat of the final key.
+
+`errors[0]` is invalid descriptor, `[1]` is an input last-marker error, and `[2]`
+is non-finite arithmetic, including on keys that are later causally masked.
+Markers do not change the expected transfer counts. Done asserts only after
+the final score is accepted and remains set until acknowledgement or a new
+command. Reset discards buffered data, partial arithmetic and blocked output.
+Each new command must load its own complete query and key data.
+
+```bash
+.venv/bin/python -m tools.sim_attention_qk
+/tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -nojournal -nolog \
+  -source scripts/probe_synth.tcl -tclargs attention_qk_engine \
+  bitnet_float_pkg.sv bitnet_fp32_pkg.sv bf16_attention_score.sv attention_qk_engine.sv
+```
+
+XSim passes 17 commands and 8,395 scores: contexts 1/5/17/128/4096, full-context
+rows at positions 0 and 4095, six checkpoint Q/K commands, four separate Q/K
+marker faults, non-finite arithmetic, four invalid descriptors, descriptor
+latching, random input/output stalls, and reset during Q loading, K loading,
+dot execution and blocked output. Standalone synthesis estimates +2.068 ns
+at 100 MHz, using 4,407 LUTs, 4,486 FFs and four DSPs.
+Evidence: [QK stream results](results/attention-qk-2026-09-11.json).
+
+This stream engine does not yet address or manage the DDR KV cache, sequence
+the 20 query heads, or implement softmax/weighted V. It is not deployed.
+Implement softmax next, then integrate score/probability/value streams and
+DDR addressing before claiming a complete attention engine.

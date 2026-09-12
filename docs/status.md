@@ -16,6 +16,16 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+QK stream follow-up: `attention_qk_engine` reuses one query across up to 4,096
+streamed K heads and emits a causally masked score row. It passes 17 commands /
+8,395 scores, including full-context rows, six checkpoint commands, separate
+Q/K marker errors, invalid descriptors, latched commands, stalls, and reset
+during Q loading, K loading, dot execution and blocked output. Standalone
+synthesis estimates +2.068 ns at 100 MHz using 4,407 LUTs, 4,486 FFs and four
+DSPs. This is stream-level evidence; DDR cache addressing, multi-head sequencing,
+softmax and weighted V are still missing. Evidence:
+[`attention-qk-2026-09-11.json`](results/attention-qk-2026-09-11.json).
+
 Attention score follow-up: `bf16_attention_score` now passes 1,540 simulated
 heads / 197,120 input pairs, including all 500 checkpoint QK combinations.
 Both raw BF16 dot and scaled score match the pinned CPU matmul for those

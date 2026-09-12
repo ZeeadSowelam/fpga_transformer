@@ -51,8 +51,10 @@ Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LU
 
 The standalone QK dot/score RTL now passes 1,540 heads in XSim and synthesis
 with estimated +1.872 ns slack at 100 MHz. It preserves the serial FP32 sum and
-both BF16 rounding boundaries. Connect Q reuse and cached K streaming next;
-softmax, weighted V, and layer sequencing remain. See
+both BF16 rounding boundaries. The Q-reuse/K-stream wrapper also passes 17
+commands / 8,395 scores, full-context causal masking, reset tests, and standalone
+synthesis (+2.068 ns at 100 MHz). Implement softmax next; DDR cache addressing,
+multi-head sequencing, weighted V, and layer sequencing remain. See
 [`docs/attention-score.md`](docs/attention-score.md). This block is not deployed.
 
 Both RoPE building blocks now pass standalone simulation and synthesis:
