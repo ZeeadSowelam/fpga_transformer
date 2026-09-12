@@ -60,8 +60,11 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
    speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
    sustains 3.009 GB/s with exact fixture results and unchanged model data.
-   Implement and validate parallel vocabulary partitions next; this measurement
-   does not establish the resulting head speedup. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
+   The `parallel-lm-head` branch (`f81a160`) now passes 94 partition-controller
+   and 58 actual dual-DMA simulations, including exact checkpoint-derived logits.
+   Standalone synthesis uses 38,473 LUTs and four BRAM tiles. Next integrate it
+   into public control, pass routed timing and physical full-vocabulary/chat
+   regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
    Long-context attention also needs attention: the existing
    4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
    600 heads would be about 11.48 seconds per token (an extrapolation, not a

@@ -72,8 +72,14 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
 complete the clean-checkout audit. The concurrent-port bandwidth gate passes;
-next implement and validate a parallel LM head while preserving the current
-passing deployment. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
+the parallel LM-head component is implemented on branch `parallel-lm-head`
+(commit `f81a160`) in `.cache/parallel-head-worktree`. It passes 94 controller
+and 58 real dual-DMA simulation commands and standalone synthesis (38,473 LUTs,
+23,720 registers, four BRAM tiles). Next integrate public control/HP1 ownership,
+update capability/counter expectations, run public regressions and routed build,
+then deploy and verify full logits and chat performance. The current passing
+single-head deployment remains active. Read the branch’s `docs/parallel-lm-head.md`
+for contracts, tests, receipts and the remaining integration steps. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
 are now implemented and physically demonstrated. No job remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
