@@ -1,5 +1,25 @@
 # Development status
 
+## 2026-09-12 — complete layer verified on physical KV260
+
+The resumed implementation completed with routed WNS +0.175 ns and WHS
++0.011 ns at 100 MHz, using 41,608 LUTs, 26,063 registers, 45 BRAM tiles
+and 48 DSPs. The packaged design is active with capabilities `0x7ff`.
+The installed firmware manifest matches the completed build receipt.
+
+All five sequential layer-0 tokens pass: 294,400 exact BF16 preserved
+intermediates, cache prefixes, canaries, alternating in-place output and
+twelve invalid descriptors. Layer latency is 12.722–13.128 ms for context
+lengths 1–5. Component regressions pass (24 DDR, 82 scratch vector, 20
+resident normalization, 128 scratch matvec, 112 resident matvec and 207
+attention fixtures). The final 1,179,783,168-byte model readback passes in
+33.653 s on the same boot. [Deployment and evidence](layer-deployment.md).
+
+This supersedes the pending deployment and timing state in the historical
+entries below. The next milestone is PL embedding lookup and all-layer
+sequencing, followed by final norm, BF16 LM head and token generation.
+Full-model inference and the chatbot remain unfinished.
+
 ## 2026-09-12 — implementation resumed after laptop reboot
 
 The development host rebooted during placement, terminating the build process

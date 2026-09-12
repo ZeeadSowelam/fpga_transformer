@@ -6,10 +6,10 @@ vector, matvec and attention DMA command interfaces. Every projection reads
 its BF16 scale and packed weights from the generated resident tensor addresses;
 RoPE coefficients come from the PL position generator.
 
-The [public MMIO integration](layer-control.md) now passes complete-layer
-simulation, including engine ownership and IRQ checks. Physical deployment
-is pending. Attention remains the last verified hardware baseline; the latest
-board reboot requires firmware activation and model reload before testing.
+The [public MMIO integration](layer-control.md) passes complete-layer
+simulation, including engine ownership and IRQ checks. The layer is now
+[deployed and verified on Kria](layer-deployment.md) against all five sequential
+reference tokens, with the model reloaded after the board reboot.
 
 ## Commands and engine ownership
 

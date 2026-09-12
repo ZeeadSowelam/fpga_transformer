@@ -3,8 +3,8 @@
 The control block now connects the complete resident layer to the real matvec,
 vector/RoPE and attention engines. Capability bit 10 (`0x400`) advertises this
 interface; the complete capability mask is `0x7ff`. The MMIO aperture and AXI
-ports are unchanged. This integration passes simulation; the routed build and
-physical layer verification are pending.
+ports are unchanged. This integration passes simulation, routed 100 MHz
+timing and the [physical five-token layer suite](layer-deployment.md).
 
 ## Register interface
 
@@ -97,7 +97,7 @@ resident model bytes before and after execution, checks all processed cache
 prefixes and the untouched next slot, checks workspace/output canaries, and
 tests twelve rejected descriptors. The board wrapper verifies transferred
 fixture/model hashes and records the boot ID. It builds with C11 warnings as
-errors on both host and Kria; physical execution awaits the new firmware.
+errors on both host and Kria, and all five tokens pass on physical hardware.
 
 After a passing routed build and matching build receipt:
 
@@ -124,9 +124,7 @@ resumes from placement without repeating synthesis. Track the active run in
 worker PID and changed sources, and retains the normal setup/hold and artifact
 receipt checks before publishing a deployable build.
 
-Standalone synthesis of the integrated control block estimates WNS -0.337 ns
-at 100 MHz. The failing path is in the existing vector core, from its cached
-BRAM word into `first_partial_q`, rather than the new ownership mux. This is
-an out-of-context estimate; the live full build must establish routed setup
-and hold timing before packaging. Do not deploy an unchecked bitstream or use
-the old attention timing report to claim that this integration passes.
+The resumed full build completed and passed routed 100 MHz timing: WNS
++0.175 ns and WHS +0.011 ns. Its normal receipt and packaging checks passed,
+and the installed firmware manifest matches. The earlier standalone estimate
+of -0.337 ns in the vector core is superseded by this routed result.

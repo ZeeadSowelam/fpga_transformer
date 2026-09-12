@@ -14,20 +14,20 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-The last verified attention deployment has capability mask `0x3ff`. After the
-latest board reboot, only the four stock `axi-pmon` UIO devices are active;
-activate firmware and reload the resident model before testing. That verified
-attention design passes
-100 MHz routed timing (+0.308 ns setup, +0.011 ns hold), 207 attention fixtures
-(including 100 full-row and 100 prefix checkpoint heads), 14 rejected attention
-descriptors, control/IRQ/67 dot packets, and all 24 DDR tests. The same deployment
-passes 82 scratch vector/RoPE, 20 resident normalization, 128 scratch matvec and
-112 resident matvec fixtures, plus full model verification and a final readback
-after the expanded prefix suite. A complete PL layer now matches the five-token
-trace in simulation, but is not deployed. Full-model inference, logits,
-tokenizer and chatbot integration remain unfinished.
-Follow [`NEW_GOAL.md`](NEW_GOAL.md). Current physical evidence:
-[attention deployment](docs/results/attention-deployment-2026-09-11.json).
+A complete resident layer is deployed on Kria with capabilities `0x7ff`.
+All five sequential layer-0 reference tokens pass, with 294,400 exact BF16
+intermediate comparisons, cache prefixes, in-place output, canaries and twelve
+rejected descriptors. Layer latency is 12.722–13.128 ms per token at context
+lengths 1–5. This is not full-model or chatbot throughput.
+
+Routed timing passes at 100 MHz (+0.175 ns setup, +0.011 ns hold). The installed
+firmware matches its build receipt. The model was reloaded after the board
+reboot and fully read back; full model comparisons also pass before/after the
+layer suite. Component regressions and the final post-regression readback pass.
+[Deployment details and archived evidence](docs/layer-deployment.md).
+
+Embedding lookup, all-layer model sequencing, LM head/selection, prefill/decode
+and the tokenizer/chat loop remain unfinished. Follow [NEW_GOAL.md](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -39,17 +39,18 @@ Done means: a prompt on the PS is tokenized, prefills and decodes in PL with the
 | --- | --- |
 | PS/PL MMIO, IRQ, 100 MHz fabric | Control smoke + interrupt tests |
 | Reserved no-map DDR `[0x800000000, 0x880000000)` | Boot reservation + DDR bench |
-| Full model image in DDR (1.18 GiB, 542 tensors) | `load-model` / `verify-model` |
+| Full model image in DDR (1,179,783,168 bytes, 542 tensors) | `load-model` / `verify-model` |
 | BF16→quantize→ternary matvec→BF16 scale in PL | 112 resident fixtures, 364,544 outputs |
+| Complete resident layer 0 | Five sequential tokens / 294,400 exact BF16 intermediates |
 | HP bandwidth | ~1.51 GB/s read, ~1.35 GB/s write |
 
 Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b4f7ed73975b`
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
 Geometry: 30 layers, hidden 2560, FFN 6912, 20Q/5KV heads, head 128, vocab 128256, context 4096, ε=`1e-5`, RoPE θ=`500000`.
 
-Current deployed attention design: WNS +0.308 ns, WHS +0.011 ns at 100 MHz;
-39,168 LUTs, 24,275 FFs, 45 BRAM tiles and 45 DSPs. Packaging validates the
-completed build's source and artifact hashes. See [build notes](docs/attention-build.md).
+Current deployed layer design: WNS +0.175 ns, WHS +0.011 ns at 100 MHz;
+41,608 LUTs, 26,063 registers, 45 BRAM tiles and 48 DSPs. Packaging validates the
+completed build's source and artifact hashes. See [build/deployment notes](docs/layer-deployment.md).
 
 ## Vector integration
 
@@ -57,46 +58,22 @@ completed build's source and artifact hashes. See [build notes](docs/attention-b
 
 ## Next action
 
-The complete layer controller now sequences all 18 stages using resident
-weights/scales and the real vector, matvec and attention engines. Control
-simulation passes 4,621 commands. Real-DMA simulation passes 20 commands and
-126 intermediate comparisons / 434,560 exact BF16 elements, including the
-five-token layer-0 trace and failure recovery. Standalone controller synthesis
-estimates +6.178 ns at 100 MHz, 1,611 LUTs, 1,590 registers and three DSPs.
-This includes cache/multi-head control, but excludes the arithmetic engines.
-All 26 host tests pass. [Layer contract](docs/layer-controller.md).
+Implement
+PL embedding lookup and sequencing through all 30 layers. Add final norm,
+BF16 LM head and greedy selection, followed by prefill/decode and physical
+token-ID comparisons. PS must remain transport/control/tokenization only.
 
-The public layer ABI is now integrated at `0x500` with exclusive engine
-ownership, protected ACKs and IRQ bit 6. Its real-DMA simulation passes the
-complete 20-command numerical/fault suite plus AXI-Lite arbitration checks.
-The PS layer benchmark and five fixtures are prepared, transferred to Kria,
-and compiled on host and board. [Public layer ABI](docs/layer-control.md).
-
-Next finish the resumed routed build (`build/layer-vivado-resume.log`), then package,
-deploy and run physical layer/component/model checks. Standalone integrated
-synthesis estimates WNS -0.337 ns in the vector core; routed timing is still
-unknown. Preserve the live build and inspect its process before any restart.
-The laptop rebooted during placement. `scripts/resume_control.tcl` verified
-the saved inputs and reopened the optimized checkpoint, preserving completed
-synthesis. The original interrupted log is `build/layer-vivado-build.log`.
-Kria also rebooted (boot ID `fbe16a3c-05d1-484e-bddb-3183a73c37be`), so reload
-and verify the resident model before running the prepared layer fixtures.
-The complete layer is not deployed; the attention bitstream remains the
-physical baseline. Supporting contracts:
+The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
+fault recovery through context clear. Supporting contracts:
+[layer controller](docs/layer-controller.md), [public ABI](docs/layer-control.md),
 [cache](docs/kv-cache.md), [multi-head attention](docs/multihead-attention.md),
 and [resident scales](docs/resident-scale.md).
-The complete attention-head stream passes
-213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
-cases also pass on Kria, so a cache containing only processed tokens reproduces
-the required short trace. The ABI and test commands are in
-[attention DMA](docs/attention-dma.md).
 
-The full-context head takes 19.13 ms. Long-context performance needs more
-parallel arithmetic and grouped-query reuse after the first complete layer.
-Five separate long-context CPU differences remain documented in
-[weighted V](docs/weighted-v.md); do not treat the short-trace pass as universal
-CPU equivalence. Follow [NEW_GOAL.md](NEW_GOAL.md) through a complete layer,
-full-model inference, tokenizer/chat UI and measured optimization.
+The current board boot ID is `fbe16a3c-05d1-484e-bddb-3183a73c37be`.
+The completed resumed build log is `build/layer-vivado-resume.log`.
+Five long-context weighted-V CPU differences remain documented in
+[weighted V](docs/weighted-v.md); the short-trace pass does not prove universal
+CPU equivalence.
 
 ## Repository map
 
@@ -172,7 +149,8 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] `kria.local` reachable before changing boot/reservation
 - [x] Implement and simulate PL cache management and complete-layer sequencing
 - [x] Integrate public layer control/engine arbitration and verify in simulation
-- [ ] Finish routed timing and verify the complete layer on Kria
+- [x] Finish routed timing and verify the complete layer on Kria
+- [ ] Implement full-model inference and token generation
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
 

@@ -2,22 +2,21 @@
 
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
-implemented.** The last verified deployment covers resident-model loading/readback,
-DDR, PS/PL control and interrupts, BF16-input ternary projections, vector
-operations/RMSNorm/RoPE and causal attention. Routed timing passes at 100 MHz
-(+0.308 ns setup, +0.011 ns hold). A complete resident layer now matches the
-five-token layer-0 trace in simulation, including every intermediate through
-the public control block. It is not deployed.
+implemented.** A complete resident layer now runs on the physical KV260 and
+matches five sequential reference tokens, with 294,400 exact BF16 intermediate
+comparisons. Routed timing passes at 100 MHz (+0.175 ns setup, +0.011 ns hold).
+The layer benchmark supplies input embeddings; embedding lookup, full-model
+sequencing and token generation remain unfinished.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only
 the host-facing layer for tokenization, chat I/O, token transport, and
 detokenization, and cannot perform the transformer computation in software.
 
-Next finish the routed build and verify the complete layer on Kria using the
-prepared PS benchmark. Use [`NEW_GOAL.md`](NEW_GOAL.md) for the
+Next add PL embedding lookup, all 30 layers and token generation. Use
+[`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
-[layer contract](docs/layer-controller.md) for simulation and dataflow.
+[layer deployment](docs/layer-deployment.md) for hardware evidence and limitations.
 
 ## Reproduce the current checkpoint
 

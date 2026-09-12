@@ -20,77 +20,46 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-The last verified attention deployment has capabilities `0x3ff`.
-After the latest board reboot, no `bitnet-control` UIO device is active;
-firmware activation and resident-model reload are required before testing.
-Full routed timing passes at 100 MHz: WNS +0.308 ns, WHS +0.011 ns, zero
-failing endpoints. It uses 39,168 LUTs, 24,275 FFs, 45 BRAM tiles and 45 DSPs.
-Build and installed firmware manifests match. See [build notes](docs/attention-build.md).
+The complete layer design is active on Kria with capabilities `0x7ff`.
+Final routed timing passes at 100 MHz: WNS +0.175 ns, WHS +0.011 ns, zero
+failing setup/hold endpoints. It uses 41,608 LUTs, 26,063 registers, 45 BRAM
+tiles and 48 DSPs. The installed firmware manifest matches the build receipt.
 
-| Area | Verified standing |
-| --- | --- |
-| Model | Pinned checkpoint; 542 tensors; packed image 1,179,783,168 bytes |
-| Control and DDR | Physical IRQ/MMIO, 67 dot packets, 24 DDR tests |
-| Matvec | 128 scratch and 112 resident fixtures on the attention bitstream |
-| Vector/RMSNorm/RoPE | 82 scratch and 20 resident fixtures; 18 rejected descriptors |
-| Attention | 207 physical fixtures, including 100 full-row and 100 prefix checkpoint heads, plus two 4096-token rows; 14 rejected descriptors |
-| Prefix attention | 100 shortened-cache cases match the fixed trace in simulation and on Kria |
-| Host/PS tools | 24 host tests; PS C11 build passes on host and Kria |
-| Full inference | No complete layer on hardware, model sequencer, logits or chatbot yet |
+Layer 0 processes the five sequential reference tokens entirely in PL.
+All 294,400 preserved BF16 intermediate elements match exactly, with cache
+prefixes, in-place output, canaries and twelve rejected descriptors checked.
+The raw pre-RoPE Q/K projections are also checked in simulation. Physical
+layer latency is 12.722–13.128 ms per token for context lengths 1–5.
 
-Full model verification and the final 1,179,783,168-byte readback after the
-expanded prefix suite pass. [Deployment evidence](docs/results/attention-deployment-2026-09-11.json)
-binds every regression to the build and software hashes.
+After the board reboot, the full model was reloaded and read back. Complete
+model comparisons also pass before and after the layer suite. The existing
+component regressions and final post-regression readback all pass; the
+deployment evidence is archived in `docs/results/layer-deployment-2026-09-12.json`.
+[Deployment details](docs/layer-deployment.md), [layer ABI](docs/layer-control.md).
 
-## Next milestone — one complete transformer layer
+This is a complete layer, not complete inference. The benchmark supplies
+input embeddings; PL embedding lookup, all-layer sequencing, final norm,
+LM head, token selection and chatbot integration remain unfinished.
 
-1. Preserve the completed component regression, prefix-attention evidence and
-   final model readback as the baseline for the next hardware change.
-2. The complete PL layer controller now contains cache and multi-head control,
-   sequences all 18 stages, and fetches resident weights/scales through the
-   generated layer tensor addresses. Control simulation passes 4,621 commands.
-   Real-DMA simulation passes 20 commands and checks 126 intermediates /
-   434,560 BF16 elements, including all five sequential layer-0 reference
-   tokens, in-place output, cache prefixes and AXI failure recovery.
-   [Layer contract and verification](docs/layer-controller.md).
-3. Public layer control is integrated at `0x500`, capability `0x400`, IRQ bit 6.
-   The complete layer passes the same 20-command numerical suite through
-   AXI-Lite, with competing starts/ACKs, all four engine admission checks,
-   stale completion flags, queued configuration and IRQ isolation.
-   [Public ABI and workflow](docs/layer-control.md).
-4. PS fixture transport and `layer_bench` are ready and compile on host/Kria.
-   The five fixtures compare sixteen preserved intermediates per token,
-   294,400 BF16 values total, plus cache prefixes and full model readback.
-   Physical execution remains unverified.
-5. **Next: finish the running routed build**, then deploy
-   and compare the five-token layer trace on Kria. Recheck existing component
-   fixtures and resident model contents. Standalone synthesis estimates
-   WNS -0.337 ns in the vector core; routed 100 MHz setup/hold must pass before
-   packaging. The laptop reboot interrupted placement; synthesis and the
-   optimized checkpoint survived. Implementation has resumed using
-   `scripts/resume_control.tcl`; inspect `build/layer-vivado-resume.log`
-   and its live process. Do not restart a running job after an observation
-   timeout. Kria also rebooted; reload and verify its resident DDR model before
-   testing. Layer/cache/multi-head control and resident scales are not deployed.
+## Next milestone — full model and generated tokens
 
-Acceptance: the complete layer runs from resident inputs/weights in PL and
-matches the reference, without host-prepared arithmetic coefficients or
-fixture-only weight substitutes.
-
-## Then — full model and token generation
-
-1. Add embedding lookup from the resident tied BF16 table and sequence all
-   30 layers. Preserve separate token, processing, prompt-boundary and KV-valid
-   positions. Define deterministic reset and context-full behavior.
-2. Add final RMSNorm, BF16 LM-head computation and deterministic greedy argmax.
+1. Add PL embedding lookup from the resident tied BF16 table. Sequence all
+   30 layers through the verified layer controller using scratch buffers.
+   Keep the generated tensor addresses and resident scales as the source of
+   truth; PS supplies token IDs and control, not intermediate arithmetic.
+2. Build full-model CPU traces for fixed prompts and compare each layer's
+   output on hardware. Preserve separate token append, processing,
+   prompt-boundary and committed KV positions. Reject context overflow
+   cleanly at 4096 positions and invalidate all state on context reset.
+3. Add final RMSNorm, BF16 LM-head computation and deterministic greedy argmax.
    The LM head aliases the embedding table; it is not a ternary projection.
-3. Implement prefill and autoregressive decode, returning generated token IDs
-   through a small command/status/IRQ ABI. Stop cleanly at 4096 positions.
-4. Validate intermediate traces and generated token IDs against CPU reference
-   prompts through several decode steps on physical hardware.
+4. Implement prefill and autoregressive decode in PL, returning generated IDs
+   through command/status/IRQ control. Validate token IDs across several
+   decode steps against the CPU reference on physical hardware.
 
-Acceptance: real prompts prefill and decode entirely in PL, with a correct
-persistent KV cache and matching deterministic token IDs.
+Acceptance: real prompts prefill and decode entirely in PL, including
+embedding lookup, all 30 layers and selection, with a correct persistent
+KV cache and matching deterministic token IDs.
 
 ## Then — usable chatbot and performance
 
