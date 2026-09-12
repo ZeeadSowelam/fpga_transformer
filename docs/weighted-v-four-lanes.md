@@ -37,8 +37,9 @@ are preserved. The combined build enables Vivado 2025.2 post-route physical
 optimization (`AggressiveExplore`), retaining the same 100 MHz setup/hold gate.
 
 The physical board still runs the validated SLEEF package and is measuring a
-1024-token baseline (session 39027). Complete that run and its CPU audit/model
-readback before reprogramming the board. Any combined package needs its own
+1024-token baseline. That physical run and full model readback now pass; the
+independent CPU audit is running as session 91228. Finish the audit before
+reprogramming the board. Any combined package needs its own
 full route, verified packaging and physical numerical/performance acceptance.
 
 The combined full build is active from frozen `bcc052a` in

@@ -43,12 +43,13 @@ they do not establish theoretical DDR saturation for the full transformer.
 
 ## Immediate development sequence
 
-1. **Finish the active 1024-token baseline.** Session 39027 runs one repeat with
-   eight continuation tokens on the installed SLEEF package, followed by model
-   readback. Preserve its profile, boot/package identity and readback. Run
-   `tools.context_reference_audit` on the completed passing profile; stop at the
-   first divergence. One run cannot establish repeat consistency. Do not
-   reprogram or run another physical accelerator client while this job is active.
+1. **Finish the independent 1024-token audit.** The physical single-repeat run
+   completed with nine output tokens: TTFT 1950.695 s and continuation 0.272716
+   tokens/s. Full 1,179,783,168-byte model readback passes afterward. The CPU audit
+   is running as session 91228 in `build/qk_validation/baseline-context-1024-reference`;
+   compare all nine choices and stop at the first divergence. One physical run
+   cannot establish repeat consistency. Preserve the profile and package identity.
+   [Profile](docs/results/sleef-physical-2026-09-12/context-1024-profile.json).
 2. **Finish the combined attention build.** Interleaved QK preserves each dot's
    accumulation order; four-lane weighted-V computes independent dimensions in
    parallel. All 204 weighted-V, 380 complete-head, 412 DMA and 20 public-layer
