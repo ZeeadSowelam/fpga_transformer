@@ -2,8 +2,8 @@
 
 `rtl/generation_controller.sv` implements token storage, decoder/head sequencing,
 prefill skipping of intermediate heads, generated token feedback and a sixteen
-entry output FIFO. It is standalone, not yet integrated or deployed. The current
-physical firmware still uses PS command scheduling.
+entry output FIFO. It is now integrated and physically deployed. See the
+[autonomous chatbot evidence](autonomous-deployment.md).
 
 The core accepts token appends only while idle, unfaulted, with no unread output,
 and below the context/token bounds. Command admission takes priority over append.
@@ -51,6 +51,5 @@ or routing. [Simulation receipt](results/generation-controller-2026-09-12.json)
 and [synthesis receipt](results/generation-controller-synthesis-2026-09-12.json)
 bind the tested sources and results.
 
-Next integrate child descriptor/ACK muxes, exclusive ownership across child gaps,
-public token append/output pop registers and output/completion IRQs. Then verify
-with actual child engines and deploy for prompt/token comparisons.
+Public child muxes, ownership, token registers and IRQs are now integrated and
+physically verified. Broader context/fault tests and optimization remain.

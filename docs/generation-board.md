@@ -57,8 +57,8 @@ cycles. The hardware cycle counter is 32-bit (wraps after about 42.95 seconds at
 100 MHz); these short scenarios fit within that bound. Use host elapsed time for
 longer runs. Interrupt waits allow prompt processing to exceed two seconds.
 
-Current evidence: fixture generation and host compilation/verifier checks pass;
-physical execution awaits the integrated build and deployment. The integrated
+All three scenarios now pass on physical hardware, including independent capture
+comparisons and model readbacks. See [deployment evidence](autonomous-deployment.md). The integrated
 layer regression passes 20 commands, 126 retained stages and 434,560 exact BF16
 elements with generation admission checks. See
 [its receipt](results/generation-layer-control-2026-09-12.json).

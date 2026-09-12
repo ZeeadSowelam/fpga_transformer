@@ -1,22 +1,22 @@
 # BitNet on Kria KV260
 
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
-logic. The full objective is [GOAL.md](GOAL.md). The complete transformer
-arithmetic path now runs on physical KV260: embedding, all thirty layers,
-final norm, BF16 LM head and greedy selection. Eight generated tokens match the
-reference, including 1,026,048 exact logits and 20,480 final hidden values.
-**The chatbot is not complete:** PS still schedules diagnostic commands;
-autonomous PL generation and tokenizer/chat integration remain unfinished.
+logic. The full objective is [GOAL.md](GOAL.md). A working chatbot now runs on
+physical KV260: PL owns embeddings, all thirty layers, final norm, the BF16 LM
+head, greedy selection and autonomous token scheduling. PS handles tokenization,
+text I/O and control transport. Fixed-token autonomous tests and an actual
+multi-turn chat pass. Broader CPU/prompt/context validation, optimization and a
+clean-checkout audit remain before the full project is complete.
 
 The product target is a usable chatbot on the physical KV260. The entire
 transformer forward pass must execute in FPGA programmable logic; the PS is only
 the host-facing layer for tokenization, chat I/O, token transport, and
 detokenization, and cannot perform the transformer computation in software.
 
-Next implement autonomous PL token generation. Use
+Next validate broader chat/context traces and optimize measured performance. Use
 [`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
-[decoder/head deployment](docs/lm-head-deployment.md) for hardware evidence and limitations.
+[autonomous chatbot deployment](docs/autonomous-deployment.md) for hardware evidence and limitations.
 
 ## Reproduce the current checkpoint
 

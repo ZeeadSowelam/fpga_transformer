@@ -3,7 +3,8 @@
 The generation scheduler is integrated at `0x800`, capability bit 13, with
 firmware capabilities `0x3fff`. It privately commands the decoder and LM head;
 the latter always uses the decoder result, all 128,256 rows and capture disabled.
-Physical deployment and numerical autonomous-generation verification are pending.
+Physical autonomous-generation tests now pass; see
+[deployment evidence](autonomous-deployment.md).
 
 | Offset | Meaning |
 | --- | --- |

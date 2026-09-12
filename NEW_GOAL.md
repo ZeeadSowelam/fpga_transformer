@@ -20,75 +20,51 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-The deployed firmware (`0x1fff`) includes the decoder and full BF16 LM head.
-It passes 100 MHz routed timing: WNS +0.249 ns, WHS +0.010 ns, using 63,178 LUTs,
-40,290 registers, 47 BRAM tiles and 48 DSPs. Its receipt and installed manifest
-match; physical MMIO, clock, IRQ and arithmetic smoke tests pass.
+A working chatbot is deployed on physical KV260 with capabilities `0x3fff`.
+All transformer arithmetic and prefill/decode/token scheduling run in PL. PS
+performs pinned tokenization, chat formatting, text I/O and control transport.
+The autonomous firmware passes 100 MHz timing: WNS +0.218 ns, WHS +0.010 ns,
+using 63,572 LUTs, 40,324 registers, 49 BRAM tiles and 48 DSPs.
 
-Standalone head tests pass 1,667,328 exact logits across thirteen fixtures. The
-physical decoder-to-head diagnostic passes eight generated tokens, 1,026,048
-exact logits and 20,480 final hidden elements. Full model readbacks pass before
-and after both tests. All transformer arithmetic runs in PL; PS still schedules
-the diagnostic's decoder/head commands. Context is cleared after testing.
-[Current deployment and evidence](docs/lm-head-deployment.md).
+The autonomous suite passes 23 output-ID comparisons and 7680 exact final hidden
+values across uninterrupted generation, pause/resume and a second prompt. Full
+model readbacks pass before/after, including after the chat demonstrations.
+The earlier standalone decoder/head tests retain full intermediate/logit evidence.
 
-The earlier five-token decoder regression retains 985,600 exact intermediate/KV
-comparisons. The RMSNorm reduction defect is corrected. The exact LM-head contract
-preserves documented small CPU-logit differences, with matching audited greedy
-choices. Broader prompt/context correctness remains to be established.
+Real text examples pass, including `Hello!` and a two-turn conversation that
+retains the user's name. These newly formatted prompts still need independent
+CPU comparison. The measured four-token continuation is 3.442 seconds, about
+1.162 tokens/s at short context. Performance is not yet characterized broadly.
+[Current deployment and evidence](docs/autonomous-deployment.md).
 
-## Next milestone — autonomous PL generation
+## Next milestone — validate and harden the working chatbot
 
-1. Implement the [generation controller](docs/generation-controller-plan.md)
-   around the verified decoder and head. Read decoder final-normalization output
-   directly, run the full vocabulary head, and feed selected tokens back in PL.
-   Preserve exclusive engine ownership across child commands and output stalls.
-   The isolated `pl-generation` branch in `.cache/generation-worktree` now has
-   the standalone scheduler: 21 command tests pass, including multiple turns,
-   FIFO stalls, faults, reset and the exact context boundary. Synthesis infers
-   two BRAM tiles, 257 LUTs and 141 registers. Child interfaces and public MMIO
-   are now connected; public tests cover token queues, multi-turn descriptors,
-   retained ownership, delayed output reads and real decoder faults. The full
-   layer regression passes 434,560 exact BF16 comparisons. The autonomous board
-   test is prepared and compiles on Kria, covering uninterrupted generation,
-   pause/resume and a second prompt. The integrated Vivado build is running;
-   execute the board test after timing/deployment gates. Deployed firmware is
-   still the verified arithmetic design.
-2. Maintain separate token append, processing, prompt-boundary, output-consumption
-   and committed KV positions. Retain the last generated but unprocessed token
-   across turns. Implement output queues, EOS/limit stopping, clean context reset,
-   and rejection at the 4096-token capacity without stale KV reuse.
-3. Integrate public command/status/IRQ control and verify prefill, autonomous
-   decode, multiple turns, backpressure and faults in simulation and on Kria.
-   Reuse the eight-step arithmetic trace, then expand fixed prompt coverage.
+1. Run the exact submitted chat token histories against the pinned CPU oracle.
+   Preserve independent CPU and exact-head outputs; compare generated IDs and
+   selected intermediate/hidden/logit values, without rewriting the oracle.
+2. Expand physical prompt/context coverage, EOS and capacity behavior, output
+   queue backpressure, restart/reset and fault recovery. Exercise more than the
+   short fixed traces already verified. Resolve the long-context arithmetic
+   discrepancy below or validate the accepted contract against complete traces.
+3. Make the chat dependency/model setup and launch repeatable from a clean
+   checkout. Check all commands, assets, source hashes and build/deploy steps;
+   keep documentation aligned with the deployed product. The working generation
+   branch is merged into main; no build or physical job is currently active.
 
-Acceptance: real prompts prefill and decode entirely in PL, including
-embedding lookup, all 30 layers and selection, with a correct persistent
-KV cache and matching deterministic token IDs.
+## Performance and completion
 
-## Then — usable chatbot and performance
-
-1. Implement the pinned tokenizer/chat template and a PS REPL that transports
-   IDs, displays generated text and handles reset/context limits.
-   The isolated `pl-generation` branch now includes this frontend and C token
-   transport. Host protocol/tokenizer tests pass, ARM64 dependencies are installed,
-   and pinned token IDs match on Kria. Physical chat awaits autonomous firmware
-   deployment and validation; no software inference path is used.
-2. Measure time to first token, prefill tokens/s, decode tokens/s versus
-   context, DDR traffic/stalls, compute utilization, resources and power where
-   practical. Report actual complete-model results.
-3. Optimize the measured bottlenecks while preserving the numerical contract.
-   The current full 4096-token head takes 19.13 ms. Serial execution of 600
-   such heads would alone take about 11.48 seconds per token; this is an
-   extrapolation, not a measured decoder rate. Long-context attention therefore
-   needs more parallel arithmetic and/or reuse across grouped-query heads.
-   Keep the first complete short-context inference path moving while addressing
-   this measured component bottleneck.
-4. Run a clean-checkout build/deploy/demo/benchmark audit against every
-   requirement in GOAL.md.
-
-Acceptance: a reproducible chatbot runs on KV260 and publishes measured,
-correct end-to-end performance.
+1. Measure prefill tokens/s, time to first token and decode tokens/s versus
+   context, plus DDR traffic/stalls, compute utilization, resources and power
+   where practical. Separate startup/verification overhead from active inference.
+2. Optimize measured bottlenecks while retaining correctness. Dense BF16 head
+   reads and decoder weight traffic are likely important at short context;
+   quantify them. Long-context attention also needs attention: the existing
+   4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
+   600 heads would be about 11.48 seconds per token (an extrapolation, not a
+   measured full-model rate).
+3. Complete a requirement-by-requirement clean-checkout build/deploy/demo and
+   benchmark audit against GOAL.md. A working short chat does not establish all
+   correctness, performance or reproducibility requirements.
 
 ## Numerical constraint still open
 

@@ -1,5 +1,8 @@
 # Corrected decoder deployment — 2026-09-12
 
+This records an earlier verified milestone. The current firmware and product
+state are documented in [autonomous chatbot deployment](autonomous-deployment.md).
+
 The RMSNorm cascade correction is deployed on physical KV260. All five reference
 tokens pass embedding, thirty layers, final normalization and KV comparisons:
 985,600 exact BF16 elements, zero errors and zero missed captures. All five

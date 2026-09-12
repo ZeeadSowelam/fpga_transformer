@@ -1,5 +1,15 @@
 # Development status
 
+## 2026-09-12 — autonomous PL chatbot deployed
+
+Firmware `0x3fff` passes 100 MHz timing (+0.218 ns setup, +0.010 ns hold).
+Autonomous tests pass 23 output IDs and 7680 hidden elements across generation,
+pause/resume and a second prompt. A text greeting and a two-turn name-recall chat
+work on Kria with PS tokenization only. Full model readback passes after chat.
+The branch is merged into main; broader independent CPU/prompt/context checks,
+performance work and clean-checkout audit remain.
+[Evidence and measured limits](autonomous-deployment.md).
+
 ## 2026-09-12 — physical decoder/head and generated tokens verified
 
 Merged `lm-head-arithmetic` into main after deployment and physical verification.

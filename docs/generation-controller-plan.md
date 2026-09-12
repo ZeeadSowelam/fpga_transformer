@@ -1,8 +1,8 @@
 # PL generation controller implementation plan
 
-This is the next implementation after physical standalone LM-head validation.
-The [standalone core](generation-controller.md) is implemented and tested;
-public integration and deployment remain unfinished. Reuse `decoder_engine` and `lm_head_dma` as
+This describes the implemented generation architecture. The
+[core](generation-controller.md), public integration and physical deployment
+are complete for the tested traces; see [current evidence](autonomous-deployment.md). Reuse `decoder_engine` and `lm_head_dma` as
 children of one parent, so PS submits prompt IDs and receives generated IDs
 without scheduling transformer operations.
 

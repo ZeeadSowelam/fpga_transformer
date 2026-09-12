@@ -4,7 +4,8 @@
 them locally and streams text decoded from PL-selected IDs. Its child process,
 `ps/token_transport`, owns UIO and sends only generation commands. Neither module
 loads inference weights into a software model or computes transformer operations.
-The frontend is implemented; physical chat execution still awaits deployment.
+Physical greeting and two-turn chat now pass; see
+[the deployed chatbot](autonomous-deployment.md).
 
 Install host test dependencies with `requirements-chat.txt`. Tokenizer assets
 come from `tools.fetch_model` and are checked against `model/source.lock.json`

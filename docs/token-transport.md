@@ -3,7 +3,8 @@
 `ps/token_transport` holds the shared UIO lock and provides a line protocol for
 the tokenizer/frontend. It accesses only generation control registers: it does
 not map tensor DDR, perform inference, or schedule decoder/head operations.
-Autonomous-generation firmware is required; physical execution is pending.
+Autonomous-generation firmware is required. The transport now works on Kria
+through the [deployed chatbot](autonomous-deployment.md).
 
 Input commands, one per line:
 
