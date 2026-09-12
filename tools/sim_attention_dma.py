@@ -37,7 +37,7 @@ def main():
     record=dict(passed=True,fixture_commands=manifest['commands'],extra_completed_commands=32,
                 fixture_manifest=manifest,scope='Queued AXI simulation, not physical deployment',
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_dma.py','tools/sim_attention_head.py',
-                         'tools/attention_reference.py','tools/sim_exp_negative.py','tools/exp_constants.py','tools/numerical.py']})
+                         'tools/attention_reference.py','tools/weighted_v_contract.py','tools/sim_exp_negative.py','tools/exp_constants.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

@@ -20,7 +20,9 @@ finds a divergence at position 133: CPU selects 578, PL selects 720. The prior
 values; an independent exact head on that hidden agrees with PL. Further
 diagnosis isolates a [weighted-V rounding failure](docs/weighted-v-divergence.md) at layer 7,
 position 15, head 10, element 84. A directed RTL test now reproduces it;
-implement and validate the reduction fix before further performance optimization.
+the `weighted-v-reduction-fix` branch now passes the directed and broad RTL/CPU
+checks. Route and physically validate that implementation before further
+performance optimization. [Fix status](docs/weighted-v-reduction-fix.md).
 
 The [context/power benchmark](docs/context-performance.md) now runs from the
 chat deployment. At 8/32/128 prompt tokens it measures 1.562/1.413/1.024

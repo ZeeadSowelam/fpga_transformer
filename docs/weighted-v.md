@@ -1,60 +1,59 @@
 # Weighted V
 
-**Known correctness failure:** the [context-128 diagnosis](weighted-v-divergence.md)
-now reproduces a CPU/RTL weighted-V mismatch at layer 7, position 15, head 10,
-element 84. The serial contract below is the currently deployed behavior,
-not a claim of complete CPU agreement. Its replacement remains to be validated.
+The RTL now implements a reversed-pair, blocked FP32 reduction that passes the
+[captured CPU regression](weighted-v-divergence.md). The deployed firmware still
+uses the earlier serial reduction; routed build and physical validation of this
+fix remain. See [fix status and evidence](weighted-v-reduction-fix.md).
 
-`rtl/attention_weighted_v.sv` computes one 128-element output head from 1–4096
-cached V heads and BF16 attention probabilities. For each output dimension it
-starts with positive FP32 zero, multiplies each BF16 probability/value pair in
-FP32, accumulates in token order with FP32 rounding after every addition, then
-rounds the completed sum to BF16. Multiplication and addition are separate;
-there is no fused operation or reassociation.
+`rtl/attention_weighted_v.sv` consumes 1–4096 BF16 probabilities and matching
+128-element cached V heads, then emits one 128-element BF16 output head.
+For each output dimension:
 
-A command supplies `cmd_tokens`. The probability stream carries one BF16 scalar
-per token. The V stream carries sixteen 128-bit beats per token. Each probability
-is latched before accepting the corresponding V head. Both `last` markers refer
-to their entire command streams. The output is sixteen 128-bit BF16 beats, with
-`out_last` on the final beat. Done waits for that beat to be accepted.
+1. Start a positive-zero FP32 total and split the token sequence into consecutive
+   blocks of at most 512 tokens.
+2. Start a positive-zero FP32 partial sum for each block. Process adjacent pairs
+   in reversed order: 1, 0, 3, 2, … relative to the block start. An unpaired final
+   token is processed last.
+3. Multiply each BF16 probability/value in FP32 and round every FP32 addition.
+   Add each completed partial sum to the running total in increasing block order.
+4. Round the final total to BF16 with round-to-nearest-even.
 
-Product and sum pipelines accept one dimension per cycle while unpacking a
-buffered V beat. There are load cycles between beats and pipeline-drain cycles
-between tokens. A synchronous BRAM holds the 128 FP32 accumulators. The first
-token uses zero instead of stale memory, so no reset-time memory sweep is needed.
+`tools/weighted_v_contract.py` expresses this hardware contract for verification.
+The independent CPU implementation and captured expectations are unchanged.
+Agreement is verified for the pinned model geometry and CPU environment; this is
+not a claim about every CPU backend's reduction order.
 
-Error bits match the other attention streams: bit 0 is an invalid descriptor,
-bit 1 is a last-marker error, and bit 2 is non-finite arithmetic or output.
-Marker errors do not change the transfer counts. Non-finite arithmetic retains
-the FP32 operation's result and canonicalizes NaNs at BF16 output; it does not
-silently omit a zero-probability times non-finite value. Reset discards partial
-pipeline work and blocked output. A new command loads all probabilities/V data.
+The external stream remains in normal token order. One BF16 probability precedes
+sixteen 128-bit V beats per token. A 16-word distributed RAM saves the first
+member of a pair so the second can be accumulated first. Two 128×32 BRAM banks
+hold block partials and running totals. The existing FP32 adder performs block
+merges. First-use zero selection avoids a RAM reset sweep.
+
+Both `last` markers refer to their entire input streams. Output is sixteen
+128-bit BF16 beats; `out_last` marks the final beat and completion waits for its
+acceptance. Marker errors retain transfer counts. Error bits remain: 0 invalid
+descriptor, 1 marker mismatch, 2 non-finite arithmetic/output. NaNs are canonicalized
+at BF16 output; zero-probability times infinity is still evaluated and reported.
+Reset discards partial work, pair buffers and blocked output through control
+state; no stale partial or total is reused by a new command.
 
 ```bash
+.venv/bin/python -m unittest tests.test_weighted_v_contract
+.venv/bin/python -m tools.sim_weighted_v_repro
 .venv/bin/python -m tools.sim_weighted_v
-/tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -nojournal -nolog \
-  -source scripts/probe_synth.tcl -tclargs attention_weighted_v \
-  bitnet_float_pkg.sv bitnet_fp32_pkg.sv attention_weighted_v.sv
+.venv/bin/python -m tools.sim_attention_head
+.venv/bin/python -m tools.sim_attention_dma
+.venv/bin/python -m tools.sim_layer --control
 ```
 
-XSim passes 174 commands / 99,494 tokens / 22,272 output elements, including
-stream-marker errors, invalid lengths, backpressure, reset recovery, non-finite
-values, zero-times-infinity, signed zeros and BF16 output overflow. The numerical
-contract matches all 100 captured heads / 12,800 output elements.
-The synthetic CPU comparisons also match at contexts 128 and 512. At context
-4096, five outputs still differ from the CPU backend, as in the earlier audit.
-The test record separates RTL/model correctness from CPU decode equivalence;
-it must not be read as universal CPU equivalence or full-model inference proof.
-Evidence: [weighted-V results](results/weighted-v-2026-09-11.json).
+The new RTL passes 200 weighted-V commands / 104422 tokens / 25600 output
+comparisons, including captured CPU data, 512-token boundaries, malformed streams,
+non-finite cases, backpressure and reset. Complete attention passes 233 cases;
+attention DMA passes 265 commands. Public layer simulation passes 20 commands
+and 434560 exact BF16 intermediate comparisons. The cached-attention audit now
+matches CPU at contexts 128, 512 and 4096, including the earlier five differences.
 
-Standalone synthesis estimates WNS +2.899 ns at 100 MHz, using 1,533 LUTs,
-512 FFs, half a BRAM tile, and two DSPs. This is not routed full-design timing
-or physical board evidence. These are historical standalone results; the module
-is now deployed inside the complete transformer (see
-[the current implementation](parallel-lm-head.md)).
-
-The [complete attention-head stream](attention-head.md) now connects this module
-to QK/softmax and passes checkpoint intermediate/final comparisons. DDR
-addressing, physical validation and multi-head sequencing have since been
-integrated. The long-context numerical difference remains open while validating
-the required full inference traces.
+Standalone synthesis uses 2143 LUTs, 501 registers, two RAMB18 blocks (one BRAM
+tile) and two DSPs, with +0.929 ns setup slack at 100 MHz. This is not routed
+full-design timing or physical verification of the fix. Earlier serial results
+are preserved in [the original test receipt](results/weighted-v-2026-09-11.json).

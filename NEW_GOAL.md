@@ -45,15 +45,13 @@ physical benchmark is active.
 
 ## Next milestone — broader correctness and measured performance
 
-1. Fix the [isolated weighted-V rounding failure](docs/weighted-v-divergence.md).
-   Layer 7, position 15, head 10, element 84 differs by one BF16 value; this
-   propagates before the observed token divergence at position 133. A captured
-   CPU case now reproduces the same failure in standalone RTL. Derive and test
-   the replacement reduction contract against the pinned CPU kernel, implement
-   it, then rerun the directed test, broad arithmetic/protocol checks, physical
-   layers and full chat audit with passing routed timing. Preserve independent
-   expectations. A pair-order experiment fixes this case but does not resolve
-   the separate context-4096 discrepancy; it is not yet an accepted fix.
+1. Route and physically validate the [weighted-V reduction fix](docs/weighted-v-reduction-fix.md).
+   The branch RTL passes the unchanged captured CPU regression, broad weighted-V,
+   complete attention/DMA and public-layer tests. The old context-4096 CPU audit
+   also passes with the new contract. Require a complete 100 MHz routed build,
+   then rerun physical layer 7, autonomous regressions, a fresh context profile
+   and its independent CPU audit through and beyond position 133. The deployed
+   firmware still has the original failure; do not claim it fixed on hardware yet.
 2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
    reset and fault recovery beyond the existing short cases. Verify context and
    KV semantics through every transition, including the final unprocessed token.
@@ -87,8 +85,9 @@ establish all context, performance or reproducibility requirements.
 
 ## Numerical constraint still open
 
-A separate long-context audit finds five weighted-V BF16 differences at
-context 4096. The fixed trace matches, including its shortened prefixes.
+The previous long-context audit found five weighted-V BF16 differences at
+context 4096. The new branch contract now passes that CPU audit and weighted-V
+RTL regression; physical deployment of the change is still pending. The fixed trace matches, including its shortened prefixes.
 Passing those cases does not establish universal CPU equivalence. Resolve
 the reduction differences or validate the chosen arithmetic against the
 required full-inference traces before making a broader correctness claim.

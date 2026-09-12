@@ -83,7 +83,7 @@ def main():
     expected=(probabilities@tensor(np.repeat(vb,4,axis=0))).view(torch.uint16).numpy()
     if not np.array_equal(expected.reshape(-1),captured['self_attn.attn_sub_norm.input']):
         raise ValueError('Reconstructed attention differs from unchanged CPU layer')
-    serial=attention(qb,kb,vb,[args.positions-1])
+    model=attention(qb,kb,vb,[args.positions-1])
     physical=np.frombuffer(raw,dtype='<u2',count=2560,offset=(args.positions-1)*STRIDE+0x6000).reshape(20,1,128)
     pb=probabilities.view(torch.uint16).numpy()
     paired=np.zeros((20,128),dtype=np.float32)
@@ -92,12 +92,12 @@ def main():
             paired=np.float32(paired+bf16_float(pb[:,0,index,None])*bf16_float(np.repeat(vb,4,axis=0)[:,index]))
     exact=np.stack([exact_rows(pb[h,0],vb[h//4].T)[0] for h in range(20)])
     np.savez_compressed(args.output/'attention-case.npz',q=qb,k=kb,v=vb,probabilities=pb,
-                        cpu=expected,pl=physical,serial=serial['output'],paired=bf16_bits(paired),exact=exact)
+                        cpu=expected,pl=physical,contract=model['output'],paired=bf16_bits(paired),exact=exact)
     reduction=dict(cpu_reconstruction_matches_hook=True,
-        serial_logits_mismatches=int(np.count_nonzero(serial['logits']!=scores.view(torch.uint16).numpy())),
-        serial_probabilities_mismatches=int(np.count_nonzero(serial['probabilities']!=pb)),
-        serial_vs_cpu_mismatches=int(np.count_nonzero(serial['output']!=expected)),
-        serial_vs_physical_mismatches=int(np.count_nonzero(serial['output']!=physical)),
+        contract_logits_mismatches=int(np.count_nonzero(model['logits']!=scores.view(torch.uint16).numpy())),
+        contract_probabilities_mismatches=int(np.count_nonzero(model['probabilities']!=pb)),
+        contract_vs_cpu_mismatches=int(np.count_nonzero(model['output']!=expected)),
+        contract_vs_physical_mismatches=int(np.count_nonzero(model['output']!=physical)),
         reversed_pairs_vs_cpu_mismatches=int(np.count_nonzero(bf16_bits(paired)!=expected[:,0])),
         exact_vs_cpu_mismatches=int(np.count_nonzero(exact!=expected[:,0])),
         case_sha256=sha256(args.output/'attention-case.npz'))

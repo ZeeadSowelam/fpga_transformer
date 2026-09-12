@@ -14,6 +14,7 @@ from tools.numerical import bf16_bits,bf16_float,serial_sum
 from tools.reference_oracle import definitions
 from tools.model_spec import ROOT,config
 from tools.fetch_model import sha256
+from tools.weighted_v_contract import weighted_sum
 
 
 def compare(actual,expected):
@@ -49,8 +50,7 @@ def main():
         backend_scores=bits(exact_backend_dot*(dim**-0.5))[0]
         candidate_v=np.empty((qh,1,dim),dtype=np.uint16)
         for h in range(qh):
-            candidate_v[h,0]=bf16_bits(serial_sum(
-                (p[0,h,0].float().numpy()[:,None]*bf16_float(v[h//(qh//kh)])).T))
+            candidate_v[h,0]=weighted_sum(bits(p)[0,h,0],v[h//(qh//kh)])[0]
         records.append(dict(context=n,
             qk_dot=compare(candidate_dot,bits(exact_backend_dot)[0]),
             scaled_logits=compare(got['logits'],backend_scores),
@@ -60,7 +60,7 @@ def main():
     passed=all(not metric['bit_mismatches'] for row in records for key,metric in row.items() if key!='context')
     report=dict(passed=passed,seed=args.seed,torch=torch.__version__,cpu_capability=torch.backends.cpu.get_cpu_capability(),
         geometry=dict(query_heads=qh,kv_heads=kh,head_dim=dim),records=records,
-        source_sha256={name:sha256(ROOT/name) for name in ['tools/attention_reference.py','tools/audit_attention_decode.py','tools/numerical.py']},
+        source_sha256={name:sha256(ROOT/name) for name in ['tools/attention_reference.py','tools/audit_attention_decode.py','tools/numerical.py','tools/weighted_v_contract.py']},
         scope='Synthetic cached decode, last query position; no RoPE or end-to-end inference claim')
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,indent=2)+'\n')

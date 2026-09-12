@@ -10,6 +10,7 @@ import numpy as np
 from tools.numerical import bf16, bf16_bits, bf16_float, serial_sum, lane_sum
 from tools.model_spec import ROOT, config
 from tools.fetch_model import sha256
+from tools.weighted_v_contract import weighted_sum
 
 
 def rotate(x_bits, cos_bits, sin_bits):
@@ -25,8 +26,8 @@ def rotate(x_bits, cos_bits, sin_bits):
 def attention(q_bits,k_bits,v_bits,query_positions):
     """Single sequence [heads,tokens,dimension], with grouped causal attention.
 
-    Each BF16 product is exact in FP32. QK and weighted-V reductions are serial
-    FP32; softmax sums use 16 interleaved accumulators and a fixed tree. The
+    Each BF16 product is exact in FP32. QK reduces serially; weighted-V
+    uses reversed pairs within 512-token FP32 blocks; softmax sums use 16 interleaved accumulators and a fixed tree. The
     upstream BF16 matmul and scaling boundaries remain explicit. FP32 exp is a numerical
     reference only; a hardware approximation must be verified separately.
     """
@@ -54,7 +55,7 @@ def attention(q_bits,k_bits,v_bits,query_positions):
             logits[h,t]=masked
             exp=np.exp((masked-np.max(masked)).astype(np.float32))
             probs[h,t]=bf16(exp/lane_sum(exp))
-            output[h,t]=bf16(serial_sum((probs[h,t,:,None]*v[h//groups]).T))
+            output[h,t]=bf16_float(weighted_sum(bf16_bits(probs[h,t]),v_bits[h//groups])[0])
     return dict(logits=bf16_bits(logits),probabilities=bf16_bits(probs),output=bf16_bits(output))
 
 

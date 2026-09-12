@@ -1,4 +1,4 @@
-"""Verify weighted-V RTL and report, rather than hide, CPU reduction differences."""
+"""Verify weighted-V RTL against the block/pair contract and independent CPU cases."""
 import argparse
 import json
 import os
@@ -9,6 +9,7 @@ import torch
 from tools.numerical import bf16_bits,bf16_float
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
+from tools.weighted_v_contract import weighted_sum
 
 
 def main():
@@ -28,6 +29,14 @@ def main():
     cases.append((np.array([0x3f00,0x3f01],dtype=np.uint16),
                   np.full((2,128),0x7f7f,dtype=np.uint16),0,'bf16_output_overflow',None))
     cases.append((np.zeros(2,dtype=np.uint16),np.full((2,128),0x8000,dtype=np.uint16),0,'signed_zero',None))
+    boundary_rng=np.random.default_rng(512513)
+    for n in (511,512,513,1023,1024,1025):
+        cases.append((bf16_bits(np.full(n,1/n,dtype=np.float32)),
+                      bf16_bits(boundary_rng.normal(size=(n,128))),0,'block_boundary',None))
+    captured_case=ROOT/'docs/results/context-kv-2026-09-12/weighted-v-case.npz'
+    with np.load(captured_case) as trace:
+        for h in range(20):
+            cases.append((trace['probabilities'][h,0],trace['v'][h//4],0,'regression',trace['cpu'][h,0]))
     source=ROOT/'build/reference/layer0_norm/layer_vectors.npz'
     receipt=json.loads(source.with_name('results.json').read_text())
     if not receipt['passed'] or sha256(source)!=receipt['vectors_sha256']:
@@ -54,16 +63,9 @@ def main():
     with (out/'commands.hex').open('w') as commands,(out/'p.hex').open('w') as pf,\
          (out/'v.hex').open('w') as vf,(out/'outputs.hex').open('w') as yf:
         for p,v,flags,kind,oracle in cases:
-            total=np.zeros(128,dtype=np.float32); pf32,vf32=bf16_float(p),bf16_float(v)
-            nonfinite=not np.isfinite(pf32).all() or not np.isfinite(vf32).all()
-            with np.errstate(all='ignore'):
-                for i in range(len(p)):
-                    product=pf32[i]*vf32[i]; total=(total+product).astype(np.float32)
-                    nonfinite|=not np.isfinite(product).all() or not np.isfinite(total).all()
-                output=bf16_bits(total)
-            nonfinite|=bool(np.any((output&0x7f80)==0x7f80))
+            output,nonfinite=weighted_sum(p,v)
             mismatches=None if oracle is None else int(np.count_nonzero(output!=oracle))
-            if kind=='checkpoint': checkpoint_mismatches+=mismatches
+            if kind in ('checkpoint','regression'): checkpoint_mismatches+=mismatches
             errors=(2 if flags else 0)|(4 if nonfinite else 0)
             commands.write(f'{len(p)|(flags<<13)|(errors<<17):05x}\n')
             pf.write(''.join(f'{int(x):04x}\n' for x in p)); vf.write(beats(v)); yf.write(beats(output))
@@ -83,12 +85,14 @@ def main():
         if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout: raise SystemExit(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout: raise SystemExit('Simulation did not complete')
     decode_mismatches=sum(r['cpu_bit_mismatches'] for r in records if r['kind']=='decode')
-    record=dict(passed=True,scope='RTL vs explicit serial FP32 model; CPU decode differences are reported separately',
+    record=dict(passed=decode_mismatches==0,scope='RTL vs reversed-pair FP32 blocks; unchanged captured and CPU expectations',
                 cpu_decode_exact=decode_mismatches==0,cpu_decode_bit_mismatches=decode_mismatches,
                 commands=len(cases),tokens=total_tokens,outputs=len(cases)*128,checkpoint_mismatches=checkpoint_mismatches,
                 records=records,reference_sha256=sha256(source),torch=torch.__version__,
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_weighted_v.py','tools/numerical.py']})
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_weighted_v.py','tools/numerical.py','tools/weighted_v_contract.py']})
+    record['captured_case_sha256']=sha256(captured_case)
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
+    if decode_mismatches: raise SystemExit('CPU weighted-V contract mismatch')
 
 
 if __name__=='__main__': main()

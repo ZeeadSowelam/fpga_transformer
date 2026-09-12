@@ -2,9 +2,10 @@
 
 The token mismatch at position 133 is preceded by a reproducible local
 weighted-V rounding difference at **layer 7, position 15, query head 10,
-element 84** (indices are zero-based). Current RTL produces BF16 `0x3fa2`;
+element 84** (indices are zero-based). The recorded serial RTL produces BF16 `0x3fa2`;
 the unchanged CPU reference produces `0x3fa1`. This is an open correctness
-issue, not a completed fix.
+issue on the deployed firmware. The [replacement branch](weighted-v-reduction-fix.md)
+now passes simulation and CPU contract tests; routed/physical validation remains.
 
 ## Evidence chain
 
@@ -58,8 +59,8 @@ reference vectors. From the host:
 .venv/bin/python -m tools.sim_weighted_v_repro
 ```
 
-The last command currently exits unsuccessfully with the captured CPU mismatch.
-Its expectations are preserved in the small tracked
+The archived serial-RTL run exits unsuccessfully with the captured CPU mismatch.
+The replacement branch passes this command. Its unchanged expectations are preserved in the small tracked
 [weighted-V case](results/context-kv-2026-09-12/weighted-v-case.npz).
 
 Copy the updated `tools/context_hidden_capture.py` to Kria. With the installed

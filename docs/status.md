@@ -1,5 +1,17 @@
 # Development status
 
+## 2026-09-12 — weighted-V fix passes integration simulation
+
+Branch `weighted-v-reduction-fix` implements reversed adjacent pairs inside
+512-token FP32 blocks and then merges block totals. It passes the unchanged
+captured CPU regression, 200 weighted-V commands, 233 attention cases, 265 DMA
+commands and 20 public-layer commands / 434560 exact BF16 intermediates.
+The earlier context-4096 CPU differences are resolved in the tested contract;
+three independent host test methods pass. Standalone synthesis is 2143 LUTs,
+501 registers, two RAMB18s and two DSPs, with +0.929 ns setup slack at 100 MHz.
+The deployed firmware is unchanged; routed and physical validation remain.
+[Contract, evidence and remaining gate](weighted-v-reduction-fix.md).
+
 ## 2026-09-12 — weighted-V regression isolated in hardware and RTL
 
 The CPU layer/KV trace over 134 agreed tokens reproduces the audited final
