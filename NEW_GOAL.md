@@ -49,7 +49,8 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
 
 The first QK optimization is implemented on `qk-interleaved`. All component,
 DMA and public-layer numerical checks pass; standalone synthesis passes at
-100 MHz. Freeze/build the complete design, verify its package, then deploy and
+100 MHz. The frozen `8fb2d3b` build is running in `.cache/qk-interleaved-worktree`
+(session 32091). Finish the build, verify its package, then deploy and
 repeat physical correctness and matching-workload performance tests. Preserve
 the current SLEEF package as rollback. [Evidence and steps](docs/qk-interleaved.md).
 

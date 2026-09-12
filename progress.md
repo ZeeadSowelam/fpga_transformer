@@ -14,12 +14,14 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-**Performance experiment ready for full build:** interleaved independent QK dots
+**QK performance build running:** interleaved independent QK dots
 pass 9949 scores, 9949 probabilities, 373 complete heads, 405 DMA commands and
 20 public-layer commands. Standalone QK synthesis uses 5233 LUTs / 6517 registers
 and meets 100 MHz setup at +1.969 ns. The 4096-token simulated head takes 25.7%
 fewer cycles; no new physical speedup is claimed. The validated SLEEF package
-remains installed. [Implementation and build gates](docs/qk-interleaved.md).
+remains installed. The full build runs from frozen `8fb2d3b` in
+`.cache/qk-interleaved-worktree` (session 32091).
+[Implementation and build gates](docs/qk-interleaved.md).
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
 SSH works on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic

@@ -38,8 +38,10 @@ stream stalls and are not physical chatbot throughput.
 
 ## Remaining gates
 
-The pre-build checks and source-bound receipts are complete. Freeze a full
-routed build next. Preserve
+The pre-build checks and source-bound receipts are complete. A full build is
+running from frozen commit `8fb2d3b` in `.cache/qk-interleaved-worktree`
+(session 32091, log `build-control.log` under that checkout). Its 62 source
+hashes match the recorded build inputs. No completed build/package is claimed. Preserve
 the deployed SLEEF firmware and its passing 512-token CPU audit as rollback.
 Require full setup/hold closure and package verification before deployment.
 Repeat physical attention/layer tests, autonomous/FIFO checks, context profiles,
