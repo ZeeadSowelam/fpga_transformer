@@ -171,7 +171,7 @@ module bitnet_control (
     logic [3:0] wstrb;
     logic [31:0] scratch, ticks, weights;
     logic [127:0] activations;
-    logic [7:0] irq_enable;
+    logic [8:0] irq_enable;
     logic software_irq, read_pop;
     logic dot_in_valid, dot_in_ready, dot_out_valid, dot_out_ready, dot_error;
     logic signed [31:0] dot_sum;
@@ -190,6 +190,112 @@ module bitnet_control (
     logic [39:0] dc_result_addr;
     wire decoder_request,decoder_accept,decoder_ack;
     assign lc_busy=dc_busy || lc_direct_busy;
+    logic hc_ready,hc_busy,hc_done;
+    logic [3:0] hc_errors;
+    logic [2:0] hc_engine_errors;
+    logic [39:0] head_hidden_addr,head_logits_addr;
+    logic [31:0] head_first_row,head_rows,hc_token,hc_rows,hc_cycles,hc_read_beats,hc_write_beats;
+    logic [15:0] hc_logit;
+    wire head_request,head_available,head_accept,head_ack;
+    wire layer_request,layer_available,layer_accept,layer_ack;
+    wire parent_busy=lc_busy || hc_busy;
+    logic [39:0] dd_axi_araddr,hc_axi_araddr;
+    assign m_axi_araddr=hc_busy ? hc_axi_araddr : dd_axi_araddr;
+    logic [7:0] dd_axi_arlen,hc_axi_arlen;
+    assign m_axi_arlen=hc_busy ? hc_axi_arlen : dd_axi_arlen;
+    logic [2:0] dd_axi_arsize,hc_axi_arsize;
+    assign m_axi_arsize=hc_busy ? hc_axi_arsize : dd_axi_arsize;
+    logic [1:0] dd_axi_arburst,hc_axi_arburst;
+    assign m_axi_arburst=hc_busy ? hc_axi_arburst : dd_axi_arburst;
+    logic [5:0] dd_axi_arid,hc_axi_arid;
+    assign m_axi_arid=hc_busy ? hc_axi_arid : dd_axi_arid;
+    logic [3:0] dd_axi_arcache,hc_axi_arcache;
+    assign m_axi_arcache=hc_busy ? hc_axi_arcache : dd_axi_arcache;
+    logic [2:0] dd_axi_arprot,hc_axi_arprot;
+    assign m_axi_arprot=hc_busy ? hc_axi_arprot : dd_axi_arprot;
+    logic dd_axi_arlock,hc_axi_arlock;
+    assign m_axi_arlock=hc_busy ? hc_axi_arlock : dd_axi_arlock;
+    logic [3:0] dd_axi_arqos,hc_axi_arqos;
+    assign m_axi_arqos=hc_busy ? hc_axi_arqos : dd_axi_arqos;
+    logic dd_axi_arvalid,hc_axi_arvalid;
+    assign m_axi_arvalid=hc_busy ? hc_axi_arvalid : dd_axi_arvalid;
+    logic dd_axi_rready,hc_axi_rready;
+    assign m_axi_rready=hc_busy ? hc_axi_rready : dd_axi_rready;
+    logic [39:0] dd_axi_awaddr,hc_axi_awaddr;
+    assign m_axi_awaddr=hc_busy ? hc_axi_awaddr : dd_axi_awaddr;
+    logic [7:0] dd_axi_awlen,hc_axi_awlen;
+    assign m_axi_awlen=hc_busy ? hc_axi_awlen : dd_axi_awlen;
+    logic [2:0] dd_axi_awsize,hc_axi_awsize;
+    assign m_axi_awsize=hc_busy ? hc_axi_awsize : dd_axi_awsize;
+    logic [1:0] dd_axi_awburst,hc_axi_awburst;
+    assign m_axi_awburst=hc_busy ? hc_axi_awburst : dd_axi_awburst;
+    logic [5:0] dd_axi_awid,hc_axi_awid;
+    assign m_axi_awid=hc_busy ? hc_axi_awid : dd_axi_awid;
+    logic [3:0] dd_axi_awcache,hc_axi_awcache;
+    assign m_axi_awcache=hc_busy ? hc_axi_awcache : dd_axi_awcache;
+    logic [2:0] dd_axi_awprot,hc_axi_awprot;
+    assign m_axi_awprot=hc_busy ? hc_axi_awprot : dd_axi_awprot;
+    logic dd_axi_awlock,hc_axi_awlock;
+    assign m_axi_awlock=hc_busy ? hc_axi_awlock : dd_axi_awlock;
+    logic [3:0] dd_axi_awqos,hc_axi_awqos;
+    assign m_axi_awqos=hc_busy ? hc_axi_awqos : dd_axi_awqos;
+    logic dd_axi_awvalid,hc_axi_awvalid;
+    assign m_axi_awvalid=hc_busy ? hc_axi_awvalid : dd_axi_awvalid;
+    logic [127:0] dd_axi_wdata,hc_axi_wdata;
+    assign m_axi_wdata=hc_busy ? hc_axi_wdata : dd_axi_wdata;
+    logic [15:0] dd_axi_wstrb,hc_axi_wstrb;
+    assign m_axi_wstrb=hc_busy ? hc_axi_wstrb : dd_axi_wstrb;
+    logic dd_axi_wlast,hc_axi_wlast;
+    assign m_axi_wlast=hc_busy ? hc_axi_wlast : dd_axi_wlast;
+    logic dd_axi_wvalid,hc_axi_wvalid;
+    assign m_axi_wvalid=hc_busy ? hc_axi_wvalid : dd_axi_wvalid;
+    logic dd_axi_bready,hc_axi_bready;
+    assign m_axi_bready=hc_busy ? hc_axi_bready : dd_axi_bready;
+    lm_head_dma head_dma (
+        .clk(clk),.resetn(resetn),.cmd_valid(head_accept),.cmd_ready(hc_ready),
+        .cmd_hidden_addr(head_hidden_addr),.cmd_logits_addr(head_logits_addr),
+        .cmd_first_row(head_first_row),.cmd_rows(head_rows),.cmd_capture(wdata[1]),
+        .ack((head_ack && !lc_busy) || layer_accept || decoder_accept),.busy(hc_busy),.done(hc_done),
+        .errors(hc_errors),.engine_errors(hc_engine_errors),.selected_token(hc_token),.selected_logit(hc_logit),
+        .completed_rows(hc_rows),.cycles(hc_cycles),.read_beats(hc_read_beats),.write_beats(hc_write_beats),
+        .m_axi_araddr(hc_axi_araddr),
+        .m_axi_arlen(hc_axi_arlen),
+        .m_axi_arsize(hc_axi_arsize),
+        .m_axi_arburst(hc_axi_arburst),
+        .m_axi_arid(hc_axi_arid),
+        .m_axi_arcache(hc_axi_arcache),
+        .m_axi_arprot(hc_axi_arprot),
+        .m_axi_arlock(hc_axi_arlock),
+        .m_axi_arqos(hc_axi_arqos),
+        .m_axi_arvalid(hc_axi_arvalid),
+        .m_axi_arready((m_axi_arready && hc_busy)),
+        .m_axi_rdata(m_axi_rdata),
+        .m_axi_rresp(m_axi_rresp),
+        .m_axi_rid(m_axi_rid),
+        .m_axi_rlast(m_axi_rlast),
+        .m_axi_rvalid((m_axi_rvalid && hc_busy)),
+        .m_axi_rready(hc_axi_rready),
+        .m_axi_awaddr(hc_axi_awaddr),
+        .m_axi_awlen(hc_axi_awlen),
+        .m_axi_awsize(hc_axi_awsize),
+        .m_axi_awburst(hc_axi_awburst),
+        .m_axi_awid(hc_axi_awid),
+        .m_axi_awcache(hc_axi_awcache),
+        .m_axi_awprot(hc_axi_awprot),
+        .m_axi_awlock(hc_axi_awlock),
+        .m_axi_awqos(hc_axi_awqos),
+        .m_axi_awvalid(hc_axi_awvalid),
+        .m_axi_awready((m_axi_awready && hc_busy)),
+        .m_axi_wdata(hc_axi_wdata),
+        .m_axi_wstrb(hc_axi_wstrb),
+        .m_axi_wlast(hc_axi_wlast),
+        .m_axi_wvalid(hc_axi_wvalid),
+        .m_axi_wready((m_axi_wready && hc_busy)),
+        .m_axi_bresp(m_axi_bresp),
+        .m_axi_bid(m_axi_bid),
+        .m_axi_bvalid((m_axi_bvalid && hc_busy)),
+        .m_axi_bready(hc_axi_bready)
+    );
     logic  lc_done;
     logic  lc_faulted;
     logic [5:0] lc_errors;
@@ -234,7 +340,6 @@ module bitnet_control (
     logic [12:0] lc_attn_tokens;
     logic [12:0] lc_attn_position;
     logic  lc_attn_ack;
-    wire layer_request,layer_available,layer_accept,layer_ack;
     logic [39:0] ddr_addr;
     logic [31:0] ddr_bytes, ddr_seed;
     logic ddr_ready, ddr_busy, ddr_done;
@@ -244,48 +349,48 @@ module bitnet_control (
     wire ddr_start = write_execute && awaddr == 16'h0100 && wstrb[0];
     wire ddr_ack = write_execute && awaddr == 16'h0130 && wstrb[0] && wdata[0];
     ddr_test_engine ddr (
-        .clk(clk), .resetn(resetn), .cmd_valid(ddr_start && !lc_busy), .cmd_ready(ddr_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid(ddr_start && !parent_busy), .cmd_ready(ddr_ready),
         .cmd_op(wdata[1:0]), .cmd_addr(ddr_addr), .cmd_bytes(ddr_bytes), .cmd_seed(ddr_seed),
-        .ack((ddr_ack && !lc_busy) || (layer_accept || decoder_accept)), .busy(ddr_busy), .done(ddr_done), .errors(ddr_errors),
+        .ack((ddr_ack && !parent_busy) || (layer_accept || decoder_accept || head_accept)), .busy(ddr_busy), .done(ddr_done), .errors(ddr_errors),
         .cycles(ddr_cycles), .beats(ddr_beats), .address_stalls(ddr_as), .data_stalls(ddr_ds),
         .memory_wait(ddr_wait), .mismatches(ddr_mismatches), .checksum(ddr_checksum),
-        .m_axi_araddr(m_axi_araddr),
-        .m_axi_arlen(m_axi_arlen),
-        .m_axi_arsize(m_axi_arsize),
-        .m_axi_arburst(m_axi_arburst),
-        .m_axi_arid(m_axi_arid),
-        .m_axi_arcache(m_axi_arcache),
-        .m_axi_arprot(m_axi_arprot),
-        .m_axi_arlock(m_axi_arlock),
-        .m_axi_arqos(m_axi_arqos),
-        .m_axi_arvalid(m_axi_arvalid),
-        .m_axi_arready(m_axi_arready),
+        .m_axi_araddr(dd_axi_araddr),
+        .m_axi_arlen(dd_axi_arlen),
+        .m_axi_arsize(dd_axi_arsize),
+        .m_axi_arburst(dd_axi_arburst),
+        .m_axi_arid(dd_axi_arid),
+        .m_axi_arcache(dd_axi_arcache),
+        .m_axi_arprot(dd_axi_arprot),
+        .m_axi_arlock(dd_axi_arlock),
+        .m_axi_arqos(dd_axi_arqos),
+        .m_axi_arvalid(dd_axi_arvalid),
+        .m_axi_arready((m_axi_arready && !hc_busy)),
         .m_axi_rdata(m_axi_rdata),
         .m_axi_rresp(m_axi_rresp),
         .m_axi_rid(m_axi_rid),
         .m_axi_rlast(m_axi_rlast),
-        .m_axi_rvalid(m_axi_rvalid),
-        .m_axi_rready(m_axi_rready),
-        .m_axi_awaddr(m_axi_awaddr),
-        .m_axi_awlen(m_axi_awlen),
-        .m_axi_awsize(m_axi_awsize),
-        .m_axi_awburst(m_axi_awburst),
-        .m_axi_awid(m_axi_awid),
-        .m_axi_awcache(m_axi_awcache),
-        .m_axi_awprot(m_axi_awprot),
-        .m_axi_awlock(m_axi_awlock),
-        .m_axi_awqos(m_axi_awqos),
-        .m_axi_awvalid(m_axi_awvalid),
-        .m_axi_awready(m_axi_awready),
-        .m_axi_wdata(m_axi_wdata),
-        .m_axi_wstrb(m_axi_wstrb),
-        .m_axi_wlast(m_axi_wlast),
-        .m_axi_wvalid(m_axi_wvalid),
-        .m_axi_wready(m_axi_wready),
+        .m_axi_rvalid((m_axi_rvalid && !hc_busy)),
+        .m_axi_rready(dd_axi_rready),
+        .m_axi_awaddr(dd_axi_awaddr),
+        .m_axi_awlen(dd_axi_awlen),
+        .m_axi_awsize(dd_axi_awsize),
+        .m_axi_awburst(dd_axi_awburst),
+        .m_axi_awid(dd_axi_awid),
+        .m_axi_awcache(dd_axi_awcache),
+        .m_axi_awprot(dd_axi_awprot),
+        .m_axi_awlock(dd_axi_awlock),
+        .m_axi_awqos(dd_axi_awqos),
+        .m_axi_awvalid(dd_axi_awvalid),
+        .m_axi_awready((m_axi_awready && !hc_busy)),
+        .m_axi_wdata(dd_axi_wdata),
+        .m_axi_wstrb(dd_axi_wstrb),
+        .m_axi_wlast(dd_axi_wlast),
+        .m_axi_wvalid(dd_axi_wvalid),
+        .m_axi_wready((m_axi_wready && !hc_busy)),
         .m_axi_bresp(m_axi_bresp),
         .m_axi_bid(m_axi_bid),
-        .m_axi_bvalid(m_axi_bvalid),
-        .m_axi_bready(m_axi_bready)
+        .m_axi_bvalid((m_axi_bvalid && !hc_busy)),
+        .m_axi_bready(dd_axi_bready)
     );
 
 
@@ -301,14 +406,14 @@ module bitnet_control (
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
     matvec_dma mvm (
-        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : mvm_start), .cmd_ready(mvm_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy)), .cmd_ready(mvm_ready),
         .cmd_activation_addr(lc_busy ? lc_mv_activation_addr : mvm_activation_addr), .cmd_weight_addr(lc_busy ? lc_mv_weight_addr : mvm_weight_addr), .cmd_result_addr(lc_busy ? lc_mv_result_addr : mvm_result_addr),
         .cmd_cols(lc_busy ? lc_mv_cols : mvm_dimensions[15:0]), .cmd_rows(lc_busy ? lc_mv_rows : mvm_dimensions[31:16]),
         .cmd_int16(lc_busy ? lc_mv_int16 : mvm_int16),
         .cmd_bf16_output(lc_busy ? lc_mv_bf16_output : mvm_bf16_output), .cmd_shift(lc_busy ? lc_mv_shift : mvm_scaling[8:0]), .cmd_weight_scale(lc_busy ? lc_mv_weight_scale : mvm_scaling[31:16]),
         .cmd_scale_from_ddr(lc_busy && lc_mv_scale_from_ddr), .cmd_scale_addr(lc_mv_scale_addr),
         .cmd_bf16_input(lc_busy ? lc_mv_bf16_input : mvm_bf16_input),
-        .ack(lc_busy ? lc_mv_ack : (mvm_ack || (layer_accept || decoder_accept))), .busy(mvm_busy), .done(mvm_done), .errors(mvm_errors),
+        .ack(lc_busy ? lc_mv_ack : ((mvm_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))), .busy(mvm_busy), .done(mvm_done), .errors(mvm_errors),
         .cycles(mvm_cycles), .read_beats(mvm_read_beats), .write_beats(mvm_write_beats),
         .read_wait(mvm_read_wait), .compute_stalls(mvm_compute_stalls),
         .m_axi_araddr(mvm_axi_araddr),
@@ -358,10 +463,10 @@ module bitnet_control (
     wire attn_start=write_execute && awaddr==16'h0400 && wstrb[0] && wdata[0];
     wire attn_ack=write_execute && awaddr==16'h0440 && wstrb[0] && wdata[0];
     attention_dma attention (
-        .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : attn_start),.cmd_ready(attn_ready),
+        .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy)),.cmd_ready(attn_ready),
         .cmd_tokens(lc_busy ? lc_attn_tokens : attn_tokens[12:0]),.cmd_position(lc_busy ? lc_attn_position : attn_position[12:0]),
         .cmd_q_addr(lc_busy ? lc_attn_q_addr : attn_q_addr),.cmd_k_addr(lc_busy ? lc_attn_k_addr : attn_k_addr),.cmd_v_addr(lc_busy ? lc_attn_v_addr : attn_v_addr),.cmd_y_addr(lc_busy ? lc_attn_y_addr : attn_y_addr),
-        .ack(lc_busy ? lc_attn_ack : (attn_ack || (layer_accept || decoder_accept))),.busy(attn_busy),.done(attn_done),.errors(attn_errors),
+        .ack(lc_busy ? lc_attn_ack : ((attn_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))),.busy(attn_busy),.done(attn_done),.errors(attn_errors),
         .cycles(attn_cycles),.read_beats(attn_read_beats),.write_beats(attn_write_beats),.read_wait(attn_read_wait),
         .m_axi_araddr(attn_axi_araddr),
         .m_axi_arlen(attn_axi_arlen),
@@ -406,16 +511,17 @@ module bitnet_control (
     logic vec_ready, vec_busy, vec_done;
     logic [6:0] vec_errors;
     logic [31:0] vec_cycles, vec_read_beats, vec_write_beats, vec_read_wait, vec_inverse;
-    wire [7:0] irq_sources = {dc_done, lc_done && !dc_busy, attn_done && !lc_busy, vec_done && !lc_busy,
-                              mvm_done && !lc_busy, ddr_done && !lc_busy, dot_out_valid, software_irq};
+    wire [8:0] irq_sources = {hc_done && !lc_busy, dc_done && !hc_busy, lc_done && !dc_busy && !hc_busy,
+                              attn_done && !parent_busy, vec_done && !parent_busy,
+                              mvm_done && !parent_busy, ddr_done && !parent_busy, dot_out_valid, software_irq};
     wire vec_start = write_execute && awaddr == 16'h0300 && wstrb[0] && wdata[0];
     wire vec_ack = write_execute && awaddr == 16'h0338 && wstrb[0] && wdata[0];
     vector_dma vec (
-        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : vec_start), .cmd_ready(vec_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : (vec_start && !hc_busy)), .cmd_ready(vec_ready),
         .cmd_op(lc_busy ? lc_vec_op : wdata[3:1]), .cmd_length(lc_busy ? lc_vec_length : vec_length[15:0]), .cmd_epsilon(lc_busy ? lc_vec_epsilon : vec_epsilon),
         .cmd_position(lc_busy ? lc_vec_position : vec_position[15:0]),
         .cmd_a_addr(lc_busy ? lc_vec_a_addr : vec_a_addr), .cmd_b_addr(lc_busy ? lc_vec_b_addr : vec_b_addr), .cmd_y_addr(lc_busy ? lc_vec_y_addr : vec_y_addr),
-        .ack(lc_busy ? lc_vec_ack : (vec_ack || (layer_accept || decoder_accept))), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
+        .ack(lc_busy ? lc_vec_ack : ((vec_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
         .cycles(vec_cycles), .read_beats(vec_read_beats), .write_beats(vec_write_beats),
         .read_wait(vec_read_wait), .inverse(vec_inverse),
         .m_axi_araddr(vec_axi_araddr),
@@ -458,16 +564,20 @@ module bitnet_control (
     );
 
     assign layer_request=write_execute && awaddr==16'h0500 && wstrb[0] && wdata[0];
-    assign layer_available=lc_cmd_ready && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
+    assign layer_available=lc_cmd_ready && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy;
     assign layer_accept=layer_request && layer_available;
     assign layer_ack=write_execute && awaddr==16'h0538 && wstrb[0] && wdata[0];
     assign decoder_request=write_execute && awaddr==16'h0600 && wstrb[0] && wdata[0];
     assign decoder_accept=decoder_request && dc_ready;
     assign decoder_ack=write_execute && awaddr==16'h0628 && wstrb[0] && wdata[0];
+    assign head_request=write_execute && awaddr==16'h0700 && wstrb[0] && wdata[0];
+    assign head_available=hc_ready && !lc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
+    assign head_accept=head_request && head_available;
+    assign head_ack=write_execute && awaddr==16'h073c && wstrb[0] && wdata[0];
     decoder_engine layer (
-        .engines_idle(!ddr_busy && !mvm_busy && !vec_busy && !attn_busy),
+        .engines_idle(!ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy),
         .cmd_valid(decoder_accept),.cmd_ready(dc_ready),.cmd_clear(wdata[1]),
-        .cmd_token(decoder_token),.cmd_position(decoder_position[12:0]),.ack(decoder_ack),
+        .cmd_token(decoder_token),.cmd_position(decoder_position[12:0]),.ack((decoder_ack && !hc_busy) || head_accept),
         .busy(dc_busy),.done(dc_done),.faulted(dc_faulted),.errors(dc_errors),
         .embedding_errors(dc_embedding_errors),.layer_errors(dc_layer_errors),.norm_errors(dc_norm_errors),
         .active_stage(dc_active_stage),.completed_layers(dc_completed_layers),.stage_done(dc_stage_done),
@@ -482,7 +592,7 @@ module bitnet_control (
         .direct_cmd_x_addr(layer_x_addr),
         .direct_cmd_y_addr(layer_y_addr),
         .direct_cmd_workspace_addr(layer_workspace_addr),
-        .direct_ack(layer_ack),
+        .direct_ack((layer_ack && !hc_busy) || head_accept),
         .direct_busy(lc_direct_busy),
         .direct_done(lc_done),
         .direct_faulted(lc_faulted),
@@ -588,6 +698,7 @@ module bitnet_control (
             activations <= 0;
             irq_enable <= 0;
             decoder_token<=0; decoder_position<=0;
+            head_hidden_addr<=0; head_logits_addr<=0; head_first_row<=0; head_rows<=128256;
             software_irq <= 0;
             read_pop <= 0;
         end else begin
@@ -609,7 +720,10 @@ module bitnet_control (
                 s_axi_bresp <= 0;
                 case (awaddr)
                     16'h0010: scratch <= merge_bytes(scratch, wdata, wstrb);
-                    16'h0014: if (wstrb[0]) irq_enable <= wdata[7:0];
+                    16'h0014: begin
+                        if (wstrb[0]) irq_enable[7:0] <= wdata[7:0];
+                        if (wstrb[1]) irq_enable[8] <= wdata[8];
+                    end
                     16'h0018: if (wstrb[0] && wdata[0]) software_irq <= 0;
                     16'h001c: if (wstrb[0] && wdata[0]) software_irq <= 1;
                     16'h0040: activations[31:0] <= merge_bytes(activations[31:0], wdata, wstrb);
@@ -618,14 +732,14 @@ module bitnet_control (
                     16'h004c: activations[127:96] <= merge_bytes(activations[127:96], wdata, wstrb);
                     16'h0050: weights <= merge_bytes(weights, wdata, wstrb);
                     16'h0054: if (dot_in_valid && !dot_in_ready) s_axi_bresp <= 2'b10;
-                    16'h0100: if (ddr_start && (!ddr_ready || lc_busy)) s_axi_bresp <= 2'b10;
+                    16'h0100: if (ddr_start && (!ddr_ready || parent_busy)) s_axi_bresp <= 2'b10;
                     16'h0108: ddr_addr[31:0] <= merge_bytes(ddr_addr[31:0], wdata, wstrb);
                     16'h010c: if (wstrb[0]) ddr_addr[39:32] <= wdata[7:0];
                     16'h0110: ddr_bytes <= merge_bytes(ddr_bytes, wdata, wstrb);
                     16'h0114: ddr_seed <= merge_bytes(ddr_seed, wdata, wstrb);
-                    16'h0130: if(ddr_ack && lc_busy) s_axi_bresp<=2'b10;
+                    16'h0130: if(ddr_ack && parent_busy) s_axi_bresp<=2'b10;
 
-                    16'h0200: if (mvm_start && (!mvm_ready || lc_busy)) s_axi_bresp <= 2'b10;
+                    16'h0200: if (mvm_start && (!mvm_ready || parent_busy)) s_axi_bresp <= 2'b10;
                     16'h0208: mvm_activation_addr[31:0] <= merge_bytes(mvm_activation_addr[31:0], wdata, wstrb);
                     16'h020c: if (wstrb[0]) mvm_activation_addr[39:32] <= wdata[7:0];
                     16'h0210: mvm_weight_addr[31:0] <= merge_bytes(mvm_weight_addr[31:0], wdata, wstrb);
@@ -635,9 +749,9 @@ module bitnet_control (
                     16'h0220: mvm_dimensions <= merge_bytes(mvm_dimensions, wdata, wstrb);
                     16'h023c: if (wstrb[0]) begin mvm_int16 <= wdata[0]; mvm_bf16_output <= wdata[1]; mvm_bf16_input <= wdata[2]; end
                     16'h0240: mvm_scaling <= merge_bytes(mvm_scaling,wdata,wstrb) & 32'hffff01ff;
-                    16'h0238: if(mvm_ack && lc_busy) s_axi_bresp<=2'b10;
+                    16'h0238: if(mvm_ack && parent_busy) s_axi_bresp<=2'b10;
 
-                    16'h0300: if (vec_start && (!vec_ready || lc_busy)) s_axi_bresp <= 2'b10;
+                    16'h0300: if (vec_start && (!vec_ready || parent_busy)) s_axi_bresp <= 2'b10;
                     16'h0308: vec_a_addr[31:0] <= merge_bytes(vec_a_addr[31:0], wdata, wstrb);
                     16'h030c: if (wstrb[0]) vec_a_addr[39:32] <= wdata[7:0];
                     16'h0310: vec_b_addr[31:0] <= merge_bytes(vec_b_addr[31:0], wdata, wstrb);
@@ -647,7 +761,7 @@ module bitnet_control (
                     16'h0320: vec_length <= merge_bytes(vec_length, wdata, wstrb) & 32'h0000ffff;
                     16'h0324: vec_epsilon <= merge_bytes(vec_epsilon, wdata, wstrb);
                     16'h0340: vec_position <= merge_bytes(vec_position, wdata, wstrb) & 32'h0000ffff;
-                    16'h0400: if(attn_start && (!attn_ready || lc_busy)) s_axi_bresp<=2'b10;
+                    16'h0400: if(attn_start && (!attn_ready || parent_busy)) s_axi_bresp<=2'b10;
                     16'h0408: attn_q_addr[31:0]<=merge_bytes(attn_q_addr[31:0],wdata,wstrb);
                     16'h040c: if(wstrb[0]) attn_q_addr[39:32]<=wdata[7:0];
                     16'h0410: attn_k_addr[31:0]<=merge_bytes(attn_k_addr[31:0],wdata,wstrb);
@@ -658,8 +772,8 @@ module bitnet_control (
                     16'h0424: if(wstrb[0]) attn_y_addr[39:32]<=wdata[7:0];
                     16'h0428: attn_tokens<=merge_bytes(attn_tokens,wdata,wstrb)&32'h1fff;
                     16'h042c: attn_position<=merge_bytes(attn_position,wdata,wstrb)&32'h1fff;
-                    16'h0440: if(attn_ack && lc_busy) s_axi_bresp<=2'b10;
-                    16'h0338: if(vec_ack && lc_busy) s_axi_bresp<=2'b10;
+                    16'h0440: if(attn_ack && parent_busy) s_axi_bresp<=2'b10;
+                    16'h0338: if(vec_ack && parent_busy) s_axi_bresp<=2'b10;
                     16'h0500: if(layer_request && !layer_available) s_axi_bresp<=2'b10;
                     16'h0508: layer_x_addr[31:0]<=merge_bytes(layer_x_addr[31:0],wdata,wstrb);
                     16'h050c: if(wstrb[0]) layer_x_addr[39:32]<=wdata[7:0];
@@ -673,6 +787,14 @@ module bitnet_control (
                     16'h0608: decoder_token<=merge_bytes(decoder_token,wdata,wstrb);
                     16'h060c: decoder_position<=merge_bytes(decoder_position,wdata,wstrb)&32'h1fff;
                     16'h0628: ; // Busy decoder ACK is ignored.
+                    16'h0700: if(head_request && !head_available) s_axi_bresp<=2'b10;
+                    16'h0708: head_hidden_addr[31:0]<=merge_bytes(head_hidden_addr[31:0],wdata,wstrb);
+                    16'h070c: if(wstrb[0]) head_hidden_addr[39:32]<=wdata[7:0];
+                    16'h0710: head_logits_addr[31:0]<=merge_bytes(head_logits_addr[31:0],wdata,wstrb);
+                    16'h0714: if(wstrb[0]) head_logits_addr[39:32]<=wdata[7:0];
+                    16'h0718: head_first_row<=merge_bytes(head_first_row,wdata,wstrb);
+                    16'h071c: head_rows<=merge_bytes(head_rows,wdata,wstrb);
+                    16'h073c: ; // Busy head ACK cannot release AXI ownership.
                     16'h0538: ; // Busy layer ACK is ignored; it cannot release ownership.
                     default: s_axi_bresp <= 2'b10;
                 endcase
@@ -689,11 +811,11 @@ module bitnet_control (
                 case (s_axi_araddr)
                     16'h0000: s_axi_rdata <= 32'h424e5431;
                     16'h0004: s_axi_rdata <= 1;
-                    16'h0008: s_axi_rdata <= 4095; // Includes embedding/all-layer/final-norm token control
+                    16'h0008: s_axi_rdata <= 8191; // Includes resident BF16 LM head
                     16'h000c: s_axi_rdata <= 100000000;
                     16'h0010: s_axi_rdata <= scratch;
-                    16'h0014: s_axi_rdata <= {24'd0, irq_enable};
-                    16'h0018: s_axi_rdata <= {24'd0, irq_sources};
+                    16'h0014: s_axi_rdata <= {23'd0, irq_enable};
+                    16'h0018: s_axi_rdata <= {23'd0, irq_sources};
                     16'h0020: s_axi_rdata <= ticks;
                     16'h0040: s_axi_rdata <= activations[31:0];
                     16'h0044: s_axi_rdata <= activations[63:32];
@@ -790,6 +912,20 @@ module bitnet_control (
                     16'h061c: s_axi_rdata<={9'd0,dc_norm_errors,2'd0,dc_layer_errors,6'd0,dc_embedding_errors};
                     16'h0620: s_axi_rdata<=dc_result_addr[31:0];
                     16'h0624: s_axi_rdata<={24'd0,dc_result_addr[39:32]};
+                    16'h0704: s_axi_rdata<={26'd0,hc_errors,hc_done,hc_busy};
+                    16'h0708: s_axi_rdata<=head_hidden_addr[31:0];
+                    16'h070c: s_axi_rdata<={24'd0,head_hidden_addr[39:32]};
+                    16'h0710: s_axi_rdata<=head_logits_addr[31:0];
+                    16'h0714: s_axi_rdata<={24'd0,head_logits_addr[39:32]};
+                    16'h0718: s_axi_rdata<=head_first_row;
+                    16'h071c: s_axi_rdata<=head_rows;
+                    16'h0720: s_axi_rdata<=hc_cycles;
+                    16'h0724: s_axi_rdata<=hc_token;
+                    16'h0728: s_axi_rdata<={16'd0,hc_logit};
+                    16'h072c: s_axi_rdata<=hc_read_beats;
+                    16'h0730: s_axi_rdata<=hc_write_beats;
+                    16'h0734: s_axi_rdata<=hc_rows;
+                    16'h0738: s_axi_rdata<={29'd0,hc_engine_errors};
                     default: s_axi_rresp <= 2'b10;
                 endcase
             end

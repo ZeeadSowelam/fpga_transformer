@@ -48,7 +48,7 @@ def main():
         extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
                          'model/layout.json', 'model/source.lock.json']
     if args.control:
-        sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/bitnet_control.sv']
+        sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
