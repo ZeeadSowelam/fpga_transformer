@@ -5,8 +5,8 @@ instances behind `lm_head_partition_controller`. This follows the physical
 [3.009 GB/s HP0/HP1 bandwidth measurement](port-bandwidth.md). It is now connected to `bitnet_control` with capability `0x7fff`; public
 AXI-Lite/IRQ/ownership tests pass, including both ports, exact captured logits,
 right-partition winners, cross-partition ties and per-port read/write faults.
-It is not yet routed or deployed. The board retains the passing
-single-head `0x3fff` chatbot firmware.
+It is routed and deployed on physical Kria as `0x7fff`. The full-vocabulary
+head regression passes; autonomous/chat regression is in progress.
 
 ## Contract
 
@@ -168,3 +168,26 @@ model package or committed RTL, respectively. This reused only the hash-verified
 checkpoint input, not the packed output. [Reproduction receipt](results/parallel-head-2026-09-12/fresh-model-reproduction.json)
 and [independent verification](results/parallel-head-2026-09-12/fresh-model-reproduction.log).
 Full routed build, deployment and demo acceptance remain separate gates.
+
+## Routed deployment and physical head result
+
+The completed source/artifact receipt verifies. At 100 MHz, routed WNS is
++0.061 ns and WHS +0.011 ns, with 83,418 LUTs, 52,472 registers, 51 BRAM tiles
+and 48 DSPs. The package is active on Kria as capability `0x7fff`; the installed
+manifest hash matches the local package. MMIO, measured clock (100.004 MHz),
+interrupts and 39 scalar-reference packets / 3857 beats pass.
+
+All 13 full-vocabulary captures (1,667,328 BF16 logits), selected tokens, beat
+counts, hidden input checks and canaries pass. Full resident model readbacks
+pass before/after. Downloaded logits also match the independent fixture bytes
+on the host. Mean no-capture head time is **225.734705 ms**, compared with the
+fresh single-head baseline of 451.465173 ms: **1.999981× speedup** and 2.909 GB/s
+accepted read throughput. This is measured physical head performance, not yet
+an autonomous-generation speedup claim. Captures are byte-identical to the
+existing single-head archive; duplicate blobs are not committed.
+
+[Build receipt](results/parallel-head-2026-09-12/build-receipt.json),
+[deployed manifest](results/parallel-head-2026-09-12/deployed-manifest.json),
+[activation/smoke](results/parallel-head-2026-09-12/deployment.json),
+[head measurements](results/parallel-head-2026-09-12/head-results.json), and
+[independently checked comparison](results/parallel-head-2026-09-12/head-comparison.json).
