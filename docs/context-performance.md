@@ -1,5 +1,14 @@
 # Context-length and SOM power benchmark
 
+The current SLEEF firmware measures **1.551/1.397/0.999 decode tokens/s** at
+8/32/128 prompt tokens, with first-token times of 3.387/14.011/73.601 seconds.
+Both repeats agree, and all 27 distinct choices pass the independent CPU audit
+through position 135. [Fresh timing summary](results/sleef-physical-2026-09-12/context-summary.json)
+and [audit receipt](results/sleef-physical-2026-09-12/context-reference/context-results.json).
+The 512-token extension is running. No near-DDR-limit performance is established.
+
+## Historical parallel-head measurements
+
 
 On 2026-09-12, all six physical runs passed transport invariants and repeated
 output-ID comparisons (54 outputs total). The deployed parallel-head firmware

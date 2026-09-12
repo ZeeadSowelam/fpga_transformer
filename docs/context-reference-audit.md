@@ -1,5 +1,15 @@
 # Independent audit of context benchmark outputs
 
+The deployed SLEEF firmware now **passes all 27 choices** from fresh 8/32/128-token
+histories, including the former failure at position 133 and continuation through
+position 135. All 30 isolated layers also match all 134 trace positions.
+[Fresh audit receipt](results/sleef-physical-2026-09-12/context-reference/context-results.json),
+[reference result](results/sleef-physical-2026-09-12/context-reference/reference/results.json)
+and [physical profile](results/sleef-physical-2026-09-12/context-profile.json).
+Two 512-token repeats are running; broader context acceptance remains open.
+
+## Historical failure on the earlier firmware
+
 The 2026-09-12 audit **fails at context position 133** (zero-based): CPU and
 exact-BF16 selection choose token 578, while PL chooses 720. The preceding
 24 choices match, including all choices for the 8- and 32-token prompts.
@@ -103,4 +113,6 @@ archived artifacts. Both physical and host audit jobs have exited.
 
 The subsequent [layer/KV diagnosis](weighted-v-divergence.md) isolates a
 weighted-V rounding failure at layer 7, position 15 and reproduces it in
-standalone RTL. The hardware fix remains open.
+standalone RTL. Weighted-V, normalization, QK ordering and exponential
+corrections are now deployed; the fresh results at the top supersede this
+historical failure.
