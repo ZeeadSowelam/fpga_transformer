@@ -20,7 +20,9 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-The attention-enabled design is deployed with capabilities `0x3ff`.
+The last verified attention deployment has capabilities `0x3ff`.
+After the latest board reboot, no `bitnet-control` UIO device is active;
+firmware activation and resident-model reload are required before testing.
 Full routed timing passes at 100 MHz: WNS +0.308 ns, WHS +0.011 ns, zero
 failing endpoints. It uses 39,168 LUTs, 24,275 FFs, 45 BRAM tiles and 45 DSPs.
 Build and installed firmware manifests match. See [build notes](docs/attention-build.md).
@@ -68,7 +70,8 @@ binds every regression to the build and software hashes.
    optimized checkpoint survived. Implementation has resumed using
    `scripts/resume_control.tcl`; inspect `build/layer-vivado-resume.log`
    and its live process. Do not restart a running job after an observation
-   timeout. Layer/cache/multi-head control and resident scales are not deployed.
+   timeout. Kria also rebooted; reload and verify its resident DDR model before
+   testing. Layer/cache/multi-head control and resident scales are not deployed.
 
 Acceptance: the complete layer runs from resident inputs/weights in PL and
 matches the reference, without host-prepared arithmetic coefficients or

@@ -14,7 +14,10 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-Attention is deployed with capability mask `0x3ff`. The full design passes
+The last verified attention deployment has capability mask `0x3ff`. After the
+latest board reboot, only the four stock `axi-pmon` UIO devices are active;
+activate firmware and reload the resident model before testing. That verified
+attention design passes
 100 MHz routed timing (+0.308 ns setup, +0.011 ns hold), 207 attention fixtures
 (including 100 full-row and 100 prefix checkpoint heads), 14 rejected attention
 descriptors, control/IRQ/67 dot packets, and all 24 DDR tests. The same deployment
@@ -76,6 +79,8 @@ unknown. Preserve the live build and inspect its process before any restart.
 The laptop rebooted during placement. `scripts/resume_control.tcl` verified
 the saved inputs and reopened the optimized checkpoint, preserving completed
 synthesis. The original interrupted log is `build/layer-vivado-build.log`.
+Kria also rebooted (boot ID `fbe16a3c-05d1-484e-bddb-3183a73c37be`), so reload
+and verify the resident model before running the prepared layer fixtures.
 The complete layer is not deployed; the attention bitstream remains the
 physical baseline. Supporting contracts:
 [cache](docs/kv-cache.md), [multi-head attention](docs/multihead-attention.md),

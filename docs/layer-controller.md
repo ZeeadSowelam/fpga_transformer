@@ -8,7 +8,8 @@ RoPE coefficients come from the PL position generator.
 
 The [public MMIO integration](layer-control.md) now passes complete-layer
 simulation, including engine ownership and IRQ checks. Physical deployment
-is pending; Kria still runs the attention baseline.
+is pending. Attention remains the last verified hardware baseline; the latest
+board reboot requires firmware activation and model reload before testing.
 
 ## Commands and engine ownership
 

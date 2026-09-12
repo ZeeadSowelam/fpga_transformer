@@ -2,7 +2,7 @@
 
 This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
 logic. The full objective is [GOAL.md](GOAL.md). **End-to-end inference is not yet
-implemented.** The deployed design verifies resident-model loading/readback,
+implemented.** The last verified deployment covers resident-model loading/readback,
 DDR, PS/PL control and interrupts, BF16-input ternary projections, vector
 operations/RMSNorm/RoPE and causal attention. Routed timing passes at 100 MHz
 (+0.308 ns setup, +0.011 ns hold). A complete resident layer now matches the

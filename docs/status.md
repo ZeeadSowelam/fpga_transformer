@@ -11,8 +11,11 @@ no synthesis was repeated. Track `build/layer-vivado-resume.log`.
 
 The script rejects a still-existing recorded worker PID or changed inputs,
 and gates artifact publication on routed 100 MHz setup/hold and the original
-receipt verification. Kria's boot ID is unchanged and its layer benchmark and
-fixtures remain prepared. Physical layer verification is still pending.
+receipt verification. Kria also rebooted: its boot ID is now
+`fbe16a3c-05d1-484e-bddb-3183a73c37be`. Its layer benchmark and fixtures remain
+prepared, but no `bitnet-control` UIO device is active (only four `axi-pmon`
+devices). Firmware must be activated and the resident DDR model reloaded and
+verified before testing. Physical layer verification is still pending.
 
 ## 2026-09-12 — public layer control and PS benchmark
 
