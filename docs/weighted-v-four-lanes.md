@@ -68,3 +68,11 @@ The package in `.cache/weighted-v-four-worktree/build/firmware/bitnet-control`
 verifies against its frozen source and artifacts. Session 84033 has exited.
 [Completed build and package evidence](results/weighted-v-four-lanes-2026-09-12/build-completed.json).
 Physical deployment and acceptance are next.
+
+The package is deployed on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`.
+Control smoke, full model readback before/after, all 374 physical attention
+fixtures and 14 rejected descriptors pass. The matched 4096-token final-position
+head drops from 2,033,061 to 1,108,961 cycles (45.45% less time).
+[Physical acceptance and matched comparison](results/weighted-v-four-lanes-2026-09-12/physical-attention-acceptance.json).
+All 30 isolated-layer sequences are running as session 18196; full-model
+correctness and chatbot speed remain to be validated on this firmware.
