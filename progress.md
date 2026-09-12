@@ -74,8 +74,13 @@ The exact [LM-head contract](docs/lm-head.md) has full-vocabulary and eight-step
 autoregressive host evidence. Its rounding RTL passes 14,407 standalone cases
 on branch `lm-head-arithmetic`, in `.cache/lm-head-worktree`; commits `7b0bec3`
 and `e86d870` are intentionally isolated from the verified deployment inputs.
-Continue product/accumulator and DMA integration there, then merge and build
-the complete head. No Vivado or physical benchmark remains running.
+The dot-product core is now committed there as `50dcfb0`: 564 commands pass,
+including 414 sampled model rows. It consumes eight products per beat and takes
+331 simulation cycles for a full row without input stalls. Synthesis estimates
+17,917 LUTs, 10,454 registers and +4.201 ns internal slack at 100 MHz; routed
+timing is unproven. Continue hidden-row caching, DDR vocabulary streaming,
+argmax and logit capture there, then merge and build the complete head.
+No Vivado or physical benchmark remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
 fault recovery through context clear. Supporting contracts:

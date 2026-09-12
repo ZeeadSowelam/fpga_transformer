@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — exact LM-head dot core verified in isolated worktree
+
+Branch `lm-head-arithmetic`, commit `50dcfb0`, adds eight parallel BF16 products,
+315-bit exact lane accumulators, a registered reduction tree and the verified
+BF16 rounder. All 564 commands pass, including 414 sampled model rows, finite
+extremes, cancellation, signed zero, invalid operands/descriptors, markers,
+stalls and reset. A full 2,560-element row takes 331 no-stall simulation cycles.
+
+Out-of-context synthesis estimates 17,917 LUTs, 10,454 registers, no BRAM or
+DSPs, and +4.201 ns internal setup slack at 100 MHz. This is not routed timing
+or integrated fit. Main and its deployed decoder receipt remain unchanged.
+Next connect hidden-row caching, DDR streaming, argmax and diagnostic logits.
+
 ## 2026-09-12 — corrected decoder passes on physical KV260
 
 The deployed cascade reduction removes the layer-17 defect. Its independent
