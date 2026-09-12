@@ -1,0 +1,97 @@
+# Parallel LM-head implementation
+
+The isolated `parallel-lm-head` branch implements two complete `lm_head_dma`
+instances behind `lm_head_partition_controller`. This follows the physical
+[3.009 GB/s HP0/HP1 bandwidth measurement](port-bandwidth.md). It is not yet
+connected to `bitnet_control`, routed or deployed. The board retains the passing
+single-head `0x3fff` chatbot firmware.
+
+## Contract
+
+The controller validates the complete descriptor before either child starts.
+It splits a contiguous vocabulary range into two contiguous partitions, with
+the left row count rounded up from half the request to a multiple of eight.
+Eight BF16 logits fit in one 128-bit write beat, so only the final partition
+needs padding. Each child independently caches the same 2560-element hidden
+vector, reads its vocabulary rows, computes exact BF16 logits and optionally
+writes its portion of the capture buffer.
+
+For the full 128256-row vocabulary, each child handles 64128 rows. Total reads
+are 41,042,560 beats, or 656,680,960 bytes: the second hidden copy adds 5120 bytes
+relative to the current single-head implementation. Total captured-logit writes
+remain 16,032 beats. Requests of eight rows or fewer use one child. Capture
+overlapping the hidden input also uses one child, preserving the existing
+in-place contract without a cross-port hidden-load race. Generation disables
+capture and therefore uses both children for the full vocabulary.
+
+Independent ready handshakes may accept the children on different cycles. The
+parent ignores stale child completion until that child has accepted this command.
+It remains busy until every enabled child has completed and drained its own AXI
+transactions. Faults from both children are ORed, including detailed arithmetic
+errors. Any fault suppresses token selection (`0xffffffff`, logit zero); the
+other child still drains. Healthy results select the numerically larger BF16
+logit. Equal values, including opposite signed zeros, select the left partition,
+which contains the lower token indices. Each child already selects its own
+lowest-index maximum.
+
+Counters aggregate both children's accepted read/write beats and completed rows;
+the cycle counter measures parent wall-clock cycles, not the sum of child times.
+Busy commands and ACKs are ignored. Done remains asserted until idle ACK or a
+new command. Reset must reset the parent, both children and their AXI peers
+together; there is no independent abort of outstanding traffic.
+
+## Verification
+
+The controller suite passes 94 commands with mocked children: lengths 1–33,
+vocabulary-boundary admission, delayed independent ready, both completion
+orders, inactive child with stale done, in-place capture, signed-zero and
+negative comparisons, infinity ties, individual and combined faults/details,
+whole-descriptor rejection, hostile busy writes, joint reset and reuse.
+
+The real dual-DMA suite passes 58 commands, including five groups of 17
+checkpoint-derived rows. It uses both actual arithmetic engines and independent
+queued AXI memory replicas. It compares every captured logit and selected token
+against the independent exact arithmetic reference, checks both ports' write
+partition boundaries and input/weight preservation, and injects read, write,
+burst-marker and arithmetic faults into either partition. It also exercises
+partial final beats, in-place fallback, invalid descriptors and joint reset.
+This is sampled numerical evidence, not full-vocabulary physical verification.
+
+From the isolated worktree:
+
+```bash
+python3 -m tools.sim_lm_head_partition
+/home/kyle/fpga_transformer/.venv/bin/python -m tools.sim_lm_head_parallel_dma \
+  --reference-root /home/kyle/fpga_transformer
+/tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -source scripts/synth_parallel_head.tcl
+```
+
+The runners record source hashes and reject source changes during simulation.
+Results are under `build/lm_head_partition_sim` and
+`build/lm_head_parallel_dma_sim`. Out-of-context synthesis completes with 38,473 LUTs, 23,720 registers, four
+BRAM tiles and zero DSPs. Estimated internal WNS is +4.201 ns and WHS +0.021 ns
+at 100 MHz. External IO delays and placed clock skew are not modeled; these
+figures do not prove integrated fit or routed timing. The two unused AXI response
+low-bit warnings come from the existing DMA response checks.
+
+Archived evidence: [controller](results/parallel-head-2026-09-12/controller.json),
+[actual dual DMA](results/parallel-head-2026-09-12/dma.json), and
+[synthesis](results/parallel-head-2026-09-12/synthesis.json), including report hashes.
+
+## Integration still required
+
+1. Connect the array of two AXI ports to HP0/HP1 in `bitnet_control`, sharing HP1
+   with the matrix engine while retaining exclusive parent ownership. Keep both
+   muxes with the parent until all responses drain. Direct diagnostics must keep
+   their existing admission rules.
+2. Advertise parallel-head capability and update expected traffic counters in
+   PS benchmarks and public-control tests; preserve generation's existing
+   private descriptor/selection interface. Add the two new modules to the
+   repository build and public simulation source lists.
+3. Run public-control and generation regressions, then full Vivado implementation
+   with source-bound receipts and passing setup/hold timing.
+4. Deploy, compare complete captured vocabulary logits/selected IDs and hidden
+   results against the existing independent references, and verify model
+   integrity. Re-run autonomous and multi-turn chat tests.
+5. Measure head latency and actual prefill/decode performance. No parallel-head
+   speedup is established by the component simulations or port benchmark alone.
