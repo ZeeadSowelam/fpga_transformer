@@ -45,14 +45,25 @@ exponential and QK correction. The currently installed board firmware predates
 all three attention corrections except weighted-V. No new physical result is
 claimed here.
 
-The expanded DMA regression passes. The full build is now active from frozen
-commit `01b8d88` in `.cache/sleef-worktree`, execution session 65087 / observed
-Vivado PID 951281. Log: `.cache/sleef-worktree/build-control.log`; project:
+The full build from frozen commit `01b8d88` completed successfully on
+2026-09-12 at 09:15:09 host local time. Session 65087 exited with status 0;
+no build remains active. The completed project is
 `.cache/sleef-worktree/build/control/project/bitnet_control.xpr`.
-Project/block-design generation has started successfully. Preserve the frozen
-inputs and poll this existing run; do not restart it on an observation timeout.
-Require passing routed 100 MHz setup/hold, source/artifact verification and
-packaging. Preserve the existing completed worktrees and rollback packages.
+
+Final 100 MHz routed timing passes: WNS +0.014 ns, WHS +0.009 ns. Utilization
+is 85,310 LUTs, 52,682 registers, 51.5 BRAM tiles and 31 DSPs. Source/artifact
+verification and packaging pass. The package is
+`.cache/sleef-worktree/build/firmware/bitnet-control`, with manifest SHA256
+`f1cb1b626fa34eb555af6e07ecef8130844a5d6fea97b1c4918c2686aea1e70f`.
+The intermediate routing violations were closed by physical optimization;
+only the final reports establish timing acceptance.
+
+[Verification receipt](results/sleef-rtl-2026-09-12/full-build/verification.json),
+[timing](results/sleef-rtl-2026-09-12/full-build/timing.rpt),
+[utilization](results/sleef-rtl-2026-09-12/full-build/utilization.rpt) and
+[raw Vivado log](results/sleef-rtl-2026-09-12/full-build/vivado.log) are archived.
+Preserve this frozen checkout and the prior rollback packages. The new package
+has **not** been deployed or physically validated.
 
 Kria remains unreachable. After access is restored, follow
 [board recovery](board-recovery.md): restore the safe diagnostic source, activate

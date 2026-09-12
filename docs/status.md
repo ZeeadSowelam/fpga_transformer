@@ -1,5 +1,15 @@
 # Development status
 
+## 2026-09-12 — SLEEF full build and package pass
+
+Frozen commit `01b8d88` completed its full build in `.cache/sleef-worktree`
+at 09:15:09 host local time; session 65087 exited successfully. Final 100 MHz
+routed timing is +0.014 ns setup and +0.009 ns hold, using 85,310 LUTs, 52,682
+registers, 51.5 BRAM tiles and 31 DSPs. Source/artifact verification and
+packaging pass. No build remains active; no new firmware is deployed. Kria
+still needs recovery before physical numerical and performance acceptance.
+[Completed build evidence and package identity](sleef-integration.md).
+
 ## 2026-09-12 — all 54 tests pass from a fresh source export
 
 A tracked-source export of `d0dfb78` passes all 54 Python tests without skips.

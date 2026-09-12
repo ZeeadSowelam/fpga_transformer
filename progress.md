@@ -41,10 +41,12 @@ and the SLEEF exponential are now corrected in RTL. All 4020 host trace
 comparisons pass, as do native exponential, directed/broad softmax, 373-head
 attention and public-layer regressions. Standalone softmax synthesis passes
 +0.389 ns at 100 MHz with six BRAM tiles, 5381 LUTs and four DSPs. All 405 expanded DMA
-commands pass. A full Vivado build from `01b8d88` is active in
-`.cache/sleef-worktree`, session 65087 / observed PID 951281; log
-`build-control.log` in that checkout. Preserve its inputs and poll the existing
-run. No new physical validation is claimed. [Current integration and next steps](docs/sleef-integration.md).
+commands pass. The full Vivado build from `01b8d88` completed in
+`.cache/sleef-worktree`: 100 MHz setup/hold +0.014/+0.009 ns, 85,310 LUTs,
+52,682 registers, 51.5 BRAM tiles and 31 DSPs. Source/artifact verification and
+packaging pass; session 65087 has exited. The package is ready under that
+checkout's `build/firmware/bitnet-control`. No new physical validation is claimed.
+[Current integration and next steps](docs/sleef-integration.md).
 The [physical validation bundle and runbook](docs/sleef-physical-validation.md)
 are ready on the host. Isolated-layer comparison now exits nonzero on mismatch.
 [Full trace evidence and next steps](docs/attention-trace-audit.md).

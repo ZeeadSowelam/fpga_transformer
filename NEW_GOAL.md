@@ -56,9 +56,10 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    exponential, directed/broad softmax, expanded attention and public-layer
    regressions pass; all 4020 host trace comparisons match. Standalone softmax
    synthesis passes at 100 MHz with six BRAM tiles. All 405 expanded DMA
-   commands pass. The frozen full build from `01b8d88` is active in
-   `.cache/sleef-worktree` (session 65087). Poll the existing run; require routed
-   timing and source-bound packaging before deployment. Preserve the CPU oracle.
+   commands pass. The frozen full build from `01b8d88` completed in
+   `.cache/sleef-worktree` with passing 100 MHz setup/hold (+0.014/+0.009 ns),
+   source/artifact verification and packaging. Session 65087 has exited.
+   Deploy the verified package after board recovery and execute the physical gates. Preserve the CPU oracle.
    [Current integration evidence](docs/sleef-integration.md).
    Restore [board access and model residency](docs/board-recovery.md) after the
    invalid-MMIO incident; the user has been asked to power-cycle Kria.

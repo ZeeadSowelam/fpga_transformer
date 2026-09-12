@@ -10,7 +10,8 @@ Host Ethernet remains up on `10.42.0.1/24`, with carrier and the normal NetworkM
 profile. The board's previously verified `10.42.0.67` stopped answering ARP and
 ping, and `kria.local` no longer resolves. No USB serial console is connected.
 The stale SSH master and its two waiting clients have been closed. The user has
-been asked to power-cycle the Kria. The independent Vivado build continues.
+been asked to power-cycle the Kria. The independent SLEEF Vivado build has completed and packaged successfully;
+see [the completed build](sleef-integration.md).
 
 The experimental `--limits-only` mode was removed from the local source and
 the local binary rebuilt. It is not a supported diagnostic. Keep deliberate

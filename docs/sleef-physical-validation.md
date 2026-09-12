@@ -6,10 +6,11 @@ binds 367 attention fixtures, 30 isolated-layer input sequences of 134 positions
 the audited autonomous-generation sequence and a FIFO prompt. The receipt is
 explicitly **not** a physical pass. It targets firmware source `01b8d88`.
 
-The frozen full build is in `.cache/sleef-worktree` (session 65087). Wait for its
-actual completion, then run `tools.control_build verify` and `tools.package_control`
-from that worktree. Passing standalone synthesis does not replace routed setup/hold.
-Use the new package only after those gates pass.
+The frozen full build from `01b8d88` completed in `.cache/sleef-worktree`.
+Source/artifact verification and packaging pass; final 100 MHz setup/hold are
++0.014/+0.009 ns. Session 65087 has exited. The verified package is ready at
+`.cache/sleef-worktree/build/firmware/bitnet-control`; it is not deployed.
+[Build evidence and package identity](sleef-integration.md).
 
 ## Recovery, transfer and activation
 
