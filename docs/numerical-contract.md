@@ -1,5 +1,20 @@
 # BF16 numerical contract and layer reference
 
+## Initial dense LM-head contract (2026-09-12)
+
+The planned dense BF16 head accumulates products exactly as signed integers,
+rounds once to BF16 with ties-to-even, and selects the lowest vocabulary index
+among equal maxima. A 315-bit signed accumulator at base exponent -170 covers
+all finite BF16 hidden inputs with the verified pinned embedding-weight range.
+Nonfinite operands and an incompatible model are outside this contract.
+
+Exact accumulation matches all five recorded full-vocabulary winners and eight
+autoregressive choices for the reference prompt, while differing from CPU BF16
+logits in the documented cases. The CPU also varies slightly with matrix shape.
+Hardware must match exact arithmetic targets bit for bit while retaining
+independent CPU logit and generated-token comparisons. This contract has not
+yet been implemented or verified in PL. See [LM-head evidence and bounds](lm-head.md).
+
 ## Attention arithmetic audit (2026-09-11)
 
 `tools.attention_reference` reconstructs attention from captured Q/K/V outputs.

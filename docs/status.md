@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — eight autoregressive LM-head choices match
+
+The new host audit verifies prompt-layer outputs and KV continuity against the
+existing CPU trace, then compares the complete vocabulary at eight generated
+steps. CPU and exact accumulation choose identical tokens at every step;
+164 BF16 logits differ. The CPU itself differs at 16 logits between batched
+and single-token calls for the initial hidden vector, with the same winner.
+Exact integer accumulation and one BF16 rounding are now the initial hardware
+contract, with CPU comparisons preserved. A 315-bit signed bound covers any
+finite BF16 hidden input with the pinned table. PL implementation, broader
+prompt coverage and hardware validation remain unfinished.
+[Contract and evidence](lm-head.md).
+
 ## 2026-09-12 — full-vocabulary LM-head exact-sum audit completed
 
 Exact integer accumulation matches the CPU winner at all five recorded prefixes

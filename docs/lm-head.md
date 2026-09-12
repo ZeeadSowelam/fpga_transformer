@@ -23,11 +23,10 @@ widths of 74–78 bits if products are accumulated exactly. Those bounds apply
 only to these observed vectors, not arbitrary BF16 activations. A hardware
 choice must handle or explicitly reject values outside its numerical contract.
 
-Neither tested accumulation order is an accepted replacement contract yet.
-Before implementing the dense head, verify the chosen reduction and rounding
-across full vocabulary traces, quantify any differences and validate generated
-token IDs over multiple decode steps. Preserve the CPU logits as the independent
-target; do not rewrite them to hide hardware differences.
+The initial full-product and generated-sequence gates below now support exact
+integer accumulation as the first hardware contract. Preserve CPU logits as
+independent comparison targets alongside exact arithmetic targets; do not
+rewrite CPU captures to hide the documented differences.
 
 ## Full-vocabulary exact accumulation
 
@@ -40,8 +39,51 @@ cover signed sums, cancellation, zero and rejected ranges.
 
 Exact accumulation differs from pinned CPU logits at 106 elements, but selects
 the same winning token at all five prefixes. This closes the full-vocabulary
-coverage gap for these traces; it does not establish multi-step autoregressive
-agreement or accept an alternative arithmetic contract. The next LM-head gate
-is to validate generated sequences and resolve the numerical contract before
-choosing hardware arithmetic.
+coverage gap for these traces. The separate autoregressive audit below checks
+generated choices; neither test establishes universal CPU bit equivalence.
 [Full-vocabulary evidence](results/lm-head-full-audit-2026-09-12.json).
+
+## Autoregressive comparison and initial contract
+
+`.venv/bin/python -m tools.lm_head_decode_audit` runs the pinned CPU transformer
+with persistent KV for the five-token reference prompt, then compares CPU and
+exact LM heads over all vocabulary rows at each generated step. All eight
+choices match: `[1115, 374, 264, 4382, 3187, 315, 264, 13325]`. Because choices
+match before each next input, both heads follow the same autoregressive history.
+The audit would stop at the first divergence. It verifies every prompt-layer
+output and KV tensor against the existing full-model trace before generation.
+
+There are 164 differing BF16 logits across the eight generated choices. Also,
+the CPU's single-token and batched calls differ at 16 logits for the identical
+initial hidden vector, with the same winner. Bit equivalence to one CPU matrix
+shape is therefore a narrower property than mathematical dot-product fidelity.
+[Autoregressive evidence](results/lm-head-decode-audit-2026-09-12.json).
+
+Use exact signed product accumulation, one ties-to-even BF16 rounding and
+lowest-index argmax as the **initial LM-head hardware contract**. Simulation
+must match the exact integer oracle bit for bit; deployment must compare logits
+and generated IDs against both the exact oracle and preserved CPU traces.
+The current evidence covers one prompt and eight generated choices, not all
+prompts or contexts. Broaden those checks during integration, and investigate
+any token divergence. This host audit provides no PL performance or chatbot
+completion evidence.
+
+## Exact accumulator sizing for hardware
+
+The observed 74–78-bit bounds are insufficient as a general hardware contract.
+For the pinned table, a finite weight is a signed eight-bit significand times
+`2**e`, with `e` between -37 and -4. An arbitrary finite BF16 hidden value has
+the same representation with `e` between -133 and 120. Thus every product is
+an integer multiple of `2**-170`, and its shift from that base is at most 286.
+Each product significand has magnitude below `2**16`; summing 2,560 products
+adds at most twelve bits. A **315-bit signed accumulator** therefore holds the
+exact dot product for every finite BF16 hidden row with this pinned table:
+`1 + 16 + 286 + 12 = 315` bits. Zero terms contribute nothing.
+
+This bound depends on the verified weight range and model identity. A future
+implementation must enforce that model contract and reject nonfinite operands;
+it must not silently truncate to a width inferred only from sample activations.
+Exact integer sums allow interleaved lanes and a final reduction tree without
+changing results. Round once to BF16 using ties-to-even, then choose the lowest
+vocabulary index among equal maxima. Resource, timing and DDR measurements are
+still required before choosing the lane count or accepting a throughput claim.

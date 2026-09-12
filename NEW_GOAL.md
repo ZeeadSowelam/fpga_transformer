@@ -62,8 +62,10 @@ chatbot integration also remain unfinished.
 3. Add BF16 LM-head computation and deterministic greedy argmax; final RMSNorm
    is already integrated and awaits corrected-decoder physical verification.
    Exact LM-head accumulation matches all five full-vocabulary winners, with
-   106 / 641,280 differing logits. Validate autoregressive sequences and settle
-   the arithmetic contract before implementing the head.
+   106 / 641,280 differing logits. Eight autoregressive choices also match.
+   Implement the initial exact-accumulation/BF16-rounding contract, preserving
+   CPU comparisons and expanding prompt/context coverage during integration.
+   Use the proven full finite-input accumulator bound rather than sample widths.
    The LM head aliases the embedding table; it is not a ternary projection.
    The [sampled accumulation audit](docs/lm-head.md) found small BF16 differences
    for both exact-sum and sequential-FP32 alternatives. Validate the chosen
