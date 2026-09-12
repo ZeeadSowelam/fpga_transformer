@@ -49,7 +49,8 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
 3. Make the chat dependency/model setup and launch repeatable from a clean
    checkout. Check all commands, assets, source hashes and build/deploy steps;
    keep documentation aligned with the deployed product. The working generation
-   branch is merged into main; no build or physical job is currently active.
+   branch is merged into main; a routed parallel-head build is active in `.cache/parallel-head-worktree`
+   (`build/parallel-control-build.log`). No physical test is active.
 
 ## Performance and completion
 
@@ -60,11 +61,11 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
    speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
    sustains 3.009 GB/s with exact fixture results and unchanged model data.
-   The `parallel-lm-head` branch (`f81a160`) now passes 94 partition-controller
-   and 58 actual dual-DMA simulations, including exact checkpoint-derived logits.
-   Standalone synthesis uses 38,473 LUTs and four BRAM tiles. Next integrate it
-   into public control, pass routed timing and physical full-vocabulary/chat
-   regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
+   The `parallel-lm-head` branch (`ac71ae3`) now includes public control integration
+   and passes dual-port ownership/IRQ/fault tests plus 434,560 exact BF16 public
+   layer comparisons. Component evidence includes 94 controller and 58 actual
+   dual-DMA commands. The routed build is active; next pass timing and physical
+   full-vocabulary/chat regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
    Long-context attention also needs attention: the existing
    4096-token attention-head benchmark is 19.13 ms, whose serial repetition over
    600 heads would be about 11.48 seconds per token (an extrapolation, not a

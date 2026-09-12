@@ -73,14 +73,18 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 Broaden the passing CPU chat audit and physical context/queue/fault coverage, then optimize measured bottlenecks and
 complete the clean-checkout audit. The concurrent-port bandwidth gate passes;
 the parallel LM-head component is implemented on branch `parallel-lm-head`
-(commit `f81a160`) in `.cache/parallel-head-worktree`. It passes 94 controller
+(commit `ac71ae3`) in `.cache/parallel-head-worktree`. It passes 94 controller
 and 58 real dual-DMA simulation commands and standalone synthesis (38,473 LUTs,
-23,720 registers, four BRAM tiles). Next integrate public control/HP1 ownership,
-update capability/counter expectations, run public regressions and routed build,
-then deploy and verify full logits and chat performance. The current passing
+23,720 registers, four BRAM tiles). Public control/HP1 ownership and capability/counter updates are integrated.
+Public dual-port/generation tests and 20 full-layer commands pass (126 stages,
+434,560 exact BF16 comparisons). The routed build is active in that worktree,
+log `build/parallel-control-build.log`, tool session `12529`, Vivado PID `582096`
+when checked. Poll this run; do not restart on an observation timeout. After
+passing routed timing, deploy and verify full logits and chat performance. The current passing
 single-head deployment remains active. Read the branch’s `docs/parallel-lm-head.md`
 for contracts, tests, receipts and the remaining integration steps. [Bandwidth benchmark/howto](docs/port-bandwidth.md). Autonomous PL scheduling and the PS chatbot
-are now implemented and physically demonstrated. No job remains running.
+are now implemented and physically demonstrated. The parallel-head build is
+running; no physical test is active.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
 fault recovery through context clear. Supporting contracts:
