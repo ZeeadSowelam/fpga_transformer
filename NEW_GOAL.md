@@ -42,8 +42,9 @@ unfinished. The fixed-token pass is not a complete-model performance result.
 
 1. Add BF16 LM-head computation and deterministic greedy argmax.
    The isolated `lm-head-arithmetic` branch has a verified eight-lane exact dot
-   core (564 tests, including 414 model rows). Next cache the hidden row, stream
-   the vocabulary from DDR, capture logits for verification and select argmax.
+   core (564 tests, including 414 model rows) plus a cached vocabulary engine
+   and argmax (23 commands / 73 logits). Next connect AXI vocabulary reading,
+   optional packed-logit writing and error draining, then verify on hardware.
    Exact LM-head accumulation matches all five full-vocabulary winners, with
    106 / 641,280 differing logits. Eight autoregressive choices also match.
    Implement the initial exact-accumulation/BF16-rounding contract, preserving

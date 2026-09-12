@@ -78,8 +78,11 @@ The dot-product core is now committed there as `50dcfb0`: 564 commands pass,
 including 414 sampled model rows. It consumes eight products per beat and takes
 331 simulation cycles for a full row without input stalls. Synthesis estimates
 17,917 LUTs, 10,454 registers and +4.201 ns internal slack at 100 MHz; routed
-timing is unproven. Continue hidden-row caching, DDR vocabulary streaming,
-argmax and logit capture there, then merge and build the complete head.
+timing is unproven. Commit `dd415c2` adds hidden-row caching, vocabulary
+sequencing, a backpressured logit stream and lowest-index argmax. Its 23-command
+suite passes 73 logits; synthesis infers two BRAM tiles, 18,052 LUTs and 10,680
+registers for the complete engine. Continue AXI reading, optional packed-logit
+writing and error draining there, then merge and build the complete head.
 No Vivado or physical benchmark remains running.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent

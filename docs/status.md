@@ -1,5 +1,20 @@
 # Development status
 
+## 2026-09-12 — cached LM-head stream and argmax verified
+
+Isolated branch `lm-head-arithmetic`, commit `dd415c2`, adds one-time hidden
+loading, synchronous cache replay, contiguous vocabulary-row sequencing,
+backpressured logits and lowest-index argmax. All 23 commands / 73 logits pass,
+including model ranges, signed-zero ties, negative values, the final vocabulary
+row, invalid descriptors/operands, marker faults, stalls and active reset.
+Selection is suppressed on any error while accepted streams continue draining.
+
+Synthesis infers two RAMB36 cache tiles and estimates 18,052 LUTs, 10,680
+registers, zero DSPs and +4.201 ns internal slack at 100 MHz. This is not routed
+or external-I/O timing. Next add AXI reading, optional packed-logit writing and
+complete DMA error handling before physical verification. Main's deployed
+decoder and receipt are unchanged.
+
 ## 2026-09-12 — exact LM-head dot core verified in isolated worktree
 
 Branch `lm-head-arithmetic`, commit `50dcfb0`, adds eight parallel BF16 products,
