@@ -43,3 +43,12 @@ faults, recovery, opposite-direction DDR ownership and active fabric reset. The
 existing control and layer regressions additionally reject head starts during
 decoder/layer/individual-engine activity. Full-vocabulary physical verification
 and automatic chaining after decoder normalization remain the next gates.
+
+The integrated public-layer regression passed 20 commands, 126 retained stages
+and 434,560 exact BF16 comparisons, including head admission conflicts with
+active layer and individual DMA engines. The source-bound result is archived in
+[the regression receipt](results/lm-head-layer-control-2026-09-12.json).
+Shared PS clients also check head busy on opening UIO when capability bit 12 is
+present, preventing memory access after a previous client exits with work active.
+All PS targets compile with warnings treated as errors. Physical head validation
+is still pending the integrated Vivado build and deployment.
