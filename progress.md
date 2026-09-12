@@ -14,7 +14,11 @@ transformer inference path must run in FPGA programmable logic; the PS provides
 tokenization, chat I/O, token transport, and detokenization only. The PS must
 not execute the transformer or substitute for missing FPGA functionality.
 
-## Current handoff — runnable v1, development stopped
+## Current handoff — runnable v1, development paused
+
+**Vivado:** `scripts/open_control_project.sh` opens the verified completed project
+matching the active board package. [Exact project and full handoff](docs/vivado-handoff.md).
+User requested pausing after this verification; do not resume R&D automatically.
 
 On Kria, run `cd ~/bitnet-v1-rc1 && ./chat.sh` (sudo password `uiuc1234`).
 This freshly extracted release passed offline environment installation, FPGA
@@ -215,7 +219,7 @@ CPU equivalence.
 | `tests/` | Host unit tests + SV testbenches |
 | `build/`, `.cache/` | Generated / downloaded (gitignored) |
 
-Vivado project for the live design: `build/control/project/bitnet_control.xpr` (regenerate with `scripts/create_control_project.tcl` or `open_control_project.sh --recreate`). Top is `system_wrapper`; PL logic is `bitnet_control` under the block design.
+Completed deployed Vivado project: `.cache/weighted-v-four-worktree/build/control/project/bitnet_control.xpr` (default `scripts/open_control_project.sh`). The separate development project is `build/control/project/bitnet_control.xpr`; regenerate it with `open_control_project.sh --recreate`. Top is `system_wrapper`; PL logic is `bitnet_control` under the block design.
 
 ## Host and board quickstart
 

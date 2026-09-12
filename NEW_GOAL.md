@@ -2,6 +2,10 @@
 
 **Updated:** 2026-09-12
 
+**Paused by user:** the working release and matching completed Vivado project are
+verified and documented in [the Vivado handoff](docs/vivado-handoff.md). Resume
+further R&D only when the user explicitly requests it. Full goal remains incomplete.
+
 [Requirement-by-requirement completion audit](docs/goal-completion-audit.md).
 
 **Requirements:** [GOAL.md](GOAL.md)

@@ -35,6 +35,13 @@ to exit. See [release setup and packaging](docs/release.md). The physical demo r
 decode tokens/s with 3.318 s first-token latency. Cold initialization takes
 several minutes and is excluded from these timings.
 
+## Open the deployed Vivado project
+
+Run `scripts/open_control_project.sh` on the host. It opens the verified,
+completed project matching the board firmware. See [Vivado handoff](docs/vivado-handoff.md)
+for the exact XPR, architecture, timing, provenance and rebuild instructions.
+Development is paused at the user’s request; remaining goal gates stay documented.
+
 ## Reproduce the current checkpoint
 
 Use Python 3.12 with `venv` support and Vivado 2025.2 for RTL checks:
