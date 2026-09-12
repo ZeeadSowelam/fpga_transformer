@@ -28,7 +28,7 @@ preserves the same 32 output tokens as immediate streaming.
 Fresh 8/32/128-token profiles repeat exactly at approximately 1.551/1.397/0.999
 decode tokens/s. All 27 choices pass the independent CPU/exact-head audit,
 including positions 133–135. The first 512-token history also passes all nine CPU/exact-head choices through
-position 519; its repeat and final model readback are still running. Full model readback also passes after all layer tests. [Deployment evidence](docs/results/sleef-physical-2026-09-12/board.json).
+position 519; both physical repeats match, and final full model readback passes. Full model readback also passes after all layer tests. [Deployment evidence](docs/results/sleef-physical-2026-09-12/board.json).
 
 The weighted-V fix from frozen commit `732eb31` has built and deployed from
 `.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed

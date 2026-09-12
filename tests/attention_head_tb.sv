@@ -23,6 +23,8 @@ module attention_head_tb;
     logic [128:0] held;
     logic [16:0] held_probability;
     logic [31:0] rng=32'h127beef;
+    integer profile_file,profile_cycles,qk_busy_cycles,weighted_issue_cycles;
+    integer last_score_cycle,first_probability_cycle,probability_blocked_cycles;
     always @(negedge clk) begin
         if (active && resetn) begin
             rng={rng[30:0],rng[31]^rng[21]^rng[1]^rng[0]};
@@ -46,6 +48,14 @@ module attention_head_tb;
         // Keep a finite watchdog proportional to fixture volume, including stalls.
         if (cycles>tokens*1024+count*1024+10000) $fatal(1,"Attention head timeout");
         if (active && resetn) begin
+            profile_cycles++;
+            if (dut.probabilities.qk_busy) qk_busy_cycles++;
+            if (dut.values.issue) weighted_issue_cycles++;
+            if (dut.probabilities.score_valid && dut.probabilities.score_ready && dut.probabilities.score_last)
+                last_score_cycle=profile_cycles;
+            if (dut.probability_valid && dut.probability_accept && first_probability_cycle==0)
+                first_probability_cycle=profile_cycles;
+            if (dut.probability_valid && !dut.probability_accept) probability_blocked_cycles++;
             if (stalled && (!out_valid || {out_last,out_data}!==held)) $fatal(1,"Attention output changed while blocked");
             stalled=out_valid&&!out_ready; held={out_last,out_data};
             if (prob_stalled && (!dut.probability_valid || {dut.probability_last,dut.probability}!==held_probability))
@@ -91,15 +101,25 @@ module attention_head_tb;
         $readmemh("commands.hex",commands,0,count-1); $readmemh("q.hex",queries,0,count*16-1);
         $readmemh("k.hex",keys,0,tokens*16-1); $readmemh("v.hex",values,0,tokens*16-1);
         $readmemh("probabilities.hex",probabilities,0,tokens-1); $readmemh("outputs.hex",outputs,0,count*16-1);
+        profile_file=$fopen("phase-profile.jsonl","w");
+        if (!profile_file) $fatal(1,"Cannot open attention phase profile");
         reset_core();
         for (case_index=0;case_index<count;case_index++) begin
             length=commands[case_index][12:0]; flags=commands[case_index][31:26];
             for (integer s=0;s<3;s++) indices[s]=0;
             prob_index=0; out_index=0; fire=0; stalled=0; prob_stalled=0;
+            profile_cycles=0; qk_busy_cycles=0; weighted_issue_cycles=0;
+            last_score_cycle=0; first_probability_cycle=0; probability_blocked_cycles=0;
             command(length,commands[case_index][25:13]); active=1; wait(done); @(negedge clk); #1;
             active=0; valid=0; out_ready=0;
             if (busy || !cmd_ready || out_index!=16 || errors!==commands[case_index][34:32])
                 $fatal(1,"Attention completion mismatch command %0d errors=%h",case_index,errors);
+            if (weighted_issue_cycles!=length*128 || last_score_cycle<=0 ||
+                first_probability_cycle<=last_score_cycle || first_probability_cycle>=profile_cycles)
+                $fatal(1,"Attention phase profile invariant failed command %0d",case_index);
+            $fdisplay(profile_file,"{\"case\":%0d,\"tokens\":%0d,\"position\":%0d,\"observed_cycles\":%0d,\"qk_busy_cycles\":%0d,\"last_score_cycle\":%0d,\"first_probability_cycle\":%0d,\"weighted_issue_cycles\":%0d,\"probability_blocked_cycles\":%0d}",
+                case_index,length,commands[case_index][25:13],profile_cycles,qk_busy_cycles,
+                last_score_cycle,first_probability_cycle,weighted_issue_cycles,probability_blocked_cycles);
             base+=length;
         end
         for (integer i=0;i<4;i++) begin
@@ -121,6 +141,7 @@ module attention_head_tb;
         end
         if (!done || busy || out_valid) $fatal(1,"Attention output did not drain");
         $display("PASS: %0d complete attention heads, %0d probabilities, %0d output elements, descriptors, stalls and reset",count,tokens,count*128);
+        $fclose(profile_file);
         $finish;
     end
 endmodule

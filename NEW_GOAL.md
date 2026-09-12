@@ -66,7 +66,8 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    All 27 choices from fresh 8/32/128-token histories pass the independent CPU
    audit through position 135. Extend full-model context coverage next; two
    512-token repeats were started. The first history passes all nine CPU/exact-head
-   choices through position 519; the repeat and model readback remain open. Autonomous generation passes all five scenarios
+   choices through position 519, and both physical repeats match. Final full model
+   readback passes. Begin the measured QK optimization below. Autonomous generation passes all five scenarios
    (23 IDs and 7680 exact hidden values), and the two-second FIFO hold preserves
    all 32 output tokens. Preserve the CPU oracle.
    [Current integration evidence](docs/sleef-integration.md).
@@ -89,8 +90,11 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    Existing engine counters retain only the latest command. Add generation-scoped
    64-bit totals for engine cycles, traffic and stalls before assigning bottlenecks
    across all 30 layers; distinguish reader wait from downstream backpressure.
-4. Choose the next optimization from those measurements while preserving the
-   passing product. The head now sustains 2.909 GB/s; decoder and attention need
+4. Use the passing 512-token history and measured attention phase costs to
+   optimize QK throughput while preserving the passing product. The full head
+   simulation spends 56.4% of its 4096-token active window reaching the final
+   QK score. Investigate interleaved independent dot products, preserving each
+   dot’s exact accumulation order; validate fit, timing and physical speedup. The head now sustains 2.909 GB/s; decoder and attention need
    separate profiling. The existing 4096-token attention-head test is 19.13 ms,
    whose serial repetition over 600 heads would be about 11.48 seconds per token
    (an extrapolation, not measured full-model throughput).

@@ -60,8 +60,8 @@ choices through position 135; this proves these histories, not all contexts. The
 
 The first 512-token run takes 585.623 seconds to first token and measures
 0.46647 continuation tokens/s. Its nine choices pass the independent CPU and
-exact-head audit through position 519. The second repeat and subsequent model
-readback remain in progress. [First-history evidence](results/sleef-physical-2026-09-12/long-context-first/reference/results.json)
+exact-head audit through position 519. Both repeats now complete with identical histories and essentially identical
+timing; subsequent full model readback passes. [First-history evidence](results/sleef-physical-2026-09-12/long-context-first/reference/results.json)
 binds the unchanged CPU reference and the completed history extracted from an
 explicitly incomplete benchmark snapshot.
 
@@ -79,6 +79,30 @@ survive any parallelization. Measure their phase costs before choosing how to
 spend the remaining FPGA resources; these observations alone do not establish
 physical compute utilization or attainable speedup. Retain the generation-wide
 counter and utilization requirements below.
+
+## Attention phase profiling and first optimization target
+
+The instrumented existing head regression passes all 373 commands, 21,106
+probabilities and 47,744 output elements, retaining descriptor, stall and reset
+checks. It also asserts exactly 128 weighted-V issue cycles per cached token.
+[Simulation receipt](results/attention-phase-2026-09-12/results.json) and
+[per-command cycle observations](results/attention-phase-2026-09-12/phase-profile.jsonl).
+
+For 4096 tokens at causal position 4095, the active-driver window is 2,060,719
+cycles. The final QK score transfers at cycle 1,161,630 (56.4% of that window),
+and the first probability transfers at cycle 1,403,304. Weighted-V issues on
+524,288 cycles. Randomized stream stalls are included; counters overlap and
+are not physical engine utilization. The corresponding physical command took
+2,033,058 cycles, under different transport conditions.
+
+Start with QK throughput. The current dot pipeline accepts one pair every two
+cycles. Investigate interleaving two independent cached-key dot products through
+the existing arithmetic pipeline, preserving each dot's adjacent-pair order,
+FP32 product/sum rounding and BF16 score boundary. This could fill otherwise
+unused pipeline slots without reassociating one dot. Validate odd-length tails,
+causal masks, backpressure, nonfinite inputs and resets; compare every existing
+score, probability and head output before integration. Synthesis/route and
+physical correctness/performance must validate any claimed improvement.
 
 ## Current visibility and missing measurements
 

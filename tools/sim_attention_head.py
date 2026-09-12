@@ -131,7 +131,17 @@ def main():
         print(result.stdout,end='',flush=True)
         if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout: raise SystemExit(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout: raise SystemExit('Simulation did not complete')
+    phase_path=out/'phase-profile.jsonl'
+    phases=[json.loads(line) for line in phase_path.read_text().splitlines()]
+    if len(phases)!=len(records) or any(
+        p['case']!=i or p['tokens']!=r['tokens'] or p['position']!=r['position'] or
+        p['weighted_issue_cycles']!=128*r['tokens'] or
+        not 0<p['last_score_cycle']<p['first_probability_cycle']<p['observed_cycles']
+        for i,(p,r) in enumerate(zip(phases,records))):
+        raise ValueError('Attention phase profile does not match completed fixtures')
     record=dict(captured_sources=captured_sources,passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
+                phase_profile_sha256=sha256(phase_path),
+                phase_profile_scope='Simulation active-driver window with randomized stream stalls; overlapping counters, not physical DDR or full-model utilization',
                 checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),
                 scope='Single-head QK/softmax/weighted-V streams; no DDR or multi-head sequencing',
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/softmax_contract.py',

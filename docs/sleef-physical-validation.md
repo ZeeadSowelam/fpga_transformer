@@ -14,7 +14,8 @@ passing control smoke. Model reload/readback and all 367 attention fixtures
 pass, including three expected-error fixtures; 14 rejected descriptors also
 pass. All 30 layers match 134 CPU-trace positions each (10,291,200 BF16 values).
 The fresh 8/32/128-token profile passes its independent CPU audit: all 27
-choices match, including positions 133–135. Two 512-token repeats are running. Autonomous generation passes all
+choices match, including positions 133–135. The two 512-token repeats also match, all nine distinct choices pass the CPU
+audit through position 519, and final model readback passes. Autonomous generation passes all
 five scenarios (23 IDs and 7680 hidden values); the two-second FIFO hold
 preserves the same 32 outputs as immediate streaming.
 [Build evidence and package identity](sleef-integration.md).

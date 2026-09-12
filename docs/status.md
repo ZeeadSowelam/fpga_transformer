@@ -1,5 +1,19 @@
 # Development status
 
+## 2026-09-12 — 512-token histories pass; QK profiling identifies next target
+
+Both 512-token runs produce the same nine choices and measure approximately
+0.46647 decode tokens/s and 585.624 seconds to first token. The independent CPU
+and exact-head audit passes all nine choices through position 519. The completed
+profile validates both repeats against that audited history, and full model
+readback passes afterward. [Acceptance receipt](results/sleef-physical-2026-09-12/context-512-acceptance.json).
+
+Passive phase profiling retains all existing head checks: 373 commands, 21,106
+probabilities and 47,744 outputs pass. QK reaches its final score at 56.4% of
+the 4096-token simulated active window. Investigate interleaving independent dot
+products to improve throughput without changing accumulation order. No speedup
+or new hardware deployment is claimed. [Measurements and optimization plan](performance-measurements.md).
+
 ## 2026-09-12 — all 30 physical layer sequences match
 
 All 4020 isolated layer/position commands match the unchanged CPU trace:
