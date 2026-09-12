@@ -17,6 +17,20 @@ See [current implementation and evidence](docs/weighted-v-four-lanes.md),
 [release plan](NEW_GOAL.md), and [handoff/access instructions](progress.md).
 The complete requirements remain in [GOAL.md](GOAL.md).
 
+## Run the packaged chatbot on Kria
+
+From the extracted release directory:
+
+```bash
+./chat.sh
+```
+
+The launcher initializes the FPGA, loads/verifies the model, and opens chat.
+Every response shows first-token latency, decode tokens/s, generation time,
+token count and context use. Use `/reset` for a new conversation and `/quit`
+to exit. See [release setup and packaging](docs/release.md). The launcher is
+implemented; its physical end-to-end release test is pending the active benchmark.
+
 ## Reproduce the current checkpoint
 
 Use Python 3.12 with `venv` support and Vivado 2025.2 for RTL checks:

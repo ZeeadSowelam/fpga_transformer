@@ -100,6 +100,28 @@ def respond(transport, tokenizer, text, limit, last_output=None):
     return dict(prompt_ids=prompt, output_ids=tokens, text=emitted, completion=completion)
 
 
+def interaction_stats(record):
+    """Wall-time generation statistics; exclude first-token work from decode."""
+    done = record['completion']
+    count = len(record['output_ids'])
+    first, total = done['first_token_seconds'], done['seconds']
+    decode = ((count - 1) / (total - first)
+              if count > 1 and total > first else None)
+    return dict(output_tokens=count, first_token_seconds=first,
+                generation_seconds=total, decode_tokens_per_second=decode,
+                context_tokens=done['append_position'])
+
+
+def print_stats(record):
+    stats = interaction_stats(record)
+    record['statistics'] = stats
+    rate = (f"{stats['decode_tokens_per_second']:.3f} tok/s"
+            if stats['decode_tokens_per_second'] is not None else 'n/a (one token)')
+    print(f"[{stats['output_tokens']} tokens | first token {stats['first_token_seconds']:.3f} s"
+          f" | decode {rate} | generation {stats['generation_seconds']:.3f} s"
+          f" | context {stats['context_tokens']}/4096]")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', type=Path, default=ROOT/'build/tokenizer')
@@ -117,6 +139,7 @@ def main():
         transport.clear()
         if args.prompt is not None:
             records.append(respond(transport, tokenizer, args.prompt, args.max_new_tokens))
+            print_stats(records[-1])
         else:
             print('BitNet FPGA chat — /reset clears context; /quit exits.')
             while True:
@@ -135,6 +158,7 @@ def main():
                     print('Assistant: ', end='', flush=True)
                     record = respond(transport, tokenizer, text, args.max_new_tokens, last_output)
                     records.append(record)
+                    print_stats(record)
                     if record['output_ids']:
                         last_output = record['output_ids'][-1]
                     if record['completion']['reason'] == 3:

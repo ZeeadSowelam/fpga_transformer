@@ -43,6 +43,11 @@ they do not establish theoretical DDR saturation for the full transformer.
 
 ## Release focus
 
+The finished user entry point is `./chat.sh` invoked on Kria: initialize the
+FPGA, load/verify model state, open the chatbot, and show performance statistics
+after every interaction. Verify this complete path on the physical board from
+the extracted release bundle.
+
 The user requested finishing the current optimizations and packaging the product.
 Freeze the accepted attention implementation after its 1024-token audit. Prioritize
 release blockers, reproducible artifacts, a fresh text-chat demo, measured benchmark
