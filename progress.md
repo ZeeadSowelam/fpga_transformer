@@ -67,7 +67,9 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 Finish the build and deploy the [RMSNorm correction](docs/rms-reduction-fix.md).
 The reducer is integrated; vector tests pass 396 commands with layer-0 traces,
-364 with layer-17 traces and 104 DMA commands. All 26 host tests pass.
+364 with layer-17 traces and 104 DMA commands. The complete public-layer
+simulation passes 20 commands / 434,560 BF16 intermediate comparisons.
+All 26 host tests pass.
 The fresh build log is `build/rms-cascade-vivado.log`; poll its live process,
 never restart merely because a wait times out. Passing routed timing, then
 the independent physical layer and full-token decoder suites, remain required.

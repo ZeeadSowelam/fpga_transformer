@@ -28,3 +28,20 @@ Before implementing the dense head, verify the chosen reduction and rounding
 across full vocabulary traces, quantify any differences and validate generated
 token IDs over multiple decode steps. Preserve the CPU logits as the independent
 target; do not rewrite them to hide hardware differences.
+
+## Full-vocabulary exact accumulation
+
+`.venv/bin/python -m tools.lm_head_full_audit` now checks all 128,256 vocabulary
+rows for each of the five recorded prefixes: 641,280 BF16 logits. It reconstructs
+exact integer sums using two bounded limbs and crosschecks 2,505 rows against
+the independent scalar arbitrary-integer implementation. Limb-capacity checks
+reject unsafe exponent spreads instead of overflowing silently. Unit tests
+cover signed sums, cancellation, zero and rejected ranges.
+
+Exact accumulation differs from pinned CPU logits at 106 elements, but selects
+the same winning token at all five prefixes. This closes the full-vocabulary
+coverage gap for these traces; it does not establish multi-step autoregressive
+agreement or accept an alternative arithmetic contract. The next LM-head gate
+is to validate generated sequences and resolve the numerical contract before
+choosing hardware arithmetic.
+[Full-vocabulary evidence](results/lm-head-full-audit-2026-09-12.json).

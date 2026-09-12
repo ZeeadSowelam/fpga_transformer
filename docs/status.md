@@ -1,5 +1,14 @@
 # Development status
 
+## 2026-09-12 — full-vocabulary LM-head exact-sum audit completed
+
+Exact integer accumulation matches the CPU winner at all five recorded prefixes
+across the entire 128,256-row vocabulary. It differs at 106 / 641,280 BF16
+logits. The bounded two-limb implementation agrees with 2,505 scalar exact-sum
+crosschecks; three focused unit tests pass. This is teacher-forced evidence,
+not autoregressive agreement or an accepted hardware arithmetic contract.
+[LM-head results and next gate](lm-head.md).
+
 ## 2026-09-12 — RMSNorm correction integrated; fresh build running
 
 The vector core now feeds the CPU-order reducer through an elastic square
@@ -11,11 +20,14 @@ Core simulation passes 396 commands / 392,328 BF16 elements with the layer-0
 trace and 364 commands / 258,184 elements with the independent layer-17 trace.
 The expanded cases cover short tails and 512-element chunk boundaries.
 Vector DMA passes 104 commands including canaries, bounds, faults and reset;
-all 26 host tests pass. The complete public-layer simulation is still running.
+all 26 host tests pass. The complete public-layer simulation passes 20 commands
+and 126 stages / 434,560 BF16 intermediate values, including cache, public
+ownership/IRQs and AXI fault recovery.
 Fresh Vivado build: `build/rms-cascade-vivado.log`. Physical firmware remains
 the previous numerically failing version until build and deployment succeed.
 [Layer-0 vector evidence](results/vector-cascade-2026-09-12.json),
 [layer-17 vector evidence](results/vector-layer17-cascade-2026-09-12.json).
+[Complete layer evidence](results/layer-control-cascade-2026-09-12.json).
 
 ## 2026-09-12 — CPU-order square reduction passes standalone RTL simulation
 

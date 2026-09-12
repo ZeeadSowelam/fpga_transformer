@@ -46,7 +46,8 @@ chatbot integration also remain unfinished.
    passes 287 rows. The standalone RTL reducer passes 1,021 PyTorch comparisons
    and is integrated with an elastic square pipeline. Vector-core tests pass
    396 commands with layer-0 traces and 364 with layer-17 traces; 104 vector
-   DMA commands also pass. A fresh Vivado build is running; routed timing and
+   DMA commands also pass. The complete public-layer simulation passes all
+   434,560 BF16 intermediate comparisons. A fresh Vivado build is running; routed timing and
    physical layer-17/full-token verification remain required.
    [Root cause and correction plan](docs/rms-reduction-fix.md).
    Verify vector arithmetic, independent layer 17 and the full-token suites.
@@ -58,7 +59,11 @@ chatbot integration also remain unfinished.
    Preserve separate token append, processing,
    prompt-boundary and committed KV positions. Reject context overflow
    cleanly at 4096 positions and invalidate all state on context reset.
-3. Add final RMSNorm, BF16 LM-head computation and deterministic greedy argmax.
+3. Add BF16 LM-head computation and deterministic greedy argmax; final RMSNorm
+   is already integrated and awaits corrected-decoder physical verification.
+   Exact LM-head accumulation matches all five full-vocabulary winners, with
+   106 / 641,280 differing logits. Validate autoregressive sequences and settle
+   the arithmetic contract before implementing the head.
    The LM head aliases the embedding table; it is not a ternary projection.
    The [sampled accumulation audit](docs/lm-head.md) found small BF16 differences
    for both exact-sum and sequential-FP32 alternatives. Validate the chosen
