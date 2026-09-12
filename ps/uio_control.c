@@ -58,7 +58,7 @@ static uint64_t read_number(const char *path) {
     fclose(f);
     return strtoull(data, NULL, 0);
 }
-void open_control(void) {
+static void open_control_impl(int generation_owner) {
     glob_t matches;
     require(glob("/sys/class/uio/uio*/name", 0, NULL, &matches) == 0, "No UIO devices found");
     char sysfs[512] = {0};
@@ -90,21 +90,29 @@ void open_control(void) {
     if (registers == MAP_FAILED) fail("mmap UIO");
     if (rd(0)==0x424e5431) {
         uint32_t capabilities = rd(8);
+        if (capabilities & 8192)
+            require(!(rd(0x804)&(generation_owner ? 1 : 0x101)), "Generation owns active or retained context; clear it through its owner before using diagnostic clients");
         if (capabilities & 1024)
             require(!(rd(0x504)&1), "Layer command is still active; wait for completion or reload firmware");
         if (capabilities & 4096)
             require(!(rd(0x704)&1), "LM-head command is still active; wait for completion or reload firmware");
     }
-    printf("Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
+    fprintf(generation_owner ? stderr : stdout,"Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
 }
+void open_control(void) { open_control_impl(0); }
+void open_generation_control(void) { open_control_impl(1); }
 void enable_irq(void) {
     uint32_t enable = 1;
     if (write(device_fd, &enable, sizeof enable) != sizeof enable) fail("enable UIO IRQ");
 }
 uint32_t wait_irq(void) {
+    return wait_irq_timeout(2000);
+}
+uint32_t wait_irq_timeout(int timeout_ms) {
+    require(timeout_ms>0, "Invalid UIO interrupt timeout");
     struct pollfd descriptor = {.fd=device_fd, .events=POLLIN};
     int result;
-    do result = poll(&descriptor, 1, 2000); while (result < 0 && errno == EINTR);
+    do result = poll(&descriptor, 1, timeout_ms); while (result < 0 && errno == EINTR);
     require(result == 1 && (descriptor.revents & POLLIN), "UIO interrupt timeout/error");
     uint32_t count;
     if (read(device_fd, &count, sizeof count) != sizeof count) fail("read UIO IRQ");

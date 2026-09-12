@@ -53,6 +53,8 @@ xsim.jou
 __pycache__/
 ps/decoder_bench
 ps/head_bench
+ps/generation_bench
+ps/token_transport
 ps/layer_probe
 *.py[cod]
 .venv/
