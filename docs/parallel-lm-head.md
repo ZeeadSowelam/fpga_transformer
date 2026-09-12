@@ -114,10 +114,26 @@ single-head captures byte for byte. Their existing blobs remain in
 [Fresh baseline record](results/parallel-head-2026-09-12/baseline-head.json) and
 [comparison](results/parallel-head-2026-09-12/baseline-head-comparison.json).
 
-Use `tools.head_performance_compare BEFORE.json AFTER.json --fixtures
-build/head_fixtures` after downloading each result JSON and its adjacent capture
-files. It validates advertised traffic, model/fixture identity and every actual
+After downloading each result JSON and its adjacent capture files, run:
+
+```bash
+python3 -m tools.head_performance_compare BEFORE.json AFTER.json --fixtures build/head_fixtures
+```
+
+The comparison tool checks the actual captured data. It validates advertised traffic, model/fixture identity and every actual
 capture against the reference before calculating latency or speedup. It rejects
 corrupted captures even if their declared hash is changed to match the corruption.
 The four board-verifier unit tests also cover capability/traffic disagreement,
 missing capability, bad selection/faults and decoder-prefix validation.
+
+A fresh autonomous baseline also passes all five generation commands and 23
+output-ID comparisons, with all three 5120-byte final hidden captures matching
+the independent fixture. The complete model remains unchanged before/after.
+The four-token continuation takes 3.442170623 seconds, or 1.162057445 tokens/s.
+[Raw autonomous baseline](results/parallel-head-2026-09-12/baseline-autonomous.json).
+The captured hidden bytes are identical to the existing autonomous deployment
+archive; duplicate blobs are not added. Baseline collection is complete and no
+physical benchmark remains running. The routed build is still active in tool
+session `12529`, with log `build/parallel-control-build.log`; it has reached
+placement. The integrated control-block synthesis estimate is 77,724 LUTs,
+46,080 registers, 51 BRAM tiles and 48 DSPs, before final routed optimization.
