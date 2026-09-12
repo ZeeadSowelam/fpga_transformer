@@ -1,8 +1,17 @@
 # Public resident LM-head control
 
-The LM-head DMA is exposed at `0x700`, capability bit 12 (`0x1fff` with existing
-features), and IRQ source/enable bit 8. It shares HP0's AXI port with the DDR
-diagnostic engine. Top-level ports and the block-design wrapper are unchanged.
+The LM-head DMA is exposed at `0x700`, capability bit 12, and IRQ source/enable
+bit 8. The parallel implementation additionally advertises bit 14 (`0x7fff`
+with all current features). It shares HP0 with the DDR diagnostic engine and
+HP1 with the matrix engine. Top-level ports and the block-design wrapper remain
+unchanged. The deployed single-head firmware still advertises `0x3fff` until
+parallel firmware passes implementation and physical regression.
+
+Both ports stay with the head parent until all enabled children drain, including
+on faults. Full-vocabulary commands read 41,042,560 beats with parallel capability,
+versus 41,042,240 on the single-head firmware; captured writes remain 16,032 beats.
+The second cached hidden copy accounts for the additional reads. Counter-aware
+PS benchmarks accept both versions. [Partition contract](parallel-lm-head.md).
 
 | Offset | Register |
 | --- | --- |
@@ -20,8 +29,8 @@ diagnostic engine. Top-level ports and the block-design wrapper are unchanged.
 | `0x738` | Engine error detail in low three bits |
 | `0x73c` | ACK: low-byte bit 0; ignored while busy |
 
-IRQ enable/source registers `0x14`/`0x18` now expose nine bits. Byte-zero writes
-update enable bits 7:0; byte-one writes update bit 8 while preserving the other
+IRQ enable/source registers `0x14`/`0x18` expose ten bits (including generation IRQ bit 9). Byte-zero writes
+update enable bits 7:0; byte-one writes update bits 9:8 while preserving the other
 byte. Unused bits are ignored. Completion IRQ persists until ACK. Accepting a
 new layer, decoder or head command clears stale sibling completion flags.
 

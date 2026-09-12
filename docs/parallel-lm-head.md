@@ -2,8 +2,10 @@
 
 The isolated `parallel-lm-head` branch implements two complete `lm_head_dma`
 instances behind `lm_head_partition_controller`. This follows the physical
-[3.009 GB/s HP0/HP1 bandwidth measurement](port-bandwidth.md). It is not yet
-connected to `bitnet_control`, routed or deployed. The board retains the passing
+[3.009 GB/s HP0/HP1 bandwidth measurement](port-bandwidth.md). It is now connected to `bitnet_control` with capability `0x7fff`; public
+AXI-Lite/IRQ/ownership tests pass, including both ports, exact captured logits,
+right-partition winners, cross-partition ties and per-port read/write faults.
+It is not yet routed or deployed. The board retains the passing
 single-head `0x3fff` chatbot firmware.
 
 ## Contract
@@ -80,18 +82,21 @@ Archived evidence: [controller](results/parallel-head-2026-09-12/controller.json
 
 ## Integration still required
 
-1. Connect the array of two AXI ports to HP0/HP1 in `bitnet_control`, sharing HP1
-   with the matrix engine while retaining exclusive parent ownership. Keep both
-   muxes with the parent until all responses drain. Direct diagnostics must keep
-   their existing admission rules.
-2. Advertise parallel-head capability and update expected traffic counters in
-   PS benchmarks and public-control tests; preserve generation's existing
-   private descriptor/selection interface. Add the two new modules to the
-   repository build and public simulation source lists.
-3. Run public-control and generation regressions, then full Vivado implementation
-   with source-bound receipts and passing setup/hold timing.
+1. Completed: both AXI ports connect to HP0/HP1, with HP1 sharing the matrix
+   interface and both muxes held until parent completion. Competing diagnostics
+   cannot start or release ownership while a head is active.
+2. Completed: capability bit 14, aggregate beat expectations in the PS head
+   benchmark, build/public simulation source lists and public dual-port tests.
+   Generation retains its private descriptor/selection interface.
+3. Public-control/generation regressions pass. The full public layer regression
+   also passes 20 commands, 126 stages and 434,560 exact BF16 intermediates,
+   including ownership and fault recovery. Full Vivado implementation is the
+   next gate; require source-bound receipts and passing setup/hold timing.
 4. Deploy, compare complete captured vocabulary logits/selected IDs and hidden
    results against the existing independent references, and verify model
    integrity. Re-run autonomous and multi-turn chat tests.
 5. Measure head latency and actual prefill/decode performance. No parallel-head
    speedup is established by the component simulations or port benchmark alone.
+
+Public integration receipts: [control/generation](results/parallel-head-2026-09-12/public-control.json)
+and [full layer](results/parallel-head-2026-09-12/public-layer.json).
