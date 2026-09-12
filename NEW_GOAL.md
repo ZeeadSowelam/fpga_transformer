@@ -44,12 +44,15 @@ LM head, token selection and chatbot integration remain unfinished.
 ## Next milestone — full model and generated tokens
 
 1. Integrate the independently verified [PL embedding lookup](docs/embedding-controller.md)
-   from the resident tied BF16 table. Sequence all
-   30 layers through the verified layer controller using scratch buffers.
+   from the resident tied BF16 table. The [one-token sequencer](docs/decoder-controller.md)
+   now passes independent control tests through all 30 layers and final norm;
+   connect it to the actual children and shared-engine arbitration.
    Keep the generated tensor addresses and resident scales as the source of
    truth; PS supplies token IDs and control, not intermediate arithmetic.
-2. Build full-model CPU traces for fixed prompts and compare each layer's
-   output on hardware. Preserve separate token append, processing,
+2. Compare each layer's output on hardware against the new
+   [full-model CPU trace](docs/model-reference.md), which passes batch/stream
+   comparisons through all 30 layers, final norm and BF16 logits.
+   Preserve separate token append, processing,
    prompt-boundary and committed KV positions. Reject context overflow
    cleanly at 4096 positions and invalidate all state on context reset.
 3. Add final RMSNorm, BF16 LM-head computation and deterministic greedy argmax.

@@ -1,5 +1,20 @@
 # Development status
 
+## 2026-09-12 — all-layer sequencing and full-model CPU targets
+
+The one-token controller sequences embedding, thirty resident layers and final
+RMSNorm, with scratch ping-pong buffers and context invalidation after any
+execution failure. It passes 4,282 control commands, including all 4,096
+positions, every stage failure and active-reset recovery. Standalone synthesis
+uses 132 LUTs and 130 registers, estimating +8.250 ns at 100 MHz without child
+engines or routing. Actual child/arithmetic/MMIO integration is next.
+
+The pinned CPU reference now covers the entire model. For the five reference
+tokens, causal batch and token-at-a-time KV execution match all 384,000 layer
+outputs, 12,800 final-norm values and 641,280 BF16 logits. Layer 0 matches the
+previous baseline. These are teacher-forced host targets, not FPGA inference.
+[Sequencer](decoder-controller.md), [reference](model-reference.md).
+
 ## 2026-09-12 — PL embedding lookup verified independently
 
 The new embedding controller computes resident BF16 row addresses from token

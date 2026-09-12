@@ -58,10 +58,12 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-The [embedding controller](docs/embedding-controller.md) now passes independent
-control and real-DMA simulation; it is not integrated or deployed yet. Implement
-PL embedding lookup and sequencing through all 30 layers. Add final norm,
-BF16 LM head and greedy selection, followed by prefill/decode and physical
+The [embedding controller](docs/embedding-controller.md) passes independent
+control and real-DMA simulation. The [token sequencer](docs/decoder-controller.md)
+passes control tests for embedding, all 30 layers and final norm. Integrate
+these children and their shared-engine arbitration, then compare physical
+outputs against the new [full-model CPU trace](docs/model-reference.md).
+Add the BF16 LM head and greedy selection, followed by prefill/decode and physical
 token-ID comparisons. PS must remain transport/control/tokenization only.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
