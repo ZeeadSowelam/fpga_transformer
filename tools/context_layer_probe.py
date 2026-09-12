@@ -59,6 +59,8 @@ def main():
                     trace_sha256=sha256(args.trace/'results.json'),source_sha256=sha256(Path(__file__)),
                     scope='Isolated PL layers on CPU-provided inputs, sequential local KV; diagnoses arithmetic, not full inference equivalence')
         (args.directory/'comparison.json').write_text(json.dumps(report,indent=2)+'\n')
+        if not report['all_outputs_equal']:
+            raise SystemExit('Isolated PL layer output differs from the validated CPU trace')
 
 
 if __name__=='__main__':

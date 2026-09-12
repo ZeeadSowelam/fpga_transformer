@@ -63,3 +63,5 @@ performance, capacity/fault and reproducibility gates remain in
 [NEW_GOAL.md](../NEW_GOAL.md).
 
 Reproduction commands and current algorithm details are in [softmax.md](softmax.md).
+
+[Prepared physical validation bundle and runbook](sleef-physical-validation.md).

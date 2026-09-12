@@ -1,5 +1,15 @@
 # Development status
 
+## 2026-09-12 — physical validation prepared; comparator exit status corrected
+
+Prepared 367 attention fixtures, 30 × 134 isolated-layer inputs, an autonomous
+generation fixture and the FIFO prompt, with a hash-bound preparation receipt.
+The isolated-layer comparator now exits nonzero on numerical mismatch while
+preserving its JSON evidence; a regression checks both match and mismatch exits.
+All 51 host tests pass, and the relevant PS utilities compile with warnings as
+errors. The frozen build remains in synthesis; Kria is still unreachable.
+[Prepared bundle and execution steps](sleef-physical-validation.md).
+
 ## 2026-09-12 — SLEEF exponential integrated; pre-build regressions pass
 
 The FPGA exponential now preserves the pinned SLEEF FP32/FMA boundaries. Native

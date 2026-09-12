@@ -45,6 +45,8 @@ commands pass. A full Vivado build from `01b8d88` is active in
 `.cache/sleef-worktree`, session 65087 / observed PID 951281; log
 `build-control.log` in that checkout. Preserve its inputs and poll the existing
 run. No new physical validation is claimed. [Current integration and next steps](docs/sleef-integration.md).
+The [physical validation bundle and runbook](docs/sleef-physical-validation.md)
+are ready on the host. Isolated-layer comparison now exits nonzero on mismatch.
 [Full trace evidence and next steps](docs/attention-trace-audit.md).
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
