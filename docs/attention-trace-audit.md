@@ -1,5 +1,10 @@
 # Full attention trace audit
 
+**Follow-up:** QK ordering is now implemented; the proposed SLEEF host model
+passes all 4020 comparisons. The standalone fused RTL primitive passes, but
+exponential RTL integration remains. See the [current correction](qk-sleef-correction.md).
+The failed results below preserve the earlier diagnostic baseline.
+
 The reciprocal normalization build completes successfully, but the wider host
 arithmetic audit still fails. This is not a physical validation result.
 

@@ -18,6 +18,8 @@ def main():
     parser.add_argument('--trace', type=Path, default=ROOT/'build/context_layer_trace')
     parser.add_argument('--output', type=Path, default=ROOT/'build/attention_trace_audit')
     parser.add_argument('--layers', type=int, nargs='+', default=list(range(30)))
+    parser.add_argument('--sleef-candidate', action='store_true',
+                        help='Audit the proposed SLEEF host model, which is not implemented in RTL yet')
     args = parser.parse_args()
     trace = json.loads((args.trace/'results.json').read_text())
     if not trace['passed'] or sha256(args.trace/'vectors.npz') != trace['vectors_sha256']:
@@ -35,8 +37,12 @@ def main():
         raise ValueError('Pinned CPU PyTorch required')
     names = list(trace['sources']) + ['tools/audit_attention_trace.py', 'tools/attention_reference.py',
              'tools/weighted_v_contract.py', 'tools/softmax_contract.py', 'tools/exp_approximation.py',
-             'tools/exp_constants.py']
+             'tools/exp_constants.py', 'tools/qk_contract.py', 'tools/sleef_exp_contract.py']
     sources = {name: sha256(ROOT/name) for name in names}
+    options = {}
+    if args.sleef_candidate:
+        from tools.sleef_exp_contract import probabilities as candidate_probabilities
+        options['softmax'] = candidate_probabilities
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output/'results.json').unlink(missing_ok=True)
     failure_dir=args.output/'failures'
@@ -74,7 +80,7 @@ def main():
                 expected = captured['output']
                 if not np.array_equal(bits(probs @ tensor(np.repeat(vb,4,axis=0))), expected):
                     raise ValueError('Reconstructed CPU attention differs from unchanged module')
-                actual = attention(qb, kb, vb, [pos])
+                actual = attention(qb, kb, vb, [pos], **options)
                 differences = {name: int(np.count_nonzero(actual[name] != want)) for name, want in
                                [('logits', bits(scores)), ('probabilities', bits(probs)), ('output', expected)]}
                 compared += 1
@@ -97,6 +103,7 @@ def main():
         raise ValueError('Sources changed during audit')
     result = dict(passed=passed, requested_layers=args.layers, requested_positions=trace['positions'],
                   compared_positions=compared, records=records, sources=sources,
+                  exponential='proposed_sleef_host_candidate' if args.sleef_candidate else 'current_rtl_q48',
                   trace_sha256=sha256(args.trace/'results.json'), checkpoint_sha256=sha256(checkpoint_path),
                   failures=failures,all_logits_equal=all(not r['mismatches']['logits'] for r in records),
                   all_probabilities_equal=all(not r['mismatches']['probabilities'] for r in records),

@@ -36,8 +36,13 @@ memory boundary restores all six BRAM tiles; standalone synthesis passes
 from `c07146e` has completed in `.cache/softmax-worktree`: 100 MHz setup/hold
 +0.051/+0.010 ns, with source/artifact verification and packaging passing.
 The board retains the earlier softmax. A broader host audit of all 30 layers
-and 134 positions finds 27 failing attention cases; QK pair order and the pinned
-CPU SLEEF exponential need further corrections before final acceptance.
+and 134 positions initially found 27 failing attention cases. QK pair ordering
+is now corrected in RTL and passes directed/broad regressions. The remaining
+five softmax cases disappear with the proposed SLEEF host model, which passes
+all 4020 full-trace comparisons. A standalone fused RTL operator passes 48,859
+native comparisons and 100 MHz synthesis (+0.239 ns); connecting the SLEEF
+exponential sequence to RTL is next. No new physical validation is claimed.
+[Implementation and next steps](docs/qk-sleef-correction.md).
 [Full trace evidence and next steps](docs/attention-trace-audit.md).
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 

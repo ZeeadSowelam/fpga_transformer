@@ -51,9 +51,13 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    The [softmax normalization fix](docs/softmax-normalization.md) from `c07146e`
    has built and packaged with passing 100 MHz routed timing (+0.051/+0.010 ns).
    It is not deployed. A [full CPU attention trace audit](docs/attention-trace-audit.md)
-   covers 4020 layer/position combinations and finds 27 failing cases. Implement
-   and regress QK adjacent-pair ordering and pinned SLEEF exponential rounding;
-   rerun the entire trace before another full FPGA build. Preserve the CPU oracle.
+   initially found 27 failing cases across 4020 layer/position combinations.
+   QK adjacent-pair ordering is now corrected and passes RTL regression. The
+   proposed SLEEF host model passes the entire trace; its standalone fused RTL
+   operator passes 48,859 native comparisons and synthesis. Next integrate the
+   SLEEF exponential in RTL, regress all arithmetic/integration boundaries and
+   verify fit/timing before another full FPGA build. Preserve the CPU oracle.
+   [Current correction evidence](docs/qk-sleef-correction.md).
    Restore [board access and model residency](docs/board-recovery.md) after the
    invalid-MMIO incident; the user has been asked to power-cycle Kria.
    Require routed timing, physical attention and isolated-layer checks,

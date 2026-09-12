@@ -7,7 +7,8 @@ import argparse
 import json
 from pathlib import Path
 import numpy as np
-from tools.numerical import bf16, bf16_bits, bf16_float, serial_sum, lane_sum
+from tools.numerical import bf16, bf16_bits, bf16_float
+from tools.qk_contract import qk_sum
 from tools.model_spec import ROOT, config
 from tools.fetch_model import sha256
 from tools.weighted_v_contract import weighted_sum
@@ -24,10 +25,10 @@ def rotate(x_bits, cos_bits, sin_bits):
     return bf16_bits(bf16(x*bf16_float(cos_bits))+bf16(rotated*bf16_float(sin_bits)))
 
 
-def attention(q_bits,k_bits,v_bits,query_positions):
+def attention(q_bits,k_bits,v_bits,query_positions,*,softmax=probabilities):
     """Single sequence [heads,tokens,dimension], with grouped causal attention.
 
-    Each BF16 product is exact in FP32. QK reduces serially; weighted-V
+    Each BF16 product is exact in FP32. QK reduces in reversed adjacent pairs; weighted-V
     uses reversed pairs within 512-token FP32 blocks; softmax sums use 16 interleaved accumulators and a fixed tree. The
     upstream BF16 matmul and scaling boundaries remain explicit. The exponential uses the RTL Q48 polynomial; normalization rounds one
     FP32 reciprocal and then each product before BF16 conversion.
@@ -47,14 +48,14 @@ def attention(q_bits,k_bits,v_bits,query_positions):
     output=np.empty_like(q)
     for h in range(heads):
         for t in range(queries):
-            sums=serial_sum(k[h//groups]*q[h,t])
+            sums,_=qk_sum(q_bits[h,t],k_bits[h//groups])
             scaled=bf16(bf16(sums)*np.float32(dim**-0.5))
             # Finite minimum is the upstream causal mask. Masked exponentials
             # underflow to zero after subtracting the visible row maximum.
             masked=np.where(np.arange(k.shape[1])<=positions[t],scaled,
                             bf16_float(np.uint16(0xff7f)))
             logits[h,t]=masked
-            probs[h,t]=bf16_float(probabilities(bf16_bits(masked)))
+            probs[h,t]=bf16_float(softmax(bf16_bits(masked)))
             output[h,t]=bf16_float(weighted_sum(bf16_bits(probs[h,t]),v_bits[h//groups])[0])
     return dict(logits=bf16_bits(logits),probabilities=bf16_bits(probs),output=bf16_bits(output))
 

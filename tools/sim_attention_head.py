@@ -13,6 +13,7 @@ from tools.numerical import bf16_bits,bf16_float,lane_sum
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
 from tools.weighted_v_contract import weighted_sum
+from tools.qk_contract import qk_sum
 
 
 def main():
@@ -68,11 +69,8 @@ def main():
         for q,k,v,pos,flags,kind,p_expected,y_expected in cases:
             qf,kf,vf=bf16_float(q),bf16_float(k),bf16_float(v)
             bad=not np.isfinite(qf).all() or not np.isfinite(kf).all() or not np.isfinite(vf).all()
-            total=np.zeros(len(k),dtype=np.float32)
+            total,qk_bad=qk_sum(q,k); bad|=qk_bad
             with np.errstate(all='ignore'):
-                for d in range(128):
-                    product=kf[:,d]*qf[d]; total=(total+product).astype(np.float32)
-                    bad|=not np.isfinite(product).all() or not np.isfinite(total).all()
                 dot=bf16_bits(total); scores=bf16_bits(bf16_float(dot)*np.float32(128**-0.5))
                 bad|=bool(np.any((scores&0x7f80)==0x7f80))
                 scores[np.arange(len(k))>pos]=0xff7f
@@ -125,7 +123,7 @@ def main():
                 checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),
                 scope='Single-head QK/softmax/weighted-V streams; no DDR or multi-head sequencing',
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py',
-                         'tools/numerical.py','tools/exp_constants.py','tools/attention_reference.py','tools/weighted_v_contract.py']})
+                         'tools/numerical.py','tools/qk_contract.py','tools/exp_constants.py','tools/attention_reference.py','tools/weighted_v_contract.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

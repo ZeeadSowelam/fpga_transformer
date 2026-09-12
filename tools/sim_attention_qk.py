@@ -7,6 +7,7 @@ import subprocess
 import numpy as np
 import torch
 from tools.attention_reference import rotate
+from tools.qk_contract import qk_sum
 from tools.numerical import bf16_bits, bf16_float, lane_sum
 from tools.exp_approximation import approximate
 from tools.softmax_contract import normalize_exponentials
@@ -54,13 +55,8 @@ def main():
         return [sum(int(v)<<(16*j) for j,v in enumerate(row)) for row in bits.reshape(-1,8)]
     for q,k,position,flags,checkpoint in cases:
         qf,kf=bf16_float(q),bf16_float(k)
-        total=np.zeros(len(k),dtype=np.float32)
-        nonfinite=not np.isfinite(qf).all() or not np.isfinite(kf).all()
+        total,nonfinite=qk_sum(q,k)
         with np.errstate(all='ignore'):
-            for column in range(128):
-                product=qf[column]*kf[:,column]
-                total=(total+product).astype(np.float32)
-                nonfinite|=not np.isfinite(product).all() or not np.isfinite(total).all()
             dot=bf16_bits(total)
             result=bf16_bits(bf16_float(dot)*np.float32(128**-0.5))
         nonfinite|=bool(np.any((result&0x7f80)==0x7f80))
@@ -108,7 +104,7 @@ def main():
                 output_kind='probabilities' if args.softmax else 'scores',
                 reference_sha256=sha256(source),
                 sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_qk.py',
-                         'tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py','tools/exp_constants.py','tools/numerical.py']})
+                         'tools/qk_contract.py','tools/sim_exp_negative.py','tools/exp_approximation.py','tools/softmax_contract.py','tools/exp_constants.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

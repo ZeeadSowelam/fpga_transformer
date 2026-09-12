@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — QK RTL corrected; full SLEEF host trace passes
+
+The QK pair-order correction passes 22 captured failing heads / 1783 scores,
+broad QK and 273 complete attention heads. With current Q48 exponential the
+full trace has zero logit differences but five remaining softmax cases. The
+SLEEF host candidate eliminates all differences across all 4020 comparisons.
+A standalone fused RTL operator passes 48,859 native comparisons and synthesis
+(2170 LUTs, 198 registers, two DSPs, +0.239 ns at 100 MHz). All 50 host tests
+pass. Next integrate and regress the SLEEF exponential RTL; no new package
+is deployed and Kria remains unreachable. [Evidence and next steps](qk-sleef-correction.md).
+
 ## 2026-09-12 — softmax build completed; wider attention audit fails
 
 The frozen `c07146e` build passes 100 MHz routed timing (+0.051/+0.010 ns),

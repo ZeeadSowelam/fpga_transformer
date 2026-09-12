@@ -23,13 +23,16 @@ module attention_qk_engine (
     logic [12:0] tokens, position, token;
     logic [3:0] beat;
     logic [6:0] element;
+    // The pinned CPU BF16 dot accumulates each adjacent pair high element first.
+    // Keep stream framing and the logical last counter independent of this order.
+    wire [6:0] operand_element={element[6:1],~element[0]};
     logic pair_ready, score_valid;
     logic [15:0] score;
     logic [1:0] score_errors;
     bf16_attention_score dot (
         .clk(clk),.resetn(resetn),
         .in_valid(state==ISSUE),.in_ready(pair_ready),
-        .in_q(query[element*16+:16]),.in_k(key[element*16+:16]),
+        .in_q(query[operand_element*16+:16]),.in_k(key[operand_element*16+:16]),
         .in_last(element==127),.out_valid(score_valid),
         .out_ready(state==WAIT_SCORE),.out_dot(),.out_score(score),.out_errors(score_errors)
     );
