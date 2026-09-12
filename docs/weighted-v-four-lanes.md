@@ -92,3 +92,11 @@ streaming; subsequent full model readback passes. Raw generation/capture/FIFO
 receipts are archived in the candidate result directory. Fresh 8/32/128-token
 profiles with two repeats are active as session 70315, followed by model readback;
 independent CPU audits must validate their histories before accepting throughput.
+
+All 27 choices from fresh 8/32/128-token histories pass the independent CPU
+and exact-head audit through position 135. Both physical repeats match, and
+model readback passes. Continuation rates are 1.599/1.506/1.221 tokens/s;
+[matched before/after report](results/weighted-v-four-lanes-2026-09-12/context-comparison.json)
+binds identical prompts/output histories and both raw profiles. Candidate
+512-token profiling remains active as session 66701; 1024-token candidate
+profiling and wider product gates remain open.
