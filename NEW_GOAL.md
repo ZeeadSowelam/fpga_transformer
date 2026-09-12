@@ -48,7 +48,9 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    discrepancy below or validate the accepted contract against complete traces.
 3. Make the chat dependency/model setup and launch repeatable from a clean
    checkout. Check all commands, assets, source hashes and build/deploy steps;
-   keep documentation aligned with the deployed product. The working generation
+   keep documentation aligned with the deployed product. An exported checkout
+   passes all 37 Python tests in a fresh venv and reproduces the exact packed
+   image/manifest; the full build/deploy/demo gate remains open. The working generation
    branch is merged into main; a routed parallel-head build is active in `.cache/parallel-head-worktree`
    (`build/parallel-control-build.log`). No physical test is active.
 
@@ -61,10 +63,10 @@ CPU/exact-head choices, including retained history and EOS. The measured four-to
    delivers 1.455 GB/s, 90.9% of its current interface ceiling; its same-interface
    speedup is bounded near 1.10×. A physical HP0/HP1 concurrent benchmark now
    sustains 3.009 GB/s with exact fixture results and unchanged model data.
-   The `parallel-lm-head` branch (`58a056d`) now includes public control integration
+   The `parallel-lm-head` branch (`d2572bf`) now includes public control integration
    and passes dual-port ownership/IRQ/fault tests plus 434,560 exact BF16 public
    layer comparisons. Component evidence includes 94 controller and 58 actual
-   dual-DMA commands. The routed build has reached placement. Fresh single-head baselines pass
+   dual-DMA commands. Routing is complete; final reports/bitstream are being generated. Fresh single-head baselines pass
    (451.465 ms/head and 1.162 tokens/s continuation), and the board verifier now
    checks capability-dependent traffic. Next pass timing and physical
    full-vocabulary/chat regressions, then measure speedup; no dual-head speedup is established yet. [Port evidence](docs/port-bandwidth.md). [Measured baseline](docs/performance-baseline.md).
