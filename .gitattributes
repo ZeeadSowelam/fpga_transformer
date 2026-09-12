@@ -1,0 +1,2 @@
+# Archived tool logs are hash-bound evidence; preserve their original bytes.
+docs/results/**/*.log -text -whitespace
