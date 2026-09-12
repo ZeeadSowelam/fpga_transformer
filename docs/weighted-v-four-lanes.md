@@ -115,3 +115,13 @@ passes. Mean decode is 0.694114 tokens/s versus 0.466471 (48.80% faster), with
 [Hash-bound acceptance](results/weighted-v-four-lanes-2026-09-12/context-512-acceptance.json).
 The matched single-repeat 1024-token candidate run is active as session 82594,
 followed by model readback and a separate independent CPU audit.
+
+## Final handoff, 2026-09-12
+
+The 1024-token candidate history passes all nine independent CPU/exact-head
+choices through position 1031, followed by full model readback. One physical
+run measured 0.440689 decode tokens/s and 1237.205 s first-token latency.
+[Acceptance](results/weighted-v-four-lanes-2026-09-12/context-1024-acceptance.json).
+The fresh packaged launcher also passes FPGA initialization through text chat
+with statistics; see [release handoff](release.md). Current optimization work
+is stopped at the user's requested deadline; broader GOAL.md gates stay open.

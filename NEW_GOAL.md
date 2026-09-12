@@ -18,9 +18,25 @@ Prioritize the correct end-to-end product, then the highest practical measured
 performance. A working short chat does not prove long-context correctness or
 performance close to the DDR limit. Preserve every requirement in GOAL.md.
 
+## Handoff completed for this development round
+
+The runnable v1 is installed at `/home/ubuntu/bitnet-v1-rc1`: invoke `./chat.sh`
+to initialize FPGA/model state and start chat with per-interaction statistics.
+Fresh offline installation and physical text generation passed, as did all 63
+host tests and the optimized firmware's 1024-token CPU audit (nine choices).
+Runtime source is pinned to `501651b`; final evidence is in later commits.
+[Exact commands, release provenance and measured demo](docs/release.md).
+
+The optimized firmware from `bcc052a` is active. The SLEEF firmware described
+below is historical rollback evidence. The optimization and profile steps below
+are completed through 1024 tokens; no live build or audit remains. Stop R&D for
+this handoff as requested. Future work, when authorized, should address the
+remaining product gates below; do not claim full GOAL.md completion or DDR
+saturation. Keep the current branch as the delivered source checkpoint.
+
 ## Verified product baseline
 
-The physical board runs the SLEEF package built from `01b8d88`, with capabilities
+The historical rollback baseline is the SLEEF package built from `01b8d88`, with capabilities
 `0x7fff`. Its frozen build in `.cache/sleef-worktree` passes routed 100 MHz timing:
 WNS +0.014 ns, WHS +0.009 ns. The package is the rollback checkpoint.
 Model reload and independent readback verify all 1,179,783,168 bytes / 542 tensors.

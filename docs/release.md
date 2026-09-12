@@ -4,8 +4,8 @@ The release bundles committed source, verified 100 MHz firmware, the packed
 model, pinned tokenizer assets, ARM64 Python wheels and a per-file checksum
 manifest. It targets the configured KV260 Ubuntu 22.04 / Python 3.10 image.
 Vivado and host reference dependencies are needed only to rebuild or audit;
-the board runs the supplied firmware and model. Release qualification is still
-in progress; see [the current plan](../NEW_GOAL.md).
+the board runs the supplied firmware and model. The fresh extraction, offline installation and physical launcher demo passed.
+Broader GOAL.md qualification remains open; see [the current plan](../NEW_GOAL.md).
 
 From a clean committed checkout with the documented model and board-wheel assets:
 
@@ -28,9 +28,10 @@ On the already configured board, extract into a new directory and run from it.
 The accelerator's reserved DDR and UIO configuration must match
 [the board setup](model-and-memory.md). Do not run concurrent accelerator clients.
 
-The product entry point is:
+The verified installation is `/home/ubuntu/bitnet-v1-rc1`. Run on Kria:
 
 ```bash
+cd ~/bitnet-v1-rc1
 ./chat.sh
 ```
 
@@ -61,3 +62,22 @@ sudo .chat-venv/bin/python -m tools.generation_profile --contexts 8 32 128 \
 Do not label the release final until the clean extraction/install/demo flow,
 remaining numerical/context checks and documented requirement audit pass.
 The current performance evidence is in [the optimized attention report](weighted-v-four-lanes.md).
+
+## Verified handoff (2026-09-12)
+
+The archive contains source `501651b62fad437dd33cbf9c7d433f266a7687de`; its
+SHA256 is `bde6dd771345d56404f3914496328bbe276b3e368a400bc72a22807c7334e0a7`.
+It is available at `build/releases/bitnet-kv260-v1-rc1.tar` on the host and
+`~/bitnet-kv260-v1-rc1.tar` on Kria. Later commits add acceptance evidence and
+handoff documentation; the tested runtime archive is unchanged.
+
+All 939 archived files verified on Kria. A fresh offline environment installed
+all 15 pinned wheels, the launcher activated the FPGA and passed control smoke,
+and model loading/readback verified all 542 tensors. The demo returned
+“Hello! How can I assist you today?”: 10 output tokens including EOS, 3.318 s
+to first token, 1.597 decode tokens/s, 8.953 s generation. Allow several minutes
+for cold initialization before `Ready.`. All 63 host Python tests passed.
+[Launcher acceptance and raw results](results/release-candidate-2026-09-12/launcher-acceptance.json).
+
+SSH and sudo password: `uiuc1234` (development board). Connect using
+`ssh -o ConnectTimeout=8 ubuntu@kria.local`.

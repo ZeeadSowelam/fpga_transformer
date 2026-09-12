@@ -12,17 +12,32 @@ transformer inference path must run in FPGA programmable logic; the PS provides
 tokenization, chat I/O, token transport, and detokenization only. The PS must
 not execute the transformer or substitute for missing FPGA functionality.
 
-## Current status
+## Current handoff — runnable v1, development stopped
 
-**Optimized firmware deployed:** combined interleaved QK/four-lane weighted-V
-from `bcc052a` passes full 100 MHz timing (+0.001/+0.007 ns), verified packaging,
-control smoke and full model readbacks. All 374 attention fixtures, 14 rejected
-descriptors, all 30 layers across 134 positions, autonomous generation and FIFO
-backpressure pass. The matched 4096-token attention head takes 45.45% less time.
-Fresh 8/32/128-token profiles are running as session 70315; their CPU audit and
-512/1024-token candidate acceptance remain open. The SLEEF baseline's 1024-token
-history already passes all nine independent choices through position 1031.
-[Current candidate and evidence](docs/weighted-v-four-lanes.md).
+On Kria, run `cd ~/bitnet-v1-rc1 && ./chat.sh` (sudo password `uiuc1234`).
+This freshly extracted release passed offline environment installation, FPGA
+initialization, control smoke, full model load/readback, and text generation
+with statistics. Allow several minutes for cold initialization. `/reset` starts
+a new conversation; `/quit` exits. The demo answered “Hello! How can I assist
+you today?” at 1.597 decode tokens/s, with 3.318 s first-token latency.
+
+Combined interleaved-QK/four-lane firmware from `bcc052a` passes 100 MHz timing,
+374 attention fixtures, 14 rejected descriptors, all 30 layers × 134 positions,
+autonomous generation and FIFO backpressure. Independent CPU audits now pass
+8/32/128/512/1024-token histories; measured decode rates are
+1.599/1.506/1.221/0.694/0.441 tokens/s. The 1024-token test is one physical run,
+with nine audited choices through position 1031 and full model readback.
+All 63 Python tests pass. The host audit and board launcher jobs have exited
+successfully; no further optimization work is being started for this handoff.
+
+The installed archive pins runtime source `501651b`; subsequent repository
+commits preserve final evidence/documentation. Keep the tested archive intact.
+See [release instructions and checksums](docs/release.md) and
+[remaining requirements](NEW_GOAL.md). Full 4096-token inference, broader recovery,
+generation-wide instrumentation and near-theoretical DDR throughput are not
+claimed complete. Commit on `weighted-v-four-lanes`; no remote push was made.
+
+## Historical checkpoints (superseded by the handoff above)
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
 SSH works on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic

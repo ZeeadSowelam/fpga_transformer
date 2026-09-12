@@ -6,30 +6,34 @@ scheduling; PS handles tokenization, chat I/O, loading and transport.
 
 The deployed interleaved-QK/four-lane attention firmware passes 100 MHz routed
 timing and physical attention, all-layer, autonomous-generation and FIFO tests.
-Independent CPU audits pass the measured 8/32/128/512-token histories. Decode
-rates are 1.599/1.506/1.221/0.694 tokens/s respectively; the 512-token improvement
+Independent CPU audits pass the measured 8/32/128/512/1024-token histories. Decode
+rates are 1.599/1.506/1.221/0.694/0.441 tokens/s respectively; the 512-token improvement
 is 48.8% over the previous SLEEF baseline. These are measured workloads, not a
 claim of theoretical DDR saturation. The historical position-133 divergence
 has been corrected and passes the current audits.
 
-The 1024-token candidate test and final release checks remain in progress.
+The fresh offline release launcher passed on Kria, including FPGA initialization,
+full model readback and a text response with performance statistics. Broader
+4096-token, recovery and performance-instrumentation requirements remain open.
 See [current implementation and evidence](docs/weighted-v-four-lanes.md),
 [release plan](NEW_GOAL.md), and [handoff/access instructions](progress.md).
 The complete requirements remain in [GOAL.md](GOAL.md).
 
 ## Run the packaged chatbot on Kria
 
-From the extracted release directory:
+The verified release is installed on Kria:
 
 ```bash
+cd ~/bitnet-v1-rc1
 ./chat.sh
 ```
 
 The launcher initializes the FPGA, loads/verifies the model, and opens chat.
 Every response shows first-token latency, decode tokens/s, generation time,
 token count and context use. Use `/reset` for a new conversation and `/quit`
-to exit. See [release setup and packaging](docs/release.md). The launcher is
-implemented; its physical end-to-end release test is pending the active benchmark.
+to exit. See [release setup and packaging](docs/release.md). The physical demo returned “Hello! How can I assist you today?” at 1.597
+decode tokens/s with 3.318 s first-token latency. Cold initialization takes
+several minutes and is excluded from these timings.
 
 ## Reproduce the current checkpoint
 
