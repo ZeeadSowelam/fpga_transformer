@@ -20,12 +20,15 @@ source is restored and rebuilt. The new package is active as `/dev/uio4` with
 matching manifest and passing control smoke. Model reload and independent full
 readback pass (1,179,783,168 bytes, 542 tensors). All 367 physical attention
 fixtures pass, including three expected-error fixtures; 14 rejected descriptors
-also pass. Layers 3 and 28 each match all 134 CPU-trace positions: 686,080 BF16
+also pass. All 30 layers match all 134 CPU-trace positions: 10,291,200 BF16
 outputs with zero differences. All five autonomous-generation scenarios pass
 (23 output IDs, 7680 exact hidden values), with full model readback before and
 afterward. The FIFO test also passes: holding all 16 slots for two seconds
 preserves the same 32 output tokens as immediate streaming.
-Full-model context acceptance and new throughput measurements remain open. [Deployment evidence](docs/results/sleef-physical-2026-09-12/board.json).
+Fresh 8/32/128-token profiles repeat exactly at approximately 1.551/1.397/0.999
+decode tokens/s. All 27 choices pass the independent CPU/exact-head audit,
+including positions 133–135. Two 512-token profile
+repeats are underway. Full model readback also passes after all layer tests. [Deployment evidence](docs/results/sleef-physical-2026-09-12/board.json).
 
 The weighted-V fix from frozen commit `732eb31` has built and deployed from
 `.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed
@@ -64,7 +67,7 @@ on both deployed revisions: the full 16-token queue holds stable for two seconds
 then drains to exactly the same 32 tokens as immediate streaming. Model readback
 passes afterward. The diagnostic has exited.
 
-**Historical failure awaiting a fresh full-model audit:** the [independent context audit](docs/context-reference-audit.md)
+**Historical failure resolved on the fresh audited history:** the [independent context audit](docs/context-reference-audit.md)
 finds a divergence at position 133: CPU selects 578, PL selects 720. The prior
 24 audited choices match. Physical final hidden differs in 2487/2560 BF16
 values; an independent exact head on that hidden agrees with PL. Further

@@ -64,11 +64,12 @@ only the final reports establish timing acceptance.
 Preserve this frozen checkout and the prior rollback packages. The new package
 is now deployed with passing control smoke and a matching installed manifest;
 model reload/readback and all 367 physical attention fixtures pass, together
-with 14 rejected descriptors. Isolated layers 3 and 28 match all 134 positions
-each (686,080 exact BF16 outputs). Remaining layers and fresh full-model
-acceptance remain open.
+with 14 rejected descriptors. All 30 isolated layers match all 134 positions
+each (10,291,200 exact BF16 outputs). All 27 choices from fresh 8/32/128-token
+histories pass the independent CPU/exact-head audit through position 135.
+Longer-context coverage and broader acceptance remain open.
 [Physical receipts](results/sleef-physical-2026-09-12/) include the hash-bound
-[priority layer comparison](results/sleef-physical-2026-09-12/priority-layer-comparison.json).
+[all-layer comparison](results/sleef-physical-2026-09-12/all-layer-comparison.json).
 
 Kria has recovered on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. Follow
 [board recovery](board-recovery.md): restore the safe diagnostic source, activate

@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — all 30 physical layer sequences match
+
+All 4020 isolated layer/position commands match the unchanged CPU trace:
+10,291,200 exact BF16 outputs. Full model readback passes afterward.
+[Hash-bound layer comparison](results/sleef-physical-2026-09-12/all-layer-comparison.json).
+Fresh 8/32/128-token profiles repeat exactly at 1.551/1.397/0.999 decode tokens/s.
+The previous failure position now selects 578, agreeing with the earlier CPU
+trace. The fresh independent full-history audit passes all 27 choices through
+position 135; two 512-token profile repeats are underway. This does not yet establish long-context
+full-model equivalence or near-DDR-limit performance.
+
 ## 2026-09-12 — physical attention, priority layers and autonomous generation pass
 
 The deployed SLEEF firmware passes all 367 attention fixtures (364 successful

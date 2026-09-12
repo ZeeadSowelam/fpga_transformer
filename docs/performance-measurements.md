@@ -1,9 +1,9 @@
 # Performance measurements and remaining instrumentation
 
-Correctness remains the first gate. These measurements describe the older
-weighted-V deployment and must be repeated after SLEEF firmware is physically
-validated. The old full-model history still diverges from the CPU at position
-133; historical throughput is not an accepted product performance result.
+Correctness remains the first gate. The SLEEF deployment now passes the prepared
+physical attention fixtures, priority isolated layers and autonomous-generation
+checks. Its fresh 8/32/128-token histories pass the independent CPU audit; historical throughput
+on the older failing history is not an accepted product performance result.
 
 ## Existing physical attention counters
 
@@ -35,6 +35,26 @@ work while these two cases transfer the same bytes.
 [Derived report and source hash](results/attention-counter-analysis-2026-09-12/weighted-v-profile.json)
 bind the [original physical input](results/weighted-v-fix-2026-09-12/attention-results.json).
 No new physical run was performed for this report.
+
+## SLEEF physical attention measurements
+
+The new run profiles 364 successful commands and excludes three expected errors.
+At 4096 tokens and causal position 4095, one head takes **20.33058 ms**, transfers
+2,097,408 read bytes and averages **103.17 MB/s** over the complete command.
+Accepted read beats occupy 6.448% of command cycles; outstanding reads without
+RVALID occupy 0.407%. At position zero, the same transfer volume takes 18.16026 ms.
+These are isolated-head measurements, not full-model throughput or DRAM limits.
+[Source-bound derived report](results/sleef-physical-2026-09-12/attention-profile.json).
+
+## Fresh SLEEF context baseline
+
+Two repeats each at 8/32/128 prompt tokens produce identical output IDs. Mean
+continuation rates are 1.551/1.397/0.999 tokens/s; first-token times are
+3.387/14.011/73.601 seconds. The former failure at position 133 now emits 578,
+matching the earlier CPU trace. The fresh independent audit passes all 27
+choices through position 135; this proves these histories, not all contexts. These are baseline measurements, not a near-DDR-limit claim.
+[Physical profile](results/sleef-physical-2026-09-12/context-profile.json) and
+[repeat means](results/sleef-physical-2026-09-12/context-summary.json).
 
 ## Current visibility and missing measurements
 
