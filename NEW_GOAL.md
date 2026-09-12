@@ -20,7 +20,7 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-A working chatbot is deployed on physical KV260 with capabilities `0x7fff`.
+The previous validated chatbot baseline uses capabilities `0x7fff`.
 All transformer arithmetic and prefill/decode/token scheduling run in PL. PS
 provides pinned tokenization, chat formatting, text I/O and control transport.
 The dual-head firmware passes 100 MHz routed timing: WNS +0.061 ns, WHS +0.011 ns,
@@ -40,19 +40,22 @@ independent CPU/exact-head audit. Full model readback passes again after chat.
 
 The implementation is merged into main. Main's packaged artifacts verify against
 main sources, and its generated GUI project has been refreshed. The completed
-implementation project remains in `.cache/parallel-head-worktree`. No physical benchmark is active. A separate weighted-V fix build is now running
-from commit `732eb31` in `.cache/weighted-v-worktree`; see the
+implementation project remains in `.cache/parallel-head-worktree`. The weighted-V fix from commit `732eb31` has now built, packaged and deployed
+from `.cache/weighted-v-worktree`. It passes 100 MHz setup/hold (+0.010/+0.011 ns)
+and control smoke; physical numerical validation is underway. See the
 [build status](docs/weighted-v-reduction-fix.md).
 
 ## Next milestone — broader correctness and measured performance
 
-1. Route and physically validate the [weighted-V reduction fix](docs/weighted-v-reduction-fix.md).
+1. Physically validate the [weighted-V reduction fix](docs/weighted-v-reduction-fix.md).
    The branch RTL passes the unchanged captured CPU regression, broad weighted-V,
    complete attention/DMA and public-layer tests. The old context-4096 CPU audit
-   also passes with the new contract. Require a complete 100 MHz routed build,
-   then rerun physical layer 7, autonomous regressions, a fresh context profile
-   and its independent CPU audit through and beyond position 133. The deployed
-   firmware still has the original failure; do not claim it fixed on hardware yet.
+   also passes with the new contract. The complete 100 MHz routed build passes
+   and is deployed. Physical attention (227 fixtures) and isolated layers 0–8
+   (144 commands, 368,640 BF16 outputs) pass, including the former layer-7 failure.
+   Complete autonomous regressions, a fresh context profile and its independent
+   CPU audit through and beyond position 133. Full-model correctness beyond the
+   original divergence remains unproven.
 2. Repeat the [physical FIFO backpressure test](docs/generation-backpressure.md)
    after deploying the fix. It passes on the previous firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal
@@ -91,7 +94,7 @@ establish all context, performance or reproducibility requirements.
 
 The previous long-context audit found five weighted-V BF16 differences at
 context 4096. The new branch contract now passes that CPU audit and weighted-V
-RTL regression; physical deployment of the change is still pending. The fixed trace matches, including its shortened prefixes.
+RTL regression; physical numerical validation of the deployed change is pending. The fixed trace matches, including its shortened prefixes.
 Passing those cases does not establish universal CPU equivalence. Resolve
 the reduction differences or validate the chosen arithmetic against the
 required full-inference traces before making a broader correctness claim.

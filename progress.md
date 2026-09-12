@@ -14,14 +14,16 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-The full weighted-V fix build is active from frozen commit `732eb31` in
-`.cache/weighted-v-worktree`. Log: `build-control.log` within that worktree;
-execution session 72537 / observed Vivado PID 699326. Recheck the existing
-process and preserve its source checkout until it completes. The board still
-runs the previous firmware. [Build and validation status](docs/weighted-v-reduction-fix.md).
+The weighted-V fix from frozen commit `732eb31` has built and deployed from
+`.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed
+100 MHz timing passes (+0.010 ns setup, +0.011 ns hold); package verification
+and physical control smoke pass. All 227 physical attention fixtures and 144
+isolated layer commands / 368,640 BF16 outputs now match, including the former
+layer-7 failure. A fresh full-model context profile/audit remains in progress.
+[Build and validation status](docs/weighted-v-reduction-fix.md).
 
 [Physical output FIFO backpressure](docs/generation-backpressure.md) now passes
-on that previous firmware: the full 16-token queue holds stable for two seconds,
+on the previous serial weighted-V firmware: the full 16-token queue holds stable for two seconds,
 then drains to exactly the same 32 tokens as immediate streaming. Model readback
 passes afterward. The diagnostic has exited; rerun it on the weighted-V fix.
 
@@ -32,7 +34,7 @@ values; an independent exact head on that hidden agrees with PL. Further
 diagnosis isolates a [weighted-V rounding failure](docs/weighted-v-divergence.md) at layer 7,
 position 15, head 10, element 84. A directed RTL test now reproduces it;
 the `weighted-v-reduction-fix` branch now passes the directed and broad RTL/CPU
-checks. Route and physically validate that implementation before further
+checks. Physically validate the deployed implementation before further
 performance optimization. [Fix status](docs/weighted-v-reduction-fix.md).
 
 The [context/power benchmark](docs/context-performance.md) now runs from the
@@ -43,7 +45,7 @@ repeat exactly; model readback passes before/after. SOM power averages
 Fix the observed decoder divergence before extending stage/stall profiling;
 repeated output IDs alone do not establish CPU equivalence.
 
-A working autonomous FPGA chatbot is deployed on Kria (`0x7fff`). PL owns all
+The previous validated autonomous FPGA chatbot baseline uses `0x7fff`. PL owns all
 transformer operations and token scheduling; PS owns tokenizer/chat I/O and
 transport. Parallel vocabulary partitions halve head latency to 225.735 ms and
 raise measured short-context continuation to 1.575 tokens/s (35.6% faster).
@@ -57,7 +59,7 @@ readbacks pass before/after regressions and again after chat. `/quit` clears
 context. [Current deployment and evidence](docs/parallel-lm-head.md).
 
 `parallel-lm-head` is merged into main. Main's current build/package artifacts
-verify against main and match the installed firmware. Main's generated GUI
+verify against main and preserve the previous firmware for rollback. Main's generated GUI
 project has been refreshed from current source; it is unsynthesized. The actual
 completed implementation remains in `.cache/parallel-head-worktree/build/control/project`,
 with build log `.cache/parallel-head-worktree/build/parallel-control-build.log`.

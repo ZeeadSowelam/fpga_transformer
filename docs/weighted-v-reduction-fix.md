@@ -6,9 +6,10 @@ This fixes the captured layer-7/position-15 rounding mismatch in RTL simulation
 and the previous synthetic context-4096 CPU differences. The complete arithmetic
 and stream contract is in [weighted V](weighted-v.md).
 
-The deployed `0x7fff` firmware is still the earlier serial implementation.
-Full routed timing and physical layer/chat revalidation are required before
-claiming the chatbot correctness issue fixed.
+The new `0x7fff` firmware is deployed, with passing 100 MHz routed timing.
+Physical attention and isolated layers now match the captured CPU regression.
+A fresh full-model context audit is still required before claiming the chatbot
+correctness issue fixed.
 
 ## Validation
 
@@ -22,7 +23,18 @@ claiming the chatbot correctness issue fixed.
   and randomized pair/block boundaries through context 4096. The original
   cached-attention audit now passes at 128, 512 and 4096.
 - Standalone synthesis: 2143 LUTs, 501 registers, two RAMB18s, two DSPs;
-  +0.929 ns setup slack at 100 MHz. Full routed timing remains unproven.
+  +0.929 ns setup slack at 100 MHz.
+- Full routed build: +0.010 ns setup and +0.011 ns hold at 100 MHz;
+  83,577 LUTs, 52,426 registers, 51.5 BRAM tiles, 48 DSPs, no URAM.
+- Deployed control smoke: 1024 MMIO round trips, measured 100.003 MHz, IRQ,
+  and 39 arithmetic packets / 3857 beats pass.
+- Resident model readback after deployment passes all 1,179,783,168 bytes and
+  542 tensor hashes on the unchanged boot.
+- Physical attention: all 227 fixtures pass, including 20 captured regression
+  heads; 14 invalid descriptors are rejected.
+- Physical isolated layers 0–8, positions 0–15: all 144 commands and 368,640
+  BF16 output values match the unchanged CPU trace. Layer 7, position 15 now
+  has zero mismatches (previously 1786).
 
 The contract was checked against the pinned PyTorch 2.8.0 CPU/oneDNN 3.7.1
 behavior. The observed kernel is `brg_matmul:avx512_core_bf16`.
@@ -43,22 +55,37 @@ geometry. The CPU oracle has not been changed or replaced by this model.
 [synthesis timing](results/weighted-v-fix-2026-09-12/synthesis-timing.rpt)
 are archived with the source hashes recorded by the verifiers.
 
-## Routed build in progress
+Physical evidence: [control smoke](results/weighted-v-fix-2026-09-12/smoke.log),
+[model readback](results/weighted-v-fix-2026-09-12/model-before.json),
+[attention results](results/weighted-v-fix-2026-09-12/attention-results.json),
+[attention log](results/weighted-v-fix-2026-09-12/attention.log), and
+[isolated layer comparison](results/weighted-v-fix-2026-09-12/isolated-layer-comparison.json).
+Raw layer captures remain in `build/weighted_v_fix/layers` on the host and board;
+their hashes and the unchanged CPU trace hash are bound by the comparison.
 
-A full build was launched from frozen commit `732eb31` in detached worktree
+## Completed routed build and deployment
+
+A full build completed from frozen commit `732eb31` in detached worktree
 `.cache/weighted-v-worktree`. Log: `.cache/weighted-v-worktree/build-control.log`;
 project: `.cache/weighted-v-worktree/build/control/project/bitnet_control.xpr`.
-The build process was verified live (Vivado PID 699326, execution session 72537).
-Poll that execution or inspect the process/run state; do not restart on an
-observation timeout. A complete source-bound receipt and passing setup/hold
-timing are still required. Root checkout is on `weighted-v-reduction-fix`.
+Execution session 72537 exited successfully. `tools.control_build verify` and
+`tools.package_control` pass. The source-bound
+[build receipt](results/weighted-v-fix-2026-09-12/build-receipt.json),
+[routed timing](results/weighted-v-fix-2026-09-12/routed-timing.rpt),
+[utilization](results/weighted-v-fix-2026-09-12/routed-utilization.rpt),
+[raw build log](results/weighted-v-fix-2026-09-12/routed-build.log), and
+[package manifest](results/weighted-v-fix-2026-09-12/firmware-manifest.json)
+are archived. The manifest SHA-256 is
+`b2ec8fafba6d92d7e4eceaa7234b3116472d4896572ee90fb3042794ddd7f228`;
+the installed board manifest matches. Deployment activated `/dev/uio4` at
+`0xa4000000` on boot `fbe16a3c-05d1-484e-bddb-3183a73c37be`.
+Root checkout remains on `weighted-v-reduction-fix`; the completed detached
+worktree holds the corresponding build and package. The prior parallel-head
+package remains available in `.cache/parallel-head-worktree` for rollback.
 
-## Remaining deployment gate
+## Remaining physical validation gate
 
-Build in an isolated checkout so the verified parallel-head deployment artifacts
-remain available. Require a completed source-bound receipt and passing setup/hold
-at 100 MHz before packaging. Then deploy, verify the resident model, rerun the
-isolated layer-7 case and normal autonomous tests, and record a fresh context
-profile/chat history. Independently audit that new physical history through and
+Run normal autonomous and FIFO tests, and record a fresh context profile/chat
+history. Independently audit that new physical history through and
 beyond the original position-133 divergence. Keep old failing records unchanged;
 they are regression evidence, not the new expected output stream.

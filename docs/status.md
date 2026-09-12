@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — weighted-V fix routed, deployed and passes physical layers
+
+Frozen commit `732eb31` completed the full Vivado build at 100 MHz with
++0.010 ns setup and +0.011 ns hold. Resources: 83,577 LUTs, 52,426 registers,
+51.5 BRAM tiles and 48 DSPs. Source-bound receipt/package verification passes;
+the new package is deployed on the unchanged board boot. Control/IRQ/arithmetic
+smoke and full model readback pass. All 227 attention fixtures pass, followed by
+144 isolated layer commands / 368,640 exact BF16 outputs, including the former
+layer-7/position-15 failure. The previous package is preserved for rollback.
+A fresh physical context profile is running (session 52609); full-model CPU
+audit beyond position 133 and autonomous/FIFO regressions remain.
+[Evidence and remaining gates](weighted-v-reduction-fix.md).
+
 ## 2026-09-12 — physical output FIFO backpressure passes
 
 Added a dedicated token-register-only diagnostic. The existing firmware holds a
