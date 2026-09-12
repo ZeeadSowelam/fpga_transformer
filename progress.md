@@ -41,8 +41,10 @@ and the SLEEF exponential are now corrected in RTL. All 4020 host trace
 comparisons pass, as do native exponential, directed/broad softmax, 373-head
 attention and public-layer regressions. Standalone softmax synthesis passes
 +0.389 ns at 100 MHz with six BRAM tiles, 5381 LUTs and four DSPs. All 405 expanded DMA
-commands pass; freeze a new full build; no new physical validation is
-claimed. [Current integration and next steps](docs/sleef-integration.md).
+commands pass. A full Vivado build from `01b8d88` is active in
+`.cache/sleef-worktree`, session 65087 / observed PID 951281; log
+`build-control.log` in that checkout. Preserve its inputs and poll the existing
+run. No new physical validation is claimed. [Current integration and next steps](docs/sleef-integration.md).
 [Full trace evidence and next steps](docs/attention-trace-audit.md).
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 

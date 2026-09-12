@@ -45,10 +45,14 @@ exponential and QK correction. The currently installed board firmware predates
 all three attention corrections except weighted-V. No new physical result is
 claimed here.
 
-The expanded DMA regression passes. Freeze these sources in a separate
-worktree, then run the full build and require passing routed 100 MHz setup/hold,
-source/artifact verification and packaging. Preserve the existing completed
-worktrees and rollback packages.
+The expanded DMA regression passes. The full build is now active from frozen
+commit `01b8d88` in `.cache/sleef-worktree`, execution session 65087 / observed
+Vivado PID 951281. Log: `.cache/sleef-worktree/build-control.log`; project:
+`.cache/sleef-worktree/build/control/project/bitnet_control.xpr`.
+Project/block-design generation has started successfully. Preserve the frozen
+inputs and poll this existing run; do not restart it on an observation timeout.
+Require passing routed 100 MHz setup/hold, source/artifact verification and
+packaging. Preserve the existing completed worktrees and rollback packages.
 
 Kria remains unreachable. After access is restored, follow
 [board recovery](board-recovery.md): restore the safe diagnostic source, activate

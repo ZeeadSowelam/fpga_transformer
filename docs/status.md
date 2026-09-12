@@ -7,8 +7,9 @@ exponential, directed/broad softmax, combined QK, 373 complete heads and public
 layer tests pass, alongside all 4020 host trace comparisons and 50 host tests.
 Standalone softmax synthesis retains six BRAM tiles and passes +0.389 ns at
 100 MHz (5381 LUTs, 1262 registers, four DSPs). The unused Q48 package/generator
-are removed. All 405 expanded DMA commands pass before the new frozen full
-build. Kria remains unreachable; no new firmware is deployed.
+are removed. All 405 expanded DMA commands pass. The frozen full build from `01b8d88`
+is active in `.cache/sleef-worktree` (session 65087 / observed PID 951281),
+with project generation underway. Kria remains unreachable; no new firmware is deployed.
 [Integration and evidence](sleef-integration.md).
 
 ## 2026-09-12 — QK RTL corrected; full SLEEF host trace passes
