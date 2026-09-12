@@ -171,7 +171,7 @@ module bitnet_control (
     logic [3:0] wstrb;
     logic [31:0] scratch, ticks, weights;
     logic [127:0] activations;
-    logic [8:0] irq_enable;
+    logic [9:0] irq_enable;
     logic software_irq, read_pop;
     logic dot_in_valid, dot_in_ready, dot_out_valid, dot_out_ready, dot_error;
     logic signed [31:0] dot_sum;
@@ -198,7 +198,18 @@ module bitnet_control (
     logic [15:0] hc_logit;
     wire head_request,head_available,head_accept,head_ack;
     wire layer_request,layer_available,layer_accept,layer_ack;
-    wire parent_busy=lc_busy || hc_busy;
+    logic gc_ready,gc_busy,gc_done,gc_faulted,gc_append_ready,gc_output_valid,gc_pop_pending;
+    logic [3:0] gc_errors;
+    logic [2:0] gc_stop;
+    logic [12:0] gc_append,gc_process,gc_prompt,gc_generated;
+    logic [31:0] gc_limit,gc_cycles,gc_output_token;
+    logic gc_dec_cmd,gc_dec_clear,gc_dec_ack,gc_head_cmd,gc_head_ack;
+    logic [31:0] gc_dec_token;
+    logic [12:0] gc_dec_position;
+    logic [39:0] gc_hidden_addr;
+    wire gc_request,gc_available,gc_accept,gc_ack,gc_append_request,gc_append_available;
+    wire gc_owned=gc_busy || gc_append!=0 || gc_faulted;
+    wire parent_busy=lc_busy || hc_busy || gc_owned;
     logic [39:0] dd_axi_araddr,hc_axi_araddr;
     assign m_axi_araddr=hc_busy ? hc_axi_araddr : dd_axi_araddr;
     logic [7:0] dd_axi_arlen,hc_axi_arlen;
@@ -252,10 +263,10 @@ module bitnet_control (
     logic dd_axi_bready,hc_axi_bready;
     assign m_axi_bready=hc_busy ? hc_axi_bready : dd_axi_bready;
     lm_head_dma head_dma (
-        .clk(clk),.resetn(resetn),.cmd_valid(head_accept),.cmd_ready(hc_ready),
-        .cmd_hidden_addr(head_hidden_addr),.cmd_logits_addr(head_logits_addr),
-        .cmd_first_row(head_first_row),.cmd_rows(head_rows),.cmd_capture(wdata[1]),
-        .ack((head_ack && !lc_busy) || layer_accept || decoder_accept),.busy(hc_busy),.done(hc_done),
+        .clk(clk),.resetn(resetn),.cmd_valid(gc_busy ? gc_head_cmd : head_accept),.cmd_ready(hc_ready),
+        .cmd_hidden_addr(gc_busy ? gc_hidden_addr : head_hidden_addr),.cmd_logits_addr(head_logits_addr),
+        .cmd_first_row(gc_busy ? 32'd0 : head_first_row),.cmd_rows(gc_busy ? 32'd128256 : head_rows),.cmd_capture(!gc_busy && wdata[1]),
+        .ack(gc_busy ? gc_head_ack : ((head_ack && !lc_busy && !gc_owned) || layer_accept || decoder_accept || gc_accept)),.busy(hc_busy),.done(hc_done),
         .errors(hc_errors),.engine_errors(hc_engine_errors),.selected_token(hc_token),.selected_logit(hc_logit),
         .completed_rows(hc_rows),.cycles(hc_cycles),.read_beats(hc_read_beats),.write_beats(hc_write_beats),
         .m_axi_araddr(hc_axi_araddr),
@@ -351,7 +362,7 @@ module bitnet_control (
     ddr_test_engine ddr (
         .clk(clk), .resetn(resetn), .cmd_valid(ddr_start && !parent_busy), .cmd_ready(ddr_ready),
         .cmd_op(wdata[1:0]), .cmd_addr(ddr_addr), .cmd_bytes(ddr_bytes), .cmd_seed(ddr_seed),
-        .ack((ddr_ack && !parent_busy) || (layer_accept || decoder_accept || head_accept)), .busy(ddr_busy), .done(ddr_done), .errors(ddr_errors),
+        .ack((ddr_ack && !parent_busy) || (layer_accept || decoder_accept || head_accept || gc_accept)), .busy(ddr_busy), .done(ddr_done), .errors(ddr_errors),
         .cycles(ddr_cycles), .beats(ddr_beats), .address_stalls(ddr_as), .data_stalls(ddr_ds),
         .memory_wait(ddr_wait), .mismatches(ddr_mismatches), .checksum(ddr_checksum),
         .m_axi_araddr(dd_axi_araddr),
@@ -406,14 +417,14 @@ module bitnet_control (
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
     matvec_dma mvm (
-        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy)), .cmd_ready(mvm_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy && !gc_owned)), .cmd_ready(mvm_ready),
         .cmd_activation_addr(lc_busy ? lc_mv_activation_addr : mvm_activation_addr), .cmd_weight_addr(lc_busy ? lc_mv_weight_addr : mvm_weight_addr), .cmd_result_addr(lc_busy ? lc_mv_result_addr : mvm_result_addr),
         .cmd_cols(lc_busy ? lc_mv_cols : mvm_dimensions[15:0]), .cmd_rows(lc_busy ? lc_mv_rows : mvm_dimensions[31:16]),
         .cmd_int16(lc_busy ? lc_mv_int16 : mvm_int16),
         .cmd_bf16_output(lc_busy ? lc_mv_bf16_output : mvm_bf16_output), .cmd_shift(lc_busy ? lc_mv_shift : mvm_scaling[8:0]), .cmd_weight_scale(lc_busy ? lc_mv_weight_scale : mvm_scaling[31:16]),
         .cmd_scale_from_ddr(lc_busy && lc_mv_scale_from_ddr), .cmd_scale_addr(lc_mv_scale_addr),
         .cmd_bf16_input(lc_busy ? lc_mv_bf16_input : mvm_bf16_input),
-        .ack(lc_busy ? lc_mv_ack : ((mvm_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))), .busy(mvm_busy), .done(mvm_done), .errors(mvm_errors),
+        .ack(lc_busy ? lc_mv_ack : ((mvm_ack && !hc_busy && !gc_owned) || (layer_accept || decoder_accept || head_accept || gc_accept))), .busy(mvm_busy), .done(mvm_done), .errors(mvm_errors),
         .cycles(mvm_cycles), .read_beats(mvm_read_beats), .write_beats(mvm_write_beats),
         .read_wait(mvm_read_wait), .compute_stalls(mvm_compute_stalls),
         .m_axi_araddr(mvm_axi_araddr),
@@ -463,10 +474,10 @@ module bitnet_control (
     wire attn_start=write_execute && awaddr==16'h0400 && wstrb[0] && wdata[0];
     wire attn_ack=write_execute && awaddr==16'h0440 && wstrb[0] && wdata[0];
     attention_dma attention (
-        .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy)),.cmd_ready(attn_ready),
+        .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy && !gc_owned)),.cmd_ready(attn_ready),
         .cmd_tokens(lc_busy ? lc_attn_tokens : attn_tokens[12:0]),.cmd_position(lc_busy ? lc_attn_position : attn_position[12:0]),
         .cmd_q_addr(lc_busy ? lc_attn_q_addr : attn_q_addr),.cmd_k_addr(lc_busy ? lc_attn_k_addr : attn_k_addr),.cmd_v_addr(lc_busy ? lc_attn_v_addr : attn_v_addr),.cmd_y_addr(lc_busy ? lc_attn_y_addr : attn_y_addr),
-        .ack(lc_busy ? lc_attn_ack : ((attn_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))),.busy(attn_busy),.done(attn_done),.errors(attn_errors),
+        .ack(lc_busy ? lc_attn_ack : ((attn_ack && !hc_busy && !gc_owned) || (layer_accept || decoder_accept || head_accept || gc_accept))),.busy(attn_busy),.done(attn_done),.errors(attn_errors),
         .cycles(attn_cycles),.read_beats(attn_read_beats),.write_beats(attn_write_beats),.read_wait(attn_read_wait),
         .m_axi_araddr(attn_axi_araddr),
         .m_axi_arlen(attn_axi_arlen),
@@ -511,17 +522,17 @@ module bitnet_control (
     logic vec_ready, vec_busy, vec_done;
     logic [6:0] vec_errors;
     logic [31:0] vec_cycles, vec_read_beats, vec_write_beats, vec_read_wait, vec_inverse;
-    wire [8:0] irq_sources = {hc_done && !lc_busy, dc_done && !hc_busy, lc_done && !dc_busy && !hc_busy,
+    wire [9:0] irq_sources = {gc_done || gc_output_valid || gc_faulted, hc_done && !lc_busy && !gc_owned, dc_done && !hc_busy && !gc_owned, lc_done && !dc_busy && !hc_busy && !gc_owned,
                               attn_done && !parent_busy, vec_done && !parent_busy,
                               mvm_done && !parent_busy, ddr_done && !parent_busy, dot_out_valid, software_irq};
     wire vec_start = write_execute && awaddr == 16'h0300 && wstrb[0] && wdata[0];
     wire vec_ack = write_execute && awaddr == 16'h0338 && wstrb[0] && wdata[0];
     vector_dma vec (
-        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : (vec_start && !hc_busy)), .cmd_ready(vec_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : (vec_start && !hc_busy && !gc_owned)), .cmd_ready(vec_ready),
         .cmd_op(lc_busy ? lc_vec_op : wdata[3:1]), .cmd_length(lc_busy ? lc_vec_length : vec_length[15:0]), .cmd_epsilon(lc_busy ? lc_vec_epsilon : vec_epsilon),
         .cmd_position(lc_busy ? lc_vec_position : vec_position[15:0]),
         .cmd_a_addr(lc_busy ? lc_vec_a_addr : vec_a_addr), .cmd_b_addr(lc_busy ? lc_vec_b_addr : vec_b_addr), .cmd_y_addr(lc_busy ? lc_vec_y_addr : vec_y_addr),
-        .ack(lc_busy ? lc_vec_ack : ((vec_ack && !hc_busy) || (layer_accept || decoder_accept || head_accept))), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
+        .ack(lc_busy ? lc_vec_ack : ((vec_ack && !hc_busy && !gc_owned) || (layer_accept || decoder_accept || head_accept || gc_accept))), .busy(vec_busy), .done(vec_done), .errors(vec_errors),
         .cycles(vec_cycles), .read_beats(vec_read_beats), .write_beats(vec_write_beats),
         .read_wait(vec_read_wait), .inverse(vec_inverse),
         .m_axi_araddr(vec_axi_araddr),
@@ -564,20 +575,42 @@ module bitnet_control (
     );
 
     assign layer_request=write_execute && awaddr==16'h0500 && wstrb[0] && wdata[0];
-    assign layer_available=lc_cmd_ready && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy;
+    assign layer_available=lc_cmd_ready && !gc_owned && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy;
     assign layer_accept=layer_request && layer_available;
     assign layer_ack=write_execute && awaddr==16'h0538 && wstrb[0] && wdata[0];
     assign decoder_request=write_execute && awaddr==16'h0600 && wstrb[0] && wdata[0];
-    assign decoder_accept=decoder_request && dc_ready;
+    assign decoder_accept=decoder_request && dc_ready && !gc_owned;
     assign decoder_ack=write_execute && awaddr==16'h0628 && wstrb[0] && wdata[0];
     assign head_request=write_execute && awaddr==16'h0700 && wstrb[0] && wdata[0];
-    assign head_available=hc_ready && !lc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
+    assign head_available=hc_ready && !gc_owned && !lc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
     assign head_accept=head_request && head_available;
     assign head_ack=write_execute && awaddr==16'h073c && wstrb[0] && wdata[0];
+    assign gc_request=write_execute && awaddr==16'h0800 && wstrb[0] && wdata[0];
+    assign gc_available=gc_ready && !lc_busy && !hc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy &&
+        !gc_pop_pending && !(s_axi_arvalid && s_axi_arready && s_axi_araddr==16'h080c);
+    assign gc_accept=gc_request && gc_available;
+    assign gc_ack=write_execute && awaddr==16'h082c && wstrb[0] && wdata[0];
+    assign gc_append_request=write_execute && awaddr==16'h0808 && wstrb==4'hf;
+    assign gc_append_available=gc_append_ready && !lc_busy && !hc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
+    generation_controller generation (
+        .clk(clk),.resetn(resetn),.append_valid(gc_append_request && gc_append_available),
+        .append_token(wdata),.append_ready(gc_append_ready),
+        .cmd_valid(gc_accept),.cmd_clear(wdata[1]),.cmd_limit(gc_limit[12:0]),.cmd_ready(gc_ready),
+        .ack(gc_ack || layer_accept || decoder_accept || head_accept),
+        .busy(gc_busy),.done(gc_done),.faulted(gc_faulted),.errors(gc_errors),.stop_reason(gc_stop),
+        .append_position(gc_append),.processing_position(gc_process),.prompt_boundary(gc_prompt),
+        .generated_count(gc_generated),.cycles(gc_cycles),.output_valid(gc_output_valid),
+        .output_ready(gc_pop_pending && s_axi_rvalid && s_axi_rready),.output_token(gc_output_token),
+        .dec_cmd_valid(gc_dec_cmd),.dec_cmd_ready(dc_ready),.dec_clear(gc_dec_clear),.dec_ack(gc_dec_ack),
+        .dec_token(gc_dec_token),.dec_position(gc_dec_position),.dec_done(dc_done),
+        .dec_error(dc_faulted || |dc_errors),.dec_prefix(dc_valid_tokens),.dec_result_addr(dc_result_addr),
+        .head_cmd_valid(gc_head_cmd),.head_cmd_ready(hc_ready),.head_ack(gc_head_ack),
+        .head_hidden_addr(gc_hidden_addr),.head_done(hc_done),.head_error(|hc_errors),.head_token(hc_token)
+    );
     decoder_engine layer (
         .engines_idle(!ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy),
-        .cmd_valid(decoder_accept),.cmd_ready(dc_ready),.cmd_clear(wdata[1]),
-        .cmd_token(decoder_token),.cmd_position(decoder_position[12:0]),.ack((decoder_ack && !hc_busy) || head_accept),
+        .cmd_valid(gc_busy ? gc_dec_cmd : decoder_accept),.cmd_ready(dc_ready),.cmd_clear(gc_busy ? gc_dec_clear : wdata[1]),
+        .cmd_token(gc_busy ? gc_dec_token : decoder_token),.cmd_position(gc_busy ? gc_dec_position : decoder_position[12:0]),.ack(gc_busy ? gc_dec_ack : ((decoder_ack && !hc_busy && !gc_owned) || head_accept || gc_accept)),
         .busy(dc_busy),.done(dc_done),.faulted(dc_faulted),.errors(dc_errors),
         .embedding_errors(dc_embedding_errors),.layer_errors(dc_layer_errors),.norm_errors(dc_norm_errors),
         .active_stage(dc_active_stage),.completed_layers(dc_completed_layers),.stage_done(dc_stage_done),
@@ -592,7 +625,7 @@ module bitnet_control (
         .direct_cmd_x_addr(layer_x_addr),
         .direct_cmd_y_addr(layer_y_addr),
         .direct_cmd_workspace_addr(layer_workspace_addr),
-        .direct_ack((layer_ack && !hc_busy) || head_accept),
+        .direct_ack((layer_ack && !hc_busy && !gc_owned) || head_accept || gc_accept),
         .direct_busy(lc_direct_busy),
         .direct_done(lc_done),
         .direct_faulted(lc_faulted),
@@ -697,10 +730,10 @@ module bitnet_control (
             weights <= 0;
             activations <= 0;
             irq_enable <= 0;
-            decoder_token<=0; decoder_position<=0;
+            decoder_token<=0; decoder_position<=0; gc_limit<=1;
             head_hidden_addr<=0; head_logits_addr<=0; head_first_row<=0; head_rows<=128256;
             software_irq <= 0;
-            read_pop <= 0;
+            read_pop <= 0; gc_pop_pending<=0;
         end else begin
             ticks <= ticks + 1;
             if (s_axi_awvalid && s_axi_awready) begin
@@ -722,7 +755,7 @@ module bitnet_control (
                     16'h0010: scratch <= merge_bytes(scratch, wdata, wstrb);
                     16'h0014: begin
                         if (wstrb[0]) irq_enable[7:0] <= wdata[7:0];
-                        if (wstrb[1]) irq_enable[8] <= wdata[8];
+                        if (wstrb[1]) irq_enable[9:8] <= wdata[9:8];
                     end
                     16'h0018: if (wstrb[0] && wdata[0]) software_irq <= 0;
                     16'h001c: if (wstrb[0] && wdata[0]) software_irq <= 1;
@@ -783,7 +816,7 @@ module bitnet_control (
                     16'h051c: if(wstrb[0]) layer_workspace_addr[39:32]<=wdata[7:0];
                     16'h0520: layer_index<=merge_bytes(layer_index,wdata,wstrb)&32'h3f;
                     16'h0524: layer_position<=merge_bytes(layer_position,wdata,wstrb)&32'h1fff;
-                    16'h0600: if(decoder_request && !dc_ready) s_axi_bresp<=2'b10;
+                    16'h0600: if(decoder_request && (!dc_ready || gc_owned)) s_axi_bresp<=2'b10;
                     16'h0608: decoder_token<=merge_bytes(decoder_token,wdata,wstrb);
                     16'h060c: decoder_position<=merge_bytes(decoder_position,wdata,wstrb)&32'h1fff;
                     16'h0628: ; // Busy decoder ACK is ignored.
@@ -794,6 +827,10 @@ module bitnet_control (
                     16'h0714: if(wstrb[0]) head_logits_addr[39:32]<=wdata[7:0];
                     16'h0718: head_first_row<=merge_bytes(head_first_row,wdata,wstrb);
                     16'h071c: head_rows<=merge_bytes(head_rows,wdata,wstrb);
+                    16'h0800: if(gc_request && !gc_available) s_axi_bresp<=2'b10;
+                    16'h0808: if(wstrb!=0 && (wstrb!=4'hf || !gc_append_available)) s_axi_bresp<=2'b10;
+                    16'h0810: gc_limit<=merge_bytes(gc_limit,wdata,wstrb)&32'h1fff;
+                    16'h082c: ; // Busy ACK cannot discard output or clear faults.
                     16'h073c: ; // Busy head ACK cannot release AXI ownership.
                     16'h0538: ; // Busy layer ACK is ignored; it cannot release ownership.
                     default: s_axi_bresp <= 2'b10;
@@ -801,21 +838,21 @@ module bitnet_control (
             end
             if (s_axi_rvalid && s_axi_rready) begin
                 s_axi_rvalid <= 0;
-                read_pop <= 0;
+                read_pop <= 0; gc_pop_pending<=0;
             end
             if (s_axi_arvalid && s_axi_arready) begin
                 s_axi_rvalid <= 1;
                 s_axi_rresp <= 0;
                 s_axi_rdata <= 0;
-                read_pop <= 0;
+                read_pop <= 0; gc_pop_pending<=0;
                 case (s_axi_araddr)
                     16'h0000: s_axi_rdata <= 32'h424e5431;
                     16'h0004: s_axi_rdata <= 1;
-                    16'h0008: s_axi_rdata <= 8191; // Includes resident BF16 LM head
+                    16'h0008: s_axi_rdata <= 16383; // Includes autonomous PL generation
                     16'h000c: s_axi_rdata <= 100000000;
                     16'h0010: s_axi_rdata <= scratch;
-                    16'h0014: s_axi_rdata <= {23'd0, irq_enable};
-                    16'h0018: s_axi_rdata <= {23'd0, irq_sources};
+                    16'h0014: s_axi_rdata <= {22'd0, irq_enable};
+                    16'h0018: s_axi_rdata <= {22'd0, irq_sources};
                     16'h0020: s_axi_rdata <= ticks;
                     16'h0040: s_axi_rdata <= activations[31:0];
                     16'h0044: s_axi_rdata <= activations[63:32];
@@ -926,6 +963,18 @@ module bitnet_control (
                     16'h0730: s_axi_rdata<=hc_write_beats;
                     16'h0734: s_axi_rdata<=hc_rows;
                     16'h0738: s_axi_rdata<={29'd0,hc_engine_errors};
+                    16'h0804: s_axi_rdata<={23'd0,gc_owned,gc_errors,gc_output_valid,gc_faulted,gc_done,gc_busy};
+                    16'h080c: if(gc_output_valid && !(gc_busy && gc_dec_clear)) begin
+                        s_axi_rdata<=gc_output_token; gc_pop_pending<=1;
+                    end else s_axi_rresp<=2'b10;
+                    16'h0810: s_axi_rdata<=gc_limit;
+                    16'h0814: s_axi_rdata<={19'd0,gc_append};
+                    16'h0818: s_axi_rdata<={19'd0,gc_process};
+                    16'h081c: s_axi_rdata<={19'd0,gc_prompt};
+                    16'h0820: s_axi_rdata<={19'd0,gc_generated};
+                    16'h0824: s_axi_rdata<=gc_cycles;
+                    16'h0828: s_axi_rdata<={29'd0,gc_stop};
+                    16'h0830: s_axi_rdata<={19'd0,dc_valid_tokens};
                     default: s_axi_rresp <= 2'b10;
                 endcase
             end

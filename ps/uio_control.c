@@ -90,6 +90,8 @@ void open_control(void) {
     if (registers == MAP_FAILED) fail("mmap UIO");
     if (rd(0)==0x424e5431) {
         uint32_t capabilities = rd(8);
+        if (capabilities & 8192)
+            require(!(rd(0x804)&0x101), "Generation owns active or retained context; clear it through its owner before using diagnostic clients");
         if (capabilities & 1024)
             require(!(rd(0x504)&1), "Layer command is still active; wait for completion or reload firmware");
         if (capabilities & 4096)

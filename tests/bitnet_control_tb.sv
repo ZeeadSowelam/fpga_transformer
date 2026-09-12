@@ -209,6 +209,7 @@ module bitnet_control_tb;
         s_axi_arvalid = 0;
         wait(s_axi_rvalid);
         data = s_axi_rdata;
+        if(address==16'h080c && response==0 && !dut.gc_output_valid) $fatal(1,"Generation output popped before R response");
         repeat (3) begin
             @(negedge clk);
             if (!s_axi_rvalid || s_axi_rresp !== response || s_axi_rdata !== data)
@@ -485,6 +486,7 @@ module bitnet_control_tb;
         write_reg('h238,1,15,0,2); write_reg('h440,1,15,0,2);
         write_reg('h130,1,15,0,2); write_reg('h600,3,15,0,2);
         write_reg('h700,1,15,0,2); write_reg('h73c,1);
+        write_reg('h800,1,15,0,2); write_reg('h808,1,15,0,2);
         write_reg('h628,1); write_reg('h538,1);
         write_reg('h608,123); write_reg('h60c,17);
         polls=0;
@@ -500,6 +502,109 @@ module bitnet_control_tb;
         do begin read_reg('h604,got); polls++; end while(!got[1] && polls<100);
         if(got!=2) $fatal(1,"Decoder fault recovery clear failed");
         write_reg('h628,1); write_reg('h14,2);
+    endtask
+
+    // Public generation control test uses child stubs only for long successful
+    // sequences. Existing tests below retain real decoder/head DMA coverage.
+    logic gc_stub=0,stub_ddone=0,stub_hdone=0;
+    logic [12:0] stub_prefix=0;
+    logic [31:0] stub_token=0;
+    integer stub_delay=0,stub_hdelay=0,stub_heads=0;
+    logic stub_clear=0;
+    always @(posedge clk) if(gc_stub) begin
+        if(dut.gc_dec_ack) stub_ddone<=0;
+        if(dut.gc_head_ack) stub_hdone<=0;
+        if(dut.gc_dec_cmd) begin
+            if(stub_delay || stub_hdelay || !dut.gc_owned) $fatal(1,"Generation decoder ownership");
+            if(!dut.gc_dec_clear && (dut.layer.cmd_position!=stub_prefix ||
+                dut.layer.cmd_token!=(stub_prefix==0 ? 10 : stub_prefix==1 ? 11 : stub_prefix==20 ? 77 : stub_prefix+98)))
+                $fatal(1,"Public generation decoder descriptor pos=%0d token=%0d",stub_prefix,dut.layer.cmd_token);
+            stub_delay<=6;stub_clear<=dut.gc_dec_clear;
+        end
+        if(stub_delay>0) begin
+            stub_delay<=stub_delay-1;
+            if(stub_delay==1) begin stub_ddone<=1;stub_prefix<=stub_clear ? 0 : stub_prefix+1'b1;end
+        end
+        if(dut.gc_head_cmd) begin
+            if(stub_delay || stub_hdelay || !dut.gc_owned || dut.head_dma.cmd_capture ||
+               dut.head_dma.cmd_first_row!=0 || dut.head_dma.cmd_rows!=128256 ||
+               dut.head_dma.cmd_hidden_addr!=40'h859165000) $fatal(1,"Public generation head descriptor");
+            stub_hdelay<=7;
+        end
+        if(stub_hdelay>0) begin
+            stub_hdelay<=stub_hdelay-1;
+            if(stub_hdelay==1) begin stub_hdone<=1;stub_token<=100+stub_heads;stub_heads<=stub_heads+1;end
+        end
+    end
+    task automatic generation_tests;
+        logic [31:0] got;
+        integer polls;
+        write_reg('h14,512);read_reg('h14,got);if(got!=512) $fatal(1,"Generation IRQ enable");
+        write_reg('h14,5,1);read_reg('h14,got);if(got!=517) $fatal(1,"IRQ low byte clobbered generation bit");
+        write_reg('h14,512);read_reg('h80c,got,2);
+        write_reg('h800,1,0);read_reg('h804,got);if(got!=0) $fatal(1,"Generation zero strobe");
+        write_reg('h800,1);read_reg('h804,got);if(got!=18 || !irq) $fatal(1,"Empty generation descriptor");
+        write_reg('h82c,1);if(irq) $fatal(1,"Generation ACK");
+        write_reg('h808,10,1,0,2);write_reg('h808,128256,15,0,2);
+        read_reg('h814,got);if(got) $fatal(1,"Invalid append changed state");
+        // Real decoder clear and embedding read error propagate through parent.
+        write_reg('h800,3);polls=0;
+        do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=2) $fatal(1,"Real generation clear");
+        write_reg('h808,0);vec_fault=1;write_reg('h800,1);
+        write_reg('h600,1,15,0,2);write_reg('h700,1,15,0,2);write_reg('h500,3,15,0,2);
+        polls=0;do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=294) $fatal(1,"Real decoder fault did not reach generation %h",got);
+        read_reg('h18,got);if(got!=512) $fatal(1,"Child IRQ leaked to generation");
+        vec_fault=0;write_reg('h800,3);polls=0;
+        do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=2) $fatal(1,"Generation fault clear");
+        // Stub private children, preserving all public host control/mux logic.
+        force dut.layer.cmd_valid=0;force dut.head_dma.cmd_valid=0;
+        force dut.dc_ready=1;force dut.hc_ready=1;
+        force dut.dc_done=stub_ddone;force dut.dc_valid_tokens=stub_prefix;
+        force dut.dc_errors=0;force dut.dc_faulted=0;
+        force dut.hc_done=stub_hdone;force dut.hc_token=stub_token;force dut.hc_errors=0;
+        gc_stub=1;
+        write_reg('h808,10);write_reg('h808,11);
+        write_reg('h100,0,15,0,2);write_reg('h200,1,15,0,2);
+        write_reg('h300,1,15,0,2);write_reg('h400,1,15,0,2);
+        write_reg('h500,3,15,0,2);write_reg('h600,3,15,0,2);write_reg('h700,1,15,0,2);
+        write_reg('h810,18);write_reg('h800,1);
+        wait(stub_heads==16);repeat(100) @(negedge clk);
+        if(!dut.gc_busy || stub_heads!=16 || dut.gc_process!=18 || dut.gc_append!=18) $fatal(1,"Public output FIFO stall");
+        write_reg('h800,3,15,0,2);write_reg('h808,99,15,0,2);
+        write_reg('h130,1,15,0,2);write_reg('h238,1,15,0,2);write_reg('h338,1,15,0,2);write_reg('h440,1,15,0,2);
+        write_reg('h628,1);write_reg('h73c,1);write_reg('h538,1);write_reg('h82c,1);
+        write_reg('h810,1);write_reg('h608,999);write_reg('h708,0);write_reg('h71c,1);
+        read_reg('h18,got);if(got!=512) $fatal(1,"Generation-only IRQ while FIFO stalled");
+        for(integer i=0;i<18;i++) begin
+            polls=0;do begin read_reg('h804,got);polls++;end while(!got[3] && polls<1000);
+            read_reg('h80c,got);if(got!=100+i) $fatal(1,"Public output token order");
+        end
+        polls=0;do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=258 || dut.gc_generated!=18 || dut.gc_process!=19 || dut.gc_append!=20) $fatal(1,"Public generation final cursors %h",got);
+        read_reg('h80c,got,2);write_reg('h82c,1);if(irq) $fatal(1,"Terminal generation IRQ ACK");
+        write_reg('h808,77);write_reg('h800,1);
+        polls=0;do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=266 || dut.gc_process!=21 || dut.gc_append!=22) $fatal(1,"Second prompt progression");
+        // Hold the final output response and attempt clear; no FIFO pop until R handshake.
+        @(negedge clk);s_axi_araddr='h80c;s_axi_arvalid=1;
+        do @(posedge clk);while(!s_axi_arready);
+        @(negedge clk);s_axi_arvalid=0;wait(s_axi_rvalid);
+        if(s_axi_rdata!=118 || !dut.gc_output_valid) $fatal(1,"Held output response");
+        write_reg('h800,3,15,0,2);
+        if(!dut.gc_output_valid || s_axi_rdata!=118) $fatal(1,"Clear/pop during stalled R");
+        s_axi_rready=1;@(negedge clk);s_axi_rready=0;
+        write_reg('h800,3);polls=0;
+        do begin read_reg('h804,got);polls++;end while(!got[1] && polls<1000);
+        if(got!=2 || dut.gc_append || dut.gc_output_valid) $fatal(1,"Public generation context clear");
+        gc_stub=0;
+        release dut.layer.cmd_valid;release dut.head_dma.cmd_valid;
+        release dut.dc_ready;release dut.hc_ready;release dut.dc_done;release dut.dc_valid_tokens;
+        release dut.dc_errors;release dut.dc_faulted;release dut.hc_done;release dut.hc_token;release dut.hc_errors;
+        @(negedge clk);resetn=0;repeat(5) @(negedge clk);resetn=1;repeat(3) @(negedge clk);
+        write_reg('h14,2);
     endtask
 
     task automatic head_tests;
@@ -535,6 +640,7 @@ module bitnet_control_tb;
             write_reg('h100,1,15,0,2); write_reg('h200,1,15,0,2);
             write_reg('h300,1,15,0,2); write_reg('h400,1,15,0,2);
             write_reg('h500,1,15,0,2); write_reg('h600,1,15,0,2); write_reg('h700,1,15,0,2);
+            write_reg('h800,1,15,0,2); write_reg('h808,1,15,0,2);
             write_reg('h130,1,15,0,2); write_reg('h238,1,15,0,2);
             write_reg('h338,1,15,0,2); write_reg('h440,1,15,0,2);
             write_reg('h538,1); write_reg('h628,1); write_reg('h73c,1);
@@ -578,7 +684,7 @@ module bitnet_control_tb;
             attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
         end
         attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
-        read_reg('h8,got); if(got!=8191) $fatal(1,"LM-head capability missing");
+        read_reg('h8,got); if(got!=16383) $fatal(1,"LM-head capability missing");
         write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
         read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
         write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);
@@ -657,6 +763,7 @@ module bitnet_control_tb;
         attention_tests();
         decoder_tests();
         head_tests();
+        generation_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -681,7 +788,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector/attention/LM-head tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector/attention/LM-head/generation tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule
