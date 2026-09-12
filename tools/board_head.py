@@ -13,6 +13,10 @@ except ImportError:
 
 def validate_result(result, fixtures, prompt_length=0):
     records = result.get('records', [])
+    capabilities = result.get('capabilities')
+    if type(capabilities) is not int or capabilities < 0 or not capabilities & 4096:
+        return False
+    expected_reads = 41042560 if capabilities & 16384 else 41042240
     if (not result.get('passed') or result.get('errors') != 0 or
             result.get('compared_logits') != len(fixtures)*128256 or len(records) != 2*len(fixtures)):
         return False
@@ -21,7 +25,7 @@ def validate_result(result, fixtures, prompt_length=0):
             r = records[index*2+mode]
             want = dict(fixture=index, capture=capture, status=2, errors=0,
                         selected_token=fixture['selected_token'], selected_logit=fixture['selected_logit'],
-                        read_beats=41042240, write_beats=16032 if capture else 0)
+                        read_beats=expected_reads, write_beats=16032 if capture else 0)
             if prompt_length:
                 want['kv_prefix'] = prompt_length + index
                 if r.get('decoder_cycles', 0) <= 0:
