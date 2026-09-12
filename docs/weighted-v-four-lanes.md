@@ -40,3 +40,8 @@ The physical board still runs the validated SLEEF package and is measuring a
 1024-token baseline (session 39027). Complete that run and its CPU audit/model
 readback before reprogramming the board. Any combined package needs its own
 full route, verified packaging and physical numerical/performance acceptance.
+
+The combined full build is active from frozen `bcc052a` in
+`.cache/weighted-v-four-worktree` (session 84033). Its 62 input files are
+hash-bound in [the launch receipt](results/weighted-v-four-lanes-2026-09-12/build-start.json).
+Poll this build rather than restarting it after an observation timeout.
