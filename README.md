@@ -18,6 +18,8 @@ Next validate broader chat/context traces and optimize measured performance. Use
 [`NEW_GOAL.md`](NEW_GOAL.md) for the
 development plan, [`progress.md`](progress.md) for handoff details, and the
 [current parallel-head chatbot deployment](docs/parallel-lm-head.md) for hardware evidence and limitations.
+The [context and SOM power benchmark](docs/context-performance.md) measures
+prefill, first-token latency and continuation throughput on the board.
 
 ## Reproduce the current checkpoint
 

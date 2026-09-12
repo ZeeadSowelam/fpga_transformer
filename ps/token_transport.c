@@ -56,8 +56,8 @@ static void generate(char *cursor) {
     }
     printf("{\"event\":\"done\",\"status\":%u,\"reason\":%u,\"tokens\":%u,\"generated_count\":%u,"
            "\"append_position\":%u,\"processing_position\":%u,\"kv_prefix\":%u,\"cycles_mod_2_32\":%u,"
-           "\"seconds\":%.9f,\"first_token_seconds\":%.9f,\"stop_requested\":%s}\n",
-           status,rd(STOP),received,rd(COUNT),rd(APPOS),rd(PROCESS),rd(PREFIX),rd(CYCLES),now()-start,first,stopping ? "true" : "false");
+           "\"clock_hz\":%u,\"last_head_cycles\":%u,\"seconds\":%.9f,\"first_token_seconds\":%.9f,\"stop_requested\":%s}\n",
+           status,rd(STOP),received,rd(COUNT),rd(APPOS),rd(PROCESS),rd(PREFIX),rd(CYCLES),rd(12),rd(0x720),now()-start,first,stopping ? "true" : "false");
     wr(ACK,1);
 }
 int main(void) {

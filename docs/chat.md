@@ -61,7 +61,8 @@ archived in [the dependency receipt](results/chat-wheels-2026-09-12.json).
 ## Run after autonomous firmware validation
 
 Verify/load the resident model with the existing board workflow before chat.
-Then run on Kria, with capabilities `0x3fff` active:
+Then run on Kria with autonomous generation firmware (currently `0x7fff`;
+the earlier `0x3fff` firmware also supports this interface):
 
 ```bash
 cd /home/ubuntu/bitnet
@@ -76,7 +77,9 @@ deterministic greedy generation. Ctrl-C/exit can wait for the active PL command
 to drain before the transport clears state and releases UIO.
 
 `--results` saves submitted IDs, generated IDs, text and completion metrics. This
-alone is not a CPU correctness comparison. Host tests cover pinned formatting,
+alone is not a CPU correctness comparison. Completion records now also expose
+`clock_hz` and `last_head_cycles` for the [context/power profiler](context-performance.md).
+Host tests cover pinned formatting,
 Unicode, modified-asset rejection and the Python/C protocol using a mock device:
 
 ```bash

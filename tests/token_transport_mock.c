@@ -15,6 +15,8 @@ uint32_t rd(unsigned offset) {
     switch(offset) {
         case 0:return 0x424e5431;
         case 8:return 16383;
+        case 12:return 100000000;
+        case 0x720:return 22500000;
         case 0x804:return (appended ? 256:0)|(done ? 2:0)|(available ? 8:0);
         case 0x80c:require(available>0,"Empty output read");available--;return 1000+sequence++;
         case 0x814:return appended;

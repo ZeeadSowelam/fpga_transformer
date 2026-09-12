@@ -44,10 +44,12 @@ Evidence: [weighted-V results](results/weighted-v-2026-09-11.json).
 
 Standalone synthesis estimates WNS +2.899 ns at 100 MHz, using 1,533 LUTs,
 512 FFs, half a BRAM tile, and two DSPs. This is not routed full-design timing
-or physical board evidence. The module is not deployed.
+or physical board evidence. These are historical standalone results; the module
+is now deployed inside the complete transformer (see
+[the current implementation](parallel-lm-head.md)).
 
 The [complete attention-head stream](attention-head.md) now connects this module
-to QK/softmax and passes checkpoint intermediate/final comparisons. Add DDR
-addressing and physical validation next, then multi-head sequencing. Keep the
-long-context numerical difference visible while validating the required full
-inference traces.
+to QK/softmax and passes checkpoint intermediate/final comparisons. DDR
+addressing, physical validation and multi-head sequencing have since been
+integrated. The long-context numerical difference remains open while validating
+the required full inference traces.

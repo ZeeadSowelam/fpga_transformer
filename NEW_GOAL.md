@@ -52,9 +52,11 @@ physical benchmark is active.
 2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
    reset and fault recovery beyond the existing short cases. Verify context and
    KV semantics through every transition, including the final unprocessed token.
-3. Measure prefill rate, time to first token and decode rate versus context;
-   collect stage traffic, AXI/compute utilization and memory/compute stalls, plus
-   power where practical. Separate model loading and verification from inference.
+3. Extend the [context/power benchmark](docs/context-performance.md) beyond
+   8/32/128 prompt tokens. Those runs now measure 2.549/2.348/1.785 prefill
+   tokens/s including overhead and 1.562/1.413/1.024 continuation tokens/s,
+   with SOM power sampling. Collect stage traffic, AXI/compute utilization and
+   memory/compute stalls. Keep loading and verification outside inference timing.
 4. Choose the next optimization from those measurements while preserving the
    passing product. The head now sustains 2.909 GB/s; decoder and attention need
    separate profiling. The existing 4096-token attention-head test is 19.13 ms,

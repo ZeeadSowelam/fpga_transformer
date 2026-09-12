@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — context and SOM power measured
+
+Added a reproducible physical generation profiler, installed by `push-chat`.
+Six runs at 8/32/128 prompt tokens pass transport/context checks and repeat
+all output IDs. Continuation rates are 1.562/1.413/1.024 tokens/s; first-token
+latencies are 3.364/13.854/71.945 s. Head time stays near 225.735 ms, so
+context-dependent decoder work needs stage/stall profiling next. All 2157
+read-only SOM power samples succeed; decode averages 3.65–3.82 W and sampled
+idle averages 3.34 W. Full model checks pass before and after. Seven focused
+host tests pass and the board compiles the transport with warnings as errors.
+Firmware is unchanged; no physical job remains active.
+[Methods, limitations, source hashes and receipts](context-performance.md).
+
 ## 2026-09-12 — parallel head deployed and merged
 
 Firmware `0x7fff` passes routed 100 MHz timing (+0.061 ns setup, +0.011 ns hold),

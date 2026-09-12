@@ -79,7 +79,7 @@ def main():
         groups = [([args.assets/name for name in names], REMOTE+'/build/tokenizer/'),
                   (wheels, REMOTE+'/build/chat_wheels/'),
                   ([ROOT/'.cache/pip.pyz', ROOT/'requirements-chat-board.lock'], REMOTE+'/build/'),
-                  ([ROOT/'tools/chat.py', ROOT/'tools/chat_tokenizer.py'], REMOTE+'/tools/'),
+                  ([ROOT/'tools/chat.py', ROOT/'tools/chat_tokenizer.py', ROOT/'tools/generation_profile.py'], REMOTE+'/tools/'),
                   ([ROOT/'model/source.lock.json'], REMOTE+'/model/'),
                   ([ROOT/'ps'/name for name in ['token_transport.c', 'uio_control.c', 'uio_control.h', 'Makefile']], REMOTE+'/ps/')]
         for paths, _ in groups:

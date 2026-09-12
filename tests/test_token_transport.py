@@ -26,6 +26,7 @@ class TokenTransportTest(unittest.TestCase):
             completed = [e for e in events if e['event']=='done']
             self.assertEqual([e['append_position'] for e in completed], [5, 6])
             self.assertEqual([e['kv_prefix'] for e in completed], [4, 5])
+            self.assertTrue(all(e['clock_hz'] == 100000000 and e['last_head_cycles'] == 22500000 for e in completed))
             self.assertEqual(events[-1]['event'], 'cleared')
 
 

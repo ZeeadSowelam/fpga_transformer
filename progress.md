@@ -14,6 +14,14 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
+The [context/power benchmark](docs/context-performance.md) now runs from the
+chat deployment. At 8/32/128 prompt tokens it measures 1.562/1.413/1.024
+continuation tokens/s and 3.364/13.854/71.945 s to first token. All six runs
+repeat exactly; model readback passes before/after. SOM power averages
+3.65–3.82 W during decode versus 3.34 W in the sampled idle baseline.
+Next profile decoder stages/stalls and extend independent numerical/context
+coverage; repeated output IDs alone do not establish CPU equivalence.
+
 A working autonomous FPGA chatbot is deployed on Kria (`0x7fff`). PL owns all
 transformer operations and token scheduling; PS owns tokenizer/chat I/O and
 transport. Parallel vocabulary partitions halve head latency to 225.735 ms and
