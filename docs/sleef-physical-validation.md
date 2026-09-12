@@ -10,7 +10,12 @@ The frozen full build from `01b8d88` completed in `.cache/sleef-worktree`.
 Source/artifact verification and packaging pass; final 100 MHz setup/hold are
 +0.014/+0.009 ns. Session 65087 has exited. The verified package is ready at
 `.cache/sleef-worktree/build/firmware/bitnet-control`; it is now deployed with
-passing control smoke. Model reload/readback and numerical tests are underway.
+passing control smoke. Model reload/readback and all 367 attention fixtures
+pass, including three expected-error fixtures; 14 rejected descriptors also
+pass. Layers 3 and 28 each match 134 CPU-trace positions. The remaining layers and
+fresh full-model context audit remain open. Autonomous generation passes all
+five scenarios (23 IDs and 7680 hidden values); the two-second FIFO hold
+preserves the same 32 outputs as immediate streaming.
 [Build evidence and package identity](sleef-integration.md).
 
 ## Recovery, transfer and activation

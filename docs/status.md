@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — physical attention, priority layers and autonomous generation pass
+
+The deployed SLEEF firmware passes all 367 attention fixtures (364 successful
+commands and three expected errors), plus 14 rejected descriptors. Layers 3
+and 28 each match all 134 CPU-trace positions: 686,080 exact BF16 outputs.
+Autonomous generation passes all five scenarios, 23 output-ID comparisons and
+7680 captured final hidden values, including pause/resume and a second prompt.
+The complete 1,179,783,168-byte model readback passes before and after generation.
+These results are from recovered boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`.
+The 16-slot FIFO holds stable for two seconds and drains to the same 32 tokens
+as immediate streaming. Remaining isolated layers, the fresh context CPU audit,
+performance and final acceptance are still open. [Physical receipts](results/sleef-physical-2026-09-12/).
+
 ## 2026-09-12 — board recovered; SLEEF firmware deployed
 
 The user rebooted Kria. SSH works at `10.42.0.67` on boot

@@ -41,9 +41,8 @@ Standalone timing does not establish full-design routed timing.
 ## Build and physical acceptance
 
 The completed `c07146e` package remains a preserved checkpoint; it predates this
-exponential and QK correction. The currently installed board firmware predates
-all three attention corrections except weighted-V. No new physical result is
-claimed here.
+exponential and QK correction. The installed SLEEF package includes all of
+these corrections and the earlier weighted-V fix.
 
 The full build from frozen commit `01b8d88` completed successfully on
 2026-09-12 at 09:15:09 host local time. Session 65087 exited with status 0;
@@ -64,7 +63,12 @@ only the final reports establish timing acceptance.
 [raw Vivado log](results/sleef-rtl-2026-09-12/full-build/vivado.log) are archived.
 Preserve this frozen checkout and the prior rollback packages. The new package
 is now deployed with passing control smoke and a matching installed manifest;
-physical numerical validation remains pending.
+model reload/readback and all 367 physical attention fixtures pass, together
+with 14 rejected descriptors. Isolated layers 3 and 28 match all 134 positions
+each (686,080 exact BF16 outputs). Remaining layers and fresh full-model
+acceptance remain open.
+[Physical receipts](results/sleef-physical-2026-09-12/) include the hash-bound
+[priority layer comparison](results/sleef-physical-2026-09-12/priority-layer-comparison.json).
 
 Kria has recovered on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. Follow
 [board recovery](board-recovery.md): restore the safe diagnostic source, activate

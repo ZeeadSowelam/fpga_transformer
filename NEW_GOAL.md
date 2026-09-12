@@ -59,11 +59,16 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    commands pass. The frozen full build from `01b8d88` completed in
    `.cache/sleef-worktree` with passing 100 MHz setup/hold (+0.014/+0.009 ns),
    source/artifact verification and packaging. Session 65087 has exited.
-   The package is deployed and control smoke passes; finish model reload/readback
-   and execute the physical numerical gates. Preserve the CPU oracle.
+   The package is deployed; control smoke, model reload and full readback pass.
+   All 367 attention fixtures and 14 rejected descriptors pass on the board.
+   The formerly failing layers 3 and 28 now match all 134 positions each
+   (686,080 exact BF16 outputs). Finish the remaining 28 isolated layers and
+   the full-model numerical gates. Autonomous generation passes all five scenarios
+   (23 IDs and 7680 exact hidden values), and the two-second FIFO hold preserves
+   all 32 output tokens. Preserve the CPU oracle.
    [Current integration evidence](docs/sleef-integration.md).
    [Board access is restored](docs/board-recovery.md) after the user rebooted Kria.
-   The safe diagnostic source is restored; model residency verification is underway.
+   The safe diagnostic source is restored and model residency is verified.
    Require routed timing, physical attention and isolated-layer checks,
    autonomous/FIFO tests, context profiling and an independent CPU audit through
    and beyond position 133 before calling the numerical issue resolved.
@@ -111,7 +116,8 @@ establish all context, performance or reproducibility requirements.
 
 The previous long-context audit found five weighted-V BF16 differences at
 context 4096. The new branch contract now passes that CPU audit and weighted-V
-RTL regression; physical numerical validation of the deployed change is pending. The fixed trace matches, including its shortened prefixes.
+RTL regression; the deployed SLEEF package passes the prepared attention fixtures and the two
+priority isolated layers; full-model physical acceptance remains pending. The fixed trace matches, including its shortened prefixes.
 Passing those cases does not establish universal CPU equivalence. Resolve
 the reduction differences or validate the chosen arithmetic against the
 required full-inference traces before making a broader correctness claim.
