@@ -1,5 +1,14 @@
 # Development status
 
+## 2026-09-12 — build in implementation; counter report added
+
+The frozen SLEEF build completed synthesis and entered implementation/placement.
+A new attention-counter report checks transfer geometry and units, excludes
+expected-error fixtures and distinguishes command-average bandwidth from
+unmeasured compute utilization. It summarizes 224 successful historical physical
+commands; three focused tests pass. No new firmware measurement is claimed.
+[Measured baseline and remaining instrumentation](performance-measurements.md).
+
 ## 2026-09-12 — physical validation prepared; comparator exit status corrected
 
 Prepared 367 attention fixtures, 30 × 134 isolated-layer inputs, an autonomous

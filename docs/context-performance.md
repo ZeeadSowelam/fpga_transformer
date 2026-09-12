@@ -19,7 +19,8 @@ the two per-run measurements. These short sampled measurements are not a
 thermal steady-state or energy-efficiency characterization.
 
 The head stayed at about 225.735 ms. Continuation slowed with context, making
-context-dependent decoder work the next profiling target. Stage counters and
+context-dependent decoder work the next profiling target. [Counter inventory and measurement plan](performance-measurements.md) explain
+what the existing physical counters can establish. Stage counters and
 stall/utilization measurements are still needed to attribute that cost to
 specific engines. Do not extrapolate these rates to context 4096 or infer CPU
 numerical agreement from repeated IDs.

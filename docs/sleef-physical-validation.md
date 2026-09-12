@@ -60,6 +60,9 @@ sudo ps/generation_backpressure build/sleef_validation/fifo-prompt.txt > build/s
 sudo python3 tools/board_model.py verify build/model --results build/sleef_validation/model-after.json
 ```
 
+After attention succeeds, use `tools.attention_profile` on its result as described
+in the [measurement plan](performance-measurements.md).
+
 Copy raw outputs back to the matching host `build/sleef_validation` directory.
 Do not overwrite the original CPU trace. Compare isolated layers on the host:
 

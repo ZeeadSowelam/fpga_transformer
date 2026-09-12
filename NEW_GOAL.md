@@ -85,6 +85,9 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    whose serial repetition over 600 heads would be about 11.48 seconds per token
    (an extrapolation, not measured full-model throughput).
 
+See the [measurement inventory and instrumentation plan](docs/performance-measurements.md)
+for existing counter semantics and the remaining utilization/stall requirements.
+
 ## Reproducibility and completion
 
 An exported checkout passes all 37 Python tests without skips in a newly
