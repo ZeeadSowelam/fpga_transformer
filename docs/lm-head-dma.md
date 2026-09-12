@@ -1,5 +1,9 @@
 # Resident LM-head DMA
 
+This component is now integrated and physically verified; see
+[deployment evidence](lm-head-deployment.md). The standalone measurements below
+record its earlier component verification.
+
 `lm_head_dma` wraps the exact cached vocabulary engine with the existing ordered
 AXI reader and writer. It reads the 5,120-byte hidden vector from reserved scratch
 first, then a contiguous range from the resident embedding table. Full inference
@@ -56,8 +60,6 @@ full vocabulary on physical hardware.
 
 Out-of-context synthesis estimates 19,008 LUTs, 11,590 registers, two BRAM
 tiles and no DSPs. Estimated internal setup slack is +4.201 ns at 100 MHz.
-Routed timing, external-I/O timing and integrated fit remain unproven.
-
-Next expose public control with exclusive AXI ownership, then build and deploy
-for full-vocabulary logit/argmax comparisons. Use the verified decoder's final
-normalization result as hidden input when chaining the head into inference.
+These estimates are distinct from the now-passing integrated routed timing.
+The public control and full-vocabulary decoder-fed board tests are complete;
+autonomous PL generation is next.

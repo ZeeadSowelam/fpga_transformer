@@ -2,7 +2,9 @@
 
 The LM head is a dense BF16 projection using the resident embedding table:
 128,256 vocabulary rows by 2,560 hidden elements. It cannot use the ternary
-projection path. The FPGA implementation and token selection remain unfinished.
+projection path. The FPGA implementation and greedy selection are now physically
+verified; see [deployment evidence](lm-head-deployment.md). Autonomous PL
+generation and the chatbot remain unfinished.
 
 `python -m tools.lm_head_audit` compares mathematical exact product accumulation
 and sequential FP32 accumulation against the pinned full-model CPU logits.

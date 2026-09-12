@@ -1,5 +1,9 @@
 # Cached vocabulary stream and argmax
 
+This component is now integrated and physically verified; see
+[deployment evidence](lm-head-deployment.md). The standalone measurements below
+record its earlier component verification.
+
 `lm_head_engine` loads one 2,560-element BF16 hidden vector, then replays it
 from a 320-by-128-bit synchronous cache for contiguous vocabulary rows. It
 uses the actual `lm_head_dot` arithmetic core. The hidden vector is fetched
@@ -45,14 +49,7 @@ This does not execute all 128,256 rows or AXI traffic.
 
 Out-of-context synthesis infers two RAMB36 tiles for the hidden cache and
 reports 18,052 LUTs, 10,680 registers and no DSPs for the complete engine.
-Estimated internal setup slack is +4.201 ns at 100 MHz. External I/O timing,
-routed timing and integration into the deployed control design remain unproven.
-
-Next wrap the engine with the existing ordered AXI reader and writer. Read the
-hidden row first, then stream the contiguous resident embedding table. Optional
-logit capture must pack eight BF16 results per 128-bit beat, zero-pad a final
-partial beat for diagnostic subranges, and remain inside reserved scratch DDR.
-Complete only after reader, engine and optional writer finish, retaining any
-error across phases. Preserve draining on AXI response errors. The default
-generation path consumes logits locally and returns argmax; full-vocabulary
-capture supports physical numerical comparison before decoder integration.
+Estimated internal setup slack is +4.201 ns at 100 MHz. For the subsequently
+implemented AXI reader/writer, packed capture and error draining, see
+[resident DMA](lm-head-dma.md). Integrated routed timing and physical tests
+are recorded in the deployment evidence linked above.

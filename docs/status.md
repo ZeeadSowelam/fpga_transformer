@@ -1,5 +1,15 @@
 # Development status
 
+## 2026-09-12 — physical decoder/head and generated tokens verified
+
+Merged `lm-head-arithmetic` into main after deployment and physical verification.
+Firmware `0x1fff` passes 100 MHz timing (+0.249 ns setup, +0.010 ns hold).
+Standalone head: 1,667,328 exact logits. Actual decoder/head feedback: eight
+matching generated tokens, 1,026,048 exact logits and 20,480 hidden values.
+Model readbacks and independent downloaded-capture comparisons pass. PS still
+schedules commands; autonomous PL generation and chatbot remain next.
+[Deployment, performance limits and archived evidence](lm-head-deployment.md).
+
 ## 2026-09-12 — resident LM-head DMA verified
 
 Isolated branch `lm-head-arithmetic`, commit `47c8d4f`, reads the hidden vector

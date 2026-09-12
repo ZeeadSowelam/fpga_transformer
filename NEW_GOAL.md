@@ -20,49 +20,36 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-The token-ID decoder is deployed with capabilities `0xfff`, passing 100 MHz
-routed timing: WNS +0.320 ns, WHS +0.012 ns. It uses 43,391 LUTs, 28,399
-registers, 45 BRAM tiles and 48 DSPs. The installed manifest matches the receipt;
-physical MMIO/IRQ/clock and dot-product smoke tests pass.
+The deployed firmware (`0x1fff`) includes the decoder and full BF16 LM head.
+It passes 100 MHz routed timing: WNS +0.249 ns, WHS +0.010 ns, using 63,178 LUTs,
+40,290 registers, 47 BRAM tiles and 48 DSPs. Its receipt and installed manifest
+match; physical MMIO, clock, IRQ and arithmetic smoke tests pass.
 
-All five reference tokens pass embedding, all thirty layers, final norm and
-KV-prefix verification: 985,600 exact BF16 comparisons, no errors or missed
-capture windows, and full model readbacks before and after. Execution takes
-382.393–393.622 ms per token at context lengths 1–5, excluding the LM head.
-The RMSNorm reduction defect is corrected and context is cleared after testing.
-[Current deployment and evidence](docs/decoder-cascade-deployment.md).
+Standalone head tests pass 1,667,328 exact logits across thirteen fixtures. The
+physical decoder-to-head diagnostic passes eight generated tokens, 1,026,048
+exact logits and 20,480 final hidden elements. Full model readbacks pass before
+and after both tests. All transformer arithmetic runs in PL; PS still schedules
+the diagnostic's decoder/head commands. Context is cleared after testing.
+[Current deployment and evidence](docs/lm-head-deployment.md).
 
-The earlier five-token layer-0 deployment remains the independently verified
-component baseline, with 294,400 exact intermediate comparisons and complete
-component regressions. [Historical layer evidence](docs/layer-deployment.md).
-LM head, token selection, autoregressive control and chatbot integration remain
-unfinished. The fixed-token pass is not a complete-model performance result.
+The earlier five-token decoder regression retains 985,600 exact intermediate/KV
+comparisons. The RMSNorm reduction defect is corrected. The exact LM-head contract
+preserves documented small CPU-logit differences, with matching audited greedy
+choices. Broader prompt/context correctness remains to be established.
 
-## Next milestone — full model and generated tokens
+## Next milestone — autonomous PL generation
 
-1. Add BF16 LM-head computation and deterministic greedy argmax.
-   The isolated `lm-head-arithmetic` branch has a verified eight-lane exact dot
-   core (564 tests, including 414 model rows) plus a cached vocabulary engine
-   and argmax (23 commands / 73 logits). Resident AXI reading, optional logit
-   writing and fault draining now pass 42 DMA tests. Public control with exclusive
-   AXI ownership passes its control regression and 434,560 exact layer intermediate
-   comparisons. The integrated Vivado build is running. A standalone board test
-   and thirteen audited full-vocabulary fixtures are prepared; next deploy and
-   compare logits and selections before chaining the head to the decoder.
-   Exact LM-head accumulation matches all five full-vocabulary winners, with
-   106 / 641,280 differing logits. Eight autoregressive choices also match.
-   Implement the initial exact-accumulation/BF16-rounding contract, preserving
-   CPU comparisons and expanding prompt/context coverage during integration.
-   Use the proven full finite-input accumulator bound rather than sample widths.
-   The LM head aliases the embedding table; it is not a ternary projection.
-   [Contract and validation](docs/lm-head.md).
-2. Preserve separate token append, processing, prompt-boundary, output-consumption
-   and committed KV positions. Reject context overflow cleanly at 4096 positions
-   and invalidate all state on context reset. Reuse the verified public decoder
-   and preserve shared-engine ownership.
-3. Implement prefill and autoregressive decode in PL, returning generated IDs
-   through command/status/IRQ control. Validate token IDs across several
-   decode steps against the CPU reference on physical hardware.
+1. Implement the [generation controller](docs/generation-controller-plan.md)
+   around the verified decoder and head. Read decoder final-normalization output
+   directly, run the full vocabulary head, and feed selected tokens back in PL.
+   Preserve exclusive engine ownership across child commands and output stalls.
+2. Maintain separate token append, processing, prompt-boundary, output-consumption
+   and committed KV positions. Retain the last generated but unprocessed token
+   across turns. Implement output queues, EOS/limit stopping, clean context reset,
+   and rejection at the 4096-token capacity without stale KV reuse.
+3. Integrate public command/status/IRQ control and verify prefill, autonomous
+   decode, multiple turns, backpressure and faults in simulation and on Kria.
+   Reuse the eight-step arithmetic trace, then expand fixed prompt coverage.
 
 Acceptance: real prompts prefill and decode entirely in PL, including
 embedding lookup, all 30 layers and selection, with a correct persistent

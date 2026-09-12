@@ -42,10 +42,8 @@ and verifier hashes plus the boot ID. Results and captures are retrieved under
 `build/board/head-results.json*`, including on benchmark failure. A complete
 thirteen-fixture run requires 26 commands and 1,667,328 captured exact logits.
 
-Current evidence: fixture generation, host and Kria compilation and verifier
-acceptance/wrong-token rejection pass. All thirteen fixtures are transferred to
-the Kria. Physical execution awaits the integrated build and
-deployment. The already deployed decoder is unchanged by preparing these files.
+Both standalone and decoder-fed physical tests pass. See the
+[deployment results and captured evidence](lm-head-deployment.md).
 
 ## Decoder and head arithmetic path
 
@@ -71,4 +69,5 @@ sequence is `[1115, 374, 264, 4382, 3187, 315, 264, 13325]`.
 PS schedules decoder/head commands in this diagnostic. This is a verification
 gate for the complete PL arithmetic path, not the autonomous generation product.
 [The next controller](generation-controller-plan.md) must own that scheduling,
-token context and output delivery. Physical execution is still pending.
+token context and output delivery. The diagnostic passes on physical hardware;
+autonomous scheduling is still pending.

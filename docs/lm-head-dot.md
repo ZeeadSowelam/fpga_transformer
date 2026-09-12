@@ -1,5 +1,9 @@
 # Exact BF16 LM-head dot core
 
+This component is now integrated and physically verified; see
+[deployment evidence](lm-head-deployment.md). The standalone measurements below
+record its earlier component verification.
+
 `rtl/lm_head_dot.sv` accepts eight paired hidden/weight values per beat and
 accumulates an exact dot product. It supports aligned lengths 8–2560. Products
 use eight-bit significands, are aligned to base exponent -170, converted to
@@ -43,6 +47,5 @@ cycles, including command and completion overhead.
 The out-of-context synthesis probe reports 17,917 LUTs, 10,454 registers,
 zero BRAM and zero DSPs. Estimated internal setup slack is +4.201 ns at 100 MHz.
 This is not routed timing, constrained external-I/O timing, DDR throughput or
-integrated FPGA fit. Next cache the hidden row, stream resident vocabulary
-weights through DDR, select the lowest-index maximum, and add diagnostic logit
-capture. Preserve the separately verified decoder deployment while integrating.
+integrated FPGA fit. The subsequent cached engine, DDR DMA, argmax and
+diagnostic capture are now integrated; see deployment evidence above.
