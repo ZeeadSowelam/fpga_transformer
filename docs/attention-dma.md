@@ -2,7 +2,8 @@
 
 `rtl/attention_dma.sv` transfers one query head and contiguous cached K/V heads
 from reserved DDR through the complete attention engine, then writes one BF16
-output head. MMIO/IRQ and Vivado integration remain pending; it is not deployed.
+output head. MMIO/IRQ integration passes XSim and Vivado accepts the HP3
+connection. Full implementation is running; attention is not yet deployed.
 
 A command latches four 40-bit addresses (Q/K/V/Y), 1–4096 tokens and a position
 below that count. Q/Y span 256 bytes; K/V each span `tokens * 256` bytes. All
@@ -44,7 +45,53 @@ Standalone synthesis estimates WNS +1.137 ns at 100 MHz, using 10,333 LUTs,
 6,661 FFs, 6.5 BRAM tiles and 27 DSPs. Full-design routed timing and physical
 evidence remain pending. Results: [attention DMA](results/attention-dma-2026-09-11.json).
 
-Next add registers/IRQ in `bitnet_control`, wire the AXI master in the Vivado
-project, and add the PS fixture runner. Require integrated simulation, routed
-timing, package verification and board tests before claiming physical attention
-support. KV-cache management and multi-head/layer sequencing follow.
+## Control and board validation
+
+Capability bit 9 advertises attention (`0x3ff` for the integrated source).
+IRQ enable/status bit 5 is attention done. All offsets are from the control base.
+
+| Offset | Register | Meaning |
+| --- | --- | --- |
+| `0x400` | Start | Write bit 0; busy start returns SLVERR |
+| `0x404` | Status | Busy bit 0, done bit 1, six DMA error bits at 2–7 |
+| `0x408/0x40c` | Q address | Low 32 / high 8 bits |
+| `0x410/0x414` | K address | Low 32 / high 8 bits |
+| `0x418/0x41c` | V address | Low 32 / high 8 bits |
+| `0x420/0x424` | Y address | Low 32 / high 8 bits |
+| `0x428` | Tokens | Low 13 bits; valid 1–4096 |
+| `0x42c` | Position | Low 13 bits; must be below tokens |
+| `0x430` | Cycles | Elapsed command cycles |
+| `0x434/0x438` | Read/write beats | Completed 128-bit transfers |
+| `0x43c` | Read wait | Accumulated reader stalls |
+| `0x440` | ACK | Write bit 0 to clear completion |
+
+Registers honor AXI-Lite byte strobes; descriptor writes while busy affect the
+next command. Integrated simulation passes the existing engines and 67
+checkpoint dot packets, plus attention masking, averaging, descriptor
+latching, restart without ACK, byte strobes, IRQ/counters and invalid position.
+The PS clients check attention busy before modifying shared DDR.
+
+Prepare and run the physical fixtures after a successful routed build, package,
+and deployment:
+
+```bash
+.venv/bin/python -m tools.sim_attention_head --generate-only
+.venv/bin/python -m tools.attention_fixtures
+make -C ps all
+.venv/bin/python -m tools.kria_control push
+.venv/bin/python -m tools.kria_control deploy
+.venv/bin/python -m tools.kria_control push-attention
+.venv/bin/python -m tools.kria_control attention-test
+```
+
+The packer checks the simulation fixture hashes and emits 107 board fixtures,
+including 100 checkpoint heads. Six malformed stream-marker cases stay in RTL
+simulation because DMA creates its own stream markers. `attention_bench` checks
+all 128 output elements, 14 invalid descriptors, page-crossing transfers,
+in-place Q, canaries, completion IRQ and exact traffic counters. It transports
+and compares fixtures; it performs no transformer arithmetic on PS.
+`board_attention.py` checks transferred hashes and records the board boot ID.
+Board execution remains pending. Preserve the separate five-output long-context
+weighted-V discrepancy documented in `weighted-v.md`; these fixtures do not
+establish universal CPU equivalence. KV-cache management and multi-head/layer
+sequencing follow physical validation.

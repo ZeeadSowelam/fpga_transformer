@@ -1,5 +1,23 @@
 # Development status
 
+## 2026-09-11 — attention control integration
+
+Attention now has MMIO at `0x400`, capability bit 9, IRQ bit 5 and an HP3 AXI
+path. Integrated XSim passes attention descriptors/IRQ/data and the existing
+engines, including 67 checkpoint dot packets. The 22 existing host tests and two
+new fixture-transfer tests pass. The PS C11 build passes on host and Kria.
+Vivado validates the expanded block design and control-module
+synthesis completes with zero critical warnings/errors. Full routed timing is
+still pending; Kria still runs the verified RoPE design (`0x1ff`).
+
+The PS attention runner and fixture packer are ready for physical testing:
+107 payloads (100 checkpoint heads), 14 invalid descriptors, in-place Q,
+canaries, counters and IRQ. The runner and fixtures have been transferred to
+Kria, whose boot ID is unchanged. Model/DDR/vector/matvec clients also guard
+against an active attention engine. See [attention DMA](attention-dma.md) for the ABI and
+commands and [integration evidence](results/attention-control-2026-09-11.json).
+No complete layer, KV management or chatbot is claimed.
+
 The full GOAL.md objective remains active. See [`progress.md`](../progress.md)
 for the engineering handoff and ordered path to a working chatbot.
 

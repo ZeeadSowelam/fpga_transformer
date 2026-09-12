@@ -1,7 +1,7 @@
 CC ?= cc
 CFLAGS ?= -O2 -std=c11 -Wall -Wextra -Werror
 
-all: control_smoke ddr_bench matvec_bench vector_bench model_load
+all: control_smoke ddr_bench matvec_bench vector_bench attention_bench model_load
 
 control_smoke: control_smoke.c uio_control.c uio_control.h
 	$(CC) $(CFLAGS) -o $@ control_smoke.c uio_control.c
@@ -19,6 +19,9 @@ model_load: model_load.c model_memory.c model_memory.h model_config.h uio_contro
 	$(CC) $(CFLAGS) -o $@ model_load.c model_memory.c uio_control.c reserved_memory.c
 
 clean:
-	rm -f control_smoke ddr_bench matvec_bench vector_bench model_load
+	rm -f control_smoke ddr_bench matvec_bench vector_bench attention_bench model_load
+
+attention_bench: attention_bench.c uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
+	$(CC) $(CFLAGS) -o $@ attention_bench.c uio_control.c reserved_memory.c
 
 .PHONY: all clean

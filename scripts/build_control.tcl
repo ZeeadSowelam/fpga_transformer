@@ -5,7 +5,7 @@ set build_root [file normalize [file join [file dirname [info script]] ..]]
 exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $build_root .venv bin python] [file join $build_root tools control_build.py] begin
 source [file join [file dirname [info script]] create_control_project.tcl]
 # Each out-of-context module synthesis peaks near 4 GB, and the design now has
-# four SmartConnects. Running more than two at once exhausts memory on a 16 GB
+# five SmartConnects. Running more than two at once exhausts memory on a 16 GB
 # host, which wedges a worker thread pool instead of failing.
 launch_runs synth_1 -jobs 2
 wait_on_run synth_1

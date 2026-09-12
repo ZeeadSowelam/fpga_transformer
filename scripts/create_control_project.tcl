@@ -14,7 +14,8 @@ exec python3 [file join $root tools gen_board_spec.py] --check
 # Vivado exports PYTHONHOME for its bundled Python; the project's NumPy check
 # must run with the project interpreter and its own runtime libraries.
 exec env -u PYTHONHOME -u LD_LIBRARY_PATH PYTHONPATH=$root [file join $root .venv bin python] -m tools.gen_quant_tables --check
-foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv bf16_quant_element.sv bf16_quantizer.sv quant_scale.mem quant_coeff.mem ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv bf16_vector_core.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv rope_frequency.mem rope_atan.mem vector_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
+exec env -u PYTHONHOME -u LD_LIBRARY_PATH PYTHONPATH=$root [file join $root .venv bin python] -m tools.exp_constants --check
+foreach source {bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv bf16_quant_element.sv bf16_quantizer.sv quant_scale.mem quant_coeff.mem ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv ddr_test_engine.sv matvec_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv bf16_vector_core.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv rope_frequency.mem rope_atan.mem vector_dma.sv bitnet_exp_pkg.sv fp32_exp_negative.sv bf16_attention_score.sv attention_qk_engine.sv softmax_row_engine.sv attention_probability_engine.sv attention_weighted_v.sv attention_head_engine.sv attention_dma.sv bitnet_control.sv bitnet_control_wrapper.v} {
     add_files [file join $root rtl $source]
 }
 set clock_xdc [file join $root boards kv260 pl_clock.xdc]
@@ -47,19 +48,14 @@ set_property -dict [list \
     CONFIG.PSU__SAXIGP3__DATA_WIDTH {128} \
     CONFIG.PSU__USE__S_AXI_GP4 {1} \
     CONFIG.PSU__SAXIGP4__DATA_WIDTH {128} \
-    CONFIG.PSU__USE__S_AXI_GP5 {0} \
+    CONFIG.PSU__USE__S_AXI_GP5 {1} \
+    CONFIG.PSU__SAXIGP5__DATA_WIDTH {128} \
     CONFIG.PSU__USE__IRQ0 {1} \
     CONFIG.PSU__FPGA_PL0_ENABLE {1} \
     CONFIG.PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ {100} \
 ] $ps
 set reset [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 reset]
 set control [create_bd_cell -type module -reference bitnet_control_wrapper control]
-set_property -dict [list CONFIG.NUM_READ_OUTSTANDING {8} CONFIG.NUM_WRITE_OUTSTANDING {8} \
-    CONFIG.MAX_BURST_LENGTH {16} CONFIG.SUPPORTS_NARROW_BURST {0}] [get_bd_intf_pins control/m_axi]
-set_property -dict [list CONFIG.NUM_READ_OUTSTANDING {8} CONFIG.NUM_WRITE_OUTSTANDING {8} \
-    CONFIG.MAX_BURST_LENGTH {16} CONFIG.SUPPORTS_NARROW_BURST {0}] [get_bd_intf_pins control/mvm_axi]
-set_property -dict [list CONFIG.NUM_READ_OUTSTANDING {8} CONFIG.NUM_WRITE_OUTSTANDING {8} \
-    CONFIG.MAX_BURST_LENGTH {16} CONFIG.SUPPORTS_NARROW_BURST {0}] [get_bd_intf_pins control/vec_axi]
 set fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 fabric]
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $fabric
 set memory_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 memory_fabric]
@@ -68,17 +64,21 @@ set matvec_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $matvec_fabric
 set vector_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 vector_fabric]
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $vector_fabric
+set attention_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 attention_fabric]
+set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $attention_fabric
 set interrupt [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 interrupt]
 set_property -dict [list CONFIG.NUM_PORTS {1}] $interrupt
 connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/maxihpm0_fpd_aclk] [get_bd_pins fabric/aclk] [get_bd_pins reset/slowest_sync_clk] [get_bd_pins control/clk]
 connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp0_fpd_aclk] [get_bd_pins memory_fabric/aclk]
 connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp1_fpd_aclk] [get_bd_pins matvec_fabric/aclk]
 connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp2_fpd_aclk] [get_bd_pins vector_fabric/aclk]
+connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp3_fpd_aclk] [get_bd_pins attention_fabric/aclk]
 connect_bd_net [get_bd_pins ps/pl_resetn0] [get_bd_pins reset/ext_reset_in]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins fabric/aresetn] [get_bd_pins control/resetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins memory_fabric/aresetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins matvec_fabric/aresetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins vector_fabric/aresetn]
+connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins attention_fabric/aresetn]
 connect_bd_intf_net [get_bd_intf_pins ps/M_AXI_HPM0_FPD] [get_bd_intf_pins fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins fabric/M00_AXI] [get_bd_intf_pins control/s_axi]
 connect_bd_intf_net [get_bd_intf_pins control/m_axi] [get_bd_intf_pins memory_fabric/S00_AXI]
@@ -87,6 +87,8 @@ connect_bd_intf_net [get_bd_intf_pins control/mvm_axi] [get_bd_intf_pins matvec_
 connect_bd_intf_net [get_bd_intf_pins matvec_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP1_FPD]
 connect_bd_intf_net [get_bd_intf_pins control/vec_axi] [get_bd_intf_pins vector_fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins vector_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP2_FPD]
+connect_bd_intf_net [get_bd_intf_pins control/attn_axi] [get_bd_intf_pins attention_fabric/S00_AXI]
+connect_bd_intf_net [get_bd_intf_pins attention_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP3_FPD]
 connect_bd_net [get_bd_pins control/irq] [get_bd_pins interrupt/In0]
 connect_bd_net [get_bd_pins interrupt/dout] [get_bd_pins ps/pl_ps_irq0]
 assign_bd_address -offset $BITNET_CONTROL_BASE -range $BITNET_CONTROL_BYTES -target_address_space [get_bd_addr_spaces ps/Data] [get_bd_addr_segs control/s_axi/reg0] -force
@@ -103,6 +105,9 @@ assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_addr
 set vector_ddr [get_bd_addr_segs -quiet ps/SAXIGP4/HP2_DDR_HIGH]
 if {[llength $vector_ddr] != 1} { error "PS HP2 high-DDR segment missing" }
 assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_address_space [get_bd_addr_spaces control/vec_axi] $vector_ddr -force
+set attention_ddr [get_bd_addr_segs -quiet ps/SAXIGP5/HP3_DDR_HIGH]
+if {[llength $attention_ddr] != 1} { error "PS HP3 high-DDR segment missing" }
+assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_address_space [get_bd_addr_spaces control/attn_axi] $attention_ddr -force
 validate_bd_design
 save_bd_design
 generate_target all [get_files system.bd]

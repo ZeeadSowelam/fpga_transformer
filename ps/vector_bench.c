@@ -107,7 +107,8 @@ static void fixture(const char *path,uint64_t weight_offset) {
     uint32_t boffset=(aoffset+bytes+4095)/4096*4096+4096-16;
     uint32_t yoffset=(boffset+bytes+4095)/4096*4096+4096-16;
     require((uint64_t)yoffset+bytes+16<=BITNET_SCRATCH_BYTES,"Fixture exceeds scratch allocation");
-    require(!(rd(STATUS)&1) && !(rd(0x104)&1) && !(rd(0x204)&1),
+    require(!(rd(STATUS)&1) && !(rd(0x104)&1) && !(rd(0x204)&1) &&
+            (!(rd(8)&512) || !(rd(0x404)&1)),
             "Another engine still active; reload firmware before testing");
     copy_payload(f,scratch+aoffset/4,bytes);
     uint64_t second_address=BITNET_SCRATCH_BASE+boffset;
@@ -193,7 +194,8 @@ int main(int argc,char **argv) {
     double model_verify_seconds=0;
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&128),"Vector firmware missing");
-    require(!(rd(STATUS)&1) && !(rd(0x104)&1) && !(rd(0x204)&1),
+    require(!(rd(STATUS)&1) && !(rd(0x104)&1) && !(rd(0x204)&1) &&
+            (!(rd(8)&512) || !(rd(0x404)&1)),
             "Abandoned command; reload before testing");
     if (!strcmp(argv[2],"--resident")) {
         require(argc>=6,"Missing resident image/offsets/fixtures");

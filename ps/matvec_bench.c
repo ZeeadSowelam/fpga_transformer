@@ -66,7 +66,10 @@ static void fixture(const char *path,uint64_t weight_offset,uint64_t scale_offse
     uint32_t elements_per_beat=bf16_output ? 8 : 4;
     uint32_t rbytes=(rows+elements_per_beat-1)/elements_per_beat*16;
     require((uint64_t)roffset+rbytes+16<=BITNET_SCRATCH_BYTES,"Fixture exceeds scratch allocation");
-    require(!(rd(STATUS)&1) && !(rd(0x104)&1),"DDR engine still active; reload firmware before testing");
+    require(!(rd(STATUS)&1) && !(rd(0x104)&1) &&
+            (!(rd(8)&128) || !(rd(0x304)&1)) &&
+            (!(rd(8)&512) || !(rd(0x404)&1)),
+            "DDR engine still active; reload firmware before testing");
     copy_payload(f,scratch+aoffset/4,abytes);
     uint64_t weight_address=BITNET_SCRATCH_BASE+woffset;
     if (resident) {
@@ -143,7 +146,10 @@ int main(int argc,char **argv) {
     double model_verify_seconds=0;
     open_control();
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&12)==12,"Matrix/DDR firmware missing");
-    require(!(rd(STATUS)&1) && !(rd(0x104)&1),"Abandoned DDR command; reload before testing");
+    require(!(rd(STATUS)&1) && !(rd(0x104)&1) &&
+            (!(rd(8)&128) || !(rd(0x304)&1)) &&
+            (!(rd(8)&512) || !(rd(0x404)&1)),
+            "Abandoned DDR command; reload before testing");
     if (!strcmp(argv[2],"--resident")) {
         require(argc>=6,"Missing resident image/offsets/fixtures");
         first_fixture=5;

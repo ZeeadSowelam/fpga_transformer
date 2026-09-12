@@ -123,6 +123,42 @@ module bitnet_control_tb;
     logic vec_axi_bvalid;
     logic vec_axi_bready;
     axi_test_memory vec_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(vec_axi_araddr), .arlen(vec_axi_arlen), .arsize(vec_axi_arsize), .arburst(vec_axi_arburst), .arid(vec_axi_arid), .arcache(vec_axi_arcache), .arprot(vec_axi_arprot), .arlock(vec_axi_arlock), .arqos(vec_axi_arqos), .arvalid(vec_axi_arvalid), .arready(vec_axi_arready), .rdata(vec_axi_rdata), .rresp(vec_axi_rresp), .rid(vec_axi_rid), .rlast(vec_axi_rlast), .rvalid(vec_axi_rvalid), .rready(vec_axi_rready), .awaddr(vec_axi_awaddr), .awlen(vec_axi_awlen), .awsize(vec_axi_awsize), .awburst(vec_axi_awburst), .awid(vec_axi_awid), .awcache(vec_axi_awcache), .awprot(vec_axi_awprot), .awlock(vec_axi_awlock), .awqos(vec_axi_awqos), .awvalid(vec_axi_awvalid), .awready(vec_axi_awready), .wdata(vec_axi_wdata), .wstrb(vec_axi_wstrb), .wlast(vec_axi_wlast), .wvalid(vec_axi_wvalid), .wready(vec_axi_wready), .bresp(vec_axi_bresp), .bid(vec_axi_bid), .bvalid(vec_axi_bvalid), .bready(vec_axi_bready));
+    logic [39:0] attn_axi_araddr;
+    logic [7:0] attn_axi_arlen;
+    logic [2:0] attn_axi_arsize;
+    logic [1:0] attn_axi_arburst;
+    logic [5:0] attn_axi_arid;
+    logic [3:0] attn_axi_arcache;
+    logic [2:0] attn_axi_arprot;
+    logic attn_axi_arlock;
+    logic [3:0] attn_axi_arqos;
+    logic attn_axi_arvalid;
+    logic attn_axi_arready;
+    logic [127:0] attn_axi_rdata;
+    logic [1:0] attn_axi_rresp;
+    logic [5:0] attn_axi_rid;
+    logic attn_axi_rlast, attn_axi_rvalid;
+    logic attn_axi_rready;
+    logic [39:0] attn_axi_awaddr;
+    logic [7:0] attn_axi_awlen;
+    logic [2:0] attn_axi_awsize;
+    logic [1:0] attn_axi_awburst;
+    logic [5:0] attn_axi_awid;
+    logic [3:0] attn_axi_awcache;
+    logic [2:0] attn_axi_awprot;
+    logic attn_axi_awlock;
+    logic [3:0] attn_axi_awqos;
+    logic attn_axi_awvalid;
+    logic attn_axi_awready;
+    logic [127:0] attn_axi_wdata;
+    logic [15:0] attn_axi_wstrb;
+    logic attn_axi_wlast, attn_axi_wvalid;
+    logic attn_axi_wready;
+    logic [1:0] attn_axi_bresp;
+    logic [5:0] attn_axi_bid;
+    logic attn_axi_bvalid;
+    logic attn_axi_bready;
+    axi_test_memory attn_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(attn_axi_araddr), .arlen(attn_axi_arlen), .arsize(attn_axi_arsize), .arburst(attn_axi_arburst), .arid(attn_axi_arid), .arcache(attn_axi_arcache), .arprot(attn_axi_arprot), .arlock(attn_axi_arlock), .arqos(attn_axi_arqos), .arvalid(attn_axi_arvalid), .arready(attn_axi_arready), .rdata(attn_axi_rdata), .rresp(attn_axi_rresp), .rid(attn_axi_rid), .rlast(attn_axi_rlast), .rvalid(attn_axi_rvalid), .rready(attn_axi_rready), .awaddr(attn_axi_awaddr), .awlen(attn_axi_awlen), .awsize(attn_axi_awsize), .awburst(attn_axi_awburst), .awid(attn_axi_awid), .awcache(attn_axi_awcache), .awprot(attn_axi_awprot), .awlock(attn_axi_awlock), .awqos(attn_axi_awqos), .awvalid(attn_axi_awvalid), .awready(attn_axi_awready), .wdata(attn_axi_wdata), .wstrb(attn_axi_wstrb), .wlast(attn_axi_wlast), .wvalid(attn_axi_wvalid), .wready(attn_axi_wready), .bresp(attn_axi_bresp), .bid(attn_axi_bid), .bvalid(attn_axi_bvalid), .bready(attn_axi_bready));
     bitnet_control dut(.*);
     logic [160:0] beats [0:65535];
     logic [32:0] expected [0:1023];
@@ -418,6 +454,56 @@ module bitnet_control_tb;
         write_reg('h338,1); write_reg('h14,3);
     endtask
 
+    task automatic attention_tests;
+        localparam logic [39:0] Q=40'h800001000,K=40'h800002000,V=40'h800003000,Y=40'h800005000;
+        logic [31:0] got;
+        for(integer i=0;i<16;i++) attn_mem.memory[((Q+i*16)>>4)&32767]={8{16'h3f80}};
+        for(integer i=0;i<32;i++) begin
+            attn_mem.memory[((K+i*16)>>4)&32767]={8{16'h3f80}};
+            attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
+        end
+        attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
+        read_reg('h8,got); if(got!=1023) $fatal(1,"Attention capability missing");
+        write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
+        read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
+        write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);
+        read_reg('h40c,got); if(got!=8) $fatal(1,"Attention high address mask wrong");
+        write_reg('h410,K[31:0]); write_reg('h414,K[39:32]);
+        write_reg('h418,V[31:0]); write_reg('h41c,V[39:32]);
+        write_reg('h420,Y[31:0]); write_reg('h424,Y[39:32]);
+        write_reg('h428,32'hffff0002); read_reg('h428,got);
+        if(got!=2) $fatal(1,"Attention token field wrong");
+        write_reg('h42c,0); write_reg('h42c,1,0);
+        read_reg('h42c,got); if(got!=0) $fatal(1,"Attention zero-strobe position changed");
+        write_reg('h14,32); read_reg('h14,got); if(got!=32) $fatal(1,"Attention IRQ enable wrong");
+        write_reg('h400,1,0); read_reg('h404,got); if(got!=0) $fatal(1,"Zero-strobe attention start accepted");
+        write_reg('h400,1);
+        write_reg('h400,1,15,0,2); // Busy start must return SLVERR.
+        write_reg('h42c,1); write_reg('h428,0); write_reg('h408,0);
+        wait(irq); read_reg('h404,got);
+        if(got!=2 || attn_mem.rc || attn_mem.wc || attn_mem.bc) $fatal(1,"Attention completion/drain failed");
+        read_reg('h18,got); if(!(got&32)) $fatal(1,"Attention IRQ source missing");
+        read_reg('h434,got); if(got!=80) $fatal(1,"Attention read count wrong");
+        read_reg('h438,got); if(got!=16) $fatal(1,"Attention write count wrong");
+        read_reg('h430,got); if(got<80) $fatal(1,"Attention cycle count wrong");
+        for(integer i=0;i<16;i++)
+            if(attn_mem.memory[((Y+i*16)>>4)&32767]!=={8{16'h4000}}) $fatal(1,"Attention latched-position result wrong");
+        if(attn_mem.memory[((Y-16)>>4)&32767]!=='1 || attn_mem.memory[((Y+256)>>4)&32767]!=='1)
+            $fatal(1,"Attention canary damaged");
+        // Reuse the engine without ACK; position 1 averages the two value heads.
+        write_reg('h408,Q[31:0]); write_reg('h428,2); write_reg('h400,1);
+        wait(irq); read_reg('h404,got); if(got!=2) $fatal(1,"Attention restart failed");
+        for(integer i=0;i<16;i++)
+            if(attn_mem.memory[((Y+i*16)>>4)&32767]!=={8{16'h4040}}) $fatal(1,"Attention softmax/value result wrong");
+        write_reg('h440,1,0); if(!irq) $fatal(1,"Zero-strobe ACK cleared attention IRQ");
+        write_reg('h440,1); if(irq) $fatal(1,"Attention ACK did not clear IRQ");
+        write_reg('h42c,2); write_reg('h400,1); wait(irq);
+        read_reg('h404,got); if(got!=6) $fatal(1,"Invalid attention position not rejected");
+        read_reg('h434,got); if(got!=0) $fatal(1,"Rejected attention command read DDR");
+        read_reg('h438,got); if(got!=0) $fatal(1,"Rejected attention command wrote DDR");
+        write_reg('h440,1); write_reg('h14,3);
+    endtask
+
     initial begin
         #20000000;
         $fatal(1, "Control simulation timeout");
@@ -453,6 +539,7 @@ module bitnet_control_tb;
         ddr_tests();
         mvm_tests();
         vec_tests();
+        attention_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -477,7 +564,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector/attention tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule

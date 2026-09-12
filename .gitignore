@@ -21,6 +21,7 @@
 /ps/matvec_bench
 /ps/model_load
 /ps/vector_bench
+/ps/attention_bench
 
 # Vivado session logs, crash dumps, and editor state.
 vivado*.jou

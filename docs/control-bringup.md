@@ -74,11 +74,11 @@ Unaligned, undefined, and unsupported accesses return AXI SLVERR.
 | --- | --- | --- |
 | `0x00` | ID | Read-only `0x424e5431` |
 | `0x04` | ABI | Read-only 1 |
-| `0x08` | Capabilities | Bit 0: IRQ; bit 1: integer dot; bit 2: DDR diagnostic; bit 3: matrix DMA |
+| `0x08` | Capabilities | Bits 0–9: IRQ, integer dot, DDR diagnostic, matrix DMA, int16 coefficients, BF16 output, BF16 input quantization, vector, RoPE, attention |
 | `0x0c` | Clock | Nominal 100000000 Hz |
 | `0x10` | Scratch | Read/write, honors each byte strobe |
-| `0x14` | IRQ enable | Bits 0/1/2/3 enable software/dot/DDR/matrix interrupt sources |
-| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bit 2 DDR done; bit 3 matrix done |
+| `0x14` | IRQ enable | Bits 0–5 enable software/dot/DDR/matrix/vector/attention interrupt sources |
+| `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bits 2–5 DDR/matrix/vector/attention done |
 | `0x1c` | IRQ trigger | Write bit 0 to set software pending |
 | `0x20` | Ticks | Free-running 32-bit PL cycle count, wraps naturally |
 | `0x40–0x4c` | Activations | Sixteen signed int8 lanes, first lane in low byte of `0x40` |

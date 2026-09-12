@@ -87,6 +87,8 @@ int main(int argc,char **argv) {
     require(rd(0)==0x424e5431 && rd(4)==1 && (rd(8)&4), "DDR firmware missing/wrong ABI");
     require(!(rd(STATUS)&1), "DDR command still active; reload firmware before testing");
     if (rd(8)&8) require(!(rd(0x204)&1), "Matrix engine is still active; reload firmware before testing");
+    if (rd(8)&128) require(!(rd(0x304)&1), "Vector engine is still active; reload firmware before testing");
+    if (rd(8)&512) require(!(rd(0x404)&1), "Attention engine is still active; reload firmware before testing");
     scratch=map_reserved_scratch();
     results=fopen(argv[1],"w");
     if (!results) fail("open results file");

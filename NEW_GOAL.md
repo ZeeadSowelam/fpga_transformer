@@ -47,9 +47,9 @@ The full routed report is under the ignored build tree at `build/control/project
 
 ## Vivado project assessment
 
-The new project is repository-owned and reproducible. `scripts/create_control_project.tcl` creates `build/control/project/bitnet_control.xpr`, the `system` block design, the `system_wrapper` top, and four SmartConnect paths: HPM0 control, HP0 DDR, HP1 matvec, and HP2 vector. `scripts/build_control.tcl` sources the same project-construction script and adds synthesis, implementation, timing reports, and XSA output. `scripts/open_control_project.sh` opens or recreates the generated project; it is not a second source of truth.
+The project is repository-owned and reproducible. `scripts/create_control_project.tcl` creates `build/control/project/bitnet_control.xpr`, the `system` block design, the `system_wrapper` top, and five SmartConnect paths: HPM0 control, HP0 DDR, HP1 matvec, HP2 vector, and HP3 attention. `scripts/build_control.tcl` sources the same project-construction script and adds synthesis, implementation, timing reports, and XSA output. `scripts/open_control_project.sh` opens or recreates the generated project; it is not a second source of truth.
 
-The project generation log contains avoidable critical warnings because the Tcl tries to set read-only AXI interface properties. It also reports PS/control auto-configuration warnings, HP `ARUSER/AWUSER` width mismatches, and the Vivado 2025.2 deprecation warning for `xlconcat`. These warnings did not stop generation, but they must be resolved or explicitly accepted before treating the block design as stable.
+The read-only AXI property assignments have been removed and the attention block design validates. Generation still reports PS/control auto-configuration warnings, HP `ARUSER/AWUSER` width mismatches, and the Vivado 2025.2 deprecation warning for `xlconcat`. These remaining warnings must be resolved or explicitly accepted in the completed build notes.
 
 The vector RTL is integrated into `rtl/bitnet_control.sv` and the wrapper, with vector registers at `0x300` and a third HP port. The implementation is currently dominated by the BF16 vector core's FP32 square/reduction paths; the route log's worst paths are in `system_i/control/inst/u_core/vec/core`. Timing closure is now verified; finish physical validation next.
 
@@ -74,7 +74,7 @@ Commit `70765a7` removed the obsolete tracked `fpga_transformer.xpr`/`.srcs` pro
 2. Preserve the current passing build and tracked `docs/results` evidence. Future builds invalidate the previous receipt automatically; do not manufacture receipts for stale outputs.
 3. Run `scripts/build_control.tcl` from an unsandboxed host Vivado process. Require the generated `build/control/timing.rpt` to show the current source set, a 10 ns `clk_pl_0`, zero failing endpoints, and nonnegative setup/hold slack.
 4. Packaging now requires a completed build receipt from `scripts/build_control.tcl`. It records all RTL/ROM/wrapper inputs, project Tcl, board configuration, and output hashes. Existing artifacts without a receipt require a fresh build; do not create a receipt retroactively for them. Tests cover interrupted rebuilds, source changes, replaced artifacts, and newly added RTL.
-5. Remove the read-only AXI property assignments from the project Tcl and decide how to handle the HP user-width warnings and `xlconcat` replacement. Record any intentional remaining warning in the build notes.
+5. Done: removed the read-only AXI property assignments. Decide how to handle the HP user-width warnings and `xlconcat` replacement. Record any intentional remaining warning in the build notes.
 
 ### Gate 1 — make the vector/RMSNorm path deployable
 
@@ -129,8 +129,10 @@ all 100 checkpoint heads / 12,800 outputs. Its standalone synthesis estimate is
 +2.899 ns at 100 MHz. The complete attention-head stream now passes 113 commands,
 including all 100 checkpoint heads, and standalone synthesis (+1.069 ns at
 100 MHz). The DMA wrapper now passes 145 queued-AXI commands and standalone
-synthesis (+1.137 ns at 100 MHz). Add MMIO/IRQ, Vivado integration and the PS
-fixture runner next, then routed timing and physical validation, followed by DDR cache
+synthesis (+1.137 ns at 100 MHz). MMIO/IRQ integration passes control XSim;
+Vivado accepts the new HP3 path and full implementation is running. The PS
+runner compiles; 107 fixtures and 14 invalid-descriptor cases await hardware.
+Finish routed timing and physical validation, followed by DDR cache
 management and multi-head/layer sequencing; keep the five
 long-context weighted-V mismatches visible until the chosen reduction is validated.
 See [weighted V](docs/weighted-v.md).

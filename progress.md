@@ -19,8 +19,9 @@ passes 100 MHz timing (+0.128 ns setup, +0.011 ns hold), all 82 scratch vector
 fixtures, control/IRQ/dot checks, and all 24 DDR tests. Following a board reboot,
 full model reload/readback, 20 resident normalization, 128 scratch matvec, and
 112 resident matvec fixtures also pass. Final full model-integrity verification
-passes. Attention, FFN sequencing,
-KV cache, logits, tokenizer, and the chatbot loop remain missing.
+passes. Attention is implemented through DMA/control simulation but awaits
+physical validation. FFN sequencing, KV cache management, logits, tokenizer,
+and the chatbot loop remain missing.
 Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
@@ -56,8 +57,10 @@ all 100 checkpoint heads / 12,800 outputs and synthesizes with estimated
 +2.899 ns slack. The complete attention-head stream now passes 113 commands,
 including all captured probabilities and outputs, with estimated +1.069 ns
 slack at 100 MHz. Attention DMA now passes 145 queued-AXI tests and standalone
-synthesis (+1.137 ns). Add MMIO/IRQ, Vivado wiring and the PS fixture runner next,
-then routed timing and physical validation, followed by
+synthesis (+1.137 ns). MMIO/IRQ integration now passes the control simulation;
+Vivado accepts HP3 wiring and full implementation is running. The PS runner
+compiles with 107 packaged fixtures and 14 descriptor rejection cases.
+Finish routed timing, package and physical validation, followed by
 DDR cache management and multi-head/layer sequencing. These new attention
 blocks remain simulation milestones; Kria still runs the verified RoPE firmware.
 
@@ -129,7 +132,7 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] `git status` understood; no surprise leftovers from the deleted prototype project
 - [ ] Vivado + venv paths work on this host
 - [ ] `kria.local` reachable before changing boot/reservation
-- [ ] Next concrete task is **§0 bitstream + board_vector**, not more probe R&D
+- [ ] Finish the attention build, deploy and run `attention-test` plus existing engine/resident regressions
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
 
