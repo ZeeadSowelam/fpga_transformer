@@ -65,9 +65,10 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Isolate layer 17 with the verified layer-16 output as input. Compare every
-intermediate to find the first numerical defect, fix it, and repeat the
-independent layer and full-token decoder suites. The benchmark and fixtures
+Implement the [RMSNorm reduction correction](docs/rms-reduction-fix.md). The
+layer-17 probe identifies the first mismatch at input normalization; the CPU
+cascade candidate matches all 287 tested rows. Reverify vector arithmetic,
+the independent layer and full-token decoder suites. The benchmark and fixtures
 are ready on Kria. Keep full-model readback and capture-window checks.
 Then implement BF16 LM head/selection, prefill/decode and the PS chatbot.
 

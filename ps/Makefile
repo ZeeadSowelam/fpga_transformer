@@ -31,3 +31,6 @@ layer_bench: layer_bench.c model_memory.c model_memory.h model_config.h uio_cont
 
 decoder_bench: decoder_bench.c model_memory.c model_memory.h model_config.h uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
 	$(CC) $(CFLAGS) -o $@ decoder_bench.c model_memory.c uio_control.c reserved_memory.c
+
+layer_probe: layer_probe.c model_memory.c model_memory.h model_config.h uio_control.c uio_control.h board_config.h reserved_memory.c reserved_memory.h
+	$(CC) $(CFLAGS) -o $@ layer_probe.c model_memory.c uio_control.c reserved_memory.c

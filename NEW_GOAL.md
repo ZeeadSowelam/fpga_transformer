@@ -40,9 +40,11 @@ chatbot integration also remain unfinished.
 
 ## Next milestone — full model and generated tokens
 
-1. Isolate layer 17 using the already exact incoming layer-16 output. Compare
-   every intermediate against a CPU trace, fix the first divergent operation,
-   then re-run the independent layer and full-token physical suites.
+1. Correct the RMSNorm reduction order in RTL. The independent layer-17 probe
+   isolated 17 BF16 differences in input normalization; the current serial
+   software model reproduces them exactly. A candidate matching the CPU cascade
+   passes 287 rows. [Root cause and correction plan](docs/rms-reduction-fix.md).
+   Verify vector arithmetic, independent layer 17 and the full-token suites.
    The [public token controller](docs/decoder-control.md) is integrated and
    deployed; preserve shared-engine ownership and generated resident addresses.
 2. Compare each layer's output on hardware against the new

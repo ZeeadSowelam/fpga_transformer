@@ -1,5 +1,19 @@
 # Development status
 
+## 2026-09-12 — layer-17 failure traced to RMSNorm reduction order
+
+The independent physical probe reproduces the full decoder's layer-17 output
+exactly and localizes the first 17 BF16 differences to input RMSNorm. Its input
+equals the verified physical layer-16 output. The hardware norm matches the
+serial software model; the pinned CPU uses a different reduction order.
+Full model comparisons pass before and after the probe.
+
+A candidate implementing the CPU cascade matches all FP32 sums and BF16 norm
+outputs in 287 tested rows; the serial model has 46 BF16 differences across
+those cases. Next implement this correction in RTL, verify vectors and the
+independent layer, rebuild and repeat the full-token physical suite.
+[Root cause, evidence and probe workflow](rms-reduction-fix.md).
+
 ## 2026-09-12 — decoder deployed; first mismatch isolated to layer 17
 
 The completed design passes 100 MHz timing (WNS +0.332 ns, WHS +0.012 ns)
