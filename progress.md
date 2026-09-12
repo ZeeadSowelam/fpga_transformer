@@ -14,15 +14,16 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-Latest milestone: RoPE is deployed with capability mask `0x1ff`; the full design
-passes 100 MHz timing (+0.128 ns setup, +0.011 ns hold), all 82 scratch vector
-fixtures, control/IRQ/dot checks, and all 24 DDR tests. Following a board reboot,
-full model reload/readback, 20 resident normalization, 128 scratch matvec, and
-112 resident matvec fixtures also pass. Final full model-integrity verification
-passes. Attention is implemented through DMA/control simulation but awaits
-physical validation. FFN sequencing, KV cache management, logits, tokenizer,
-and the chatbot loop remain missing.
-Follow [`NEW_GOAL.md`](NEW_GOAL.md).
+Attention is deployed with capability mask `0x3ff`. The full design passes
+100 MHz routed timing (+0.308 ns setup, +0.011 ns hold), 207 attention fixtures
+(including 100 full-row and 100 prefix checkpoint heads), 14 rejected attention
+descriptors, control/IRQ/67 dot packets, and all 24 DDR tests. The same deployment
+passes 82 scratch vector/RoPE, 20 resident normalization, 128 scratch matvec and
+112 resident matvec fixtures, plus full model verification and a final readback
+after the expanded prefix suite. No complete layer, cache lifecycle,
+full-model inference, logits, tokenizer or chatbot loop exists yet.
+Follow [`NEW_GOAL.md`](NEW_GOAL.md). Current physical evidence:
+[attention deployment](docs/results/attention-deployment-2026-09-11.json).
 
 ## Definition of done
 
@@ -42,7 +43,9 @@ Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
 Geometry: 30 layers, hidden 2560, FFN 6912, 20Q/5KV heads, head 128, vocab 128256, context 4096, ε=`1e-5`, RoPE θ=`500000`.
 
-Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LUTs, 16,106 FFs, 38.5 BRAM tiles, 18 DSPs. Packaging validates the completed build's source and artifact hashes. The former −2.717 ns timing failure is resolved.
+Current deployed attention design: WNS +0.308 ns, WHS +0.011 ns at 100 MHz;
+39,168 LUTs, 24,275 FFs, 45 BRAM tiles and 45 DSPs. Packaging validates the
+completed build's source and artifact hashes. See [build notes](docs/attention-build.md).
 
 ## Vector integration
 
@@ -50,34 +53,26 @@ Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LU
 
 ## Next action
 
-The full softmax row engine now passes 182 simulated rows / 103,961 outputs and
-standalone synthesis (+1.263 ns at 100 MHz). QK scoring connected directly to
-softmax also passes 18 commands / 8,397 probabilities. Weighted V now matches
-all 100 checkpoint heads / 12,800 outputs and synthesizes with estimated
-+2.899 ns slack. The complete attention-head stream now passes 113 commands,
-including all captured probabilities and outputs, with estimated +1.069 ns
-slack at 100 MHz. Attention DMA now passes 145 queued-AXI tests and standalone
-synthesis (+1.137 ns). MMIO/IRQ integration now passes the control simulation;
-Vivado accepts HP3 wiring and full implementation is running. The PS runner
-compiles with 107 packaged fixtures and 14 descriptor rejection cases.
-Finish routed timing, package and physical validation, followed by
-DDR cache management and multi-head/layer sequencing. These new attention
-blocks remain simulation milestones; Kria still runs the verified RoPE firmware.
+Implement PL cache append/read addressing and state, then multi-head and layer
+sequencing using the verified engines. The complete attention-head stream passes
+213 commands / 9,046 probabilities; DMA passes 245 commands. All 100 prefix
+cases also pass on Kria, so a cache containing only processed tokens reproduces
+the required short trace. The ABI and test commands are in
+[attention DMA](docs/attention-dma.md).
 
-The combined probability engine synthesizes with estimated +1.004 ns slack
-at 100 MHz (8,324 LUTs, 5,513 FFs, six BRAM tiles, 25 DSPs). Details and test
-commands are in [`docs/softmax.md`](docs/softmax.md) and
-[`docs/attention-score.md`](docs/attention-score.md); weighted-V behavior and the
-remaining five long-context CPU differences are in [`docs/weighted-v.md`](docs/weighted-v.md). Preserve the existing
-physical RoPE receipts while integrating the [attention DMA](docs/attention-dma.md).
-Follow [`NEW_GOAL.md`](NEW_GOAL.md) through one layer and then full-model inference.
+The full-context head takes 19.13 ms. Long-context performance needs more
+parallel arithmetic and grouped-query reuse after the first complete layer.
+Five separate long-context CPU differences remain documented in
+[weighted V](docs/weighted-v.md); do not treat the short-trace pass as universal
+CPU equivalence. Follow [NEW_GOAL.md](NEW_GOAL.md) through a complete layer,
+full-model inference, tokenizer/chat UI and measured optimization.
 
 ## Repository map
 
 | Path | Role |
 | --- | --- |
 | `rtl/` | Synthesizable accelerator (only RTL tree; legacy `.xpr` removed) |
-| `ps/` | Linux UIO programs (`control_smoke`, `ddr_bench`, `matvec_bench`, `model_load`, `vector_bench`) |
+| `ps/` | Linux UIO programs (`control_smoke`, `ddr_bench`, `matvec_bench`, `model_load`, `vector_bench`, `attention_bench`) |
 | `tools/` | Pack/verify/sim/deploy/orchestration |
 | `scripts/` | Vivado Tcl, GUI opener, OOC probe, SV wrapper |
 | `boards/kv260/` | Board + memory reservation specs |
@@ -123,8 +118,8 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 ## Contracts worth remembering
 
 - Projection: absmax quantize → BF16 dequant → ternary matvec → BF16 weight scale. Late int8 shortcuts are wrong.
-- HPM0 128-bit → 32-bit regs; HP0 DDR test; HP1 matvec; HP2 vector (new).
-- Matrix regs `0x200`…; vector regs `0x300`…; IRQ bit for vector done when enabled.
+- HPM0 128-bit → 32-bit regs; HP0 DDR test; HP1 matvec; HP2 vector; HP3 attention.
+- Matrix regs `0x200`…; vector regs `0x300`…; attention regs `0x400`… (IRQ bit 5).
 - Model header `<8sIIQQQ>` magic `BITNET1\0`, ABI 1; page-aligned tensor offsets in reserved DDR.
 
 ## Handoff checklist
@@ -132,8 +127,18 @@ For direct Ethernet SSH, use `ssh -o ConnectTimeout=8 ubuntu@kria.local` and ent
 - [ ] `git status` understood; no surprise leftovers from the deleted prototype project
 - [ ] Vivado + venv paths work on this host
 - [ ] `kria.local` reachable before changing boot/reservation
-- [ ] Finish the attention build, deploy and run `attention-test` plus existing engine/resident regressions
+- [ ] Implement PL cache management and complete-layer sequencing
 - [ ] After each milestone: host tests → control → DDR → matvec/vector → resident → model verify; update `docs/status.md` + result JSON
 - [ ] Do not claim done until prompt→text runs on hardware against the reference
 
-Physical scratch vector evidence: [`vector-scratch-2026-09-11.json`](docs/results/vector-scratch-2026-09-11.json), including build hashes, timing, and all 70 fixture measurements.
+## Commit and handoff
+
+Work is on `main`. Review `git status --short` and `git diff --check`, run the
+checks for the changed component, then commit explicit source/test/doc/result
+paths with `git add ...` and `git commit -m 'Describe the verified milestone'`.
+Do not add `build/` or `.cache/`. A new thread can continue from this handoff and
+NEW_GOAL.md after inspecting the live Git, build and board state.
+
+The repository skill is `ssh-kria`, linked above; it owns connection and
+troubleshooting instructions. Global Codex skills are environment-provided and
+are not required to build this project.

@@ -2,8 +2,8 @@
 
 `rtl/attention_dma.sv` transfers one query head and contiguous cached K/V heads
 from reserved DDR through the complete attention engine, then writes one BF16
-output head. MMIO/IRQ integration passes XSim and Vivado accepts the HP3
-connection. Full implementation is running; attention is not yet deployed.
+output head. MMIO/IRQ and HP3 integration pass simulation, full routed timing
+and physical Kria validation. The deployed capability mask is `0x3ff`.
 
 A command latches four 40-bit addresses (Q/K/V/Y), 1–4096 tokens and a position
 below that count. Q/Y span 256 bytes; K/V each span `tokens * 256` bytes. All
@@ -29,7 +29,7 @@ so commands can run safely without an intervening ACK.
 .venv/bin/python -m tools.sim_attention_dma
 ```
 
-XSim passes 145 completed commands: 113 attention payloads, three response/RLAST
+XSim passes 245 completed commands: 213 attention payloads, three response/RLAST
 fault tests, recovery without ACK, 22 invalid descriptors, four exact-upper-bound
 transfers and two reset-recovery commands. Checks include every DDR output beat,
 canaries, exact transfer counts, drained AXI queues, descriptor latching,
@@ -42,8 +42,9 @@ fault injection. Its default still passes the 67-command vector/RoPE DMA
 regression. Attention uses an 8-MiB window to avoid accidental fixture aliasing.
 
 Standalone synthesis estimates WNS +1.137 ns at 100 MHz, using 10,333 LUTs,
-6,661 FFs, 6.5 BRAM tiles and 27 DSPs. Full-design routed timing and physical
-evidence remain pending. Results: [attention DMA](results/attention-dma-2026-09-11.json).
+6,661 FFs, 6.5 BRAM tiles and 27 DSPs. The full deployed design passes routed
+100 MHz timing (WNS +0.308 ns, WHS +0.011 ns). Standalone results:
+[attention DMA](results/attention-dma-2026-09-11.json).
 
 ## Control and board validation
 
@@ -84,14 +85,23 @@ make -C ps all
 .venv/bin/python -m tools.kria_control attention-test
 ```
 
-The packer checks the simulation fixture hashes and emits 107 board fixtures,
-including 100 checkpoint heads. Six malformed stream-marker cases stay in RTL
+The packer checks the simulation fixture hashes and emits 207 board fixtures,
+including 100 full-row and 100 prefix checkpoint heads. Six malformed stream-marker cases stay in RTL
 simulation because DMA creates its own stream markers. `attention_bench` checks
 all 128 output elements, 14 invalid descriptors, page-crossing transfers,
 in-place Q, canaries, completion IRQ and exact traffic counters. It transports
 and compares fixtures; it performs no transformer arithmetic on PS.
 `board_attention.py` checks transferred hashes and records the board boot ID.
-Board execution remains pending. Preserve the separate five-output long-context
+Physical execution passes all 207 payloads and 14 invalid descriptors. The
+200 checkpoint cases match all 25,600 BF16 output elements. Prefix cases use
+only positions 0 through the current token, matching the full causal reference;
+this verifies the numerical prerequisite for append-only cache sequencing.
+At 100 MHz, the unmasked 4096-token head takes 1,913,267 cycles (19.13267 ms);
+the position-zero 4096-token case takes 1,778,135 cycles (17.78135 ms). These are single-head
+measurements, not end-to-end token rates. Preserve the separate five-output long-context
 weighted-V discrepancy documented in `weighted-v.md`; these fixtures do not
 establish universal CPU equivalence. KV-cache management and multi-head/layer
-sequencing follow physical validation.
+sequencing are the next implementation work. Evidence:
+[physical deployment](results/attention-deployment-2026-09-11.json),
+[prefix head simulation](results/attention-prefix-head-2026-09-11.json),
+[prefix DMA simulation](results/attention-prefix-dma-2026-09-11.json).

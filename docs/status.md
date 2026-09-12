@@ -1,5 +1,32 @@
 # Development status
 
+## 2026-09-11 — attention deployed and prefix behavior verified
+
+The full design passes routed 100 MHz timing (WNS +0.308 ns, WHS +0.011 ns),
+using 39,168 LUTs, 24,275 FFs, 45 BRAM tiles and 45 DSPs. The completed receipt,
+package and installed Kria firmware manifest match. Physical capabilities are
+`0x3ff`; the board boot ID is unchanged.
+
+All 207 attention fixtures and 14 invalid descriptors pass, including 100
+full-row and 100 shortened-prefix checkpoint heads, two 4096-token cases,
+in-place Q, canaries, errors, exact traffic counters and IRQ. Prefixes use only
+processed tokens and match the full causal reference. Expanded simulations pass
+213 head commands / 9,046 probabilities / 27,264 outputs and 245 DMA commands.
+
+The same bitstream passes control/IRQ and 67 dot packets, 24 DDR commands,
+82 scratch vector/RoPE and 18 rejected vector descriptors, 20 resident
+normalization, 128 scratch matvec and 112 resident matvec fixtures. Full model
+verification and a final 1,179,783,168-byte readback after all tests pass.
+[Deployment evidence](results/attention-deployment-2026-09-11.json) records the
+build, software, fixtures and physical results; [build notes](attention-build.md)
+explain the accepted generation warnings.
+
+The full-context head takes 19.13 ms; this is a component measurement, not a
+decoder token rate. Next implement PL cache lifecycle and complete-layer
+sequencing, then full-model prefill/decode. NEW_GOAL.md now focuses on those
+unfinished gates. The separate five weighted-V CPU differences at context 4096
+remain open; the project is not yet a complete transformer or chatbot.
+
 ## 2026-09-11 — attention control integration
 
 Attention now has MMIO at `0x400`, capability bit 9, IRQ bit 5 and an HP3 AXI

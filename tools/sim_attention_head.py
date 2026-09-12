@@ -40,6 +40,12 @@ def main():
         probabilities=trace['attention_probabilities'][0]
         for h in range(20):
             for t in range(5):cases.append((q[h,t],k[h//4],v[h//4],t,0,'checkpoint',probabilities[h,t],expected[t,h]))
+        # A real append-only cache contains only the processed prefix. Compare
+        # that shorter descriptor against the same causally masked full trace.
+        for h in range(20):
+            for t in range(5):
+                cases.append((q[h,t],k[h//4,:t+1],v[h//4,:t+1],t,0,
+                              'checkpoint_prefix',probabilities[h,t,:t+1],expected[t,h]))
     out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
     records=[]; tokens=0; checkpoint_mismatches=0
     def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))
@@ -68,7 +74,7 @@ def main():
                     product=pf[t]*vf[t]; total=(total+product).astype(np.float32)
                     bad|=not np.isfinite(product).all() or not np.isfinite(total).all()
                 y=bf16_bits(total); bad|=bool(np.any((y&0x7f80)==0x7f80))
-            if kind=='checkpoint':
+            if kind.startswith('checkpoint'):
                 mismatch=int(np.count_nonzero(y!=y_expected))+int(np.count_nonzero(p!=p_expected))
                 checkpoint_mismatches+=mismatch
             else:mismatch=None
