@@ -4,8 +4,9 @@ The LM-head DMA is exposed at `0x700`, capability bit 12, and IRQ source/enable
 bit 8. The parallel implementation additionally advertises bit 14 (`0x7fff`
 with all current features). It shares HP0 with the DDR diagnostic engine and
 HP1 with the matrix engine. Top-level ports and the block-design wrapper remain
-unchanged. The deployed single-head firmware still advertises `0x3fff` until
-parallel firmware passes implementation and physical regression.
+unchanged. The deployed firmware advertises `0x7fff` and passes routed timing
+and physical head/autonomous/chat regressions. The earlier single-head
+`0x3fff` firmware remains supported by the PS benchmark/verifier.
 
 Both ports stay with the head parent until all enabled children drain, including
 on faults. Full-vocabulary commands read 41,042,560 beats with parallel capability,
