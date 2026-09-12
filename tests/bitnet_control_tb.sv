@@ -86,7 +86,8 @@ module bitnet_control_tb;
     logic [5:0] mvm_axi_bid;
     logic mvm_axi_bvalid;
     logic mvm_axi_bready;
-    axi_test_memory mvm_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(mvm_axi_araddr), .arlen(mvm_axi_arlen), .arsize(mvm_axi_arsize), .arburst(mvm_axi_arburst), .arid(mvm_axi_arid), .arcache(mvm_axi_arcache), .arprot(mvm_axi_arprot), .arlock(mvm_axi_arlock), .arqos(mvm_axi_arqos), .arvalid(mvm_axi_arvalid), .arready(mvm_axi_arready), .rdata(mvm_axi_rdata), .rresp(mvm_axi_rresp), .rid(mvm_axi_rid), .rlast(mvm_axi_rlast), .rvalid(mvm_axi_rvalid), .rready(mvm_axi_rready), .awaddr(mvm_axi_awaddr), .awlen(mvm_axi_awlen), .awsize(mvm_axi_awsize), .awburst(mvm_axi_awburst), .awid(mvm_axi_awid), .awcache(mvm_axi_awcache), .awprot(mvm_axi_awprot), .awlock(mvm_axi_awlock), .awqos(mvm_axi_awqos), .awvalid(mvm_axi_awvalid), .awready(mvm_axi_awready), .wdata(mvm_axi_wdata), .wstrb(mvm_axi_wstrb), .wlast(mvm_axi_wlast), .wvalid(mvm_axi_wvalid), .wready(mvm_axi_wready), .bresp(mvm_axi_bresp), .bid(mvm_axi_bid), .bvalid(mvm_axi_bvalid), .bready(mvm_axi_bready));
+    logic [1:0] mvm_memory_fault=0;
+    axi_test_memory mvm_mem(.clk(clk), .resetn(resetn), .fault(mvm_memory_fault), .araddr(mvm_axi_araddr), .arlen(mvm_axi_arlen), .arsize(mvm_axi_arsize), .arburst(mvm_axi_arburst), .arid(mvm_axi_arid), .arcache(mvm_axi_arcache), .arprot(mvm_axi_arprot), .arlock(mvm_axi_arlock), .arqos(mvm_axi_arqos), .arvalid(mvm_axi_arvalid), .arready(mvm_axi_arready), .rdata(mvm_axi_rdata), .rresp(mvm_axi_rresp), .rid(mvm_axi_rid), .rlast(mvm_axi_rlast), .rvalid(mvm_axi_rvalid), .rready(mvm_axi_rready), .awaddr(mvm_axi_awaddr), .awlen(mvm_axi_awlen), .awsize(mvm_axi_awsize), .awburst(mvm_axi_awburst), .awid(mvm_axi_awid), .awcache(mvm_axi_awcache), .awprot(mvm_axi_awprot), .awlock(mvm_axi_awlock), .awqos(mvm_axi_awqos), .awvalid(mvm_axi_awvalid), .awready(mvm_axi_awready), .wdata(mvm_axi_wdata), .wstrb(mvm_axi_wstrb), .wlast(mvm_axi_wlast), .wvalid(mvm_axi_wvalid), .wready(mvm_axi_wready), .bresp(mvm_axi_bresp), .bid(mvm_axi_bid), .bvalid(mvm_axi_bvalid), .bready(mvm_axi_bready));
     logic [39:0] vec_axi_araddr;
     logic [7:0] vec_axi_arlen;
     logic [2:0] vec_axi_arsize;
@@ -663,6 +664,62 @@ module bitnet_control_tb;
             write_reg('h73c,1); if(irq) $fatal(1,"Head IRQ did not clear");
         end
         memory_fault=0;
+        // Exercise both public head ports, including fault isolation and ties.
+        for(integer i=0;i<320;i++) begin
+            mem.memory[((X+i*16)>>4)&32767]={8{16'h3f80}};
+            mvm_mem.memory[((X+i*16)>>4)&32767]={8{16'h3f80}};
+        end
+        for(integer row=0;row<19;row++) for(integer i=0;i<320;i++) begin
+            mem.memory[((W+row*5120+i*16)>>4)&32767]=row==0 ? {8{16'hbf80}} : {8{16'h4000}};
+            mvm_mem.memory[((W+row*5120+i*16)>>4)&32767]=row==0 ? {8{16'hbf80}} : {8{16'h4000}};
+        end
+        for(integer fault_case=0;fault_case<5;fault_case++) begin
+            memory_fault=fault_case==1 ? 2'd1 : 2'd0;
+            mvm_memory_fault=fault_case==2 ? 2'd1 : fault_case==3 ? 2'd2 : 2'd0;
+            for(integer i=0;i<320;i++) mvm_mem.memory[((W+17*5120+i*16)>>4)&32767]=
+                fault_case==4 ? {8{16'h4000}} : {8{16'h4080}};
+            for(integer i=-1;i<4;i++) begin
+                mem.memory[((Y+i*16)>>4)&32767]='1;
+                mvm_mem.memory[((Y+i*16)>>4)&32767]='1;
+            end
+            write_reg('h708,X[31:0]); write_reg('h70c,X[39:32]);
+            write_reg('h710,Y[31:0]); write_reg('h714,Y[39:32]);
+            write_reg('h718,0); write_reg('h71c,19);
+            mv_ar=mvm_mem.accepted_ar; ve_ar=vec_mem.accepted_ar; at_ar=attn_mem.accepted_ar;
+            write_reg('h700,3);
+            write_reg('h100,1,15,0,2); write_reg('h200,1,15,0,2);
+            write_reg('h238,1,15,0,2); write_reg('h800,1,15,0,2);
+            write_reg('h73c,1);
+            if(!dut.hc_busy || dut.mvm_busy || dut.ddr_busy) $fatal(1,"Dual head ownership lost");
+            polls=0;
+            do begin read_reg('h704,got); polls++; end while(!got[1] && polls<10000);
+            if(got!==(fault_case==1 || fault_case==2 ? 32'd10 : fault_case==3 ? 32'd18 : 32'd2) || !irq)
+                $fatal(1,"Dual head completion %h",got);
+            read_reg('h18,got); if(got!=256) $fatal(1,"Dual head child IRQ leaked");
+            read_reg('h724,got);
+            if(got!==(fault_case>0 && fault_case<4 ? 32'hffffffff : fault_case==4 ? 32'd1 : 32'd17))
+                $fatal(1,"Dual head selection");
+            read_reg('h728,got);
+            if(got!==(fault_case>0 && fault_case<4 ? 32'd0 : fault_case==4 ? 32'h45a0 : 32'h4620))
+                $fatal(1,"Dual head winning value");
+            read_reg('h72c,got); if(got!=6720) $fatal(1,"Dual head read count");
+            read_reg('h730,got); if(got!=3) $fatal(1,"Dual head write count");
+            read_reg('h734,got); if(got!=19) $fatal(1,"Dual head row count");
+            if(mem.memory[(Y>>4)&32767]!=={{7{16'h45a0}},16'hc520} ||
+               mem.memory[((Y+16)>>4)&32767]!=={8{16'h45a0}} ||
+               mvm_mem.memory[((Y+32)>>4)&32767]!=={80'd0,16'h45a0,(fault_case==4 ? 16'h45a0 : 16'h4620),16'h45a0})
+                $fatal(1,"Dual head captured logits");
+            if(mem.memory[((Y+32)>>4)&32767]!=='1 || mvm_mem.memory[(Y>>4)&32767]!=='1 ||
+               mvm_mem.memory[((Y+16)>>4)&32767]!=='1) $fatal(1,"Crossed partition write");
+            if(mem.rc || mem.wc || mem.bc || mvm_mem.rc || mvm_mem.wc || mvm_mem.bc ||
+               mvm_mem.accepted_ar==mv_ar || vec_mem.accepted_ar!=ve_ar || attn_mem.accepted_ar!=at_ar)
+                $fatal(1,"Dual head drain/isolation");
+            if(mem.memory[((Y-16)>>4)&32767]!=='1 || mem.memory[((Y+48)>>4)&32767]!=='1 ||
+               mvm_mem.memory[((Y-16)>>4)&32767]!=='1 || mvm_mem.memory[((Y+48)>>4)&32767]!=='1)
+                $fatal(1,"Dual head canaries");
+            write_reg('h73c,1); if(irq) $fatal(1,"Dual head ACK");
+        end
+        memory_fault=0; mvm_memory_fault=0;
         // The diagnostic DMA owns this same port first; the head must wait.
         write_reg('h14,4); ddr_setup(40'h800020000,8192,1); write_reg('h100,1);
         write_reg('h700,1,15,0,2); if(dut.hc_busy) $fatal(1,"Head stole active DDR port");
@@ -684,7 +741,7 @@ module bitnet_control_tb;
             attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
         end
         attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
-        read_reg('h8,got); if(got!=16383) $fatal(1,"LM-head capability missing");
+        read_reg('h8,got); if(got!=32767) $fatal(1,"LM-head capability missing");
         write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
         read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
         write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);

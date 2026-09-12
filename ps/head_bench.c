@@ -107,7 +107,7 @@ int main(int argc,char **argv) {
             barrier(); double start=now(); run(capture); double elapsed=now()-start;
             unsigned local=0;
             if(rd(STATUS)!=2 || rd(0x738) || rd(0x724)!=selected || rd(0x728)!=selected_logit ||
-               rd(0x734)!=VOCAB || rd(0x72c)!=(VOCAB+1)*320 || rd(0x730)!=(capture ? VOCAB/8 : 0)) local++;
+               rd(0x734)!=VOCAB || rd(0x72c)!=(VOCAB+((rd(8)&16384) ? 2 : 1))*320 || rd(0x730)!=(capture ? VOCAB/8 : 0)) local++;
             for(unsigned i=0;i<VOCAB/2;i++) {
                 actual[i]=scratch[OUTPUT/4+i];
                 uint32_t want=capture ? expected[i] : 0xa55a1234;
