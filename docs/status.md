@@ -16,6 +16,15 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Attention score follow-up: `bf16_attention_score` now passes 1,540 simulated
+heads / 197,120 input pairs, including all 500 checkpoint QK combinations.
+Both raw BF16 dot and scaled score match the pinned CPU matmul for those
+checkpoint pairs. Tests also cover finite random/special inputs, separate
+early/missing markers, stalls, sustained one-pair-per-two-cycle acceptance, and
+reset during partial/blocked work. Standalone synthesis estimates +1.872 ns at
+100 MHz using 2,052 LUTs, 249 FFs, and four DSPs. This is not a DDR-integrated
+or physically deployed attention engine. See [attention score](attention-score.md).
+
 R&D resumed: RoPE firmware now passes full routed timing (WNS +0.128 ns,
 WHS +0.011 ns, 100 MHz), validated packaging, and physical deployment with
 capabilities `0x1ff`. Control/IRQ and 67 dot packets pass, as do all 82 scratch

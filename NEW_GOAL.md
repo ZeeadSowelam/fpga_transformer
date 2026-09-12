@@ -112,10 +112,11 @@ weighted-V outputs still differ at context 4096. Resolve or explicitly
 validate the chosen arithmetic against the required inference traces. Do not
 infer full-context correctness from the five-token pass.
 
-Next hardware increment: implement the 128-element BF16 QK dot product with
-explicit FP32 accumulation, BF16 rounding, score scaling, and BF16 rounding
-again. Verify it against captured Q/K and cached-decode fixtures before adding
-softmax. Then implement max subtraction, a verified exponential datapath,
+The standalone 128-element BF16 QK dot/score block now passes 1,540 simulated
+heads, including 500 checkpoint combinations, and standalone synthesis at
+100 MHz (estimated WNS +1.872 ns). See [attention score](docs/attention-score.md).
+Next connect Q reuse and K-cache streaming and verify cached-decode sequences
+before adding softmax. Then implement max subtraction, a verified exponential datapath,
 the explicit 16-lane denominator reduction, division, and BF16 probabilities.
 Follow with weighted V and layer sequencing; keep the five long-context
 weighted-V mismatches visible until the chosen reduction is validated.
