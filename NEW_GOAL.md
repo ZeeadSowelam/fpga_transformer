@@ -43,6 +43,11 @@ choices. Broader prompt/context correctness remains to be established.
    around the verified decoder and head. Read decoder final-normalization output
    directly, run the full vocabulary head, and feed selected tokens back in PL.
    Preserve exclusive engine ownership across child commands and output stalls.
+   The isolated `pl-generation` branch in `.cache/generation-worktree` now has
+   the standalone scheduler: 21 command tests pass, including multiple turns,
+   FIFO stalls, faults, reset and the exact context boundary. Synthesis infers
+   two BRAM tiles, 257 LUTs and 141 registers. Next connect its child interfaces
+   and public MMIO ownership; the deployed arithmetic firmware is unchanged.
 2. Maintain separate token append, processing, prompt-boundary, output-consumption
    and committed KV positions. Retain the last generated but unprocessed token
    across turns. Implement output queues, EOS/limit stopping, clean context reset,
