@@ -484,6 +484,7 @@ module bitnet_control_tb;
         write_reg('h400,1,15,0,2); write_reg('h338,1,15,0,2);
         write_reg('h238,1,15,0,2); write_reg('h440,1,15,0,2);
         write_reg('h130,1,15,0,2); write_reg('h600,3,15,0,2);
+        write_reg('h700,1,15,0,2); write_reg('h73c,1);
         write_reg('h628,1); write_reg('h538,1);
         write_reg('h608,123); write_reg('h60c,17);
         polls=0;
@@ -501,6 +502,73 @@ module bitnet_control_tb;
         write_reg('h628,1); write_reg('h14,2);
     endtask
 
+    task automatic head_tests;
+        localparam logic [39:0] X=40'h859161000,Y=40'h859171000,W=40'h800001000;
+        logic [31:0] got;
+        integer polls,mv_ar,ve_ar,at_ar;
+        write_reg('h14,0);
+        write_reg('h14,256,1); read_reg('h14,got); if(got!=0) $fatal(1,"Head IRQ wrong byte enabled");
+        write_reg('h14,256,2); write_reg('h14,1,1); read_reg('h14,got);
+        if(got!=257) $fatal(1,"Head IRQ byte write clobbered another byte");
+        write_reg('h14,0,1); read_reg('h14,got); if(got!=256) $fatal(1,"Head IRQ upper bit lost");
+        write_reg('h708,32'h11223344); write_reg('h708,32'haabbccdd,5);
+        read_reg('h708,got); if(got!=32'h11bb33dd) $fatal(1,"Head address strobes");
+        write_reg('h70c,32'hffffff08); read_reg('h70c,got); if(got!=8) $fatal(1,"Head high address mask");
+        write_reg('h718,32'h12345678); write_reg('h718,0,0);
+        read_reg('h718,got); if(got!=32'h12345678) $fatal(1,"Head zero strobes");
+        write_reg('h71c,0);
+        write_reg('h700,1,0); read_reg('h704,got); if(got!=0) $fatal(1,"Zero-strobe head start");
+        write_reg('h700,1); read_reg('h704,got); if(got!=6 || !irq) $fatal(1,"Invalid head descriptor");
+        write_reg('h73c,1,2); if(!irq) $fatal(1,"Wrong-byte head ACK");
+        write_reg('h73c,1); if(irq) $fatal(1,"Head ACK failed");
+        for(integer i=0;i<320;i++) mem.memory[((X+i*16)>>4)&32767]={8{16'h3f80}};
+        for(integer row=0;row<3;row++)
+            for(integer i=0;i<320;i++) mem.memory[((W+row*5120+i*16)>>4)&32767]=row==0 ? {8{16'hbf80}} : {8{16'h4000}};
+        mem.memory[((Y-16)>>4)&32767]='1; mem.memory[((Y+16)>>4)&32767]='1;
+        for(integer fault_case=0;fault_case<3;fault_case++) begin
+            memory_fault=fault_case==1 ? 2'd1 : 2'd0;
+            write_reg('h708,X[31:0]); write_reg('h70c,X[39:32]);
+            write_reg('h710,Y[31:0]); write_reg('h714,Y[39:32]);
+            write_reg('h718,0); write_reg('h71c,3);
+            mv_ar=mvm_mem.accepted_ar; ve_ar=vec_mem.accepted_ar; at_ar=attn_mem.accepted_ar;
+            write_reg('h700,3); read_reg('h704,got); if(!got[0]) $fatal(1,"Head did not start");
+            write_reg('h100,1,15,0,2); write_reg('h200,1,15,0,2);
+            write_reg('h300,1,15,0,2); write_reg('h400,1,15,0,2);
+            write_reg('h500,1,15,0,2); write_reg('h600,1,15,0,2); write_reg('h700,1,15,0,2);
+            write_reg('h130,1,15,0,2); write_reg('h238,1,15,0,2);
+            write_reg('h338,1,15,0,2); write_reg('h440,1,15,0,2);
+            write_reg('h538,1); write_reg('h628,1); write_reg('h73c,1);
+            write_reg('h708,0); write_reg('h718,128256); write_reg('h71c,0);
+            if(!dut.hc_busy || dut.ddr_busy || dut.lc_busy || dut.mvm_busy || dut.vec_busy || dut.attn_busy)
+                $fatal(1,"Head ownership lost to competing command or ACK");
+            polls=0;
+            do begin read_reg('h704,got); polls++; end while(!got[1] && polls<2000);
+            if(got!==(fault_case==1 ? 32'd10 : 32'd2) || !irq) $fatal(1,"Head completion %h",got);
+            read_reg('h18,got); if(got!=256) $fatal(1,"Head child/stale IRQ leaked %h",got);
+            read_reg('h724,got); if(got!==(fault_case==1 ? 32'hffffffff : 32'd1)) $fatal(1,"Head token");
+            read_reg('h728,got); if(got!==(fault_case==1 ? 32'd0 : 32'h45a0)) $fatal(1,"Head winning logit");
+            read_reg('h72c,got); if(got!=1280) $fatal(1,"Head read count");
+            read_reg('h730,got); if(got!=1) $fatal(1,"Head write count");
+            read_reg('h734,got); if(got!=3) $fatal(1,"Head row count");
+            if(mem.memory[(Y>>4)&32767]!=={80'd0,16'h45a0,16'h45a0,16'hc520}) $fatal(1,"Head captured logits");
+            if(mem.memory[((Y-16)>>4)&32767]!=='1 || mem.memory[((Y+16)>>4)&32767]!=='1) $fatal(1,"Head canaries");
+            if(mem.rc || mem.wc || mem.bc || mvm_mem.accepted_ar!=mv_ar || vec_mem.accepted_ar!=ve_ar || attn_mem.accepted_ar!=at_ar)
+                $fatal(1,"Head completion/AXI isolation");
+            write_reg('h73c,1); if(irq) $fatal(1,"Head IRQ did not clear");
+        end
+        memory_fault=0;
+        // The diagnostic DMA owns this same port first; the head must wait.
+        write_reg('h14,4); ddr_setup(40'h800020000,8192,1); write_reg('h100,1);
+        write_reg('h700,1,15,0,2); if(dut.hc_busy) $fatal(1,"Head stole active DDR port");
+        ddr_wait(0,512);
+        // Reset the whole fabric while the head's AXI traffic is active.
+        write_reg('h708,X[31:0]); write_reg('h70c,X[39:32]); write_reg('h718,0); write_reg('h71c,3);
+        write_reg('h700,1); repeat(20) @(negedge clk); resetn=0;
+        repeat(3) @(negedge clk); resetn=1;
+        read_reg('h704,got); if(got || irq) $fatal(1,"Head active reset");
+        write_reg('h14,2);
+    endtask
+
     task automatic attention_tests;
         localparam logic [39:0] Q=40'h800001000,K=40'h800002000,V=40'h800003000,Y=40'h800005000;
         logic [31:0] got;
@@ -510,7 +578,7 @@ module bitnet_control_tb;
             attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
         end
         attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
-        read_reg('h8,got); if(got!=4095) $fatal(1,"Decoder capability missing");
+        read_reg('h8,got); if(got!=8191) $fatal(1,"LM-head capability missing");
         write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
         read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
         write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);
@@ -588,6 +656,7 @@ module bitnet_control_tb;
         vec_tests();
         attention_tests();
         decoder_tests();
+        head_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);
@@ -612,7 +681,7 @@ module bitnet_control_tb;
         resetn = 1;
         read_reg(16'h10, value);
         if (value !== 0 || irq) $fatal(1, "Reset failed");
-        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector/attention tests and %0d checkpoint-vector packets", packets);
+        $display("PASS: AXI-Lite register/IRQ/DDR/MVM/vector/attention/LM-head tests and %0d checkpoint-vector packets", packets);
         $finish;
     end
 endmodule

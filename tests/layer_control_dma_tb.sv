@@ -609,6 +609,7 @@ module layer_control_dma_tb;
     task automatic conflicts;
         logic [31:0] status;
         if(!busy) $fatal(1,"Conflict test requires a running layer");
+        write_reg('h700,1,15,0,2); write_reg('h73c,1);
         write_reg('h500,1,15,0,2); write_reg('h500,3,15,1,2);
         write_reg('h100,0,15,0,2); write_reg('h200,1,15,1,2);
         write_reg('h300,1,15,2,2); write_reg('h400,1,15,0,2);
@@ -660,6 +661,7 @@ module layer_control_dma_tb;
             endcase
             if(!(ddr_busy || mv_busy || vec_busy || attn_busy)) $fatal(1,"Admission peer not busy");
             write_reg('h500,1,15,0,2); write_reg('h500,3,15,1,2);
+            write_reg('h700,1,15,0,2);
             read_reg('h504,status); if(status || busy) $fatal(1,"Busy engine granted layer ownership");
             do read_reg('h104+e*'h100,status); while(!status[1]);
             case(e)

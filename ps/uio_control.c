@@ -88,8 +88,13 @@ void open_control(void) {
     if (flock(device_fd, LOCK_EX | LOCK_NB)) fail("UIO device is already in use");
     registers = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_SHARED, device_fd, 0);
     if (registers == MAP_FAILED) fail("mmap UIO");
-    if (rd(0)==0x424e5431 && (rd(8)&1024))
-        require(!(rd(0x504)&1), "Layer command is still active; wait for completion or reload firmware");
+    if (rd(0)==0x424e5431) {
+        uint32_t capabilities = rd(8);
+        if (capabilities & 1024)
+            require(!(rd(0x504)&1), "Layer command is still active; wait for completion or reload firmware");
+        if (capabilities & 4096)
+            require(!(rd(0x704)&1), "LM-head command is still active; wait for completion or reload firmware");
+    }
     printf("Mapped %s: address=0x%" PRIx64 " size=%" PRIu64 "\n", path, address, size);
 }
 void enable_irq(void) {
