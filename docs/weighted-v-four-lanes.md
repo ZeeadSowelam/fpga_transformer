@@ -84,3 +84,11 @@ binds each raw board result, input and capture. Captures remain in
 `build/qk_validation/layers`; raw board JSON is archived alongside the report.
 Autonomous/FIFO validation and subsequent model readback are active as session
 36196. Context profiling and independent full-model audits remain pending.
+
+Autonomous acceptance passes all five scenarios (23 output IDs, 7680 exact
+hidden values and model verification before/after). Holding the full 16-slot
+FIFO for two seconds preserves its state and the same 32 output IDs as immediate
+streaming; subsequent full model readback passes. Raw generation/capture/FIFO
+receipts are archived in the candidate result directory. Fresh 8/32/128-token
+profiles with two repeats are active as session 70315, followed by model readback;
+independent CPU audits must validate their histories before accepting throughput.
