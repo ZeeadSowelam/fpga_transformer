@@ -104,6 +104,17 @@ causal masks, backpressure, nonfinite inputs and resets; compare every existing
 score, probability and head output before integration. Synthesis/route and
 physical correctness/performance must validate any claimed improvement.
 
+## Matched physical comparisons
+
+`tools.attention_profile --baseline BASELINE_RESULTS` adds per-fixture before/after
+latencies and speed ratios to the normal report. It requires identical fixture
+and reference manifest hashes, ordered fixture identities, geometry, placement
+and error outcomes. Each cycle count is converted using its recorded clock;
+a lower cycle count at a lower frequency can still be slower. Expected-error
+fixtures remain excluded, and no average over unlike contexts is produced.
+Preserve both package/boot receipts alongside the hash-bound comparison.
+See the [QK runbook](qk-interleaved.md) for the ready-to-run command.
+
 ## Current visibility and missing measurements
 
 | Engine | Existing public counters | Limitation during full generation |

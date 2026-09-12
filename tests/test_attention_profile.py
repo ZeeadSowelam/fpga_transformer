@@ -1,6 +1,7 @@
 """Validate counter units and reject results unsuitable for performance claims."""
 import unittest
-from tools.attention_profile import summarize
+import copy
+from tools.attention_profile import summarize,compare
 
 
 class AttentionProfileTest(unittest.TestCase):
@@ -31,6 +32,42 @@ class AttentionProfileTest(unittest.TestCase):
         for field,value in [('cycles',0),('read_beats',47),('read_wait',1001),('position',1)]:
             result=self.result();result['records'][0][field]=value
             with self.subTest(field=field),self.assertRaises(ValueError):summarize(result)
+
+    def matched(self):
+        old=self.result()
+        old.update(fixture_manifest_sha256='a'*64,reference_sha256='b'*64)
+        return old,copy.deepcopy(old)
+
+    def test_comparison_uses_seconds_when_clock_changes(self):
+        old,new=self.matched()
+        new['records'][0]['cycles']=500
+        new['clock_hz']=25000000
+        row=compare(old,new)['records'][0]
+        self.assertAlmostEqual(row['speed_ratio'],.5)
+        self.assertAlmostEqual(row['latency_reduction_fraction'],-1)
+
+    def test_comparison_rejects_different_or_unbound_workloads(self):
+        for field,value in [('fixture_manifest_sha256','c'*64),('reference_sha256',None)]:
+            old,new=self.matched();new[field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):compare(old,new)
+        old,new=self.matched();del old['fixture_manifest_sha256'];del new['fixture_manifest_sha256']
+        with self.assertRaises(ValueError):compare(old,new)
+        old,new=self.matched();new['records'][0]['in_place']=True
+        with self.assertRaises(ValueError):compare(old,new)
+
+    def test_comparison_rejects_duplicates_and_changed_error_outcomes(self):
+        old,new=self.matched()
+        old['records']*=2;new['records']*=2
+        with self.assertRaises(ValueError):compare(old,new)
+        old,new=self.matched()
+        other=dict(old['records'][0],fixture='second.bin')
+        old['records'].append(other)
+        new['records']=[other,new['records'][0]]
+        with self.assertRaises(ValueError):compare(old,new)
+        old,new=self.matched()
+        old['records'].append(dict(fixture='bad.bin',errors=4))
+        new['records'].append(dict(fixture='bad.bin',errors=2))
+        with self.assertRaises(ValueError):compare(old,new)
 
 
 if __name__=='__main__':unittest.main()

@@ -76,3 +76,19 @@ installed SLEEF firmware, writing `build/qk_validation/baseline-context-1024.jso
 on the board (session 39027). It is not yet a passing profile or CPU audit.
 Preserve that session and complete its independent audit and model readback;
 serialize new-package deployment after active physical work has finished.
+
+After the new physical attention run passes, generate a matched comparison:
+
+```bash
+.venv/bin/python -m tools.attention_profile build/qk_validation/attention-results.json \
+  --baseline build/qk_validation/baseline-attention-results.json \
+  --output build/qk_validation/attention-comparison.json
+```
+
+The comparison requires matching fixture/reference hashes, fixture order,
+geometry, in-place settings and error outcomes. Ratios use elapsed accelerator
+time, accounting for each report's clock. Six focused analyzer tests pass; an
+identity comparison over all 371 successful baseline records returns exactly
+1.0 for every ratio. That identity run validates the reporting software only.
+The result remains an isolated-head comparison; pair it with the independent
+full-model audit and measured chatbot rates before claiming a product speedup.
