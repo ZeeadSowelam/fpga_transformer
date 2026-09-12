@@ -70,6 +70,10 @@ KV cache and matching deterministic token IDs.
 
 1. Implement the pinned tokenizer/chat template and a PS REPL that transports
    IDs, displays generated text and handles reset/context limits.
+   The isolated `pl-generation` branch now includes this frontend and C token
+   transport. Host protocol/tokenizer tests pass, ARM64 dependencies are installed,
+   and pinned token IDs match on Kria. Physical chat awaits autonomous firmware
+   deployment and validation; no software inference path is used.
 2. Measure time to first token, prefill tokens/s, decode tokens/s versus
    context, DDR traffic/stalls, compute utilization, resources and power where
    practical. Report actual complete-model results.
