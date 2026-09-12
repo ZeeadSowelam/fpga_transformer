@@ -41,6 +41,15 @@ The dual-port LM head takes 225.735 ms at 2.909 GB/s. These are measured workloa
 they do not establish theoretical DDR saturation for the full transformer.
 [Measurement definitions and evidence](docs/performance-measurements.md).
 
+## Release focus
+
+The user requested finishing the current optimizations and packaging the product.
+Freeze the accepted attention implementation after its 1024-token audit. Prioritize
+release blockers, reproducible artifacts, a fresh text-chat demo, measured benchmark
+results and a clean handoff. Do not start another open-ended throughput redesign.
+The remaining GOAL.md gates below stay explicit; do not label them complete without
+evidence or claim performance near the DDR limit from the attention speedup.
+
 ## Immediate development sequence
 
 1. **1024-token baseline accepted.** The single physical run completed with

@@ -1,27 +1,21 @@
 # BitNet on Kria KV260
 
-This repository is implementing `microsoft/bitnet-b1.58-2B-4T` in programmable
-logic. The full objective is [GOAL.md](GOAL.md). A working chatbot now runs on
-physical KV260: PL owns embeddings, all thirty layers, final norm, the BF16 LM
-head, greedy selection and autonomous token scheduling. PS handles tokenization,
-text I/O and control transport. Fixed-token autonomous tests and an actual
-multi-turn chat pass. The deployed parallel LM head is 2× faster, lifting measured
-short-context continuation to 1.575 tokens/s. Broader CPU/prompt/context validation, optimization and a
-clean-checkout audit remain before the full project is complete. A longer-context
-[audit](docs/context-reference-audit.md) now identifies a decoder-side token
-divergence at position 133; fixing it is the current priority.
+A chatbot runs the pinned `microsoft/bitnet-b1.58-2B-4T` model on the physical
+KV260. FPGA programmable logic performs the complete transformer and token
+scheduling; PS handles tokenization, chat I/O, loading and transport.
 
-The product target is a usable chatbot on the physical KV260. The entire
-transformer forward pass must execute in FPGA programmable logic; the PS is only
-the host-facing layer for tokenization, chat I/O, token transport, and
-detokenization, and cannot perform the transformer computation in software.
+The deployed interleaved-QK/four-lane attention firmware passes 100 MHz routed
+timing and physical attention, all-layer, autonomous-generation and FIFO tests.
+Independent CPU audits pass the measured 8/32/128/512-token histories. Decode
+rates are 1.599/1.506/1.221/0.694 tokens/s respectively; the 512-token improvement
+is 48.8% over the previous SLEEF baseline. These are measured workloads, not a
+claim of theoretical DDR saturation. The historical position-133 divergence
+has been corrected and passes the current audits.
 
-Next validate broader chat/context traces and optimize measured performance. Use
-[`NEW_GOAL.md`](NEW_GOAL.md) for the
-development plan, [`progress.md`](progress.md) for handoff details, and the
-[current parallel-head chatbot deployment](docs/parallel-lm-head.md) for hardware evidence and limitations.
-The [context and SOM power benchmark](docs/context-performance.md) measures
-prefill, first-token latency and continuation throughput on the board.
+The 1024-token candidate test and final release checks remain in progress.
+See [current implementation and evidence](docs/weighted-v-four-lanes.md),
+[release plan](NEW_GOAL.md), and [handoff/access instructions](progress.md).
+The complete requirements remain in [GOAL.md](GOAL.md).
 
 ## Reproduce the current checkpoint
 
