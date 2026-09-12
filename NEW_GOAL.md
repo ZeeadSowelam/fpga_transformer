@@ -45,8 +45,10 @@ LM head, token selection and chatbot integration remain unfinished.
 
 1. Integrate the independently verified [PL embedding lookup](docs/embedding-controller.md)
    from the resident tied BF16 table. The [one-token sequencer](docs/decoder-controller.md)
-   now passes independent control tests through all 30 layers and final norm;
-   connect it to the actual children and shared-engine arbitration.
+   now passes control tests through all 30 layers and final norm. Actual child
+   controllers and shared-engine arbitration are connected at
+   [public control `0x600`](docs/decoder-control.md). The complete-layer numerical
+   regression passes through this hierarchy. Build/deploy and run full-model comparisons.
    Keep the generated tensor addresses and resident scales as the source of
    truth; PS supplies token IDs and control, not intermediate arithmetic.
 2. Compare each layer's output on hardware against the new

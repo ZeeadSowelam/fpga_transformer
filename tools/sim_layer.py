@@ -48,13 +48,15 @@ def main():
         extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
                          'model/layout.json', 'model/source.lock.json']
     if args.control:
-        sources += ['rtl/ddr_test_engine.sv', 'rtl/bitnet_control.sv']
+        sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
     measurements = []
+    if not args.dma:
+        extra_inputs.append('tests/layer_descriptor_oracle.svh')
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
-    for command in [['xvlog', '--sv', *[str(ROOT / p) for p in sources]],
+    for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall']]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,

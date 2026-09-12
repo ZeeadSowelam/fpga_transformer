@@ -29,7 +29,11 @@ module layer_controller_tb;
     logic [39:0] attn_q_addr,attn_k_addr,attn_v_addr,attn_y_addr;
     logic [12:0] attn_tokens,attn_position;
     logic [5:0] attn_result_errors=0;
+`ifdef DECODER_ENGINE_TEST
+    decoder_engine_layer_adapter dut(.*);
+`else
     layer_controller dut(.*);
+`endif
     localparam logic [39:0] SCRATCH=40'h859121000,CACHE=40'h846521000;
     localparam logic [39:0] X=SCRATCH+40'h40000,Y=SCRATCH+40'h42000,W=SCRATCH;
     integer ticks=0,commands=0,pending=0,kind=0,peer_stage=0;
@@ -49,35 +53,7 @@ module layer_controller_tb;
     assign vec_cmd_ready=resetn && pending==0 && ticks%7<3;
     assign mv_cmd_ready=resetn && pending==0 && ticks%11<4;
     assign attn_cmd_ready=resetn && pending==0 && ticks%13<5;
-    // Independent literal oracle: do not import DUT tensor/workspace constants.
-    task automatic expected_descriptor;
-        base=40'h800000000+656674816+expected_layer*17436672;
-        etype=0; eop=0; elen=2560; erows=2560; ea=0; eb=0; ez=0; es=0;
-        case(peer_stage)
-            0: begin eop=4; ea=ex; eb=base; ez=ew; end
-            1: begin etype=1; ea=ew; eb=base+45056; es=base+40960; ez=ew+'h2000; end
-            2: begin etype=1; ea=ew; eb=base+1687552; es=base+1683456; ez=ew+'h4000; erows=640; end
-            3: begin etype=1; ea=ew; eb=base+2101248; es=base+2097152; ez=ew+'h4800; erows=640; end
-            4: begin eop=5; ea=ew+'h2000; ez=ea; end
-            5: begin eop=5; ea=ew+'h4000; ez=ea; elen=640; end
-            6: begin etype=2; end
-            7: begin eop=4; ea=ew+'h6000; eb=base+16384; ez=ew+'h8000; end
-            8: begin etype=1; ea=ew+'h8000; eb=base+2514944; es=base+2510848; ez=ew+'ha000; end
-            9: begin eop=1; ea=ex; eb=ew+'ha000; ez=ew+'hc000; end
-            10: begin eop=4; ea=ew+'hc000; eb=base+8192; ez=ew+'he000; end
-            11: begin etype=1; ea=ew+'he000; eb=base+4157440; es=base+4153344; ez=ew+'h10000; erows=6912; end
-            12: begin etype=1; ea=ew+'he000; eb=base+8585216; es=base+8581120; ez=ew+'h14000; erows=6912; end
-            13: begin eop=3; ea=ew+'h10000; ez=ew+'h18000; elen=6912; end
-            14: begin eop=2; ea=ew+'h18000; eb=ew+'h14000; ez=ew+'h1c000; elen=6912; end
-            15: begin eop=4; ea=ew+'h1c000; eb=base+24576; ez=ew+'h20000; elen=6912; end
-            16: begin etype=1; ea=ew+'h20000; eb=base+13012992; es=base+13008896; ez=ew+'h24000; elen=6912; end
-            17: begin eop=1; ea=ew+'hc000; eb=ew+'h24000; ez=ey; end
-            default: $fatal(1,"Unexpected stage %0d",peer_stage);
-        endcase
-    endtask
-    function automatic logic [39:0] row(input integer l,kv,h,p);
-        row=CACHE+(((l*2+kv)*5+h)*4096+p)*256;
-    endfunction
+    `include "layer_descriptor_oracle.svh"
     always @(posedge clk) begin
         ticks++;
         if(ticks>20000000) $fatal(1,"Layer controller timeout");

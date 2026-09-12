@@ -3,8 +3,10 @@
 `rtl/decoder_controller.sv` sequences resident embedding lookup, decoder
 layers 0–29 and final RMSNorm. The parent supplies a token ID and its absolute
 position and grants exclusive ownership of the embedding/layer/vector children
-and their shared DMA engines. This controller is independently verified; public
-MMIO integration, arithmetic integration and deployment remain open.
+and their shared DMA engines. The controller is independently verified and now
+connected to the actual embedding/layer controllers through the
+[public control integration](decoder-control.md). Full-model arithmetic
+verification and deployment remain open.
 
 ## Memory and child commands
 

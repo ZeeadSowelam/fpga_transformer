@@ -122,7 +122,8 @@ module bitnet_control_tb;
     logic [5:0] vec_axi_bid;
     logic vec_axi_bvalid;
     logic vec_axi_bready;
-    axi_test_memory vec_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(vec_axi_araddr), .arlen(vec_axi_arlen), .arsize(vec_axi_arsize), .arburst(vec_axi_arburst), .arid(vec_axi_arid), .arcache(vec_axi_arcache), .arprot(vec_axi_arprot), .arlock(vec_axi_arlock), .arqos(vec_axi_arqos), .arvalid(vec_axi_arvalid), .arready(vec_axi_arready), .rdata(vec_axi_rdata), .rresp(vec_axi_rresp), .rid(vec_axi_rid), .rlast(vec_axi_rlast), .rvalid(vec_axi_rvalid), .rready(vec_axi_rready), .awaddr(vec_axi_awaddr), .awlen(vec_axi_awlen), .awsize(vec_axi_awsize), .awburst(vec_axi_awburst), .awid(vec_axi_awid), .awcache(vec_axi_awcache), .awprot(vec_axi_awprot), .awlock(vec_axi_awlock), .awqos(vec_axi_awqos), .awvalid(vec_axi_awvalid), .awready(vec_axi_awready), .wdata(vec_axi_wdata), .wstrb(vec_axi_wstrb), .wlast(vec_axi_wlast), .wvalid(vec_axi_wvalid), .wready(vec_axi_wready), .bresp(vec_axi_bresp), .bid(vec_axi_bid), .bvalid(vec_axi_bvalid), .bready(vec_axi_bready));
+    logic [1:0] vec_fault=0;
+    axi_test_memory vec_mem(.clk(clk), .resetn(resetn), .fault(vec_fault), .araddr(vec_axi_araddr), .arlen(vec_axi_arlen), .arsize(vec_axi_arsize), .arburst(vec_axi_arburst), .arid(vec_axi_arid), .arcache(vec_axi_arcache), .arprot(vec_axi_arprot), .arlock(vec_axi_arlock), .arqos(vec_axi_arqos), .arvalid(vec_axi_arvalid), .arready(vec_axi_arready), .rdata(vec_axi_rdata), .rresp(vec_axi_rresp), .rid(vec_axi_rid), .rlast(vec_axi_rlast), .rvalid(vec_axi_rvalid), .rready(vec_axi_rready), .awaddr(vec_axi_awaddr), .awlen(vec_axi_awlen), .awsize(vec_axi_awsize), .awburst(vec_axi_awburst), .awid(vec_axi_awid), .awcache(vec_axi_awcache), .awprot(vec_axi_awprot), .awlock(vec_axi_awlock), .awqos(vec_axi_awqos), .awvalid(vec_axi_awvalid), .awready(vec_axi_awready), .wdata(vec_axi_wdata), .wstrb(vec_axi_wstrb), .wlast(vec_axi_wlast), .wvalid(vec_axi_wvalid), .wready(vec_axi_wready), .bresp(vec_axi_bresp), .bid(vec_axi_bid), .bvalid(vec_axi_bvalid), .bready(vec_axi_bready));
     logic [39:0] attn_axi_araddr;
     logic [7:0] attn_axi_arlen;
     logic [2:0] attn_axi_arsize;
@@ -454,6 +455,52 @@ module bitnet_control_tb;
         write_reg('h338,1); write_reg('h14,3);
     endtask
 
+    task automatic decoder_tests;
+        logic [31:0] got;
+        integer polls;
+        write_reg('h14,128); read_reg('h14,got);
+        if(got!=128) $fatal(1,"Decoder IRQ enable missing");
+        write_reg('h608,32'h11223344); write_reg('h608,32'haabbccdd,5);
+        read_reg('h608,got); if(got!=32'h11bb33dd) $fatal(1,"Decoder token strobes");
+        write_reg('h60c,32'hffff0000); read_reg('h60c,got);
+        if(got!=0) $fatal(1,"Decoder position mask");
+        write_reg('h600,1,0); read_reg('h604,got);
+        if(got!=0) $fatal(1,"Zero-strobe decoder start");
+        write_reg('h608,128256); write_reg('h600,1); read_reg('h604,got);
+        if(got!=10 || !irq) $fatal(1,"Decoder invalid token/status IRQ");
+        write_reg('h628,1,0); if(!irq) $fatal(1,"Zero-strobe decoder ACK");
+        write_reg('h628,1); if(irq) $fatal(1,"Decoder ACK failed");
+        write_reg('h600,3); polls=0;
+        do begin read_reg('h604,got); polls++; end while(!got[1] && polls<100);
+        if(got!=2) $fatal(1,"Decoder clear failed");
+        read_reg('h620,got); if(got!=32'h59165000) $fatal(1,"Decoder result low address");
+        read_reg('h624,got); if(got!=8) $fatal(1,"Decoder result high address");
+        write_reg('h628,1);
+        for(integer i=0;i<320;i++) vec_mem.memory[(('h1000+i*16)>>4)&32767]={8{16'h3f80}};
+        vec_fault=1; write_reg('h608,0); write_reg('h60c,0); write_reg('h600,1);
+        // Embedding reads are still draining while conflicting clients execute.
+        write_reg('h500,3,15,0,2); write_reg('h300,1,15,0,2);
+        write_reg('h100,0,15,0,2); write_reg('h200,1,15,0,2);
+        write_reg('h400,1,15,0,2); write_reg('h338,1,15,0,2);
+        write_reg('h238,1,15,0,2); write_reg('h440,1,15,0,2);
+        write_reg('h130,1,15,0,2); write_reg('h600,3,15,0,2);
+        write_reg('h628,1); write_reg('h538,1);
+        write_reg('h608,123); write_reg('h60c,17);
+        polls=0;
+        do begin read_reg('h604,got); polls++; end while(!got[1] && polls<1000);
+        if(got!=38 || !irq) $fatal(1,"Decoder embedding fault/status e=%h",got);
+        read_reg('h618,got); if(got!=0) $fatal(1,"Failed embedding advanced prefix");
+        read_reg('h61c,got); if(got!=2) $fatal(1,"Decoder lost embedding detail");
+        read_reg('h18,got); if(got!=128) $fatal(1,"Intermediate decoder IRQ leaked %h",got);
+        if(vec_mem.rc || vec_mem.wc || vec_mem.bc) $fatal(1,"Decoder ended before DMA drain");
+        vec_fault=0; write_reg('h628,1); write_reg('h600,1); read_reg('h604,got);
+        if(got!=262) $fatal(1,"Faulted decoder did not require clear");
+        write_reg('h600,3); polls=0;
+        do begin read_reg('h604,got); polls++; end while(!got[1] && polls<100);
+        if(got!=2) $fatal(1,"Decoder fault recovery clear failed");
+        write_reg('h628,1); write_reg('h14,2);
+    endtask
+
     task automatic attention_tests;
         localparam logic [39:0] Q=40'h800001000,K=40'h800002000,V=40'h800003000,Y=40'h800005000;
         logic [31:0] got;
@@ -463,7 +510,7 @@ module bitnet_control_tb;
             attn_mem.memory[((V+i*16)>>4)&32767]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
         end
         attn_mem.memory[((Y-16)>>4)&32767]='1; attn_mem.memory[((Y+256)>>4)&32767]='1;
-        read_reg('h8,got); if(got!=2047) $fatal(1,"Layer capability missing");
+        read_reg('h8,got); if(got!=4095) $fatal(1,"Decoder capability missing");
         write_reg('h408,32'h11223344); write_reg('h408,32'haabbccdd,5);
         read_reg('h408,got); if(got!=32'h11bb33dd) $fatal(1,"Attention address strobes wrong");
         write_reg('h408,Q[31:0]); write_reg('h40c,32'hffffff08);
@@ -540,6 +587,7 @@ module bitnet_control_tb;
         mvm_tests();
         vec_tests();
         attention_tests();
+        decoder_tests();
         for (int beat = 0; beat < beat_count; beat++) begin
             for (int word_index = 0; word_index < 4; word_index++)
                 write_reg(16'h40 + 4*word_index, beats[beat][word_index*32 +: 32], 15, beat % 3);

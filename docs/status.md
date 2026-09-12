@@ -1,5 +1,24 @@
 # Development status
 
+## 2026-09-12 — decoder children and public control integrated
+
+`decoder_engine` connects embedding, layer/cache and final-norm sequencing to
+shared arithmetic engines, reusing one layer/cache controller for diagnostics.
+All 140 integrated-controller commands and 4,621 diagnostic-layer commands
+pass. Public control at `0x600` adds capability bit 11 and IRQ bit 7, with
+exclusive ownership, rejected competing clients, latched fields and drained
+embedding-error recovery. Public component tests and 67 checkpoint dot packets
+pass; all 26 host tests pass.
+
+The complete-layer real-DMA regression through the new public hierarchy passes
+20 commands, 126 stages and 434,560 exact BF16 intermediate elements, including
+AXI faults, recovery and ownership/IRQ checks. The full Vivado build has started;
+track `build/decoder-vivado-build.log`. Do not start a replacement while its
+worker is live. The decoder design has not passed routed timing or been deployed.
+Five full-model comparison fixtures are prepared and independently parsed;
+the token-ID-only physical benchmark is the next software step.
+[ABI, workflow and evidence](decoder-control.md).
+
 ## 2026-09-12 — all-layer sequencing and full-model CPU targets
 
 The one-token controller sequences embedding, thirty resident layers and final
