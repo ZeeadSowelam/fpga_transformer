@@ -14,7 +14,14 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-A complete resident layer is deployed on Kria with capabilities `0x7ff`.
+The full-token decoder is deployed on Kria with capabilities `0xfff` and passing
+100 MHz routed timing (WNS +0.332 ns, WHS +0.012 ns). Its first token completes
+all thirty layers and final norm, but numerical verification fails at layer 17.
+Embedding and layers 0–16 match exactly; layer 17 has 935 mismatched BF16 outputs.
+There are no missed captures, and full model readbacks pass before and after.
+[Current deployment and debugging step](docs/decoder-deployment.md).
+
+The earlier complete resident-layer deployment was independently verified:
 All five sequential layer-0 reference tokens pass, with 294,400 exact BF16
 intermediate comparisons, cache prefixes, in-place output, canaries and twelve
 rejected descriptors. Layer latency is 12.722–13.128 ms per token at context
@@ -26,8 +33,8 @@ reboot and fully read back; full model comparisons also pass before/after the
 layer suite. Component regressions and the final post-regression readback pass.
 [Deployment details and archived evidence](docs/layer-deployment.md).
 
-Embedding lookup, all-layer model sequencing, LM head/selection, prefill/decode
-and the tokenizer/chat loop remain unfinished. Follow [NEW_GOAL.md](NEW_GOAL.md).
+All-layer numerical correctness, LM head/selection, prefill/decode and the
+tokenizer/chat loop remain unfinished. Follow [NEW_GOAL.md](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -58,16 +65,11 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-The [embedding controller](docs/embedding-controller.md) passes independent
-control and real-DMA simulation. The [token sequencer](docs/decoder-controller.md)
-passes control tests for embedding, all 30 layers and final norm. Its children
-and shared-engine arbitration are connected at [control `0x600`](docs/decoder-control.md).
-The complete-layer regression passes through this hierarchy. Vivado is placing
-the design; the token-ID benchmark and five fixtures are compiled/prepared on
-Kria. Finish build/deploy, then compare physical
-outputs against the new [full-model CPU trace](docs/model-reference.md).
-Add the BF16 LM head and greedy selection, followed by prefill/decode and physical
-token-ID comparisons. PS must remain transport/control/tokenization only.
+Isolate layer 17 with the verified layer-16 output as input. Compare every
+intermediate to find the first numerical defect, fix it, and repeat the
+independent layer and full-token decoder suites. The benchmark and fixtures
+are ready on Kria. Keep full-model readback and capture-window checks.
+Then implement BF16 LM head/selection, prefill/decode and the PS chatbot.
 
 The layer ABI is `0x500`, IRQ bit 6, with exclusive DMA ownership and persistent
 fault recovery through context clear. Supporting contracts:

@@ -2,9 +2,9 @@
 
 The control design now exposes embedding lookup, all thirty layers and final
 RMSNorm at `0x600`, capability bit 11 (`0xfff` with earlier features) and IRQ
-bit 7. The full Vivado build is running in `build/decoder-vivado-build.log`;
-the design has not yet passed routed timing or been deployed. The physical
-board still has the verified `0x7ff` layer firmware.
+bit 7. The design has passed routed timing and is deployed. The first physical
+token completes but diverges numerically at layer 17; see the
+[deployment result and next debugging step](decoder-deployment.md).
 
 `decoder_engine` reuses one layer/cache controller for both full-token commands
 and the existing `0x500` layer diagnostics. It arbitrates vector ownership among
@@ -93,8 +93,8 @@ parsed and compared back to the CPU vectors.
 
 `ps/decoder_bench.c` and `tools/board_decoder.py` are compiled/prepared on host
 and Kria. Source and fixture-manifest hashes match across both machines. They
-have not been run against decoder firmware yet. After a timing-passing build,
-normal packaging, push and deployment:
+have run against decoder firmware and preserved the layer-17 numerical failure.
+To repeat after a verified fix and deployment:
 
 ```bash
 .venv/bin/python -m tools.kria_control push-decoder

@@ -1,5 +1,20 @@
 # Development status
 
+## 2026-09-12 — decoder deployed; first mismatch isolated to layer 17
+
+The completed design passes 100 MHz timing (WNS +0.332 ns, WHS +0.012 ns)
+with 42,019 LUTs, 26,261 registers, 45 BRAM and 48 DSPs. It is active on Kria
+with capabilities `0xfff`; the installed manifest matches the build receipt.
+Physical control/IRQ smoke and 67 dot packets pass.
+
+The first token completes all thirty layers and final norm in 38,170,239 cycles
+without engine errors, but fails numerical verification. Embedding and layers
+0–16 match exactly; layer 17 is the first mismatch (935 BF16 elements). There
+are no missed capture windows, and model memory passes complete before/after
+comparison. Context was cleared and the failing output capture archived.
+Next isolate layer 17's first divergent intermediate using the exact incoming
+layer-16 output. [Deployment evidence](decoder-deployment.md).
+
 ## 2026-09-12 — physical decoder benchmark prepared; placement running
 
 The token-ID-only benchmark builds with warnings as errors on host and Kria.

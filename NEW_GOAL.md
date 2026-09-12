@@ -20,37 +20,31 @@ A collection of accelerator fixtures is not a finished transformer.
 
 ## Verified baseline
 
-The complete layer design is active on Kria with capabilities `0x7ff`.
-Final routed timing passes at 100 MHz: WNS +0.175 ns, WHS +0.011 ns, zero
-failing setup/hold endpoints. It uses 41,608 LUTs, 26,063 registers, 45 BRAM
-tiles and 48 DSPs. The installed firmware manifest matches the build receipt.
+The token-ID decoder is deployed with capabilities `0xfff`, passing 100 MHz
+routed timing: WNS +0.332 ns, WHS +0.012 ns. It uses 42,019 LUTs, 26,261
+registers, 45 BRAM tiles and 48 DSPs. The installed manifest matches the receipt;
+physical MMIO/IRQ/clock and dot-product smoke tests pass.
 
-Layer 0 processes the five sequential reference tokens entirely in PL.
-All 294,400 preserved BF16 intermediate elements match exactly, with cache
-prefixes, in-place output, canaries and twelve rejected descriptors checked.
-The raw pre-RoPE Q/K projections are also checked in simulation. Physical
-layer latency is 12.722–13.128 ms per token for context lengths 1–5.
+The first token runs embedding, all thirty layers and final norm without engine
+errors, but numerical verification fails. Embedding and layers 0–16 match
+exactly; layer 17 is the first divergence (935 BF16 output differences).
+No capture windows were missed. Full model readbacks pass before and after.
+The failing capture is archived and context has been cleared.
+[Current deployment and evidence](docs/decoder-deployment.md).
 
-After the board reboot, the full model was reloaded and read back. Complete
-model comparisons also pass before and after the layer suite. The existing
-component regressions and final post-regression readback all pass; the
-deployment evidence is archived in `docs/results/layer-deployment-2026-09-12.json`.
-[Deployment details](docs/layer-deployment.md), [layer ABI](docs/layer-control.md).
-
-This is a complete layer, not complete inference. The benchmark supplies
-input embeddings; PL embedding lookup, all-layer sequencing, final norm,
-LM head, token selection and chatbot integration remain unfinished.
+The earlier five-token layer-0 deployment remains the independently verified
+component baseline, with 294,400 exact intermediate comparisons and complete
+component regressions. [Historical layer evidence](docs/layer-deployment.md).
+The full model is not numerically correct yet. LM head, token selection and
+chatbot integration also remain unfinished.
 
 ## Next milestone — full model and generated tokens
 
-1. Integrate the independently verified [PL embedding lookup](docs/embedding-controller.md)
-   from the resident tied BF16 table. The [one-token sequencer](docs/decoder-controller.md)
-   now passes control tests through all 30 layers and final norm. Actual child
-   controllers and shared-engine arbitration are connected at
-   [public control `0x600`](docs/decoder-control.md). The complete-layer numerical
-   regression passes through this hierarchy. Build/deploy and run full-model comparisons.
-   Keep the generated tensor addresses and resident scales as the source of
-   truth; PS supplies token IDs and control, not intermediate arithmetic.
+1. Isolate layer 17 using the already exact incoming layer-16 output. Compare
+   every intermediate against a CPU trace, fix the first divergent operation,
+   then re-run the independent layer and full-token physical suites.
+   The [public token controller](docs/decoder-control.md) is integrated and
+   deployed; preserve shared-engine ownership and generated resident addresses.
 2. Compare each layer's output on hardware against the new
    [full-model CPU trace](docs/model-reference.md), which passes batch/stream
    comparisons through all 30 layers, final norm and BF16 logits.
