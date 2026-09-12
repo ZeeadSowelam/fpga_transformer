@@ -1,5 +1,16 @@
 # Development status
 
+## 2026-09-12 — interleaved QK passes pre-build verification
+
+Two independent dot products now share a fully occupied arithmetic pipeline
+while preserving each row's exact accumulation order. Registered key buffers
+avoid excessive LUTRAM inference. All 9949 QK scores and probabilities, 373
+heads, 405 DMA commands and 20 public-layer commands pass. Standalone synthesis
+uses 5233 LUTs, 6517 registers and four DSPs with +1.969 ns setup at 100 MHz.
+The 4096-token head simulation falls from 2,060,719 to 1,530,239 cycles (25.7%).
+No physical speedup is established; full route/package/deployment checks are
+next. [Evidence](qk-interleaved.md).
+
 ## 2026-09-12 — 512-token histories pass; QK profiling identifies next target
 
 Both 512-token runs produce the same nine choices and measure approximately

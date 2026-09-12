@@ -47,6 +47,12 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
 
 ## Next milestone — broader correctness and measured performance
 
+The first QK optimization is implemented on `qk-interleaved`. All component,
+DMA and public-layer numerical checks pass; standalone synthesis passes at
+100 MHz. Freeze/build the complete design, verify its package, then deploy and
+repeat physical correctness and matching-workload performance tests. Preserve
+the current SLEEF package as rollback. [Evidence and steps](docs/qk-interleaved.md).
+
 1. Complete the remaining attention arithmetic corrections, then deploy.
    The [softmax normalization fix](docs/softmax-normalization.md) from `c07146e`
    has built and packaged with passing 100 MHz routed timing (+0.051/+0.010 ns).

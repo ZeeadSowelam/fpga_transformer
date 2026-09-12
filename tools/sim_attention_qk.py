@@ -48,6 +48,12 @@ def main():
         k=rotate(heads('k'),trace['rope_cos'][0],trace['rope_sin'][0])
     for h in (0,7,19):
         for position in (0,4): cases.append((q[h,position],k[h//4],position,0,True))
+    # Paired rows, odd tails and the weighted-V block boundary must preserve
+    # score ordering even when the QK implementation interleaves independent dots.
+    for length in (2,3,4,7,511,512,513):
+        query=bf16_bits(rng.normal(size=128).astype(np.float32))
+        keys=bf16_bits(rng.normal(size=(length,128)).astype(np.float32))
+        cases.append((query,keys,length-1,0,False))
     out=ROOT/('build/attention_probability_sim' if args.softmax else 'build/attention_qk_sim')
     out.mkdir(parents=True,exist_ok=True)
     commands=[]; q_beats=[]; k_beats=[]; scores=[]; metadata=[]

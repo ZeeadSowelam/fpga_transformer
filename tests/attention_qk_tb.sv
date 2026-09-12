@@ -87,7 +87,7 @@ module attention_qk_tb;
     endtask
     task automatic one_key(input integer beats);
         for (integer i=0;i<beats;i++) begin
-            @(negedge clk); #1; k_valid=1; k_data={8{16'h3f80}}; k_last=i==15;
+            @(negedge clk); #1; k_valid=1; k_data={8{16'h3f80}}; k_last=i==beats-1;
             do @(posedge clk); while (!k_ready);
         end
         @(negedge clk); #1; k_valid=0;
@@ -130,6 +130,24 @@ module attention_qk_tb;
         if (out_score!=ONE_RESULT || errors) $fatal(1,"QK reset recovery failed");
         out_ready=1; @(negedge clk); #1;
         if (!done || busy || out_valid) $fatal(1,"QK completion did not drain");
+`ifndef SOFTMAX_PIPELINE
+        // Exercise reset throughout both interleaved accumulation lanes,
+        // pipeline drain, scaling and the blocked first score.
+        out_ready=0;
+        for (integer delay_cycles=0;delay_cycles<280;delay_cycles++) begin
+            command(2,1); one_query(16); one_key(32);
+            repeat(delay_cycles) @(negedge clk);
+            reset_core();
+        end
+        command(2,1); one_query(16); one_key(32);
+        for (integer lane=0;lane<2;lane++) begin
+            wait(out_valid); repeat(12) @(negedge clk); #1;
+            if (done || !busy || out_score!=ONE_RESULT || out_last!=(lane==1) || errors)
+                $fatal(1,"Interleaved QK blocked score mismatch lane %0d",lane);
+            out_ready=1; @(negedge clk); #1; out_ready=0;
+        end
+        if (!done || busy || out_valid) $fatal(1,"Interleaved QK pair did not drain");
+`endif
 `ifdef SOFTMAX_PIPELINE
         $display("PASS: %0d QK/softmax commands, %0d probabilities, four invalid descriptors, stalls and reset",count,total_tokens);
 `else
