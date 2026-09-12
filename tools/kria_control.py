@@ -15,7 +15,7 @@ def main():
                                           'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
                                           'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory',
                                           'push-attention', 'attention-test', 'push-layer', 'layer-test',
-                                          'push-decoder', 'decoder-test', 'push-head', 'head-test'])
+                                          'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -106,13 +106,14 @@ def main():
         destination.mkdir(parents=True, exist_ok=True)
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/'+name,
                         str(destination/name)], check=True)
-    elif args.command in ['decoder-test','head-test']:
-        engine=args.command.removesuffix('-test')
-        name=f'{engine}-results.json'
+    elif args.command in ['decoder-test','head-test','generation-test']:
+        engine='head' if args.command=='generation-test' else args.command.removesuffix('-test')
+        name=f'{args.command.removesuffix("-test")}-results.json'
         destination=ROOT/'build/board'; destination.mkdir(parents=True,exist_ok=True)
         try:
             remote(['python3',REMOTE+f'/tools/board_{engine}.py',REMOTE+f'/build/{engine}_fixtures',
-                    REMOTE+'/build/model',REMOTE+'/build/'+name],sudo=True)
+                    REMOTE+'/build/model',REMOTE+'/build/'+name,
+                    *(['--decoder'] if args.command=='generation-test' else [])],sudo=True)
         finally:
             # Preserve mismatch records and actual output dumps even on failure.
             subprocess.run(['scp','-o','ControlPath='+socket,args.host+':'+REMOTE+'/build/'+name+'*',

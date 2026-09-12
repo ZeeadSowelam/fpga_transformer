@@ -69,7 +69,13 @@ def generate(reference_root, output):
     with np.load(decode_path) as vectors:
         for step in range(len(decode['generated_tokens'])):
             emit(f'decode{step}', vectors['hidden'][step], vectors['exact_logits'][step], vectors['cpu_logits'][step])
+    prompt_path = output / 'prompt.tokens'
+    prompt_path.write_bytes(struct.pack('<8sI', b'BNTPRM1\0', len(decode['prompt'])) +
+                            struct.pack(f"<{len(decode['prompt'])}I", *decode['prompt']))
     manifest = dict(abi_version=1, fixtures=fixtures, provenance=provenance,
+                    prompt=dict(file=prompt_path.name, bytes=prompt_path.stat().st_size,
+                                sha256=sha256(prompt_path), tokens=decode['prompt']),
+                    decode_fixtures=[f'decode{i}.bin' for i in range(len(decode['generated_tokens']))],
                     model_image_sha256=model['image_sha256'],
                     generator_sha256=sha256(ROOT / 'tools/head_board_fixtures.py'),
                     scope='Standalone head fixtures; no physical verification or decoder chaining implied')

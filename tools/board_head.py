@@ -11,7 +11,7 @@ except ImportError:
     from model_image import verify_image, sha256
 
 
-def validate_result(result, fixtures):
+def validate_result(result, fixtures, prompt_length=0):
     records = result.get('records', [])
     if (not result.get('passed') or result.get('errors') != 0 or
             result.get('compared_logits') != len(fixtures)*128256 or len(records) != 2*len(fixtures)):
@@ -22,6 +22,10 @@ def validate_result(result, fixtures):
             want = dict(fixture=index, capture=capture, status=2, errors=0,
                         selected_token=fixture['selected_token'], selected_logit=fixture['selected_logit'],
                         read_beats=41042240, write_beats=16032 if capture else 0)
+            if prompt_length:
+                want['kv_prefix'] = prompt_length + index
+                if r.get('decoder_cycles', 0) <= 0:
+                    return False
             if any(r.get(k) != v for k, v in want.items()) or r.get('cycles', 0) <= 0:
                 return False
     return True
@@ -32,6 +36,7 @@ def main():
     parser.add_argument('fixtures', type=Path)
     parser.add_argument('model', type=Path)
     parser.add_argument('results', type=Path)
+    parser.add_argument('--decoder', action='store_true', help='Use real PL decoder outputs and feed back PL selected tokens')
     parser.add_argument('--benchmark', type=Path, default=Path(__file__).resolve().parents[1] / 'ps/head_bench')
     args = parser.parse_args()
     args.results.parent.mkdir(parents=True, exist_ok=True)
@@ -42,6 +47,19 @@ def main():
     manifest = json.loads(manifest_bytes)
     model = verify_image(args.model)
     fixtures = manifest['fixtures']
+    prompt_options = []
+    prompt_length = 0
+    if args.decoder:
+        by_name = {f['file']: f for f in fixtures}
+        fixtures = [by_name[name] for name in manifest['decode_fixtures']]
+        prompt = manifest['prompt']
+        if Path(prompt['file']).name != prompt['file']:
+            raise ValueError('Invalid prompt filename')
+        path = args.fixtures / prompt['file']
+        if path.stat().st_size != prompt['bytes'] or sha256(path) != prompt['sha256']:
+            raise ValueError('Prompt fixture hash mismatch')
+        prompt_length = len(prompt['tokens'])
+        prompt_options = ['--prompt', str(path)]
     if manifest['abi_version'] != 1 or not fixtures or model['image_sha256'] != manifest['model_image_sha256']:
         raise ValueError('Head fixture model/ABI mismatch')
     paths = []
@@ -53,9 +71,10 @@ def main():
         if path.stat().st_size != fixture['bytes'] or sha256(path) != fixture['sha256']:
             raise ValueError(f'Head fixture hash mismatch: {name}')
         paths.append(path)
-    process = subprocess.run([str(args.benchmark), str(args.results), str(args.model / 'model.bin'), *map(str, paths)])
+    process = subprocess.run([str(args.benchmark), *prompt_options, str(args.results), str(args.model / 'model.bin'), *map(str, paths)])
     result = json.loads(args.results.read_text())
-    complete = (process.returncode == 0 and validate_result(result, fixtures) and
+    complete = (process.returncode == 0 and validate_result(result, fixtures, prompt_length) and
+                result.get('decoder_chained') == args.decoder and
                 result['model_verified_bytes'] == model['model_bytes'])
     captures = []
     for index, fixture_path in enumerate(paths):
@@ -67,12 +86,22 @@ def main():
         match = data == fixture_path.read_bytes()[32+5120:]
         complete = complete and match
         captures.append(dict(file=path.name, bytes=len(data), sha256=sha256(path), exact_match=match))
+        if args.decoder:
+            path = Path(str(args.results) + f'.fixture{index}.hidden.bin')
+            if not path.exists():
+                complete = False
+                continue
+            data = path.read_bytes()
+            match = data == fixture_path.read_bytes()[32:32+5120]
+            complete = complete and match
+            captures.append(dict(file=path.name, bytes=len(data), sha256=sha256(path), exact_match=match))
     result.update(passed=bool(complete), captures=captures,
                   fixture_manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
                   benchmark_sha256=sha256(args.benchmark), verifier_sha256=sha256(Path(__file__)),
                   model_image_sha256=model['image_sha256'],
                   boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
-                  scope='Physical standalone BF16 LM head and greedy selection; fixture hidden inputs, no decoder chaining')
+                  scope=('Physical PL decoder, BF16 LM head and greedy token feedback; PS schedules commands, no autonomous PL generation'
+                         if args.decoder else 'Physical standalone BF16 LM head and greedy selection; fixture hidden inputs, no decoder chaining'))
     args.results.write_text(json.dumps(result, indent=2) + '\n')
     if not complete:
         raise SystemExit('Physical head verification failed; inspect results and captures')

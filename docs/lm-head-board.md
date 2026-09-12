@@ -46,3 +46,29 @@ Current evidence: fixture generation, host and Kria compilation and verifier
 acceptance/wrong-token rejection pass. All thirteen fixtures are transferred to
 the Kria. Physical execution awaits the integrated build and
 deployment. The already deployed decoder is unchanged by preparing these files.
+
+## Decoder and head arithmetic path
+
+After the standalone head pass, run:
+
+```bash
+.venv/bin/python -m tools.kria_control generation-test
+```
+
+This uses the eight decode fixtures and their hash-checked prompt token file.
+It clears context, processes all five prompt IDs through the decoder, points the
+head directly at the PL final-normalization result, and feeds each selected PL
+token back into the decoder. Expected hidden vectors are comparison-only in this
+mode. Both capture modes still run at each position. It validates final hidden
+vectors and every exact logit, saves both captures, checks KV-prefix progression,
+and clears context at the end. Full model readbacks bracket the run.
+
+Results are `build/board/generation-results.json*`. The verifier independently
+compares saved hidden and logit bytes against fixtures. A passing eight-step run
+requires 1,026,048 captured logits and 20,480 hidden elements; the expected token
+sequence is `[1115, 374, 264, 4382, 3187, 315, 264, 13325]`.
+
+PS schedules decoder/head commands in this diagnostic. This is a verification
+gate for the complete PL arithmetic path, not the autonomous generation product.
+[The next controller](generation-controller-plan.md) must own that scheduling,
+token context and output delivery. Physical execution is still pending.

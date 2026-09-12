@@ -115,7 +115,29 @@
     "build/lm_head_decode_audit/vectors.npz": "1d73b4d0767d97b316dfc2826584841a84ebc1d6299e7991ceab2593ec9bb5b2",
     "build/model/manifest.json": "4293f7744c1e120626c9b61ab9e57deaa20e7d8e3c0a38492b51beedc05baa2c"
   },
+  "prompt": {
+    "file": "prompt.tokens",
+    "bytes": 32,
+    "sha256": "1c14cbd1df171957cf0500e1e4d09fea678be8a0185a988d00707c4e4bc09d1b",
+    "tokens": [
+      128000,
+      9906,
+      11,
+      1917,
+      0
+    ]
+  },
+  "decode_fixtures": [
+    "decode0.bin",
+    "decode1.bin",
+    "decode2.bin",
+    "decode3.bin",
+    "decode4.bin",
+    "decode5.bin",
+    "decode6.bin",
+    "decode7.bin"
+  ],
   "model_image_sha256": "3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67",
-  "generator_sha256": "d73932d7906da26fd2892e51c9fc5242b39e135205bdbf1a8b36b088ceaa05ad",
+  "generator_sha256": "5c2d56ab9a4765748272db16af17a5822a22330e8e0f1f2a27d4e72184234e3d",
   "scope": "Standalone head fixtures; no physical verification or decoder chaining implied"
 }
