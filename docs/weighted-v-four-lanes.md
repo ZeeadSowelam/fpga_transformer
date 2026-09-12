@@ -36,11 +36,20 @@ it failed the timing gate and is not deployable. Its frozen checkout and
 are preserved. The combined build enables Vivado 2025.2 post-route physical
 optimization (`AggressiveExplore`), retaining the same 100 MHz setup/hold gate.
 
-The physical board still runs the validated SLEEF package and is measuring a
-1024-token baseline. That physical run and full model readback now pass; the
-independent CPU audit is running as session 91228. Finish the audit before
-reprogramming the board. Any combined package needs its own
-full route, verified packaging and physical numerical/performance acceptance.
+The physical board retains validated SLEEF firmware. Its 1024-token baseline
+completed at 0.272716 continuation tokens/s and 1950.695 s to first token;
+full model readback passes. The independent CPU audit runs as session 91228.
+Complete that audit before reprogramming the board.
+
+All 408 existing `build/qk_validation` input files were reverified byte-for-byte
+on the host and board for this candidate. The original preparation receipt
+still identifies the QK-only target; a separate
+[reuse receipt](results/weighted-v-four-lanes-2026-09-12/physical-fixture-reuse.json)
+binds the unchanged inputs to `bcc052a` without rewriting that historical record.
+Use the [physical runbook](sleef-physical-validation.md) with this input root;
+keep `baseline-*` results and store candidate outputs separately. Require full
+routed timing, verified packaging, physical numerical acceptance and measured
+full-model performance before promoting this candidate.
 
 The combined full build is active from frozen `bcc052a` in
 `.cache/weighted-v-four-worktree` (session 84033). Its 62 input files are

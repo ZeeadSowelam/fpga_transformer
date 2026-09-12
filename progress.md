@@ -20,8 +20,9 @@ weighted-V candidate passes all component, 380 head, 412 DMA and 20 public-layer
 checks. It needs full routed timing with explicit post-route optimization,
 verified packaging and physical acceptance. Its simulated 4096-token head
 uses 44.8% fewer cycles than SLEEF; this is not a measured chatbot speedup.
-The board retains validated SLEEF firmware and is running a 1024-token baseline
-(session 39027); finish it and its CPU audit before reprogramming.
+The board retains validated SLEEF firmware. Its 1024-token profile and full model
+readback pass; independent CPU audit session 91228 is active. Finish the audit
+before reprogramming.
 [Candidate details](docs/weighted-v-four-lanes.md).
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
