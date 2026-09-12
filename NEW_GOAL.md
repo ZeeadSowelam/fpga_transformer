@@ -44,9 +44,11 @@ unfinished. The fixed-token pass is not a complete-model performance result.
    The isolated `lm-head-arithmetic` branch has a verified eight-lane exact dot
    core (564 tests, including 414 model rows) plus a cached vocabulary engine
    and argmax (23 commands / 73 logits). Resident AXI reading, optional logit
-   writing and fault draining now pass 42 DMA tests. Next expose public control
-   with exclusive AXI ownership, then build/deploy and compare full vocabulary
-   logits and selections before chaining the head to the decoder.
+   writing and fault draining now pass 42 DMA tests. Public control with exclusive
+   AXI ownership passes its control regression and 434,560 exact layer intermediate
+   comparisons. The integrated Vivado build is running. A standalone board test
+   and thirteen audited full-vocabulary fixtures are prepared; next deploy and
+   compare logits and selections before chaining the head to the decoder.
    Exact LM-head accumulation matches all five full-vocabulary winners, with
    106 / 641,280 differing logits. Eight autoregressive choices also match.
    Implement the initial exact-accumulation/BF16-rounding contract, preserving
