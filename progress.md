@@ -44,9 +44,10 @@ Current deployed vector design: WNS +0.137 ns, WHS +0.010 ns at 100 MHz; 19,595 
 
 Both RoPE building blocks now pass standalone simulation and synthesis:
 `bf16_rope_pair` (28,000 pairs) and `rope_coefficients` (all 4,096 positions ×
-64 dimensions, 524,288 BF16 coefficient values). Connect them to a head/DDR
-sequencer next, then integrate causal attention and softmax. These blocks are
-not in the currently deployed vector firmware.
+64 dimensions, 524,288 BF16 coefficient values). Their combined `rope_head_engine`
+also passes 21 stream commands and reset/cache tests, with positive standalone
+synthesis slack. Connect the head engine to DMA/control next, then integrate
+causal attention and softmax. RoPE is not in the deployed vector firmware.
 
 The vector deployment regressions and final model-integrity check pass, with
 physical receipts under `docs/results`. Continue toward one complete transformer

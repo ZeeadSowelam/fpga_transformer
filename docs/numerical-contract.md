@@ -52,6 +52,17 @@ and DDR control, full-design timing, and physical verification.
 .venv/bin/python -m tools.sim_rope_coefficients
 ```
 
+The combined `rope_head_engine` accepts a position and head count (1–25), then
+consumes and produces contiguous BF16 heads as 128-bit beats. It generates
+coefficients internally and caches the last position across commands; changing
+position or resetting forces regeneration. Each head is fully buffered before
+rotation so the two halves can be paired without changing DDR layout. Done
+asserts only after the final output beat is accepted. Descriptor, input-marker,
+and non-finite errors are separate status bits. Run
+`.venv/bin/python -m tools.sim_rope_head` for checkpoint, boundary, cache,
+backpressure, and reset checks. This engine still needs DMA/control integration
+and physical verification.
+
 ## Projection quantization
 
 The checkpoint's offline `AutoBitLinear` rounds dequantized activations to BF16

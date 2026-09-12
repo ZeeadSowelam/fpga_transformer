@@ -16,6 +16,20 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Combined RoPE head engine: `rtl/rope_head_engine.sv` accepts 1–25 contiguous
+128-element heads through a 128-bit stream, computes coefficients in PL,
+caches them by position, and rotates each head with the pipelined pair unit.
+Twenty-one commands pass (2,880 beats / 23,040 elements), covering checkpoint
+Q/K heads, high context positions, repeated-position cache hits, invalid
+descriptors, input-last errors, non-finite results, and backpressure. Three
+additional recovery commands verify reset during coefficient generation,
+rotation, and blocked output. NaN payloads follow the canonical project
+encoding; finite values and infinities match the upstream bits.
+Standalone synthesis estimates WNS +3.149 ns at 100 MHz, 7,947 LUTs, 4,796 FFs,
+one RAMB18 and 10 DSPs. DMA/control integration, routed timing and physical
+RoPE tests remain pending. Evidence:
+[`rope-head-2026-09-11.json`](results/rope-head-2026-09-11.json).
+
 RoPE coefficient generation: `rtl/rope_coefficients.sv` now computes the BF16
 sine/cosine pair from position and half-head dimension using FP32 angle
 multiplication, ten range-reduction steps, and forty Q40 CORDIC iterations.

@@ -86,8 +86,10 @@ Started: the independent attention model matches the fixed trace, and the
 half-split RoPE pair RTL passes 28,000 simulated pairs and standalone synthesis.
 The PL coefficient generator also passes every sine/cosine value over all
 4,096 positions and 64 frequencies, with positive standalone synthesis slack.
-Next connect both blocks and DDR sequencing. Neither is integrated or deployed;
-captured coefficients remain only test inputs for the isolated pair block.
+Both blocks are now connected in `rope_head_engine`, which passes 21 stream
+commands (23,040 elements), coefficient cache checks, and three reset-recovery
+cases. Standalone synthesis estimates +3.149 ns at 100 MHz. Next connect its
+128-bit stream to DMA and control; RoPE is not yet deployed.
 
 1. Drive input RMSNorm from resident BF16 activations and resident norm weights.
 2. Run resident Q/K/V projections, half-split RoPE (theta 500000), grouped-query causal attention, score scaling, softmax, weighted V, attention sub-normalization, O projection, and residual.
