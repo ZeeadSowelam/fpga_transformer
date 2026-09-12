@@ -57,6 +57,8 @@ and control smoke; physical numerical validation is underway. See the
    active in `.cache/softmax-worktree` (session 52982). Require 100 MHz routed
    timing and repeat physical attention, both isolated layers, autonomous/FIFO,
    context profiling and independent CPU audit through and beyond position 133.
+   First restore [board access and model residency](docs/board-recovery.md)
+   after the invalid-MMIO incident; the user has been asked to power-cycle Kria.
 2. Extend the [physical FIFO backpressure test](docs/generation-backpressure.md).
    It passes on both the previous and new firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal

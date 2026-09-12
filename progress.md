@@ -14,6 +14,13 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
+**Board recovery needed:** Kria stopped responding during an invalid-MMIO test;
+Ethernet carrier remains up, but ARP/ping and SSH fail. The user has been asked
+to power-cycle it. The unsupported test was removed locally; restore the remote
+diagnostic source and reload/verify the volatile model after reconnecting.
+[Incident and recovery steps](docs/board-recovery.md). The local Vivado build
+continues independently.
+
 The weighted-V fix from frozen commit `732eb31` has built and deployed from
 `.cache/weighted-v-worktree`. Execution session 72537 completed. Full routed
 100 MHz timing passes (+0.010 ns setup, +0.011 ns hold); package verification

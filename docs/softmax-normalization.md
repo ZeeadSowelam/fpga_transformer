@@ -8,7 +8,9 @@ The final source and evidence are committed as `c07146e` on
 Log: `.cache/softmax-worktree/build-control.log`; project:
 `.cache/softmax-worktree/build/control/project/bitnet_control.xpr`.
 Keep that checkout frozen and poll the existing run; do not restart on an
-observation timeout. No physical test or CPU audit is active. The deployed
+observation timeout. No CPU audit is active. The board became unreachable during
+a later invalid-MMIO diagnostic; follow [recovery steps](board-recovery.md)
+before further physical testing. The deployed
 weighted-V package remains in `.cache/weighted-v-worktree` for rollback.
 
 Require the completed source-bound receipt and passing 100 MHz setup/hold before

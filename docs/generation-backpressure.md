@@ -64,3 +64,7 @@ current boot before testing; also verify it afterward. Preserve receipts and
 firmware/source hashes with the result. Rerun this test after deploying the
 weighted-V fix. Physical capacity, injected faults and reset recovery remain
 separate coverage gates.
+
+Do not deliberately issue rejected append writes through raw UIO. A later
+experimental invalid-MMIO test coincided with the board becoming unreachable;
+that test was removed. [Incident and recovery](board-recovery.md).

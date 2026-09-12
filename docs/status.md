@@ -1,5 +1,17 @@
 # Development status
 
+## 2026-09-12 — host tests pass; board recovery needed
+
+All 47 host tests pass, and 267 updated physical attention fixtures are staged
+under `build/softmax_fix` on the board. During a subsequent invalid-append
+diagnostic, Kria stopped answering ARP/ping/SSH despite Ethernet carrier staying
+up. The attempted append maps to AXI SLVERR; a bus-error abort is suspected but
+no console traceback is available. The unsupported test was removed locally,
+the stale SSH clients/master closed, and the user asked to power-cycle the board.
+The remote diagnostic source must be restored and the model reloaded/verified
+after recovery. The frozen Vivado build continues independently.
+[Recovery steps](board-recovery.md); [host test log](results/softmax-normalization-2026-09-12/all-host-tests.log).
+
 ## 2026-09-12 — remaining divergence isolated; softmax fix passes integration
 
 The fresh full-model audit confirms CPU 578 versus PL 720 at position 133 after
