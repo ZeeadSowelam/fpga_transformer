@@ -100,3 +100,24 @@ Archived evidence: [controller](results/parallel-head-2026-09-12/controller.json
 
 Public integration receipts: [control/generation](results/parallel-head-2026-09-12/public-control.json)
 and [full layer](results/parallel-head-2026-09-12/public-layer.json).
+
+## Physical comparison preparation
+
+The currently deployed single-head `0x3fff` firmware was remeasured after updating
+both the PS benchmark and board verifier to understand capability bit 14. All
+13 full-vocabulary captures and 26 capture/no-capture commands pass, with the
+complete resident model unchanged before/after. Mean no-capture head time is
+451.465173 ms, effectively identical to the earlier single-head measurement.
+All downloaded captures match both the pinned fixtures and the already archived
+single-head captures byte for byte. Their existing blobs remain in
+`docs/results/lm-head-2026-09-12/`; no duplicate capture blobs are archived here.
+[Fresh baseline record](results/parallel-head-2026-09-12/baseline-head.json) and
+[comparison](results/parallel-head-2026-09-12/baseline-head-comparison.json).
+
+Use `tools.head_performance_compare BEFORE.json AFTER.json --fixtures
+build/head_fixtures` after downloading each result JSON and its adjacent capture
+files. It validates advertised traffic, model/fixture identity and every actual
+capture against the reference before calculating latency or speedup. It rejects
+corrupted captures even if their declared hash is changed to match the corruption.
+The four board-verifier unit tests also cover capability/traffic disagreement,
+missing capability, bad selection/faults and decoder-prefix validation.
