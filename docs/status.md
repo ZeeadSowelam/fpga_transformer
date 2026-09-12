@@ -16,6 +16,16 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Weighted-V follow-up: the pipelined per-dimension FP32 accumulation engine
+passes 174 commands / 99,494 cached tokens / 22,272 BF16 outputs. All 100
+checkpoint heads match. The synthetic CPU comparisons match at contexts 128
+and 512; five output elements still differ at 4096, explicitly reported
+separately from RTL/model correctness. Tests cover marker faults, invalid
+descriptors, stalls, reset, non-finite values and BF16 overflow. Standalone
+synthesis estimates +2.899 ns at 100 MHz (1,533 LUTs, 512 FFs, half a BRAM tile,
+two DSPs). Connect the probability and weighted-V streams next; no physical
+attention deployment is claimed. See [weighted V](weighted-v.md).
+
 Complete softmax follow-up: the row engine passes 182 rows / 103,961 outputs,
 including the checkpoint, full-context decode, partial lane groups, exceptional
 input handling, marker faults and reset across processing stages. Standalone

@@ -124,9 +124,12 @@ outputs preserves all checkpoint and audited long-context probabilities; see
 [softmax implementation](docs/softmax.md). The complete softmax row engine now
 passes 182 rows / 103,961 outputs, with standalone estimated WNS +1.263 ns.
 The integrated QK-to-probability stream passes 18 commands / 8,397 probabilities.
-Implement weighted V next, followed by DDR cache addressing and multi-head/layer
-sequencing; keep the five long-context
-weighted-V mismatches visible until the chosen reduction is validated.
+Weighted V now implements the explicit per-dimension serial FP32 sum and matches
+all 100 checkpoint heads / 12,800 outputs. Its standalone synthesis estimate is
++2.899 ns at 100 MHz. Connect the QK/softmax and weighted-V streams next, followed
+by DDR cache addressing and multi-head/layer sequencing; keep the five
+long-context weighted-V mismatches visible until the chosen reduction is validated.
+See [weighted V](docs/weighted-v.md).
 
 Acceptance gate: one complete layer matches the CPU reference bit-for-bit for the fixed five-token trace, with no host-prepared coefficients or fixture-only weights.
 

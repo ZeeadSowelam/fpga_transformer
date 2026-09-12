@@ -102,7 +102,8 @@ Combined standalone synthesis estimates WNS +1.004 ns at 100 MHz, using 8,324
 LUTs, 5,513 FFs, six BRAM tiles and 25 DSPs. Full-design routed timing and
 physical board validation remain pending.
 
-Next implement weighted V with the defined FP32 accumulation and BF16 output
-boundary, then add DDR cache addressing, multi-head sequencing and the remainder
-of the layer. Keep the existing five long-context weighted-V mismatches visible
-until the chosen arithmetic is validated against the required inference traces.
+Weighted V is now implemented separately with the defined FP32 accumulation and
+BF16 output boundary; see [weighted V](weighted-v.md). Connect it to this
+probability stream next, then add DDR cache addressing, multi-head sequencing
+and the remainder of the layer. The five long-context weighted-V CPU mismatches
+remain visible until the chosen arithmetic is validated against the required traces.

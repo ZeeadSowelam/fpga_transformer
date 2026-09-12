@@ -51,14 +51,17 @@ Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LU
 
 The full softmax row engine now passes 182 simulated rows / 103,961 outputs and
 standalone synthesis (+1.263 ns at 100 MHz). QK scoring connected directly to
-softmax also passes 18 commands / 8,397 probabilities. Implement weighted V next,
-then DDR cache addressing and multi-head/layer sequencing. These new attention
+softmax also passes 18 commands / 8,397 probabilities. Weighted V now matches
+all 100 checkpoint heads / 12,800 outputs and synthesizes with estimated
++2.899 ns slack. Connect these streams into a complete attention head next,
+then add DDR cache addressing and multi-head/layer sequencing. These new attention
 blocks remain simulation milestones; Kria still runs the verified RoPE firmware.
 
 The combined probability engine synthesizes with estimated +1.004 ns slack
 at 100 MHz (8,324 LUTs, 5,513 FFs, six BRAM tiles, 25 DSPs). Details and test
 commands are in [`docs/softmax.md`](docs/softmax.md) and
-[`docs/attention-score.md`](docs/attention-score.md). Preserve the existing
+[`docs/attention-score.md`](docs/attention-score.md); weighted-V behavior and the
+remaining five long-context CPU differences are in [`docs/weighted-v.md`](docs/weighted-v.md). Preserve the existing
 physical RoPE receipts while completing the attention path; follow
 [`NEW_GOAL.md`](NEW_GOAL.md) through one layer and then full-model inference.
 
