@@ -7,13 +7,15 @@ import subprocess
 import numpy as np
 import torch
 from tools.attention_reference import rotate
-from tools.numerical import bf16_bits, bf16_float
+from tools.numerical import bf16_bits, bf16_float, lane_sum
+from tools.sim_exp_negative import approximate
 from tools.fetch_model import sha256
 from tools.model_spec import ROOT
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--softmax',action='store_true',help='Test the combined QK/probability engine')
     parser.add_argument('--reference',type=Path,default=ROOT/'build/reference/layer0_norm')
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
@@ -29,6 +31,9 @@ def main():
         cases.append((q,k,position,flags,False))
     q=np.full(128,0x3f80,dtype=np.uint16); q[7]=0x7fc1
     cases.append((q,np.full((2,128),0x3f80,dtype=np.uint16),0,0,False))
+    q=np.full(128,0x3f80,dtype=np.uint16)
+    k=np.full((2,128),0x3f80,dtype=np.uint16); k[1,0]=0x7fc1
+    cases.append((q,k,0,0,False)) # A masked non-finite key still raises the QK error.
     source=args.reference/'layer_vectors.npz'
     record=json.loads((args.reference/'results.json').read_text())
     if not record['passed'] or sha256(source)!=record['vectors_sha256']:
@@ -41,7 +46,8 @@ def main():
         k=rotate(heads('k'),trace['rope_cos'][0],trace['rope_sin'][0])
     for h in (0,7,19):
         for position in (0,4): cases.append((q[h,position],k[h//4],position,0,True))
-    out=ROOT/'build/attention_qk_sim'; out.mkdir(parents=True,exist_ok=True)
+    out=ROOT/('build/attention_probability_sim' if args.softmax else 'build/attention_qk_sim')
+    out.mkdir(parents=True,exist_ok=True)
     commands=[]; q_beats=[]; k_beats=[]; scores=[]; metadata=[]
     def pack(bits):
         return [sum(int(v)<<(16*j) for j,v in enumerate(row)) for row in bits.reshape(-1,8)]
@@ -63,6 +69,15 @@ def main():
             if not np.array_equal(result,expected.view(torch.uint16).numpy()):
                 raise ValueError('Checkpoint score arithmetic mismatch')
         result[np.arange(len(k))>position]=0xff7f
+        if args.softmax:
+            logits=bf16_float(result)
+            if not np.isfinite(logits).all(): result=np.full(len(k),0x7fc0,dtype=np.uint16)
+            else:
+                with np.errstate(all='ignore'): shifted=(logits-logits.max()).astype(np.float32)
+                exps=np.array([approximate(v)[0] for v in shifted.view(np.uint32)],dtype=np.uint32).view(np.float32)
+                result=bf16_bits(exps/lane_sum(exps))
+                oracle=torch.softmax(torch.from_numpy(logits),dim=-1).to(torch.bfloat16).view(torch.uint16).numpy()
+                if not np.array_equal(result,oracle): raise ValueError('Combined probability oracle mismatch')
         errors=(2 if flags else 0)|(4 if nonfinite else 0)
         commands.append(len(k)|(position<<13)|(flags<<26)|(errors<<30))
         q_beats.extend(pack(q)); k_beats.extend(pack(k)); scores.extend(result)
@@ -72,8 +87,11 @@ def main():
         (out/(name+'.hex')).write_text(''.join(f'{int(value):0{width}x}\n' for value in values))
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv',
              'rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','tests/attention_qk_tb.sv']
+    if args.softmax:
+        sources[2:2]=['rtl/bitnet_exp_pkg.sv','rtl/fp32_exp_negative.sv','rtl/fp32_divide.sv',
+                      'rtl/softmax_row_engine.sv','rtl/attention_probability_engine.sv']
     for command in [
-        ['xvlog','--sv',*[str(ROOT/p) for p in sources]],
+        ['xvlog','--sv',*(['--define','SOFTMAX_PIPELINE'] if args.softmax else []),*[str(ROOT/p) for p in sources]],
         ['xelab','attention_qk_tb','-s','attention_qk_sim'],
         ['xsim','attention_qk_sim','-runall','-testplusarg',f'CASES={len(cases)}',
          '-testplusarg',f'TOKENS={len(scores)}'],
@@ -86,8 +104,10 @@ def main():
         if command[0]=='xsim' and 'PASS:' not in result.stdout:
             raise SystemExit('Simulation did not complete')
     record=dict(passed=True,commands=len(cases),scores=len(scores),records=metadata,
+                output_kind='probabilities' if args.softmax else 'scores',
                 reference_sha256=sha256(source),
-                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_qk.py']})
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_qk.py',
+                         'tools/sim_exp_negative.py','tools/exp_constants.py','tools/numerical.py']})
     (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

@@ -1,0 +1,131 @@
+`timescale 1ns / 1ps
+// BF16 score row -> FP32 max/subtract/exp/reduce/divide -> BF16 probabilities.
+// Sixteen interleaved FP32 lane sums, followed by a half-to-half reduction tree.
+module softmax_row_engine (
+    input logic clk,resetn,
+    input logic cmd_valid,
+    output logic cmd_ready,
+    input logic [12:0] cmd_length,
+    input logic ack,
+    output logic busy,done,
+    output logic [2:0] errors, // descriptor, input marker, nonfinite arithmetic
+    input logic [15:0] in_score,
+    input logic in_valid,in_last,
+    output logic in_ready,
+    output logic [15:0] out_probability,
+    output logic out_valid,out_last,
+    input logic out_ready
+);
+    import bitnet_fp32_pkg::*;
+    import bitnet_float_pkg::fp32_to_bf16;
+    typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,
+        SUM_ROUND,TREE_PART,TREE_ROUND,DIV_READ,DIV_REQ,DIV_WAIT,EMIT} state_t;
+    state_t state;
+    (* ram_style="block" *) logic [15:0] scores[0:4095];
+    (* ram_style="block" *) logic [31:0] exponentials[0:4095];
+    logic [15:0] score_q,maximum;
+    logic [31:0] exp_q,shifted,denominator;
+    logic [31:0] lanes[0:15];
+    logic [12:0] length,index;
+    logic [3:0] tree_index,half;
+    logic poison;
+    fp32_partial_t partial;
+    wire [31:0] rounded=fp32_round(partial);
+    logic exp_ready,exp_valid,exp_error,divide_ready,divide_valid;
+    logic [31:0] exp_value,divide_value;
+    fp32_exp_negative exponential (
+        .clk(clk),.resetn(resetn),.in_valid(state==EXP_REQ),.in_ready(exp_ready),
+        .in_value(shifted),.out_valid(exp_valid),.out_ready(state==EXP_WAIT),
+        .out_value(exp_value),.out_error(exp_error)
+    );
+    fp32_divide divider (
+        .clk(clk),.resetn(resetn),.in_valid(state==DIV_REQ),.in_ready(divide_ready),
+        .in_a(exp_q),.in_b(denominator),.out_valid(divide_valid),.out_value(divide_value)
+    );
+    function automatic logic greater(input logic [15:0] a,b);
+        if (a[15]!=b[15]) greater=!a[15];
+        else greater=a[15] ? a[14:0]<b[14:0] : a[14:0]>b[14:0];
+    endfunction
+    assign cmd_ready=resetn && state==IDLE;
+    assign in_ready=resetn && state==LOAD;
+    assign out_valid=resetn && state==EMIT;
+    assign out_last=index==length-1;
+    // Synchronous reads preserve block-RAM inference. Contents are overwritten
+    // for every command; reset never needs to clear either memory.
+    always_ff @(posedge clk) begin
+        score_q<=scores[index[11:0]];
+        exp_q<=exponentials[index[11:0]];
+        if (resetn && state==LOAD && in_valid) scores[index[11:0]]<=in_score;
+        if (resetn && state==EXP_WAIT && exp_valid) exponentials[index[11:0]]<=exp_value;
+    end
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            state<=IDLE; busy<=0; done<=0; errors<=0; poison<=0;
+            length<=0; index<=0; maximum<=16'hff7f; shifted<=0;
+            denominator<=0; tree_index<=0; half<=0; out_probability<=0;
+            for (integer i=0;i<16;i++) lanes[i]<=0;
+        end else begin
+            if (ack) done<=0;
+            case(state)
+                IDLE: if (cmd_valid) begin
+                    done<=0; errors<=0; poison<=0; index<=0; maximum<=16'hff7f;
+                    for (integer i=0;i<16;i++) lanes[i]<=0;
+                    if (cmd_length==0 || cmd_length>4096) begin done<=1; errors<=1; end
+                    else begin length<=cmd_length; busy<=1; state<=LOAD; end
+                end
+                LOAD: if (in_valid) begin
+                    if (in_last!=(index==length-1)) errors[1]<=1;
+                    if (in_score[14:7]==255) begin errors[2]<=1; poison<=1; end
+                    else if (greater(in_score,maximum)) maximum<=in_score;
+                    if (index==length-1) begin index<=0; state<=READ_SCORE; end
+                    else index<=index+1;
+                end
+                READ_SCORE: if (poison) begin out_probability<=16'h7fc0; state<=EMIT; end
+                            else state<=SUB_PART;
+                SUB_PART: begin
+                    partial<=fp32_add_partial({score_q,16'd0},{~maximum[15],maximum[14:0],16'd0});
+                    state<=SUB_ROUND;
+                end
+                SUB_ROUND: begin shifted<=rounded; state<=EXP_REQ; end
+                EXP_REQ: if (exp_ready) state<=EXP_WAIT;
+                EXP_WAIT: if (exp_valid) begin
+                    if (exp_error || exp_value[30:23]==255) errors[2]<=1;
+                    partial<=fp32_add_partial(lanes[index[3:0]],exp_value);
+                    state<=SUM_ROUND;
+                end
+                SUM_ROUND: begin
+                    lanes[index[3:0]]<=rounded;
+                    if (index==length-1) begin tree_index<=0; half<=8; state<=TREE_PART; end
+                    else begin index<=index+1; state<=READ_SCORE; end
+                end
+                TREE_PART: begin
+                    partial<=fp32_add_partial(lanes[tree_index],lanes[tree_index+half]);
+                    state<=TREE_ROUND;
+                end
+                TREE_ROUND: begin
+                    lanes[tree_index]<=rounded;
+                    if (half==1) begin
+                        denominator<=rounded; index<=0; state<=DIV_READ;
+                        if (rounded[30:23]==255 || rounded[30:0]==0) errors[2]<=1;
+                    end else begin
+                        if (tree_index==half-1) begin tree_index<=0; half<=half>>1; end
+                        else tree_index<=tree_index+1;
+                        state<=TREE_PART;
+                    end
+                end
+                DIV_READ: state<=DIV_REQ;
+                DIV_REQ: if (divide_ready) state<=DIV_WAIT;
+                DIV_WAIT: if (divide_valid) begin
+                    out_probability<=fp32_to_bf16(divide_value);
+                    if (divide_value[30:23]==255) errors[2]<=1;
+                    state<=EMIT;
+                end
+                EMIT: if (out_ready) begin
+                    if (index==length-1) begin busy<=0; done<=1; state<=IDLE; end
+                    else begin index<=index+1; if (!poison) state<=DIV_READ; end
+                end
+                default: state<=IDLE;
+            endcase
+        end
+    end
+endmodule

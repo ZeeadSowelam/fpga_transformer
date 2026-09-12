@@ -79,7 +79,8 @@ reference probabilities are supplied. The five-token trace still matches.
 This leaves weighted-V reduction as an unresolved arithmetic choice for
 attention RTL. NumPy exp remains the host oracle. The new standalone negative
 exponential RTL now passes its sampled numerical/stream tests and synthesis;
-see [softmax](softmax.md). Full hardware softmax integration remains pending.
+see [softmax](softmax.md). The complete row engine and QK-to-probability stream
+now pass simulation and standalone synthesis; physical integration remains pending.
 No error tolerance has replaced the fixed-trace
 acceptance requirement. The original serial audit remains historical evidence.
 The following audit intentionally exits nonzero while these differences exist:

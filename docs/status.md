@@ -16,6 +16,14 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Complete softmax follow-up: the row engine passes 182 rows / 103,961 outputs,
+including the checkpoint, full-context decode, partial lane groups, exceptional
+input handling, marker faults and reset across processing stages. Standalone
+synthesis estimates +1.263 ns at 100 MHz (3,897 LUTs, 1,026 FFs, six BRAM tiles,
+21 DSPs). The QK-to-softmax stream integration also passes 18 commands / 8,397
+probabilities. Weighted V and DDR/multi-head sequencing remain missing; none of
+these new attention blocks is physically deployed. See [softmax](softmax.md).
+
 Softmax follow-up: the Q48 range-reduced negative exponential primitive passes
 169,359 XSim inputs. All 169,154 valid sampled outputs match the FP64-derived
 FP32 reference. Host normalization preserves 500 checkpoint probabilities and

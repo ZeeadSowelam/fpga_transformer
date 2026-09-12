@@ -49,33 +49,18 @@ Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LU
 
 ## Next action
 
-The softmax exponential primitive now passes 169,359 XSim inputs and standalone
-synthesis (+5.251 ns at 100 MHz). Its outputs preserve checkpoint and audited
-long-context probabilities when normalized on the host. Implement the score
-row buffer, maximum/subtraction, 16-lane reduction, and probability division
-in RTL next. See [`docs/softmax.md`](docs/softmax.md); this primitive is not deployed.
+The full softmax row engine now passes 182 simulated rows / 103,961 outputs and
+standalone synthesis (+1.263 ns at 100 MHz). QK scoring connected directly to
+softmax also passes 18 commands / 8,397 probabilities. Implement weighted V next,
+then DDR cache addressing and multi-head/layer sequencing. These new attention
+blocks remain simulation milestones; Kria still runs the verified RoPE firmware.
 
-The standalone QK dot/score RTL now passes 1,540 heads in XSim and synthesis
-with estimated +1.872 ns slack at 100 MHz. It preserves the serial FP32 sum and
-both BF16 rounding boundaries. The Q-reuse/K-stream wrapper also passes 17
-commands / 8,395 scores, full-context causal masking, reset tests, and standalone
-synthesis (+2.068 ns at 100 MHz). Implement softmax next; DDR cache addressing,
-multi-head sequencing, weighted V, and layer sequencing remain. See
-[`docs/attention-score.md`](docs/attention-score.md). This block is not deployed.
-
-Both RoPE building blocks now pass standalone simulation and synthesis:
-`bf16_rope_pair` (28,000 pairs) and `rope_coefficients` (all 4,096 positions ×
-64 dimensions, 524,288 BF16 coefficient values). Their combined `rope_head_engine`
-also passes 21 stream commands and reset/cache tests, with positive standalone
-synthesis slack. DMA/control integration now passes simulation, and the full
-RoPE-enabled Vivado build has completed (`build/rope-control-build.console.log`).
-Routed timing, packaging/deployment, and all 82 generated physical vector
-fixtures pass, including RoPE. Causal attention and softmax remain next.
-
-The vector deployment regressions and final model-integrity check pass, with
-physical receipts under `docs/results`. Continue toward one complete transformer
-layer in PL using [`NEW_GOAL.md`](NEW_GOAL.md). The new deployment's resident
-checks and final full model-integrity verification pass. Implement attention next.
+The combined probability engine synthesizes with estimated +1.004 ns slack
+at 100 MHz (8,324 LUTs, 5,513 FFs, six BRAM tiles, 25 DSPs). Details and test
+commands are in [`docs/softmax.md`](docs/softmax.md) and
+[`docs/attention-score.md`](docs/attention-score.md). Preserve the existing
+physical RoPE receipts while completing the attention path; follow
+[`NEW_GOAL.md`](NEW_GOAL.md) through one layer and then full-model inference.
 
 ## Repository map
 

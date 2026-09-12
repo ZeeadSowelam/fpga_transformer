@@ -9,7 +9,13 @@ module attention_qk_tb;
     logic q_valid=0,q_last=0,k_valid=0,k_last=0,q_ready,k_ready;
     logic [15:0] out_score;
     logic out_valid,out_last,out_ready=0;
+`ifdef SOFTMAX_PIPELINE
+    attention_probability_engine dut(.out_probability(out_score),.*);
+    localparam logic [15:0] ONE_RESULT=16'h3f80;
+`else
     attention_qk_engine dut(.*);
+    localparam logic [15:0] ONE_RESULT=16'h4135;
+`endif
     logic [32:0] commands[0:63];
     logic [127:0] queries[0:1023],keys[0:262143];
     logic [15:0] scores[0:16383];
@@ -117,14 +123,18 @@ module attention_qk_tb;
         repeat(21) @(negedge clk); reset_core();
         command(1,0); one_query(16); one_key(16);
         wait(out_valid); repeat(12) @(negedge clk); #1;
-        if (done || !busy || !out_last || out_score!=16'h4135 || errors)
+        if (done || !busy || !out_last || out_score!=ONE_RESULT || errors)
             $fatal(1,"Blocked QK completion incorrect");
         reset_core(); command(1,0); one_query(16); one_key(16); wait(out_valid);
         @(negedge clk); #1;
-        if (out_score!=16'h4135 || errors) $fatal(1,"QK reset recovery failed");
+        if (out_score!=ONE_RESULT || errors) $fatal(1,"QK reset recovery failed");
         out_ready=1; @(negedge clk); #1;
         if (!done || busy || out_valid) $fatal(1,"QK completion did not drain");
+`ifdef SOFTMAX_PIPELINE
+        $display("PASS: %0d QK/softmax commands, %0d probabilities, four invalid descriptors, stalls and reset",count,total_tokens);
+`else
         $display("PASS: %0d QK commands, %0d scores, four invalid descriptors, stalls and reset",count,total_tokens);
+`endif
         $finish;
     end
 endmodule

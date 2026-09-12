@@ -77,7 +77,8 @@ dot execution and blocked output. Standalone synthesis estimates +2.068 ns
 at 100 MHz, using 4,407 LUTs, 4,486 FFs and four DSPs.
 Evidence: [QK stream results](results/attention-qk-2026-09-11.json).
 
-This stream engine does not yet address or manage the DDR KV cache, sequence
-the 20 query heads, or implement softmax/weighted V. It is not deployed.
-Implement softmax next, then integrate score/probability/value streams and
-DDR addressing before claiming a complete attention engine.
+This stream engine does not address or manage the DDR KV cache or sequence
+the 20 query heads. Its connection to the new softmax row engine now passes
+18 commands / 8,397 probabilities; the expanded QK-only regression also passes.
+See [softmax](softmax.md). Weighted V and DDR addressing remain necessary before
+claiming a complete attention engine. These blocks are not deployed.
