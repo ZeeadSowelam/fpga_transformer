@@ -1,5 +1,10 @@
 # Weighted V
 
+**Known correctness failure:** the [context-128 diagnosis](weighted-v-divergence.md)
+now reproduces a CPU/RTL weighted-V mismatch at layer 7, position 15, head 10,
+element 84. The serial contract below is the currently deployed behavior,
+not a claim of complete CPU agreement. Its replacement remains to be validated.
+
 `rtl/attention_weighted_v.sv` computes one 128-element output head from 1–4096
 cached V heads and BF16 attention probabilities. For each output dimension it
 starts with positive FP32 zero, multiplies each BF16 probability/value pair in

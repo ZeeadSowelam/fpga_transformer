@@ -45,14 +45,15 @@ physical benchmark is active.
 
 ## Next milestone — broader correctness and measured performance
 
-1. Fix the [new context-128 divergence](docs/context-reference-audit.md): at
-   position 133 CPU and exact-head select 578, but PL selects 720. The preceding
-   24 choices match. Captured final hidden differs in 2487/2560 BF16 values;
-   the independent exact head selects 720 from that physical hidden. Trace
-   layer outputs and KV state to locate the first decoder difference, fix it,
-   and rerun this failing trace plus the passing short regressions.
-   Preserve independent expectations and stop at the first divergence. The
-   separate weighted-V discrepancy below also remains open.
+1. Fix the [isolated weighted-V rounding failure](docs/weighted-v-divergence.md).
+   Layer 7, position 15, head 10, element 84 differs by one BF16 value; this
+   propagates before the observed token divergence at position 133. A captured
+   CPU case now reproduces the same failure in standalone RTL. Derive and test
+   the replacement reduction contract against the pinned CPU kernel, implement
+   it, then rerun the directed test, broad arithmetic/protocol checks, physical
+   layers and full chat audit with passing routed timing. Preserve independent
+   expectations. A pair-order experiment fixes this case but does not resolve
+   the separate context-4096 discrepancy; it is not yet an accepted fix.
 2. Exercise physical output-queue backpressure, EOS/capacity boundaries, restart,
    reset and fault recovery beyond the existing short cases. Verify context and
    KV semantics through every transition, including the final unprocessed token.

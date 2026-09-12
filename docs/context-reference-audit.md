@@ -100,3 +100,7 @@ passes all 1,179,783,168 bytes on the same boot;
 [diagnostic provenance](results/context-reference-2026-09-12/diagnostic-provenance.json)
 binds the last pre-replay model receipt, installed firmware, remote sources and
 archived artifacts. Both physical and host audit jobs have exited.
+
+The subsequent [layer/KV diagnosis](weighted-v-divergence.md) isolates a
+weighted-V rounding failure at layer 7, position 15 and reproduces it in
+standalone RTL. The hardware fix remains open.

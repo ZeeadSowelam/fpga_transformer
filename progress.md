@@ -17,8 +17,10 @@ not execute the transformer or substitute for missing FPGA functionality.
 **Current correctness issue:** the [independent context audit](docs/context-reference-audit.md)
 finds a divergence at position 133: CPU selects 578, PL selects 720. The prior
 24 audited choices match. Physical final hidden differs in 2487/2560 BF16
-values; an independent exact head on that hidden agrees with PL. Locate the
-first decoder/KV difference before further performance optimization.
+values; an independent exact head on that hidden agrees with PL. Further
+diagnosis isolates a [weighted-V rounding failure](docs/weighted-v-divergence.md) at layer 7,
+position 15, head 10, element 84. A directed RTL test now reproduces it;
+implement and validate the reduction fix before further performance optimization.
 
 The [context/power benchmark](docs/context-performance.md) now runs from the
 chat deployment. At 8/32/128 prompt tokens it measures 1.562/1.413/1.024

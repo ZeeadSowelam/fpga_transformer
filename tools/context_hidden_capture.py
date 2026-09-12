@@ -18,6 +18,7 @@ def main():
     parser.add_argument('--context', type=int, required=True)
     parser.add_argument('--continuation', type=int, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--kv', action='store_true', help='Also capture valid KV prefixes and decoder scratch')
     args = parser.parse_args()
     turns = histories(json.loads(args.profile.read_text()))[args.context]
     if len(turns) != 2 or not 1 <= args.continuation <= len(turns[1]['output_ids']):
@@ -44,13 +45,34 @@ def main():
             if ids != turn['output_ids'][:limit]:
                 raise RuntimeError('Replay differs from recorded physical prefix')
         fd = os.open('/dev/mem', os.O_RDONLY | os.O_SYNC)
+        extra = {}
         try:
             with mmap.mmap(fd, 5120, flags=mmap.MAP_SHARED, prot=mmap.PROT_READ, offset=address) as memory:
                 hidden = memory[:5120]
+            if args.kv:
+                base_match = re.search(r'#define BITNET_DDR_BASE UINT64_C\((0x[0-9a-fA-F]+)\)', header)
+                cache = manifest['kv_cache']
+                if not base_match or cache['shape'] != [30, 2, 5, 4096, 128] or cache['format'] != 'bf16_le':
+                    raise ValueError('Unsupported KV layout')
+                length = records[-1]['completion']['kv_prefix']
+                if not 0 < length <= 4096:
+                    raise ValueError('Invalid committed KV length')
+                cache_address = int(base_match[1],16) + cache['offset']
+                with mmap.mmap(fd, cache['bytes'], flags=mmap.MAP_SHARED, prot=mmap.PROT_READ,
+                               offset=cache_address) as memory, (args.output/'kv.bin').open('wb') as target:
+                    for head in range(30*2*5):
+                        start = head*4096*128*2
+                        target.write(memory[start:start+length*128*2])
+                with mmap.mmap(fd, 0x46000, flags=mmap.MAP_SHARED, prot=mmap.PROT_READ,
+                               offset=int(match[1],16)) as memory:
+                    (args.output/'scratch.bin').write_bytes(memory[:])
+                extra = dict(kv_shape=[30,2,5,length,128], kv_address=cache_address,
+                             kv_sha256=hashlib.sha256((args.output/'kv.bin').read_bytes()).hexdigest(),
+                             scratch_sha256=hashlib.sha256((args.output/'scratch.bin').read_bytes()).hexdigest())
         finally:
             os.close(fd)
         (args.output/'hidden.bin').write_bytes(hidden)
-        result = dict(replay_passed=True, records=records, hidden_address=address,
+        result = dict(replay_passed=True, records=records, hidden_address=address, **extra,
                       hidden_sha256=hashlib.sha256(hidden).hexdigest(),
                       profile_sha256=hashlib.sha256(args.profile.read_bytes()).hexdigest(),
                       source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

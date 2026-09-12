@@ -1,5 +1,19 @@
 # Development status
 
+## 2026-09-12 — weighted-V regression isolated in hardware and RTL
+
+The CPU layer/KV trace over 134 agreed tokens reproduces the audited final
+hidden exactly. Physical KV comparison finds an early difference at position
+15 in layer 8. Of 144 isolated physical layer commands (layers 0–8, positions
+0–15), only layer 7 at position 15 differs from CPU. Stage capture locates
+one BF16 mismatch in weighted-V output, head 10 element 84, before error
+propagation through projection/FFN. A directed RTL regression using captured
+CPU expectations fails at the same coordinate: RTL 0x3fa2, CPU 0x3fa1.
+The reference logits/probabilities match the serial model; its weighted sum
+matches PL. The reduction fix remains open. Both model readbacks pass and
+firmware is unchanged; all diagnostic jobs have exited.
+[Methods, regression, evidence and next steps](weighted-v-divergence.md).
+
 ## 2026-09-12 — longer-context correctness failure isolated before head
 
 An independent CPU/exact-head audit matches 24 choices, then diverges at
