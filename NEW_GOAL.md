@@ -98,6 +98,13 @@ physical RoPE fixtures before continuing the hardware milestone.
 3. Run gate/up projections, squared ReLU, `ffn_sub_norm`, down projection, and residual.
 4. Compare every intermediate and final layer output against the CPU oracle for fixed token traces. Keep a host-only reference test beside each new RTL block.
 
+Before fixing the attention reduction architecture, run
+`tools.audit_attention_decode`. The serial candidate matches the short trace
+but diverges in softmax and weighted-V at long context (512/4096). The audit
+isolates those differences while QK/scaled logits match; resolve or explicitly
+validate the chosen arithmetic against the required inference traces. Do not
+infer full-context correctness from the five-token pass.
+
 Acceptance gate: one complete layer matches the CPU reference bit-for-bit for the fixed five-token trace, with no host-prepared coefficients or fixture-only weights.
 
 ### Gate 3 — sequence state and full model

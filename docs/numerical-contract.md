@@ -63,7 +63,30 @@ and non-finite errors are separate status bits. Run
 backpressure, and reset checks. This engine still needs DMA/control integration
 and physical verification.
 
-## Projection quantization
+## Long-context attention limitation
+
+The fixed five-token match does not establish long-context equivalence.
+`tools.audit_attention_decode` now reproduces synthetic cached decode with the
+actual 20-query/5-KV-head geometry on the pinned one-thread AVX512 CPU reference.
+At context 128, all candidate intermediates match. At context 512, QK/scaled
+logits match but two probability values and 16 output values differ. At context
+4096, QK/scaled logits still match, while 14 probabilities and 31 outputs differ.
+Even with reference probabilities supplied, serial weighted-V accumulation
+differs in five output elements at context 4096.
+
+This isolates work needed on softmax and weighted-V reduction before freezing
+the attention RTL. It does not invalidate the separate RoPE results. No error
+tolerance has been substituted for the fixed-trace acceptance requirement.
+The following audit intentionally exits nonzero while these differences exist:
+
+```bash
+.venv/bin/python -m tools.audit_attention_decode
+```
+
+The tracked [audit result](results/attention-decode-audit-2026-09-11.json) includes
+the deterministic seed, geometry, backend, source hashes and maximum errors.
+
+## Projection arithmetic
 
 The checkpoint's offline `AutoBitLinear` rounds dequantized activations to BF16
 **before** the ternary dot product. Moving the activation scale after an int8 dot

@@ -16,6 +16,17 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+While the full RoPE build runs, a longer-context attention audit found a gap in
+the serial host candidate. Synthetic decode matches at context 128. At 512,
+two probabilities and 16 outputs differ from the pinned CPU backend; at 4096,
+14 probabilities and 31 outputs differ. QK dots and scaled logits match in all
+three cases. With reference probabilities, serial weighted-V still differs in
+five elements at 4096. `tools.audit_attention_decode` records the deterministic
+breakdown and intentionally exits nonzero. This is an unresolved numerical
+issue for attention implementation, not a RoPE failure or a completed long-
+context verification. Evidence:
+[`attention-decode-audit-2026-09-11.json`](results/attention-decode-audit-2026-09-11.json).
+
 RoPE DMA/control integration now passes simulation: operation 5 uses the HP2
 vector path, position is latched from `0x340`, and capability bit 8 advertises
 the feature. Eighty-three DMA commands pass, including checkpoint rotations,
