@@ -26,7 +26,7 @@ def cases(reference, manifest, image, rng):
 
     # Moderate magnitudes: this test covers the AXI plumbing, and the core test
     # already pins overflow, subnormal and NaN behaviour.
-    for length in [8,128,640,2560,6912]:
+    for length in [8,24,40,128,520,640,2560,6912]:
         a=bf16_bits(rng.uniform(-4,4,length).astype(np.float32))
         b=bf16_bits(rng.uniform(-4,4,length).astype(np.float32))
         for operation in [OP_COPY,OP_ADD,OP_MUL,OP_RELU2]:
@@ -117,7 +117,7 @@ def main():
     print(json.dumps(metadata),flush=True)
     # bitnet_float_pkg carries the timescale directive the other packages inherit.
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_board_pkg.sv','rtl/bitnet_fp32_pkg.sv',
-             'rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/bf16_vector_core.sv',
+             'rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv',
              'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv','rtl/bf16_rope_pair.sv','rtl/rope_head_engine.sv','rtl/vector_dma.sv',
              'tests/axi_test_memory.sv','tests/vector_dma_tb.sv']
     for name in ['rope_frequency.mem','rope_atan.mem']:

@@ -65,12 +65,13 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Integrate the [RMSNorm reduction correction](docs/rms-reduction-fix.md). The
-layer-17 probe identifies the first mismatch at input normalization; the CPU
-cascade candidate matches all 287 tested rows, and its standalone RTL reducer
-passes 1,021 PyTorch comparisons across all supported lengths. Connect the
-reducer to the vector core's square pipeline, then reverify vector arithmetic,
-the independent layer and full-token decoder suites. The benchmark and fixtures
+Finish the build and deploy the [RMSNorm correction](docs/rms-reduction-fix.md).
+The reducer is integrated; vector tests pass 396 commands with layer-0 traces,
+364 with layer-17 traces and 104 DMA commands. All 26 host tests pass.
+The fresh build log is `build/rms-cascade-vivado.log`; poll its live process,
+never restart merely because a wait times out. Passing routed timing, then
+the independent physical layer and full-token decoder suites, remain required.
+The benchmark and fixtures
 are ready on Kria. Keep full-model readback and capture-window checks.
 Then implement BF16 LM head/selection, prefill/decode and the PS chatbot.
 

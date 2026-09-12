@@ -11,7 +11,7 @@
 // op 3 relu2    y = BF16(relu(a) * relu(a))
 // op 4 rmsnorm  y = BF16(BF16(FP32(a) * inverse) * FP32(b))
 //
-// The reduction is a left-to-right FP32 accumulation of exact squares, and the
+// The reduction follows the pinned CPU's eight-lane FP32 cascade, and the
 // inverse is a correctly rounded square root followed by a correctly rounded
 // reciprocal, matching tools.numerical.rms_norm.
 module bf16_vector_core #(
@@ -59,17 +59,22 @@ module bf16_vector_core #(
     wire load_fire=a_valid && a_ready;
     wire load_end=load_beat==(length>>3)-1;
 
-    // Reduction: one square and one accumulation every other cycle, offset by
-    // two cycles so the loop-carried addition always observes the updated sum.
-    logic phase;
+    // Elastic square pipeline holds both stages while the cascade flushes.
     logic [127:0] square_word;
     logic [3:0] square_lane;
-    fp32_partial_t square_partial, total_partial;
-    logic square_partial_valid, square_valid, total_valid;
+    fp32_partial_t square_partial;
+    logic square_partial_valid, square_valid, sum_ready, sum_done;
     logic [31:0] square_q, total;
     wire [15:0] square_element=square_word[square_lane[2:0]*16 +:16];
-    wire square_issue=phase==0 && square_lane!=8;
-    wire reduce_idle=square_lane==8 && !square_partial_valid && !square_valid && !total_valid;
+    wire square_advance=!square_valid || sum_ready;
+    wire reduce_idle=sum_done;
+    wire sum_start=cmd_valid && cmd_ready && cmd_op==OP_RMSNORM &&
+                   cmd_length!=0 && cmd_length<=MAX_LEN && cmd_length[2:0]==0;
+    fp32_cascade_sum reducer (
+        .clk(clk),.resetn(resetn),.start(sum_start),.length(cmd_length),
+        .busy(),.done(sum_done),.in_valid(square_valid),.in_ready(sum_ready),
+        .in_value(square_q),.total(total)
+    );
 
     logic divide_valid, divide_ready, divide_done, request_sent;
     logic [31:0] divide_result, mean, root_input, root_q;
@@ -138,9 +143,9 @@ module bf16_vector_core #(
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; operation<=0; length<=0; epsilon<=0;
             load_beat<=0; issued<=0; out_inverse<=32'h3f800000;
-            phase<=0; square_word<=0; square_lane<=8; square_partial_valid<=0;
-            square_valid<=0; total_valid<=0; square_q<=0; total<=0;
-            square_partial<=fp32_special(32'd0); total_partial<=fp32_special(32'd0);
+            square_word<=0; square_lane<=8; square_partial_valid<=0;
+            square_valid<=0; square_q<=0;
+            square_partial<=fp32_special(32'd0);
             divide_valid<=0; root_valid<=0; request_sent<=0;
             mean<=0; root_input<=0; root_q<=0; epsilon_partial<=fp32_special(32'd0);
             second_word<=0; second_valid<=0; pipe_valid<=0; pipe_last<=0;
@@ -153,7 +158,8 @@ module bf16_vector_core #(
             if (cmd_valid && cmd_ready) begin
                 operation<=cmd_op; length<=cmd_length; epsilon<=cmd_epsilon;
                 load_beat<=0; issued<=0; errors<=0; done<=0;
-                total<=0; square_lane<=8; phase<=0; out_inverse<=32'h3f800000;
+                square_lane<=8; square_valid<=0; square_partial_valid<=0;
+                out_inverse<=32'h3f800000;
                 second_valid<=0; pipe_valid<=0; pack_count<=0; out_valid<=0; request_sent<=0;
                 if (cmd_length==0 || cmd_length>MAX_LEN || cmd_length[2:0]!=0 ||
                     cmd_op>OP_RMSNORM) begin
@@ -166,32 +172,21 @@ module bf16_vector_core #(
                 if (b_last!=(issued[15:3]==(length>>3)-1)) errors[2]<=1;
             end
             if (busy) begin
-                phase<=!phase;
                 if (load_fire) begin
                     load_beat<=load_beat+1;
                     if (a_last!=load_end) errors[1]<=1;
                     if (normalizing) begin square_word<=a_data; square_lane<=0; end
                     if (load_end) state<=normalizing ? SETTLE : PRIME;
                 end
-                // Square pipeline, then the loop-carried accumulation two
-                // cycles behind it.
-                if (phase==0) begin
+                if (square_advance) begin
+                    square_valid<=square_partial_valid;
+                    if (square_partial_valid) square_q<=fp32_round(square_partial);
                     if (square_lane!=8) begin
                         square_partial<=fp32_mul_partial(bf16_to_fp32(square_element),
                                                          bf16_to_fp32(square_element));
                         square_partial_valid<=1;
                         square_lane<=square_lane+1;
                     end else square_partial_valid<=0;
-                    if (square_valid) begin
-                        total_partial<=fp32_add_partial(total,square_q);
-                        total_valid<=1; square_valid<=0;
-                    end else total_valid<=0;
-                end else begin
-                    if (square_partial_valid) begin
-                        square_q<=fp32_round(square_partial); square_valid<=1;
-                        square_partial_valid<=0;
-                    end
-                    if (total_valid) begin total<=fp32_round(total_partial); total_valid<=0; end
                 end
                 // Reduction sequence: total/length, plus epsilon, square root,
                 // then the reciprocal.

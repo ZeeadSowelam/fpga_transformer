@@ -8,45 +8,17 @@ import torch
 from tools.fetch_model import sha256
 from tools.layer_reference import Checkpoint
 from tools.model_spec import ROOT
-from tools.numerical import bf16, bf16_bits, bf16_float, rms_norm
+from tools.numerical import bf16, bf16_bits, bf16_float, cascade_sum, serial_sum
 
 
-def cascade_sum(values):
-    """Contiguous FP32 CPU sum: eight lanes, four streams, sixteen-row chunks.
 
-    Pinned PyTorch v2.8.0 SumKernel.cpp uses AVX2 for this dispatch, including
-    AVX512-capable hosts. All explicit additions below round to FP32.
-    This implementation supports the deployed vector engine's 8..6912 range.
-    """
-    values = np.asarray(values, dtype=np.float32)
-    if values.ndim != 1 or not 8 <= len(values) <= 6912 or len(values) % 8:
-        raise ValueError('Expected one aligned supported normalization row')
-    vectors = values.reshape(-1, 8)
-    rows = len(vectors) // 4
-    low = np.zeros((4, 8), dtype=np.float32)
-    high = np.zeros_like(low)
-    cursor = 0
-    # At these lengths there are fewer than 256 four-vector rows, so the
-    # upstream higher cascade levels remain zero and need no storage.
-    while cursor + 16 <= rows:
-        for _ in range(16):
-            low += vectors[cursor * 4:(cursor + 1) * 4]
-            cursor += 1
-        high += low
-        low.fill(0)
-    while cursor < rows:
-        low += vectors[cursor * 4:(cursor + 1) * 4]
-        cursor += 1
-    low += high
-    # Incomplete four-vector groups go into stream zero after the cascade.
-    for tail in vectors[rows * 4:]:
-        low[0] += tail
-    for stream in range(1, 4):
-        low[0] += low[stream]
-    total = np.float32(0)
-    for lane in low[0]:
-        total = np.float32(total + lane)
-    return total
+
+def serial_norm(x_bits, weight_bits):
+    """Historical deployed arithmetic, retained to quantify the correction."""
+    x, weight = bf16_float(x_bits), bf16_float(weight_bits)
+    variance = np.float32(serial_sum(x*x) / np.float32(len(x)))
+    inverse = np.float32(1) / np.sqrt(np.float32(variance + np.float32(1e-5)))
+    return bf16_bits(bf16(x*inverse)*weight)
 
 
 def cascade_norm(x_bits, weight_bits):
@@ -77,7 +49,7 @@ def main():
         candidate = cascade_norm(xb, wb)
         record = dict(name=name, length=len(xb), sum_match=bool(total.view(np.uint32)==predicted.view(np.uint32)),
                       candidate_mismatches=int(np.count_nonzero(candidate != reference)),
-                      serial_mismatches=int(np.count_nonzero(rms_norm(xb, wb) != reference)))
+                      serial_mismatches=int(np.count_nonzero(serial_norm(xb, wb) != reference)))
         cases.append(record)
     with np.load(ROOT / 'build/reference/full_model/model_vectors.npz') as full:
         for layer in range(30):
@@ -104,7 +76,7 @@ def main():
                   serial_mismatches=sum(c['serial_mismatches'] for c in cases),
                   sources={p:sha256(ROOT/p) for p in ['tools/rms_reduction_audit.py', 'tools/numerical.py']},
                   upstream_url='https://github.com/pytorch/pytorch/blob/v2.8.0/aten/src/ATen/native/cpu/SumKernel.cpp',
-                  scope='Host candidate reduction validation; RTL correction not implemented')
+                  scope='Host reduction validation; RTL and deployment require separate evidence')
     (out / 'results.json').write_text(json.dumps(record, indent=2)+'\n')
     print(json.dumps({k:v for k,v in record.items() if k not in ['cases','sources']}, indent=2))
     if not passed:

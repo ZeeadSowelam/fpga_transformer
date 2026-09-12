@@ -8,8 +8,9 @@ Full model readback passes before and after the probe.
 [Probe evidence](results/layer17-probe-2026-09-12.json) and
 [retained physical workspace](results/layer17-probe-capture-2026-09-12.bin).
 
-The physical input-normalization output exactly matches the current
-`tools.numerical.rms_norm` serial model. The serial square sum is 34,960,179,200;
+The original physical input-normalization output exactly matches the historical
+serial model, retained as `tools.rms_reduction_audit.serial_norm`.
+The serial square sum is 34,960,179,200;
 the pinned CPU sum is 34,960,134,144. The resulting FP32 means differ too:
 13,656,320 versus 13,656,302. This changes BF16 rounding and downstream
 projections. The input bytes, tensor addresses and capture window are verified.
@@ -35,9 +36,13 @@ held completion and active reset. Reproduce with
 `.venv/bin/python -m tools.sim_cascade_sum`.
 [Standalone RTL evidence](results/cascade-sum-2026-09-12.json).
 
-The vector engine still uses the old serial reduction. Integrate the verified
-module with square-pipeline backpressure, then verify the vector engine, independent
-layer 17 and all-layer token path. Preserve the original failing captures and
+The vector engine now uses this module with an elastic two-stage square
+pipeline that holds pending values during cascade flushes. The software
+numerical model follows the same order; independent CPU traces are unchanged.
+The layer-17 vector regression can be run with
+`.venv/bin/python -m tools.sim_vector --layer 17 --reference build/reference/layer17_probe`.
+Integrated simulation, fresh routed timing and physical revalidation must pass
+before the deployed defect is considered fixed. Preserve the original failing captures and
 CPU targets. This short-row correction does not resolve the separate
 long-context weighted-V discrepancy or the unfinished LM head.
 

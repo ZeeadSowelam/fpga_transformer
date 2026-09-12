@@ -26,7 +26,7 @@ def main():
              'rtl/kv_cache_controller.sv']
     if args.dma:
         sources += ['rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv','rtl/fp32_sqrt.sv',
-                    'rtl/bf16_vector_core.sv','rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv',
+                    'rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv','rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv',
                     'rtl/bf16_rope_pair.sv','rtl/rope_head_engine.sv','rtl/axi_read_stream.sv',
                     'rtl/axi_write_stream.sv','rtl/vector_dma.sv','tests/axi_test_memory.sv']
         for name in ['rope_frequency.mem','rope_atan.mem']:

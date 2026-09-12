@@ -32,7 +32,7 @@ def main():
         from tools.layer_fixtures import generate
         fixtures = generate(out)
         sources += ['rtl/bitnet_float_pkg.sv', 'rtl/bitnet_fp32_pkg.sv',
-                    'rtl/fp32_divide.sv', 'rtl/fp32_sqrt.sv', 'rtl/bf16_vector_core.sv',
+                    'rtl/fp32_divide.sv', 'rtl/fp32_sqrt.sv', 'rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv',
                     'rtl/bitnet_rope_pkg.sv', 'rtl/rope_coefficients.sv', 'rtl/bf16_rope_pair.sv',
                     'rtl/rope_head_engine.sv', 'rtl/axi_read_stream.sv', 'rtl/axi_write_stream.sv',
                     'rtl/vector_dma.sv', 'rtl/bitnet_exp_pkg.sv', 'rtl/fp32_exp_negative.sv',

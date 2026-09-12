@@ -279,7 +279,7 @@ root are all FP32 before the result returns to BF16:
 
 ```text
 x     = FP32(BF16 row)
-total = left-to-right FP32 sum of FP32(x*x)
+total = eight-lane, four-stream FP32 cascade sum of FP32(x*x)
 var   = FP32(total / FP32(columns))
 inv   = FP32(1) / sqrt(FP32(var + 1e-5))
 y     = BF16(BF16(x*inv) * FP32(BF16 norm weight))
@@ -291,13 +291,14 @@ rounded reciprocal, and the two disagree for about a quarter of all FP32 inputs
 (519,548 of 2,000,000 random encodings). Hardware therefore performs the two
 operations separately. `tools.numerical.rms_norm` records this contract.
 
-Each BF16 square is exact in FP32, because two eight-bit significands produce at
-most sixteen product bits. The reduction order is not numerically load-bearing
-for this model: torch's cascade, an exact mean, a rounded sum divided by the
-length and a serial FP32 sum all produce identical BF16 outputs for every
-captured layer-0 normalization row, differing only by a few FP32 units in the
-last place in the variance itself. Hardware uses the serial order because it
-matches the host model bit for bit and needs one accumulator.
+BF16 squares have at most sixteen significant product bits, so they are exact
+in FP32 when representable without underflow or overflow. Reduction order does
+affect this model: the original serial reduction matched the captured layer-0
+rows but produced 17 BF16 input-normalization differences at layer 17. The
+corrected vector core uses the pinned CPU cascade: eight lanes, four streams,
+sixteen-row chunks, tail vectors added to stream zero after cascade merging,
+then ordered stream and lane combination. Two banks suffice for supported
+lengths 8–6912. [Root cause and verification](rms-reduction-fix.md).
 
 BF16 elementwise arithmetic follows torch, which evaluates in FP32 and rounds
 back. That intermediate rounding turns out never to change a result: a product

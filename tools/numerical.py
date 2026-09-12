@@ -83,6 +83,44 @@ def lane_sum(value,lanes=16):
     return totals[...,0]
 
 
+def cascade_sum(values):
+    """Contiguous FP32 CPU sum: eight lanes, four streams, sixteen-row chunks.
+
+    Pinned PyTorch v2.8.0 SumKernel.cpp uses AVX2 for this dispatch, including
+    AVX512-capable hosts. All explicit additions below round to FP32.
+    This implementation supports the deployed vector engine's 8..6912 range.
+    """
+    values = np.asarray(values, dtype=np.float32)
+    if values.ndim != 1 or not 8 <= len(values) <= 6912 or len(values) % 8:
+        raise ValueError('Expected one aligned supported normalization row')
+    vectors = values.reshape(-1, 8)
+    rows = len(vectors) // 4
+    low = np.zeros((4, 8), dtype=np.float32)
+    high = np.zeros_like(low)
+    cursor = 0
+    # At these lengths there are fewer than 256 four-vector rows, so the
+    # upstream higher cascade levels remain zero and need no storage.
+    while cursor + 16 <= rows:
+        for _ in range(16):
+            low += vectors[cursor * 4:(cursor + 1) * 4]
+            cursor += 1
+        high += low
+        low.fill(0)
+    while cursor < rows:
+        low += vectors[cursor * 4:(cursor + 1) * 4]
+        cursor += 1
+    low += high
+    # Incomplete four-vector groups go into stream zero after the cascade.
+    for tail in vectors[rows * 4:]:
+        low[0] += tail
+    for stream in range(1, 4):
+        low[0] += low[stream]
+    total = np.float32(0)
+    for lane in low[0]:
+        total = np.float32(total + lane)
+    return total
+
+
 def rms_norm(x_bits,weight_bits,epsilon=np.float32(1e-5)):
     """BitNetRMSNorm over BF16 rows, with every FP32 boundary made explicit.
 
@@ -97,8 +135,8 @@ def rms_norm(x_bits,weight_bits,epsilon=np.float32(1e-5)):
         raise ValueError('Normalization weight length must match the row length')
     columns=np.float32(x.shape[-1])
     with np.errstate(over='ignore',invalid='ignore',divide='ignore'):
-        # BF16 significands are eight bits wide, so each square is exact in FP32.
-        total=serial_sum((x*x).astype(np.float32))[...,None]
+        # Eight-bit significands square exactly except at FP32 range boundaries.
+        total=np.apply_along_axis(cascade_sum,-1,(x*x).astype(np.float32))[...,None]
         variance=(total/columns).astype(np.float32)
         inverse=(np.float32(1)/np.sqrt((variance+epsilon).astype(np.float32))).astype(np.float32)
         return bf16_bits(bf16(x*inverse)*weight)

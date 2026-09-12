@@ -88,7 +88,7 @@ def synthetic(corpus, rng):
     # One shared partner and one shared weight per length keeps the operand and
     # expected corpora inside 16-bit beat indices. Short rows carry the full
     # operation cross product; the checkpoint trace covers the wide rows.
-    for length in [8,16,128,640,2560,6912]:
+    for length in [8,16,24,40,128,504,512,520,640,2560,6912]:
         b=patterns['mixed'](length)
         weight=patterns['mixed'](length)
         delay=1 if length<=128 else 0
@@ -120,14 +120,14 @@ def synthetic(corpus, rng):
                    None,length=length)
 
 
-def from_reference(corpus, trace, weights):
+def from_reference(corpus, trace, weights, layer=0):
     """Every captured normalization, activation, gating and residual vector."""
     counts={}
     for site in NORMALIZATION_SITES:
         rows=trace[site+'.input']
         rows=rows.reshape(-1,rows.shape[-1])
         want=trace[site+'.output'].reshape(rows.shape)
-        weight=weights['model.layers.0.'+site+'.weight']
+        weight=weights[f'model.layers.{layer}.'+site+'.weight']
         for index,(row,expected) in enumerate(zip(rows,want)):
             corpus.add(OP_RMSNORM,row,weight,expected,delay_mode=index%2)
             counts[site]=counts.get(site,0)+len(row)
@@ -152,12 +152,12 @@ def from_reference(corpus, trace, weights):
     return counts
 
 
-def load_weights(manifest, image):
+def load_weights(manifest, image, layer=0):
     entries={tensor['name']:tensor for tensor in json.loads(manifest.read_text())['tensors']}
     wanted={}
     with image.open('rb') as handle:
         for site in NORMALIZATION_SITES:
-            name='model.layers.0.'+site+'.weight'
+            name=f'model.layers.{layer}.'+site+'.weight'
             entry=entries[name]
             handle.seek(entry['offset'])
             payload=handle.read(entry['bytes'])
@@ -167,7 +167,7 @@ def load_weights(manifest, image):
     return wanted
 
 
-def generate(output, reference, manifest, image):
+def generate(output, reference, manifest, image, layer=0):
     rng=np.random.default_rng(69120)
     corpus=Corpus()
     synthetic(corpus,rng)
@@ -177,7 +177,7 @@ def generate(output, reference, manifest, image):
         if not record['passed'] or sha256(reference/'layer_vectors.npz')!=record['vectors_sha256']:
             raise ValueError('Reference trace provenance mismatch')
         with np.load(reference/'layer_vectors.npz') as trace:
-            counts=from_reference(corpus,trace,load_weights(manifest,image))
+            counts=from_reference(corpus,trace,load_weights(manifest,image,layer),layer)
     output.mkdir(parents=True,exist_ok=True)
     (output/'descriptors.hex').write_text(
         ''.join(f'{word:032x}\n' for word in corpus.descriptor_words()))
@@ -200,14 +200,17 @@ def main():
     parser.add_argument('--manifest',type=Path,default=ROOT/'build/model/manifest.json')
     parser.add_argument('--image',type=Path,default=ROOT/'build/model/model.bin')
     parser.add_argument('--no-reference',action='store_true')
+    parser.add_argument('--layer',type=int,default=0,choices=range(30))
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
     output=ROOT/'build/vector_sim'
-    metadata=generate(output,None if args.no_reference else args.reference,args.manifest,args.image)
+    (output/'results.json').unlink(missing_ok=True)
+    metadata=generate(output,None if args.no_reference else args.reference,args.manifest,args.image,args.layer)
     print(json.dumps(metadata,indent=2),flush=True)
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv',
-             'rtl/fp32_sqrt.sv','rtl/bf16_vector_core.sv','tests/bf16_vector_tb.sv']
+             'rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv','tests/bf16_vector_tb.sv']
+    hashes={p:sha256(ROOT/p) for p in sources+['tools/sim_vector.py','tools/numerical.py']}
     for command in [
         ['xvlog','--sv',*[str(ROOT/source) for source in sources]],
         ['xelab','bf16_vector_tb','-s','vector_sim'],
@@ -220,6 +223,12 @@ def main():
             raise SystemExit(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout:
             raise SystemExit('Simulation did not complete')
+    if any(sha256(ROOT/p)!=h for p,h in hashes.items()):
+        raise SystemExit('Sources changed during simulation')
+    record=dict(passed=True,**metadata,sources=hashes,layer=args.layer,
+                reference_sha256=None if args.no_reference else sha256(args.reference/'layer_vectors.npz'),
+                scope='Vector core arithmetic and stream protocol; synthetic cases and independent CPU layer vectors. No DMA or deployment.')
+    (output/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 
 if __name__=='__main__': main()

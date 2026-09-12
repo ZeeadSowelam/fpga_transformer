@@ -1,5 +1,22 @@
 # Development status
 
+## 2026-09-12 — RMSNorm correction integrated; fresh build running
+
+The vector core now feeds the CPU-order reducer through an elastic square
+pipeline. Both stages hold pending data while reduction banks merge, and
+normalization waits for the final sum before division. Software goldens use
+the same order; upstream CPU traces remain unchanged.
+
+Core simulation passes 396 commands / 392,328 BF16 elements with the layer-0
+trace and 364 commands / 258,184 elements with the independent layer-17 trace.
+The expanded cases cover short tails and 512-element chunk boundaries.
+Vector DMA passes 104 commands including canaries, bounds, faults and reset;
+all 26 host tests pass. The complete public-layer simulation is still running.
+Fresh Vivado build: `build/rms-cascade-vivado.log`. Physical firmware remains
+the previous numerically failing version until build and deployment succeed.
+[Layer-0 vector evidence](results/vector-cascade-2026-09-12.json),
+[layer-17 vector evidence](results/vector-layer17-cascade-2026-09-12.json).
+
 ## 2026-09-12 — CPU-order square reduction passes standalone RTL simulation
 
 `fp32_cascade_sum` matches pinned PyTorch for all 1,021 tested rows, covering

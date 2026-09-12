@@ -43,7 +43,7 @@ def main():
         fixture_record=dict(reference_sha256=sha256(source),tokens=5,output_elements=12800,
                             files={name+'.hex':sha256(out/(name+'.hex')) for name in ['q','k','v','y']})
         (out/'fixtures.json').write_text(json.dumps(fixture_record,indent=2)+'\n')
-        sources += ['rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/bf16_vector_core.sv',
+        sources += ['rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv',
                     'rtl/bitnet_rope_pkg.sv','rtl/rope_coefficients.sv','rtl/bf16_rope_pair.sv','rtl/rope_head_engine.sv',
                     'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/vector_dma.sv','rtl/bitnet_exp_pkg.sv',
                     'rtl/fp32_exp_negative.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv',

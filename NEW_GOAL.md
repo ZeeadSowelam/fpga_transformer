@@ -40,11 +40,14 @@ chatbot integration also remain unfinished.
 
 ## Next milestone — full model and generated tokens
 
-1. Correct the RMSNorm reduction order in RTL. The independent layer-17 probe
+1. Deploy and verify the RMSNorm reduction correction. The independent layer-17 probe
    isolated 17 BF16 differences in input normalization; the current serial
    software model reproduces them exactly. A candidate matching the CPU cascade
-   passes 287 rows. The standalone RTL reducer passes 1,021 PyTorch comparisons;
-   connect it to the vector square pipeline next, preserving backpressure.
+   passes 287 rows. The standalone RTL reducer passes 1,021 PyTorch comparisons
+   and is integrated with an elastic square pipeline. Vector-core tests pass
+   396 commands with layer-0 traces and 364 with layer-17 traces; 104 vector
+   DMA commands also pass. A fresh Vivado build is running; routed timing and
+   physical layer-17/full-token verification remain required.
    [Root cause and correction plan](docs/rms-reduction-fix.md).
    Verify vector arithmetic, independent layer 17 and the full-token suites.
    The [public token controller](docs/decoder-control.md) is integrated and
