@@ -2,6 +2,8 @@
 
 **Updated:** 2026-09-12
 
+[Requirement-by-requirement completion audit](docs/goal-completion-audit.md).
+
 **Requirements:** [GOAL.md](GOAL.md)
 
 **Handoff and access:** [progress.md](progress.md)

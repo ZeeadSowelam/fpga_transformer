@@ -1,6 +1,8 @@
 # FPGA Transformer Handoff
 
 **Updated:** 2026-09-12
+
+[Requirement-by-requirement completion audit](docs/goal-completion-audit.md).
 **Repo:** `/home/kyle/fpga_transformer` · **Branch:** `weighted-v-four-lanes`
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
