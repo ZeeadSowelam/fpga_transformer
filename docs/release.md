@@ -81,3 +81,9 @@ for cold initialization before `Ready.`. All 63 host Python tests passed.
 
 SSH and sudo password: `uiuc1234` (development board). Connect using
 `ssh -o ConnectTimeout=8 ubuntu@kria.local`.
+
+Fresh host reproduction also passes: a new Python environment and committed
+source export run all 63 tests without skips and independently reproduce the
+deployed model image, manifest and generated RTL packages.
+[Receipt and resolved dependencies](results/fresh-host-release-2026-09-12/results.json).
+This check does not repeat Vivado or deployment.

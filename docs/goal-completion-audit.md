@@ -20,8 +20,8 @@ physical launcher and 1024-token numerical results and committing the handoff.
 | Physical deployment and usable chatbot/demo | Fresh extracted archive, 939 verified files, offline dependency installation, launcher acceptance and raw response | Passed on configured Kria. Exact entry point: `cd ~/bitnet-v1-rc1 && ./chat.sh`. |
 | Reproducible prefill, TTFT, decode versus context and practical power measurement | Context profiles and comparison receipts; profiler timing/power definitions | Implemented and measured on accepted histories. Initialization is excluded; prefill estimate retains command overhead. |
 | DDR bandwidth, AXI utilization, compute utilization, memory and compute stalls | Performance report and RTL public counter declarations | Partial. Available command/transfer measurements do not supply complete generation-wide stage or compute/stall attribution. Generator cycles remain 32-bit. No DDR-saturation claim is supported. |
-| Model packing, common layout, repository-owned RTL/Tcl/wrappers, build and deployment automation | Tracked tools/scripts, packed-model receipt, completed build and release manifest | Existing reproducible mechanisms and working build/deploy evidence. Complete fresh-host reproduction remains open. |
-| Fresh checkout can build and deploy the complete system | Earlier source-export test reused dependencies and supplied assets; fresh board installation used bundled firmware/model | Partial. Neither alone proves clean host dependency installation through model packing, Vivado build, deployment and demo as one reproducible flow. |
+| Model packing, common layout, repository-owned RTL/Tcl/wrappers, build and deployment automation | Tracked tools/scripts, packed-model receipt, completed build and release manifest | Existing reproducible mechanisms and working build/deploy evidence. Fresh host dependency installation, 63 tests and independent model packing now pass; complete build/deploy reproduction remains open. |
+| Fresh checkout can build and deploy the complete system | Fresh host environment now passes 63 tests and reproduces model image/packages; fresh board installation used bundled firmware/model | Partial. The host and board checks are separate evidence; a complete fresh-source Vivado build through deployment remains open. |
 | Clean, understandable repository and reproducible assets | Clean handoff commit; pinned source/asset locks and verified archive; large generated outputs excluded from Git | Delivered checkpoint. Historical evidence is retained; broader reproducibility gate above remains open. |
 
 Primary evidence: [launcher acceptance](results/release-candidate-2026-09-12/launcher-acceptance.json),
@@ -48,3 +48,13 @@ The user's explicit permission to store the development-board password supersede
 GOAL.md's general credential-storage prohibition for that password. No other
 credential-storage exception is inferred. Local commits are delivered; no remote
 push or branch merge is needed to invoke the tested release.
+
+## Fresh host follow-up
+
+A new Python 3.12 environment and tracked-source export of `8d95f92` pass all
+63 tests without skips. Dependencies were newly installed; cached downloads
+were allowed. Supplied tokenizer/reference assets were checked against the lock.
+Fresh packing from the hash-verified checkpoint reproduces the deployed model
+image, manifest and both generated RTL packages byte-for-byte; independent
+verification passes all 542 tensors. [Receipt and logs](results/fresh-host-release-2026-09-12/results.json).
+No FPGA build or board state was changed during this check.
