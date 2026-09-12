@@ -114,12 +114,12 @@ module attention_head_tb;
             active=0; valid=0; out_ready=0;
             if (busy || !cmd_ready || out_index!=16 || errors!==commands[case_index][34:32])
                 $fatal(1,"Attention completion mismatch command %0d errors=%h",case_index,errors);
-            if (weighted_issue_cycles!=length*128 || last_score_cycle<=0 ||
+            if (weighted_issue_cycles*dut.values.DIMENSIONS_PER_ISSUE!=length*128 || last_score_cycle<=0 ||
                 first_probability_cycle<=last_score_cycle || first_probability_cycle>=profile_cycles)
                 $fatal(1,"Attention phase profile invariant failed command %0d",case_index);
-            $fdisplay(profile_file,"{\"case\":%0d,\"tokens\":%0d,\"position\":%0d,\"observed_cycles\":%0d,\"qk_busy_cycles\":%0d,\"last_score_cycle\":%0d,\"first_probability_cycle\":%0d,\"weighted_issue_cycles\":%0d,\"probability_blocked_cycles\":%0d}",
+            $fdisplay(profile_file,"{\"case\":%0d,\"tokens\":%0d,\"position\":%0d,\"observed_cycles\":%0d,\"qk_busy_cycles\":%0d,\"last_score_cycle\":%0d,\"first_probability_cycle\":%0d,\"weighted_issue_cycles\":%0d,\"weighted_dimensions_per_issue\":%0d,\"probability_blocked_cycles\":%0d}",
                 case_index,length,commands[case_index][25:13],profile_cycles,qk_busy_cycles,
-                last_score_cycle,first_probability_cycle,weighted_issue_cycles,probability_blocked_cycles);
+                last_score_cycle,first_probability_cycle,weighted_issue_cycles,dut.values.DIMENSIONS_PER_ISSUE,probability_blocked_cycles);
             base+=length;
         end
         for (integer i=0;i<4;i++) begin

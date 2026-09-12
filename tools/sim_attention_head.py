@@ -142,7 +142,8 @@ def main():
     phases=[json.loads(line) for line in phase_path.read_text().splitlines()]
     if len(phases)!=len(records) or any(
         p['case']!=i or p['tokens']!=r['tokens'] or p['position']!=r['position'] or
-        p['weighted_issue_cycles']!=128*r['tokens'] or
+        p['weighted_dimensions_per_issue'] not in (1,2,4,8) or
+        p['weighted_issue_cycles']*p['weighted_dimensions_per_issue']!=128*r['tokens'] or
         not 0<p['last_score_cycle']<p['first_probability_cycle']<p['observed_cycles']
         for i,(p,r) in enumerate(zip(phases,records))):
         raise ValueError('Attention phase profile does not match completed fixtures')

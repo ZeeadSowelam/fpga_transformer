@@ -1,5 +1,12 @@
 # Interleaved QK throughput experiment
 
+**Latest build result:** frozen `8fb2d3b` failed the full 100 MHz timing gate
+(WNS -0.162 ns, WHS +0.010 ns); it is not deployable.
+[Failure evidence](results/qk-interleaved-2026-09-12/build-failure.json).
+Continue with the [combined four-lane candidate](weighted-v-four-lanes.md)
+and explicit post-route physical optimization. Earlier build-launch notes below
+are historical.
+
 The `qk-interleaved` branch alternates two independent cached-key dot products
 through one pipelined FP32 multiplier and accumulator datapath. Each row keeps
 its own sum, the reversed adjacent-pair element order, rounded FP32 products

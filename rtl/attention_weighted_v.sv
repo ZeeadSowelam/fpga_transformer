@@ -32,60 +32,79 @@ module attention_weighted_v (
     (* ram_style="distributed" *) logic [127:0] saved_words[0:15];
     logic [127:0] word;
     logic [3:0] beat;
-    logic [2:0] lane;
-    logic [6:0] output_element;
-    wire [6:0] element={beat,lane};
+    localparam integer DIMENSIONS_PER_ISSUE=4;
+    logic word_group;
+    logic [4:0] output_group;
+    wire [4:0] element={beat,word_group};
     wire issue=state==ISSUE;
     logic [2:0] valid;
-    logic [6:0] address0,address1,address2;
+    logic [4:0] address0,address1,address2;
     logic first;
-    (* ram_style="block" *) logic [31:0] accumulators[0:127];
-    (* ram_style="block" *) logic [31:0] totals[0:127];
-    logic [31:0] total_read;
-    logic [31:0] accumulator_read,previous,product;
-    fp32_partial_t product_partial,sum_partial;
-    wire [31:0] rounded_product=fp32_round(product_partial);
-    wire [31:0] rounded_sum=fp32_round(sum_partial);
-    wire [15:0] rounded_output=fp32_to_bf16(total_read);
+    wire [3:0] arithmetic_bad;
+    wire [15:0] rounded_output[0:3];
+    // A bank owns dimensions b, b+4, ... . Token order and block boundaries
+    // are unchanged within each bank; only independent dimensions overlap.
+    for (genvar b=0;b<4;b++) begin: bank
+        (* ram_style="block" *) logic [31:0] accumulators[0:31];
+        (* ram_style="block" *) logic [31:0] totals[0:31];
+        logic [31:0] accumulator_read,total_read,previous,product;
+        fp32_partial_t product_partial,sum_partial;
+        wire [31:0] rounded_product=fp32_round(product_partial);
+        wire [31:0] rounded_sum=fp32_round(sum_partial);
+        assign rounded_output[b]=fp32_to_bf16(total_read);
+        assign arithmetic_bad[b]=(valid[0] && rounded_product[30:23]==255) ||
+            ((valid[2] || state==MERGE_WRITE) && rounded_sum[30:23]==255) ||
+            (state==PACK && rounded_output[b][14:7]==255);
+        always_ff @(posedge clk) begin
+            accumulator_read<=accumulators[state==MERGE_READ ? output_group : element];
+            total_read<=totals[output_group];
+            if (resetn && valid[2]) accumulators[address2]<=rounded_sum;
+            if (resetn && state==MERGE_WRITE) totals[output_group]<=rounded_sum;
+        end
+        always_ff @(posedge clk) begin
+            if (!resetn) begin previous<=0; product<=0; end
+            else begin
+                if (issue) product_partial<=fp32_mul_partial({probability,16'd0},
+                    {word[(word_group*4+b)*16+:16],16'd0});
+                if (valid[0]) begin
+                    product<=rounded_product;
+                    previous<=first ? 32'd0 : accumulator_read;
+                end
+                if (valid[1]) sum_partial<=fp32_add_partial(previous,product);
+                if (state==MERGE_ISSUE)
+                    sum_partial<=fp32_add_partial(token<512 ? 32'd0 : total_read,accumulator_read);
+            end
+        end
+    end
     wire save_token=!token[0] && token!=tokens-1;
     assign cmd_ready=resetn && state==IDLE;
     assign p_ready=resetn && state==PROBABILITY;
     assign v_ready=resetn && state==LOAD_V;
     assign out_valid=resetn && state==EMIT;
-    assign out_last=output_element==127;
+    assign out_last=output_group==31;
     always_ff @(posedge clk) begin
-        accumulator_read<=accumulators[state==MERGE_READ ? output_element : element];
-        total_read<=totals[output_element];
-        if (resetn && valid[2]) accumulators[address2]<=rounded_sum;
-        if (resetn && state==MERGE_WRITE) totals[output_element]<=rounded_sum;
         if (resetn && state==LOAD_V && v_valid && save_token) saved_words[beat]<=v_data;
     end
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; tokens<=0; token<=0;
-            probability<=0; word<=0; beat<=0; lane<=0; output_element<=0;
+            probability<=0; word<=0; beat<=0; word_group<=0; output_group<=0;
             saved_probability<=0; replaying<=0;
             valid<=0; address0<=0; address1<=0; address2<=0; first<=0;
-            previous<=0; product<=0; out_data<=0;
+            out_data<=0;
         end else begin
             if (ack) done<=0;
             valid<={valid[1:0],issue};
             if (issue) begin
-                product_partial<=fp32_mul_partial({probability,16'd0},{word[lane*16+:16],16'd0});
                 address0<=element;
                 first<=!replaying && (token[8:0]==0 || token[8:0]==1);
             end
-            if (valid[0]) begin
-                product<=rounded_product;
-                previous<=first ? 32'd0 : accumulator_read;
-                address1<=address0;
-                if (rounded_product[30:23]==255) errors[2]<=1;
-            end
-            if (valid[1]) begin sum_partial<=fp32_add_partial(previous,product); address2<=address1; end
-            if (valid[2] && rounded_sum[30:23]==255) errors[2]<=1;
+            if (valid[0]) address1<=address0;
+            if (valid[1]) address2<=address1;
+            if (|arithmetic_bad) errors[2]<=1;
             case(state)
                 IDLE: if (cmd_valid) begin
-                    done<=0; errors<=0; token<=0; beat<=0; lane<=0; output_element<=0;
+                    done<=0; errors<=0; token<=0; beat<=0; word_group<=0; output_group<=0;
                     replaying<=0;
                     if (cmd_tokens==0 || cmd_tokens>4096) begin done<=1; errors<=1; end
                     else begin tokens<=cmd_tokens; busy<=1; state<=PROBABILITY; end
@@ -98,17 +117,17 @@ module attention_weighted_v (
                     state<=LOAD_V;
                 end
                 LOAD_V: if (v_valid) begin
-                    word<=v_data; lane<=0;
+                    word<=v_data; word_group<=0;
                     if (v_last!=(token==tokens-1 && beat==15)) errors[1]<=1;
                     if (save_token) begin
                         if (beat==15) begin token<=token+1; beat<=0; state<=PROBABILITY; end
                         else beat<=beat+1;
                     end else state<=ISSUE;
                 end
-                REPLAY_LOAD: begin word<=saved_words[beat]; lane<=0; state<=ISSUE; end
+                REPLAY_LOAD: begin word<=saved_words[beat]; word_group<=0; state<=ISSUE; end
                 ISSUE: begin
-                    lane<=lane+1;
-                    if (lane==7) begin
+                    word_group<=!word_group;
+                    if (word_group) begin
                         if (beat==15) state<=DRAIN;
                         else begin beat<=beat+1; state<=replaying ? REPLAY_LOAD : LOAD_V; end
                     end
@@ -117,32 +136,30 @@ module attention_weighted_v (
                     if (!replaying && token[0]) begin
                         replaying<=1; probability<=saved_probability; beat<=0; state<=REPLAY_LOAD;
                     end else if (token==tokens-1 || token[8:0]==511) begin
-                        output_element<=0; state<=MERGE_READ;
+                        output_group<=0; state<=MERGE_READ;
                     end else begin token<=token+1; beat<=0; replaying<=0; state<=PROBABILITY; end
                 end
                 MERGE_READ: state<=MERGE_ISSUE;
                 MERGE_ISSUE: begin
-                    sum_partial<=fp32_add_partial(token<512 ? 32'd0 : total_read,accumulator_read);
                     state<=MERGE_WRITE;
                 end
                 MERGE_WRITE: begin
-                    if (rounded_sum[30:23]==255) errors[2]<=1;
-                    if (output_element==127) begin
-                        output_element<=0;
+                    if (output_group==31) begin
+                        output_group<=0;
                         if (token==tokens-1) state<=READ_OUT;
                         else begin token<=token+1; beat<=0; replaying<=0; state<=PROBABILITY; end
-                    end else begin output_element<=output_element+1; state<=MERGE_READ; end
+                    end else begin output_group<=output_group+1; state<=MERGE_READ; end
                 end
                 READ_OUT: state<=PACK;
                 PACK: begin
-                    out_data[output_element[2:0]*16+:16]<=rounded_output;
-                    if (rounded_output[14:7]==255) errors[2]<=1;
-                    if (output_element[2:0]==7) state<=EMIT;
-                    else begin output_element<=output_element+1; state<=READ_OUT; end
+                    for (integer b=0;b<4;b++)
+                        out_data[(output_group[0]*4+b)*16+:16]<=rounded_output[b];
+                    if (output_group[0]) state<=EMIT;
+                    else begin output_group<=output_group+1; state<=READ_OUT; end
                 end
                 EMIT: if (out_ready) begin
-                    if (output_element==127) begin busy<=0; done<=1; state<=IDLE; end
-                    else begin output_element<=output_element+1; state<=READ_OUT; end
+                    if (output_group==31) begin busy<=0; done<=1; state<=IDLE; end
+                    else begin output_group<=output_group+1; state<=READ_OUT; end
                 end
                 default: state<=IDLE;
             endcase

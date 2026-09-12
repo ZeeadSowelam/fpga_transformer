@@ -1,0 +1,42 @@
+# Four-lane weighted-V experiment
+
+The `weighted-v-four-lanes` branch builds on interleaved QK. It processes four
+independent output dimensions per issue cycle, using four accumulator/total
+banks. Within each dimension, it preserves reversed adjacent-token pairs,
+512-token block totals, FP32 product/add rounding and final BF16 rounding.
+The odd-token replay, stream framing, causal probabilities and output ordering
+are unchanged. This candidate is not deployed.
+
+All 204 weighted-V fixtures pass: 104,430 input tokens and 26,112 outputs,
+including independent CPU decode expectations, block boundaries, captured
+regressions and a non-finite value in each bank. The test resets at every delay
+from 0 through 255 cycles after the final V beat, covering pipeline drain,
+block merge, packing and a blocked output. The separate 20-head captured CPU
+regression also passes. All 380 complete heads pass, comparing 22,658
+probabilities and 48,640 output elements. All 412 DMA and 20 public-layer commands pass, including exact outputs,
+canaries, ownership/IRQs, faults, aliases and reset. [Source-bound evidence](results/weighted-v-four-lanes-2026-09-12/).
+
+Standalone synthesis estimates 7465 LUTs, 967 registers, four BRAM tiles and
+eight DSPs, with +0.863 ns setup slack at 100 MHz. All eight requested bank
+memories infer BRAM. This does not establish full-design fit or routed timing.
+
+For the 4096-token, final-position fixture, the head simulation falls from
+1,530,239 cycles for interleaved QK alone to 1,137,868 cycles (25.6% less time).
+The original SLEEF baseline was 2,060,719 cycles, so the combined reduction is
+44.8%. The one-token fixture falls from 1194 to 616 cycles. All comparisons use
+identical data fixtures with randomized stream stalls; these are not physical
+chatbot speedups. Profiles explicitly record four dimensions per weighted-V
+issue, and assert the complete dimension count rather than comparing unlike
+scalar and vector issue counts.
+
+All pre-build numerical checks pass. The QK-only build from `8fb2d3b`
+finished with -0.162 ns setup slack and +0.010 ns hold slack at 100 MHz;
+it failed the timing gate and is not deployable. Its frozen checkout and
+[source-bound failure evidence](results/qk-interleaved-2026-09-12/build-failure.json)
+are preserved. The combined build enables Vivado 2025.2 post-route physical
+optimization (`AggressiveExplore`), retaining the same 100 MHz setup/hold gate.
+
+The physical board still runs the validated SLEEF package and is measuring a
+1024-token baseline (session 39027). Complete that run and its CPU audit/model
+readback before reprogramming the board. Any combined package needs its own
+full route, verified packaging and physical numerical/performance acceptance.

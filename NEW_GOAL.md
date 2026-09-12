@@ -47,14 +47,17 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
 
 ## Next milestone — broader correctness and measured performance
 
-The first QK optimization is implemented on `qk-interleaved`. All component,
-DMA and public-layer numerical checks pass; standalone synthesis passes at
-100 MHz. The frozen `8fb2d3b` build is running in `.cache/qk-interleaved-worktree`
-(session 32091). Finish the build, verify its package, then deploy and
-repeat physical correctness and matching-workload performance tests. Preserve
-the current SLEEF package as rollback. The expanded `build/qk_validation`
-bundle is transferred and verified; all 374 baseline physical fixtures and
-post-test model readback pass. [Evidence and steps](docs/qk-interleaved.md).
+The QK-only optimization passed numerical checks but failed full routed
+100 MHz setup timing (-0.162 ns); do not deploy it. The combined interleaved
+QK/four-lane weighted-V candidate passes 204 weighted-V, 380 complete-head,
+412 DMA and 20 public-layer commands. Its 4096-token head simulation uses
+44.8% fewer cycles than SLEEF; physical chatbot speedup remains unmeasured.
+Build this frozen candidate with explicit post-route physical optimization,
+require passing setup/hold and package verification, then repeat physical
+correctness and matching-workload performance tests. Preserve the installed
+SLEEF package as rollback. The 512-token history audit passed; complete the
+active 1024-token baseline and independent CPU audit before board reprogramming.
+[Candidate and evidence](docs/weighted-v-four-lanes.md).
 
 1. Complete the remaining attention arithmetic corrections, then deploy.
    The [softmax normalization fix](docs/softmax-normalization.md) from `c07146e`

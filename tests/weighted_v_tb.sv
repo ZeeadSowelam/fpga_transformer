@@ -96,6 +96,13 @@ module weighted_v_tb;
         command(4097); if (!done || busy || errors!=1) $fatal(1,"Oversized descriptor accepted");
         ack=1; @(negedge clk); #1; ack=0; if (done) $fatal(1,"Weighted-V ACK failed");
         command(1); ones(4); reset_core();
+        // Reset at every delay through bank pipeline drain, block merge,
+        // output packing and the blocked first beat, then verify recovery.
+        for (integer delay_cycles=0;delay_cycles<256;delay_cycles++) begin
+            command(1); ones(16);
+            repeat(delay_cycles) @(negedge clk);
+            reset_core();
+        end
         command(1); ones(16); wait(out_valid); repeat(12) @(negedge clk); #1;
         if (done || !busy || out_data!={8{16'h3f80}} || out_last || errors) $fatal(1,"Weighted-V held output incorrect");
         reset_core(); command(1); ones(16);

@@ -20,6 +20,10 @@ foreach log [glob -nocomplain [file join $output project bitnet_control.runs *_s
         error "Requested RAM was not inferred; inspect $log before implementation"
     }
 }
+# Recover routing-sensitive arithmetic paths before the unchanged setup/hold
+# acceptance gate. Supported by the pinned Vivado 2025.2 implementation flow.
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE AggressiveExplore [get_runs impl_1]
 launch_runs impl_1 -to_step write_bitstream -jobs 4
 wait_on_run impl_1
 if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} { error "Implementation failed" }

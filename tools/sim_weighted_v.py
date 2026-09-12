@@ -56,6 +56,10 @@ def main():
         p=torch.softmax(scores,dim=-1,dtype=torch.float32).to(torch.bfloat16)
         expected=(p@tensor(np.repeat(v,4,axis=0))).view(torch.uint16).numpy()
         for h in range(20): cases.append((p.view(torch.uint16).numpy()[h,0],v[h//4],0,'decode',expected[h,0]))
+    for bank in range(4):
+        values=np.full((2,128),0x3f80,dtype=np.uint16)
+        values[1,bank]=0x7fc1
+        cases.append((np.array([0x3f80,0],dtype=np.uint16),values,0,'bank_nonfinite',None))
     out=ROOT/'build/weighted_v_sim'; out.mkdir(parents=True,exist_ok=True)
     records=[]; total_tokens=0; checkpoint_mismatches=0
     def beats(bits):
