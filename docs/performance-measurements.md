@@ -56,6 +56,30 @@ choices through position 135; this proves these histories, not all contexts. The
 [Physical profile](results/sleef-physical-2026-09-12/context-profile.json) and
 [repeat means](results/sleef-physical-2026-09-12/context-summary.json).
 
+## Longer-context gate and timing triage
+
+The first 512-token run takes 585.623 seconds to first token and measures
+0.46647 continuation tokens/s. Its nine choices pass the independent CPU and
+exact-head audit through position 519. The second repeat and subsequent model
+readback remain in progress. [First-history evidence](results/sleef-physical-2026-09-12/long-context-first/reference/results.json)
+binds the unchanged CPU reference and the completed history extracted from an
+explicitly incomplete benchmark snapshot.
+
+Existing physical layer counters provide another measured view. Summing the
+30 independently executed layers gives 0.384677 s at position 0, 0.406503 s at
+position 7, 0.477747 s at position 31 and 0.762818 s at position 127.
+[Per-position sums and raw-result hashes](results/sleef-physical-2026-09-12/layer-timing-summary.json).
+These are isolated CPU-input layer commands, excluding embeddings, final norm,
+head and autonomous scheduling; they must not be relabeled as token latency.
+
+The next profiling target is the context-dependent layer work. RTL inspection
+shows QK accepts one element every two cycles, while weighted-V issues one
+output dimension per cycle. Their exact rounding and accumulation orders must
+survive any parallelization. Measure their phase costs before choosing how to
+spend the remaining FPGA resources; these observations alone do not establish
+physical compute utilization or attainable speedup. Retain the generation-wide
+counter and utilization requirements below.
+
 ## Current visibility and missing measurements
 
 | Engine | Existing public counters | Limitation during full generation |

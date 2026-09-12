@@ -5,7 +5,9 @@ The current SLEEF firmware measures **1.551/1.397/0.999 decode tokens/s** at
 Both repeats agree, and all 27 distinct choices pass the independent CPU audit
 through position 135. [Fresh timing summary](results/sleef-physical-2026-09-12/context-summary.json)
 and [audit receipt](results/sleef-physical-2026-09-12/context-reference/context-results.json).
-The 512-token extension is running. No near-DDR-limit performance is established.
+The first 512-token run measures 0.46647 decode tokens/s and passes all nine
+CPU/exact-head choices; its repeat and final model readback remain open.
+No near-DDR-limit performance is established.
 
 ## Historical parallel-head measurements
 

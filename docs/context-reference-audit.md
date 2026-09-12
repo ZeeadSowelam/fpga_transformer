@@ -6,7 +6,8 @@ position 135. All 30 isolated layers also match all 134 trace positions.
 [Fresh audit receipt](results/sleef-physical-2026-09-12/context-reference/context-results.json),
 [reference result](results/sleef-physical-2026-09-12/context-reference/reference/results.json)
 and [physical profile](results/sleef-physical-2026-09-12/context-profile.json).
-Two 512-token repeats are running; broader context acceptance remains open.
+The first 512-token history passes nine choices through position 519. Its repeat
+and final model readback remain open; broader context acceptance remains open.
 
 ## Historical failure on the earlier firmware
 

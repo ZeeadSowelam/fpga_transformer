@@ -65,7 +65,8 @@ and control smoke; 227 physical attention fixtures and 144 isolated layer comman
    (10,291,200 exact BF16 outputs), including the formerly failing layers.
    All 27 choices from fresh 8/32/128-token histories pass the independent CPU
    audit through position 135. Extend full-model context coverage next; two
-   512-token repeats are underway. Autonomous generation passes all five scenarios
+   512-token repeats were started. The first history passes all nine CPU/exact-head
+   choices through position 519; the repeat and model readback remain open. Autonomous generation passes all five scenarios
    (23 IDs and 7680 exact hidden values), and the two-second FIFO hold preserves
    all 32 output tokens. Preserve the CPU oracle.
    [Current integration evidence](docs/sleef-integration.md).
