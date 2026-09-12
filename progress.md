@@ -26,8 +26,10 @@ differences are isolated to [softmax normalization](docs/softmax-normalization.m
 at layer 28/position 29 and layer 3/position 133. Reciprocal-then-multiply RTL
 passes directed and broad attention/layer simulations. A dedicated synchronous
 memory boundary restores all six BRAM tiles; standalone synthesis passes
-+0.745 ns setup at 100 MHz. Finish final integration checks and launch the full
-routed build before deployment; the board retains the earlier softmax.
++0.745 ns setup at 100 MHz. Final integration checks pass. The full routed build
+is active from `c07146e` in `.cache/softmax-worktree`, session 52982 / observed
+Vivado PID 824488; log `build-control.log` in that worktree. Preserve its inputs
+and poll the existing process. The board retains the earlier softmax.
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
 [Physical output FIFO backpressure](docs/generation-backpressure.md) now passes

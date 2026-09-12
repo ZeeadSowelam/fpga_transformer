@@ -53,8 +53,9 @@ and control smoke; physical numerical validation is underway. See the
    probability rounding at layer 28/position 29 and layer 3/position 133.
    Reciprocal-then-multiply RTL passes directed and broad integration checks;
    a dedicated memory boundary restores exponential-buffer BRAM inference.
-   Finish final synthesis/integration checks, then require a full 100 MHz routed
-   build and repeat physical attention, both isolated layers, autonomous/FIFO,
+   Final synthesis/integration checks pass; the full build from `c07146e` is
+   active in `.cache/softmax-worktree` (session 52982). Require 100 MHz routed
+   timing and repeat physical attention, both isolated layers, autonomous/FIFO,
    context profiling and independent CPU audit through and beyond position 133.
 2. Extend the [physical FIFO backpressure test](docs/generation-backpressure.md).
    It passes on both the previous and new firmware: a full 16-token

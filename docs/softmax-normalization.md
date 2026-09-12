@@ -1,5 +1,24 @@
 # Remaining divergence: softmax normalization
 
+## Active build
+
+The final source and evidence are committed as `c07146e` on
+`softmax-normalization-fix`. A full Vivado build is active in detached worktree
+`.cache/softmax-worktree`, execution session 52982 / observed Vivado PID 824488.
+Log: `.cache/softmax-worktree/build-control.log`; project:
+`.cache/softmax-worktree/build/control/project/bitnet_control.xpr`.
+Keep that checkout frozen and poll the existing run; do not restart on an
+observation timeout. No physical test or CPU audit is active. The deployed
+weighted-V package remains in `.cache/weighted-v-worktree` for rollback.
+
+Require the completed source-bound receipt and passing 100 MHz setup/hold before
+packaging/deployment. Then verify model integrity, rerun updated physical
+attention fixtures, layer 28 through position 29 and layer 3 through position
+133, autonomous/FIFO tests, and a fresh context profile plus independent CPU
+audit. Preserve the prior failing captures and histories.
+
+## Diagnosis and correction
+
 The deployed weighted-V fix closes the original layer-7/position-15 failure,
 but a fresh independent full-model audit still stops at position 133: CPU and
 exact head select 578, PL selects 720. The preceding 24 choices match. The new
