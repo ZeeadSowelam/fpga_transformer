@@ -1,7 +1,7 @@
 # FPGA Transformer Handoff
 
 **Updated:** 2026-09-12
-**Repo:** `/home/kyle/fpga_transformer` · **Branch:** `main`
+**Repo:** `/home/kyle/fpga_transformer` · **Branch:** `weighted-v-reduction-fix`
 **Goal:** [`GOAL.md`](GOAL.md) — BitNet 2B-4T chatbot on KV260
 **Status log:** [`docs/status.md`](docs/status.md)
 
@@ -13,6 +13,12 @@ tokenization, chat I/O, token transport, and detokenization only. The PS must
 not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
+
+The full weighted-V fix build is active from frozen commit `732eb31` in
+`.cache/weighted-v-worktree`. Log: `build-control.log` within that worktree;
+execution session 72537 / observed Vivado PID 699326. Recheck the existing
+process and preserve its source checkout until it completes. The board still
+runs the previous firmware. [Build and validation status](docs/weighted-v-reduction-fix.md).
 
 **Current correctness issue:** the [independent context audit](docs/context-reference-audit.md)
 finds a divergence at position 133: CPU selects 578, PL selects 720. The prior

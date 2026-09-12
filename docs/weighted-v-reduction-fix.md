@@ -43,6 +43,16 @@ geometry. The CPU oracle has not been changed or replaced by this model.
 [synthesis timing](results/weighted-v-fix-2026-09-12/synthesis-timing.rpt)
 are archived with the source hashes recorded by the verifiers.
 
+## Routed build in progress
+
+A full build was launched from frozen commit `732eb31` in detached worktree
+`.cache/weighted-v-worktree`. Log: `.cache/weighted-v-worktree/build-control.log`;
+project: `.cache/weighted-v-worktree/build/control/project/bitnet_control.xpr`.
+The build process was verified live (Vivado PID 699326, execution session 72537).
+Poll that execution or inspect the process/run state; do not restart on an
+observation timeout. A complete source-bound receipt and passing setup/hold
+timing are still required. Root checkout is on `weighted-v-reduction-fix`.
+
 ## Remaining deployment gate
 
 Build in an isolated checkout so the verified parallel-head deployment artifacts

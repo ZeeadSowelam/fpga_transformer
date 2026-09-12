@@ -40,8 +40,9 @@ independent CPU/exact-head audit. Full model readback passes again after chat.
 
 The implementation is merged into main. Main's packaged artifacts verify against
 main sources, and its generated GUI project has been refreshed. The completed
-implementation project remains in `.cache/parallel-head-worktree`. No build or
-physical benchmark is active.
+implementation project remains in `.cache/parallel-head-worktree`. No physical benchmark is active. A separate weighted-V fix build is now running
+from commit `732eb31` in `.cache/weighted-v-worktree`; see the
+[build status](docs/weighted-v-reduction-fix.md).
 
 ## Next milestone — broader correctness and measured performance
 
