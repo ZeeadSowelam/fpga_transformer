@@ -137,3 +137,18 @@ physical benchmark remains running. The routed build is still active in tool
 session `12529`, with log `build/parallel-control-build.log`; it has reached
 placement. The integrated control-block synthesis estimate is 77,724 LUTs,
 46,080 registers, 51 BRAM tiles and 48 DSPs, before final routed optimization.
+
+## Source-checkout test gate
+
+A Git export of `58a056d` was verified byte for byte against all 456 tracked
+files and passed all 37 Python tests without skips. The first run exposed a
+missing README prerequisite: the four PyTorch numerical tests need the five
+hash-pinned upstream source files. Running `tools.fetch_reference` fixed the
+missing inputs; README and the host quickstart now include this step and the
+reference/chat dependencies. The download used the existing read-only,
+hash-checked source downloader.
+
+This check reused the host Python environment and pinned tokenizer assets.
+It does not establish fresh dependency installation, full model preparation or
+the complete clean-checkout build/deploy/chat gate. [Receipt and environment](results/parallel-head-2026-09-12/source-checkout-tests.json)
+and [test output](results/parallel-head-2026-09-12/source-checkout-tests.log).

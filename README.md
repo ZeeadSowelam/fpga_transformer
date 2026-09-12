@@ -24,8 +24,10 @@ Use Python 3.12 with `venv` support and Vivado 2025.2 for RTL checks:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt -r requirements-chat.txt
+.venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-reference.txt
 python3 -m tools.fetch_model
+python3 -m tools.fetch_reference
 python3 -m tools.gen_model_spec --check
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python -m tools.pack_model
@@ -33,6 +35,13 @@ python3 -m tools.gen_model_spec --check
 .venv/bin/python -m tools.sim_dot --checkpoint .cache/model/model.safetensors
 /tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch -source scripts/synth_dot.tcl -log build/synth_dot.log -journal build/synth_dot.jou
 ```
+
+The full Python suite needs the pinned reference sources as well as PyTorch.
+`fetch_reference` downloads and verifies the five files listed in the source
+lock; installing PyTorch alone leaves four numerical tests unable to run.
+Chat tests also need the tokenizer/Jinja dependencies and pinned tokenizer
+assets downloaded by `fetch_model`. Do not count skipped optional tests as a
+complete numerical/chat validation.
 
 `VIVADO_BIN` or `tools.sim_dot --vivado-bin` overrides the simulator location.
 The download needs about 1.2 GB, the generated image another 1.2 GB. The tracked

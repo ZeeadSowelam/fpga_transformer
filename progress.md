@@ -108,8 +108,9 @@ Vivado project for the live design: `build/control/project/bitnet_control.xpr` (
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt -r requirements-chat.txt
 .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu -r requirements-reference.txt
+python3 -m tools.fetch_reference
 ```
 
 Vivado: `/tools/Xilinx/2025.2/Vivado/bin`. Board: `ubuntu@kria.local` over direct Ethernet (`10.42.0.1/24`). SSH details and the authorized development password are in [`.agents/skills/ssh-kria/SKILL.md`](.agents/skills/ssh-kria/SKILL.md).
