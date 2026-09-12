@@ -35,9 +35,17 @@ Validation commands:
 .venv/bin/python -m tools.sim_dot --control --checkpoint .cache/model/model.safetensors
 ```
 
-The coefficient, head, DMA, and control simulations pass. Full routed timing
-and physical RoPE results are not established yet; the deployed firmware is
-still the verified vector-only baseline with capabilities `0xff`.
+The coefficient, head, DMA, and control simulations pass. The full design now
+passes routed timing at 100 MHz (WNS +0.128 ns, WHS +0.011 ns) and is deployed
+with capabilities `0x1ff`. All 82 physical scratch vector fixtures pass,
+including 12 Q/K RoPE fixtures at positions 0–4 and 4095. The PS benchmark's
+old one-cycle-per-element lower bound was corrected: RoPE processes pairs.
+Interrupts, DMA beat counts, canaries, and every output element are checked.
+All 18 malformed descriptors are rejected before DMA, including six RoPE
+position/head-count/partial-overlap cases. Results and build provenance are in
+[`rope-scratch-2026-09-11.json`](results/rope-scratch-2026-09-11.json).
+For positions 1–4095, Q rotation takes 5751–5752 cycles including coefficient
+generation; the following K command reuses coefficients and takes 572 cycles.
 
 After a timing-passing build, package, push and deploy using the existing Kria
 flow. Run `tools.vector_fixtures` to generate 82 fixture files, then

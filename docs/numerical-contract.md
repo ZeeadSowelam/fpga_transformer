@@ -34,9 +34,8 @@ four-stage pipeline with global backpressure. One pair can be accepted each
 cycle when the output is ready. `tools.sim_rope` checks synthetic BF16 bit
 patterns and all Q/K checkpoint pairs, including non-finite values, last markers,
 stalls, and reset. The cosine and sine inputs apply to both halves of a pair.
-Run `.venv/bin/python -m tools.sim_rope`. This standalone block still requires
-PL coefficient generation and integration; its synthesis estimate does not
-establish full-design timing or board functionality.
+Run `.venv/bin/python -m tools.sim_rope`. It is now integrated with PL coefficient
+generation and DDR control; see the physical evidence in [RoPE integration](rope.md).
 
 The separate `rtl/rope_coefficients.sv` now generates coefficients from a
 12-bit position and 6-bit half-head dimension. `tools.rope_constants` produces
@@ -46,8 +45,9 @@ performs 40 shift/add CORDIC iterations, converts through FP32 to BF16, and
 handles zero angle exactly. Exhaustive XSim matches all 524,288 BF16 results
 for the full context, including signed near-zero results; it also verifies
 ready/valid stalls and reset. No per-position coefficient table is supplied
-by PS. The standalone coefficient block still needs connection to rotation
-and DDR control, full-design timing, and physical verification.
+by PS. Rotation and DDR integration now pass routed timing and physical Q/K
+fixtures at positions 0–4 and 4095; exhaustive coefficient coverage remains
+simulation evidence.
 
 ```bash
 .venv/bin/python -m tools.rope_constants --check
@@ -62,8 +62,8 @@ rotation so the two halves can be paired without changing DDR layout. Done
 asserts only after the final output beat is accepted. Descriptor, input-marker,
 and non-finite errors are separate status bits. Run
 `.venv/bin/python -m tools.sim_rope_head` for checkpoint, boundary, cache,
-backpressure, and reset checks. This engine still needs DMA/control integration
-and physical verification.
+backpressure, and reset checks. DMA/control integration and physical verification
+now pass on the RoPE-enabled `0x1ff` firmware.
 
 ## Long-context attention limitation
 

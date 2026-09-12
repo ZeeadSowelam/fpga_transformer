@@ -16,6 +16,21 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+R&D resumed: RoPE firmware now passes full routed timing (WNS +0.128 ns,
+WHS +0.011 ns, 100 MHz), validated packaging, and physical deployment with
+capabilities `0x1ff`. Control/IRQ and 67 dot packets pass, as do all 82 scratch
+vector fixtures and 24 DDR commands. The first RoPE fixture exposed an invalid
+benchmark assumption that cycles must exceed element count; RoPE processes
+pairs. The corrected check retains the output-beat lower bound and diagnostics,
+and every reference element, canary, interrupt, and DMA count passes.
+The board rebooted; full model reload/readback, all 20 resident normalization,
+128 scratch matvec, and 112 resident matvec fixtures now pass. Live no-map DDR
+reservation is verified. Six additional RoPE descriptor-limit cases pass,
+bringing rejected descriptors to 18. Final independent model-integrity
+verification passes for all 1,179,783,168 bytes after these regressions.
+Current deployment receipts are under `docs/results/rope-*-2026-09-11.json`.
+Earlier build-running statements below are historical.
+
 Attention follow-up: the host candidate now sums softmax exponentials through
 16 interleaved FP32 accumulators and an explicit reduction tree, using
 `tools.numerical.lane_sum`. Four focused tests pass, including long and partial

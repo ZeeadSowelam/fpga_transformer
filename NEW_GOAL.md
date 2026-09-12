@@ -17,7 +17,14 @@ returned IDs, but software must not execute or emulate the transformer.
 
 ## Current verdict
 
-The repository has verified accelerator components, but not complete transformer inference. The vector-enabled build now closes timing at 100 MHz (WNS +0.137 ns, WHS +0.010 ns), packages with a validated build receipt, and is deployed on the KV260 with capability mask `0xff`. Control/IRQ/dot checks and all 70 scratch vector fixtures pass on physical PL, including checkpoint RMSNorm, ReLU², gating, residuals, in-place writes, and expected non-finite results. Twelve malformed vector descriptors are rejected without DMA, all 24 DDR checks pass, and the full model reload/readback passes. All 20 resident normalization fixtures also pass with full model comparison. All 128 scratch and 112 resident matvec regressions pass. Final independent model-integrity verification also passes after all hardware regressions. Proceed with the one-layer implementation.
+Latest deployment: the RoPE-enabled design passes routed timing at 100 MHz
+(WNS +0.128 ns, WHS +0.011 ns) and runs on Kria with capabilities `0x1ff`.
+Control/IRQ, 67 dot packets, all 82 scratch vector fixtures (including 12 RoPE),
+18 malformed vector descriptors, 24 DDR commands, and full model reload/readback
+pass. This deployment also passes 20 resident normalization, 128 scratch matvec,
+and 112 resident matvec fixtures. Final full model-integrity verification passes.
+The repository has
+verified accelerator components, but not complete transformer inference.
 
 The earlier −2.717 ns vector timing failure was fixed by shortening FP32 rounding carry paths while preserving arithmetic results. Current build reports and bitstream hashes belong to the same completed build; the earlier pre-vector report is no longer the current timing evidence.
 
@@ -29,11 +36,11 @@ The earlier −2.717 ns vector timing failure was fixed by shortening FP32 round
 | Host Python tests | Verified | `.venv/bin/python -m unittest discover -s tests -v`: 18 passed |
 | PS build | Verified | `make -C ps clean all`; C11 `-Wall -Wextra -Werror` passes |
 | Vector core simulation | Verified | `tools.sim_vector --no-reference`: 181 commands, 21,081 result beats |
-| Vector DMA simulation | Verified | `tools.sim_vector_dma --no-reference`: 48 commands, faults/bounds/reset covered |
+| Vector/RoPE DMA simulation | Verified | `tools.sim_vector_dma`: 83 commands, faults/bounds/reset covered |
 | New Vivado project generation | Verified with warnings | `build/control/project/bitnet_control.xpr` and `system.bd` regenerate from Tcl |
-| New vector full implementation timing | Passing | `build/control/timing.rpt`: WNS +0.137 ns, WHS +0.010 ns at 100 MHz |
+| RoPE full implementation timing | Passing | `build/control/timing.rpt`: WNS +0.128 ns, WHS +0.011 ns at 100 MHz |
 | Pre-vector physical design | Verified | `docs/results/resident-model-2026-09-10.json`, WNS `+0.794 ns` bitstream |
-| Vector physical deployment | Scratch and resident tests pass | capability `0xff`; 70 scratch / 20 resident fixtures; tracked `docs/results/vector-*.json` |
+| Current physical deployment | Scratch and resident tests pass | capability `0x1ff`; 82 scratch / 20 resident vector, 128 scratch / 112 resident matvec; `docs/results/rope-*.json` |
 | End-to-end inference | Not implemented | attention, FFN sequencing, KV lifecycle, logits, tokenizer, chatbot absent |
 
 The full routed report is under the ignored build tree at `build/control/project/bitnet_control.runs/impl_1/system_wrapper_timing_summary_routed.rpt`. The summary at `build/control/timing.rpt` and exported bitstream are bound by `build/control/build-receipt.json`.
@@ -89,9 +96,9 @@ The PL coefficient generator also passes every sine/cosine value over all
 Both blocks are now connected in `rope_head_engine`, which passes 21 stream
 commands (23,040 elements), coefficient cache checks, and three reset-recovery
 cases. Standalone synthesis estimates +3.149 ns at 100 MHz. DMA/control integration
-now passes 83 DMA commands and the integrated MMIO/IRQ test. A full build is
-running; require passing routed timing, package verification, deployment and
-physical RoPE fixtures before continuing the hardware milestone.
+now passes 83 DMA commands and the integrated MMIO/IRQ test. Full routed timing,
+package verification, deployment, and all 82 physical vector fixtures now pass.
+The deployment regression is complete. Implement attention and softmax next.
 
 1. Drive input RMSNorm from resident BF16 activations and resident norm weights.
 2. Run resident Q/K/V projections, half-split RoPE (theta 500000), grouped-query causal attention, score scaling, softmax, weighted V, attention sub-normalization, O projection, and residual.
@@ -104,6 +111,14 @@ softmax reduction resolves the audited probability mismatches, but five
 weighted-V outputs still differ at context 4096. Resolve or explicitly
 validate the chosen arithmetic against the required inference traces. Do not
 infer full-context correctness from the five-token pass.
+
+Next hardware increment: implement the 128-element BF16 QK dot product with
+explicit FP32 accumulation, BF16 rounding, score scaling, and BF16 rounding
+again. Verify it against captured Q/K and cached-decode fixtures before adding
+softmax. Then implement max subtraction, a verified exponential datapath,
+the explicit 16-lane denominator reduction, division, and BF16 probabilities.
+Follow with weighted V and layer sequencing; keep the five long-context
+weighted-V mismatches visible until the chosen reduction is validated.
 
 Acceptance gate: one complete layer matches the CPU reference bit-for-bit for the fixed five-token trace, with no host-prepared coefficients or fixture-only weights.
 

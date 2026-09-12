@@ -12,9 +12,16 @@ transformer inference path must run in FPGA programmable logic; the PS provides
 tokenization, chat I/O, token transport, and detokenization only. The PS must
 not execute the transformer or substitute for missing FPGA functionality.
 
-## One-sentence status
+## Current status
 
-Board control, reserved DDR, resident model load, and BF16 ternary projections have physical evidence. The new vector/RMSNorm design closes timing at 100 MHz, is deployed with capabilities `0xff`, and passes all 70 scratch vector fixtures. Twelve malformed vector descriptors, all 24 DDR checks, and a fresh model load/readback also pass. All 20 resident normalization fixtures also pass. All 128 scratch and 112 resident matvec regressions also pass. Final model integrity verification also passes. Proceed with RoPE/attention and one-layer integration. Attention, FFN sequencing, KV cache, logits, tokenizer, and the chatbot loop remain missing. Follow [`NEW_GOAL.md`](NEW_GOAL.md).
+Latest milestone: RoPE is deployed with capability mask `0x1ff`; the full design
+passes 100 MHz timing (+0.128 ns setup, +0.011 ns hold), all 82 scratch vector
+fixtures, control/IRQ/dot checks, and all 24 DDR tests. Following a board reboot,
+full model reload/readback, 20 resident normalization, 128 scratch matvec, and
+112 resident matvec fixtures also pass. Final full model-integrity verification
+passes. Attention, FFN sequencing,
+KV cache, logits, tokenizer, and the chatbot loop remain missing.
+Follow [`NEW_GOAL.md`](NEW_GOAL.md).
 
 ## Definition of done
 
@@ -34,11 +41,11 @@ Pinned checkpoint SHA256: `8143ae115ed6babe5e5ada8fb8c5b769d8f417802b2db042ad98b
 Packed image SHA256: `3fd994987d8f655792a2092b3dcddd760e6050b075690ec20c74bbb422bb1a67`
 Geometry: 30 layers, hidden 2560, FFN 6912, 20Q/5KV heads, head 128, vocab 128256, context 4096, ε=`1e-5`, RoPE θ=`500000`.
 
-Current deployed vector design: WNS +0.137 ns, WHS +0.010 ns at 100 MHz; 19,595 LUTs, 11,279 FFs, 38 BRAM tiles, 8 DSPs. Packaging validates the completed build's source and artifact hashes. The former −2.717 ns timing failure is resolved.
+Current deployed RoPE design: WNS +0.128 ns, WHS +0.011 ns at 100 MHz; 27,575 LUTs, 16,106 FFs, 38.5 BRAM tiles, 18 DSPs. Packaging validates the completed build's source and artifact hashes. The former −2.717 ns timing failure is resolved.
 
 ## Vector integration
 
-`rtl/vector_dma.sv` connects the BF16 vector core to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 70 scratch fixtures pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Matvec regressions also pass; final model-integrity verification also passes.
+`rtl/vector_dma.sv` connects the BF16 vector core and RoPE engine to HP2 and the control registers at `0x300`. The PS benchmark verifies checkpoint arithmetic, in-place writes, canaries, counters, interrupts, and non-finite arithmetic flags. All 82 scratch fixtures and 18 rejected descriptors pass on Kria. All 20 resident norm-weight fixtures also pass with full model comparison. Matvec regressions also pass.
 
 ## Next action
 
@@ -47,16 +54,14 @@ Both RoPE building blocks now pass standalone simulation and synthesis:
 64 dimensions, 524,288 BF16 coefficient values). Their combined `rope_head_engine`
 also passes 21 stream commands and reset/cache tests, with positive standalone
 synthesis slack. DMA/control integration now passes simulation, and the full
-RoPE-enabled Vivado build is running (`build/rope-control-build.console.log`).
-Require routed timing before packaging/deployment, then run the 82 generated
-vector fixtures, including RoPE. Causal attention and softmax remain next.
-RoPE is not in the deployed vector firmware.
+RoPE-enabled Vivado build has completed (`build/rope-control-build.console.log`).
+Routed timing, packaging/deployment, and all 82 generated physical vector
+fixtures pass, including RoPE. Causal attention and softmax remain next.
 
 The vector deployment regressions and final model-integrity check pass, with
 physical receipts under `docs/results`. Continue toward one complete transformer
-layer in PL using [`NEW_GOAL.md`](NEW_GOAL.md). A new package will require a fresh
-full build after RoPE integration; the current deployed firmware remains the
-verified vector baseline.
+layer in PL using [`NEW_GOAL.md`](NEW_GOAL.md). The new deployment's resident
+checks and final full model-integrity verification pass. Implement attention next.
 
 ## Repository map
 

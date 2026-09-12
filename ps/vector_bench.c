@@ -40,30 +40,42 @@ static void address(unsigned reg,uint64_t addr) {
 }
 static unsigned reject_descriptors(void) {
     const uint64_t base=BITNET_SCRATCH_BASE;
-    const struct { unsigned op,length; uint64_t a,b,y; } cases[]={
-        {0,0,base,base+128,base+256},
-        {0,7,base,base+128,base+256},
-        {0,6920,base,base+16384,base+32768},
-        {6,8,base,base+128,base+256},
-        {0,8,base+1,base+128,base+256},
-        {0,8,base,base+128,base+257},
-        {1,8,base,base+129,base+256},
-        {0,8,BITNET_DDR_BASE-16,base+128,base+256},
-        {0,16,BITNET_DDR_LIMIT-16,base+128,base+256},
-        {0,16,base,base+128,BITNET_DDR_LIMIT-16},
-        {1,16,base,BITNET_DDR_LIMIT-16,base+256},
-        {1,16,base,base+128,base+144},
+    const struct { unsigned op,length,position; uint64_t a,b,y; } cases[]={
+        {0,0,0,base,base+128,base+256},
+        {0,7,0,base,base+128,base+256},
+        {0,6920,0,base,base+16384,base+32768},
+        {6,8,0,base,base+128,base+256},
+        {0,8,0,base+1,base+128,base+256},
+        {0,8,0,base,base+128,base+257},
+        {1,8,0,base,base+129,base+256},
+        {0,8,0,BITNET_DDR_BASE-16,base+128,base+256},
+        {0,16,0,BITNET_DDR_LIMIT-16,base+128,base+256},
+        {0,16,0,base,base+128,BITNET_DDR_LIMIT-16},
+        {1,16,0,base,BITNET_DDR_LIMIT-16,base+256},
+        {1,16,0,base,base+128,base+144},
+        {5,128,4096,base,0,base+16384},
+        {5,128,65535,base,0,base+16384},
+        {5,120,0,base,0,base+16384},
+        {5,3328,0,base,0,base+16384},
+        {5,256,0,base,0,base+16},
+        {5,256,0,base+16,0,base},
     };
+    unsigned rejected=0;
     for (unsigned i=0;i<sizeof cases/sizeof cases[0];i++) {
+        if (cases[i].op==5) {
+            if (!(rd(8)&256)) continue;
+            wr(POSITION,cases[i].position);
+        }
         address(A_LO,cases[i].a); address(B_LO,cases[i].b); address(Y_LO,cases[i].y);
         wr(LENGTH,cases[i].length); wr(ACK,1); enable_irq();
         wr(CMD,1|(cases[i].op<<1)); (void)wait_irq();
         require(rd(STATUS)==6 && rd(READ_BEATS)==0 && rd(WRITE_BEATS)==0 &&
                 (rd(IRQ_STATUS)&16),"Invalid vector descriptor was not rejected before DMA");
         wr(ACK,1); require(!(rd(IRQ_STATUS)&16),"Rejected vector IRQ did not clear");
+        rejected++;
     }
-    printf("PASS: %zu invalid vector descriptors rejected without DMA\n",sizeof cases/sizeof cases[0]);
-    return sizeof cases/sizeof cases[0];
+    printf("PASS: %u invalid vector descriptors rejected without DMA\n",rejected);
+    return rejected;
 }
 static void fixture(const char *path,uint64_t weight_offset) {
     const char *name=strrchr(path,'/'); name=name ? name+1 : path;
@@ -140,8 +152,15 @@ static void fixture(const char *path,uint64_t weight_offset) {
         fprintf(stderr,"%s: status=%08x expected=%08x\n",name,status,2|(expected_errors<<3));
         fail("Vector command error");
     }
-    require((rd(IRQ_STATUS)&16) && rbeats==(binary ? 2 : 1)*length/8 && wbeats==length/8 &&
-            cycles>=length,"Vector IRQ/counters wrong");
+    uint32_t irq_status=rd(IRQ_STATUS);
+    /* RoPE processes element pairs; all engines emit eight elements per
+       output beat, so element count is not a valid minimum cycle count. */
+    if (!(irq_status&16) || rbeats!=(binary ? 2 : 1)*length/8 || wbeats!=length/8 ||
+        cycles<length/8) {
+        fprintf(stderr,"%s: IRQ=%08x cycles=%u length=%u read_beats=%u write_beats=%u\n",
+                name,irq_status,cycles,length,rbeats,wbeats);
+        fail("Vector IRQ/counters wrong");
+    }
     barrier();
     for (uint32_t i=0;i<length;i++) {
         uint32_t got=(output[i/2]>>((i%2)*16))&0xffff;
