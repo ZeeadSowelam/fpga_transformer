@@ -49,25 +49,23 @@ they do not establish theoretical DDR saturation for the full transformer.
    passes. Session 91228 exited successfully. One run does not prove repeat
    consistency. Preserve this history for the candidate comparison.
    [Acceptance evidence](docs/results/sleef-physical-2026-09-12/context-1024-acceptance.json).
-2. **Finish the combined attention build.** Interleaved QK preserves each dot's
-   accumulation order; four-lane weighted-V computes independent dimensions in
-   parallel. All 204 weighted-V, 380 complete-head, 412 DMA and 20 public-layer
-   commands pass. The 4096-token head simulation uses 44.8% fewer cycles than
-   SLEEF, without establishing a physical chatbot speedup. Frozen `bcc052a` is
-   building in `.cache/weighted-v-four-worktree`, session 84033, with explicit
-   post-route `AggressiveExplore`. Require passing 100 MHz setup and hold,
-   resource fit, source/artifact verification and verified packaging. The earlier
-   QK-only `8fb2d3b` build failed setup at -0.162 ns and is not deployable; its
-   source-bound failure evidence is preserved.
-   [Candidate, tests and launch receipt](docs/weighted-v-four-lanes.md).
-3. **Deploy and validate the passing candidate.** Finish step 1 first. Verify
-   boot and firmware identity, control smoke and model residency. Repeat the
-   matched physical attention fixtures, all-layer comparisons, autonomous and
-   FIFO tests. The transferred `build/qk_validation` fixtures have a passing
-   374-fixture SLEEF baseline; preserve those results. Use
-   `tools.attention_profile --baseline` for matched comparisons. Repeat context
-   profiles and independent CPU/exact-head audits at 8/32/128/512 and 1024 tokens,
-   with full model verification afterward. A timing pass alone is insufficient.
+2. **Combined attention build and deployment accepted.** Frozen `bcc052a`
+   passes full routed 100 MHz timing (+0.001 ns setup, +0.007 ns hold) and
+   source/artifact/package verification. The package is installed; control smoke
+   and full model readbacks pass. Preserve the older SLEEF package as rollback.
+   All 374 physical attention fixtures and 14 rejected descriptors pass; the
+   matched 4096-token head takes 45.45% less time. All 30 layers match all 134
+   CPU-trace positions each (10,291,200 exact BF16 outputs). Autonomous generation
+   passes 23 IDs / 7680 hidden values, and a two-second full-FIFO hold preserves
+   the same 32 output tokens. This does not yet establish full-model context
+   equivalence or final chatbot performance.
+   [Candidate and physical evidence](docs/weighted-v-four-lanes.md).
+3. **Finish candidate context acceptance.** Session 70315 is running fresh
+   8/32/128-token profiles with two repeats, then model readback. Audit the
+   completed histories using `tools.context_reference_audit`. Then run 512 and
+   1024-token profiles with independent audits and final model verification.
+   Preserve the `baseline-*` receipts in `build/qk_validation`; compare matching
+   prompts, continuation lengths and firmware identities. Stop at divergence.
 4. **Measure the actual chatbot improvement.** Report prefill, TTFT and decode
    versus context from accepted histories, with workload/firmware/model/clock
    provenance. Keep loading and readback outside inference timing. Compare

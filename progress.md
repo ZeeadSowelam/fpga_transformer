@@ -14,16 +14,15 @@ not execute the transformer or substitute for missing FPGA functionality.
 
 ## Current status
 
-**Performance candidate:** the QK-only build failed 100 MHz setup timing
-(-0.162 ns) and is not deployable. The combined interleaved QK/four-lane
-weighted-V candidate passes all component, 380 head, 412 DMA and 20 public-layer
-checks. It needs full routed timing with explicit post-route optimization,
-verified packaging and physical acceptance. Its simulated 4096-token head
-uses 44.8% fewer cycles than SLEEF; this is not a measured chatbot speedup.
-The board retains validated SLEEF firmware. Its 1024-token profile and full model
-readback pass, and all nine independent CPU/exact-head choices match through
-position 1031. The combined build remains the next deployment gate.
-[Candidate details](docs/weighted-v-four-lanes.md).
+**Optimized firmware deployed:** combined interleaved QK/four-lane weighted-V
+from `bcc052a` passes full 100 MHz timing (+0.001/+0.007 ns), verified packaging,
+control smoke and full model readbacks. All 374 attention fixtures, 14 rejected
+descriptors, all 30 layers across 134 positions, autonomous generation and FIFO
+backpressure pass. The matched 4096-token attention head takes 45.45% less time.
+Fresh 8/32/128-token profiles are running as session 70315; their CPU audit and
+512/1024-token candidate acceptance remain open. The SLEEF baseline's 1024-token
+history already passes all nine independent choices through position 1031.
+[Current candidate and evidence](docs/weighted-v-four-lanes.md).
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
 SSH works on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic
