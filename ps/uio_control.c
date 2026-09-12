@@ -104,9 +104,13 @@ void enable_irq(void) {
     if (write(device_fd, &enable, sizeof enable) != sizeof enable) fail("enable UIO IRQ");
 }
 uint32_t wait_irq(void) {
+    return wait_irq_timeout(2000);
+}
+uint32_t wait_irq_timeout(int timeout_ms) {
+    require(timeout_ms>0, "Invalid UIO interrupt timeout");
     struct pollfd descriptor = {.fd=device_fd, .events=POLLIN};
     int result;
-    do result = poll(&descriptor, 1, 2000); while (result < 0 && errno == EINTR);
+    do result = poll(&descriptor, 1, timeout_ms); while (result < 0 && errno == EINTR);
     require(result == 1 && (descriptor.revents & POLLIN), "UIO interrupt timeout/error");
     uint32_t count;
     if (read(device_fd, &count, sizeof count) != sizeof count) fail("read UIO IRQ");

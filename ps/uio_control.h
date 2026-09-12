@@ -10,3 +10,4 @@ void open_control(void);
 void close_control(void);
 void enable_irq(void);
 uint32_t wait_irq(void);
+uint32_t wait_irq_timeout(int timeout_ms);

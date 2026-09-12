@@ -15,7 +15,7 @@ def main():
                                           'deploy', 'test', 'ddr-test', 'matvec-test', 'resident-test',
                                           'push-vector', 'vector-test', 'vector-resident-test', 'verify-memory',
                                           'push-attention', 'attention-test', 'push-layer', 'layer-test',
-                                          'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test'])
+                                          'push-decoder', 'decoder-test', 'push-head', 'head-test', 'generation-test', 'push-generation', 'autonomous-test'])
     parser.add_argument('--host', default='ubuntu@kria.local')
     parser.add_argument('--socket', type=Path, default=ROOT / '.cache/kria-ssh.sock')
     args = parser.parse_args()
@@ -36,10 +36,10 @@ def main():
         groups = [
             ([ROOT / 'build/firmware/bitnet-control'], REMOTE + '/build/firmware/', True),
             ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'layer_bench.c', 'uio_control.c',
-              'decoder_bench.c', 'head_bench.c', 'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
+              'decoder_bench.c', 'head_bench.c', 'generation_bench.c', 'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
               'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
             ([ROOT / 'tools' / name for name in ['board_deploy.py', 'board_memory.py', 'board_matvec.py',
-              'board_vector.py', 'board_attention.py', 'board_layer.py', 'board_decoder.py', 'board_head.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
+              'board_vector.py', 'board_attention.py', 'board_layer.py', 'board_decoder.py', 'board_head.py', 'board_generation.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
             ([ROOT / 'model' / name for name in ['layout.json','config.json','source.lock.json']], REMOTE + '/model/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),
             ([ROOT / 'build/control_sim/dot_beats.hex', ROOT / 'build/control_sim/dot_expected.hex'],
@@ -61,11 +61,11 @@ def main():
         remote(['mkdir', '-p', REMOTE + '/build'])
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
                         args.host + ':' + REMOTE + '/build/'], check=True)
-    elif args.command in ['push-vector','push-attention','push-layer','push-decoder','push-head']:
+    elif args.command in ['push-vector','push-attention','push-layer','push-decoder','push-head','push-generation']:
         engine=args.command.removeprefix('push-')
         fixtures=ROOT / f'build/{engine}_fixtures'
         if not (fixtures / 'manifest.json').exists():
-            generator=f'{engine}_board_fixtures' if engine in ['layer','decoder','head'] else f'{engine}_fixtures'
+            generator=f'{engine}_board_fixtures' if engine in ['layer','decoder','head','generation'] else f'{engine}_fixtures'
             parser.error(f'Run python -m tools.{generator} first')
         remote(['mkdir', '-p', REMOTE + '/build'])
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, '-r', str(fixtures),
@@ -106,8 +106,8 @@ def main():
         destination.mkdir(parents=True, exist_ok=True)
         subprocess.run(['scp', '-o', 'ControlPath=' + socket, args.host + ':' + REMOTE + '/build/'+name,
                         str(destination/name)], check=True)
-    elif args.command in ['decoder-test','head-test','generation-test']:
-        engine='head' if args.command=='generation-test' else args.command.removesuffix('-test')
+    elif args.command in ['decoder-test','head-test','generation-test','autonomous-test']:
+        engine='generation' if args.command=='autonomous-test' else 'head' if args.command=='generation-test' else args.command.removesuffix('-test')
         name=f'{args.command.removesuffix("-test")}-results.json'
         destination=ROOT/'build/board'; destination.mkdir(parents=True,exist_ok=True)
         try:
