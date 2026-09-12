@@ -1,5 +1,18 @@
 # Development status
 
+## 2026-09-12 — PL embedding lookup verified independently
+
+The new embedding controller computes resident BF16 row addresses from token
+IDs and issues vector COPY commands into bounded scratch. Control simulation
+checks all 128,256 vocabulary addresses, descriptor bounds, stalled commands,
+all copy error bits, retries and active reset. It passes 128,279 commands.
+Nineteen real-vector-DMA commands pass with queued/stalled AXI memory,
+bit-exact synthetic rows, canaries, transport faults and recovery.
+
+This is not deployed or integrated with layer control yet. The next step is
+one token sequencer around embedding lookup and all 30 resident layers, with
+actual checkpoint traces. [Contract and evidence](embedding-controller.md).
+
 ## 2026-09-12 — complete layer verified on physical KV260
 
 The resumed implementation completed with routed WNS +0.175 ns and WHS

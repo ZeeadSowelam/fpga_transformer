@@ -43,7 +43,8 @@ LM head, token selection and chatbot integration remain unfinished.
 
 ## Next milestone — full model and generated tokens
 
-1. Add PL embedding lookup from the resident tied BF16 table. Sequence all
+1. Integrate the independently verified [PL embedding lookup](docs/embedding-controller.md)
+   from the resident tied BF16 table. Sequence all
    30 layers through the verified layer controller using scratch buffers.
    Keep the generated tensor addresses and resident scales as the source of
    truth; PS supplies token IDs and control, not intermediate arithmetic.

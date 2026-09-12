@@ -58,7 +58,8 @@ completed build's source and artifact hashes. See [build/deployment notes](docs/
 
 ## Next action
 
-Implement
+The [embedding controller](docs/embedding-controller.md) now passes independent
+control and real-DMA simulation; it is not integrated or deployed yet. Implement
 PL embedding lookup and sequencing through all 30 layers. Add final norm,
 BF16 LM head and greedy selection, followed by prefill/decode and physical
 token-ID comparisons. PS must remain transport/control/tokenization only.
