@@ -16,6 +16,17 @@ remains unimplemented. The legacy root Vivado prototype and
 
 ## 2026-09-11: vector timing closure and first physical tests
 
+Complete attention-head follow-up: QK, causal masking, softmax and weighted V
+now run as one stream pipeline. XSim passes 113 commands, 8,746 internal
+probabilities and 14,464 output elements, including every captured head. Tests
+cover full contexts, all Q/K/V marker faults, non-finite operands, latched
+descriptors, independent stream stalls and reset across processing stages.
+Standalone synthesis estimates +1.069 ns at 100 MHz (9,862 LUTs, 6,025 FFs,
+6.5 BRAM tiles, 27 DSPs). DDR/control integration and physical validation are
+next; no full layer or physical attention inference is claimed. See
+[attention head](attention-head.md). The separate long-context weighted-V
+CPU differences remain unresolved.
+
 Weighted-V follow-up: the pipelined per-dimension FP32 accumulation engine
 passes 174 commands / 99,494 cached tokens / 22,272 BF16 outputs. All 100
 checkpoint heads match. The synthetic CPU comparisons match at contexts 128

@@ -103,7 +103,8 @@ LUTs, 5,513 FFs, six BRAM tiles and 25 DSPs. Full-design routed timing and
 physical board validation remain pending.
 
 Weighted V is now implemented separately with the defined FP32 accumulation and
-BF16 output boundary; see [weighted V](weighted-v.md). Connect it to this
-probability stream next, then add DDR cache addressing, multi-head sequencing
+BF16 output boundary; see [weighted V](weighted-v.md). It now consumes this
+probability stream in the [attention-head engine](attention-head.md).
+Add DDR/control and physical validation next, followed by multi-head sequencing
 and the remainder of the layer. The five long-context weighted-V CPU mismatches
 remain visible until the chosen arithmetic is validated against the required traces.

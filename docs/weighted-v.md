@@ -46,8 +46,8 @@ Standalone synthesis estimates WNS +2.899 ns at 100 MHz, using 1,533 LUTs,
 512 FFs, half a BRAM tile, and two DSPs. This is not routed full-design timing
 or physical board evidence. The module is not deployed.
 
-Next connect the QK/softmax probability stream and weighted V into a complete
-single-head attention stream, compare its intermediate/final outputs against
-the checkpoint, then add DDR addressing and multi-head sequencing. Keep the
+The [complete attention-head stream](attention-head.md) now connects this module
+to QK/softmax and passes checkpoint intermediate/final comparisons. Add DDR
+addressing and physical validation next, then multi-head sequencing. Keep the
 long-context numerical difference visible while validating the required full
 inference traces.

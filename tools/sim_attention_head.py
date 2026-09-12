@@ -1,0 +1,109 @@
+"""Verify the complete single-head attention stream and its probability boundary."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import numpy as np
+import torch
+from tools.attention_reference import rotate
+from tools.sim_exp_negative import approximate
+from tools.numerical import bf16_bits,bf16_float,lane_sum
+from tools.fetch_model import sha256
+from tools.model_spec import ROOT
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
+    args=parser.parse_args(); torch.set_num_threads(1)
+    rng=np.random.default_rng(201284096); cases=[]
+    for n,pos,flags in [(1,0,0),(17,8,0),(4096,4095,0),(4096,0,0),
+                        *[(5,4,1<<i) for i in range(6)]]:
+        q=bf16_bits(rng.normal(size=128)); k=bf16_bits(rng.normal(size=(n,128))); v=bf16_bits(rng.normal(size=(n,128)))
+        cases.append((q,k,v,pos,flags,'synthetic',None,None))
+    for operand in ('q','k','v'):
+        q=np.full(128,0x3f80,dtype=np.uint16); k=np.full((2,128),0x3f80,dtype=np.uint16); v=k.copy()
+        if operand=='q':q[7]=0x7fc1
+        elif operand=='k':k[1,7]=0x7fc1
+        else:v[1,7]=0x7fc1
+        cases.append((q,k,v,0,0,'nonfinite',None,None))
+    source=ROOT/'build/reference/layer0_norm/layer_vectors.npz'
+    receipt=json.loads(source.with_name('results.json').read_text())
+    if not receipt['passed'] or sha256(source)!=receipt['vectors_sha256']: raise ValueError('Reference provenance mismatch')
+    with np.load(source) as trace:
+        def heads(name):return trace['self_attn.'+name+'_proj.output'][0].reshape(5,-1,128).transpose(1,0,2)
+        q=rotate(heads('q'),trace['rope_cos'][0],trace['rope_sin'][0])
+        k=rotate(heads('k'),trace['rope_cos'][0],trace['rope_sin'][0]); v=heads('v')
+        expected=trace['self_attn.attn_sub_norm.input'][0].reshape(5,20,128)
+        probabilities=trace['attention_probabilities'][0]
+        for h in range(20):
+            for t in range(5):cases.append((q[h,t],k[h//4],v[h//4],t,0,'checkpoint',probabilities[h,t],expected[t,h]))
+    out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
+    records=[]; tokens=0; checkpoint_mismatches=0
+    def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))
+    with (out/'commands.hex').open('w') as cf,(out/'q.hex').open('w') as qfile,\
+         (out/'k.hex').open('w') as kfile,(out/'v.hex').open('w') as vfile,\
+         (out/'probabilities.hex').open('w') as pfile,(out/'outputs.hex').open('w') as yfile:
+        for q,k,v,pos,flags,kind,p_expected,y_expected in cases:
+            qf,kf,vf=bf16_float(q),bf16_float(k),bf16_float(v)
+            bad=not np.isfinite(qf).all() or not np.isfinite(kf).all() or not np.isfinite(vf).all()
+            total=np.zeros(len(k),dtype=np.float32)
+            with np.errstate(all='ignore'):
+                for d in range(128):
+                    product=kf[:,d]*qf[d]; total=(total+product).astype(np.float32)
+                    bad|=not np.isfinite(product).all() or not np.isfinite(total).all()
+                dot=bf16_bits(total); scores=bf16_bits(bf16_float(dot)*np.float32(128**-0.5))
+                bad|=bool(np.any((scores&0x7f80)==0x7f80))
+                scores[np.arange(len(k))>pos]=0xff7f
+                x=bf16_float(scores)
+                if not np.isfinite(x).all():p=np.full(len(k),0x7fc0,dtype=np.uint16)
+                else:
+                    shifted=(x-x.max()).astype(np.float32)
+                    exps=np.array([approximate(a)[0] for a in shifted.view(np.uint32)],dtype=np.uint32).view(np.float32)
+                    p=bf16_bits(exps/lane_sum(exps))
+                total=np.zeros(128,dtype=np.float32); pf=bf16_float(p)
+                for t in range(len(k)):
+                    product=pf[t]*vf[t]; total=(total+product).astype(np.float32)
+                    bad|=not np.isfinite(product).all() or not np.isfinite(total).all()
+                y=bf16_bits(total); bad|=bool(np.any((y&0x7f80)==0x7f80))
+            if kind=='checkpoint':
+                mismatch=int(np.count_nonzero(y!=y_expected))+int(np.count_nonzero(p!=p_expected))
+                checkpoint_mismatches+=mismatch
+            else:mismatch=None
+            cpu_differences=None
+            if kind=='synthetic':
+                tensor=lambda a:torch.from_numpy(a.copy()).to(torch.bfloat16)
+                cpu_scores=(tensor(qf)[None]@tensor(kf).T)*(128**-0.5)
+                cpu_scores[:,pos+1:]=bf16_float(np.uint16(0xff7f)).item()
+                cpu_p=torch.softmax(cpu_scores,dim=-1,dtype=torch.float32).to(torch.bfloat16)
+                cpu_y=(cpu_p@tensor(vf)).view(torch.uint16).numpy()[0]
+                cpu_differences=int(np.count_nonzero(y!=cpu_y))
+            error=(2 if flags else 0)|(4 if bad else 0)
+            cf.write(f'{len(k)|(pos<<13)|(flags<<26)|(error<<32):09x}\n')
+            qfile.write(packed(q)); kfile.write(packed(k)); vfile.write(packed(v)); yfile.write(packed(y))
+            pfile.write(''.join(f'{int(a):04x}\n' for a in p))
+            records.append(dict(tokens=len(k),position=pos,kind=kind,marker_fault=flags,expected_errors=error,
+                                checkpoint_mismatches=mismatch,synthetic_cpu_output_mismatches=cpu_differences))
+            tokens+=len(k)
+    if checkpoint_mismatches: raise ValueError('Complete attention differs from captured checkpoint')
+    sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/bitnet_exp_pkg.sv','rtl/fp32_exp_negative.sv',
+             'rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','rtl/softmax_row_engine.sv',
+             'rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv','rtl/attention_head_engine.sv','tests/attention_head_tb.sv']
+    for command in [
+        ['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_head_tb','-s','attention_head_sim'],
+        ['xsim','attention_head_sim','-runall','-testplusarg',f'CASES={len(cases)}','-testplusarg',f'TOKENS={tokens}'],
+    ]:
+        result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=out,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        print(result.stdout,end='',flush=True)
+        if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout: raise SystemExit(f'{command[0]} failed')
+        if command[0]=='xsim' and 'PASS:' not in result.stdout: raise SystemExit('Simulation did not complete')
+    record=dict(passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
+                checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),
+                scope='Single-head QK/softmax/weighted-V streams; no DDR or multi-head sequencing',
+                sources={p:sha256(ROOT/p) for p in sources+['tools/sim_attention_head.py','tools/sim_exp_negative.py',
+                         'tools/numerical.py','tools/exp_constants.py','tools/attention_reference.py']})
+    (out/'results.json').write_text(json.dumps(record,indent=2)+'\n')
+
+
+if __name__=='__main__': main()
