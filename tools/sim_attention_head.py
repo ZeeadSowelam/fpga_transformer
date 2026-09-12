@@ -72,6 +72,13 @@ def main():
             for h in range(20):
                 cases.append((data['q'][h,0],data['k'][h//4],data['v'][h//4],data['k'].shape[1]-1,0,
                               'checkpoint_sleef_regression',data['cpu_probabilities'][h,0],data['cpu_output'][h,0]))
+    # Physical-DMA-compatible pairs and odd tails around the 512-token
+    # weighted-V block boundary, appended to preserve existing fixture IDs.
+    for n in (2,3,4,7,511,512,513):
+        q=bf16_bits(rng.normal(size=128))
+        k=bf16_bits(rng.normal(size=(n,128)))
+        v=bf16_bits(rng.normal(size=(n,128)))
+        cases.append((q,k,v,n-1,0,'synthetic',None,None))
     out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
     records=[]; tokens=0; checkpoint_mismatches=0
     def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))

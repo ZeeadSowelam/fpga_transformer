@@ -52,7 +52,9 @@ DMA and public-layer numerical checks pass; standalone synthesis passes at
 100 MHz. The frozen `8fb2d3b` build is running in `.cache/qk-interleaved-worktree`
 (session 32091). Finish the build, verify its package, then deploy and
 repeat physical correctness and matching-workload performance tests. Preserve
-the current SLEEF package as rollback. [Evidence and steps](docs/qk-interleaved.md).
+the current SLEEF package as rollback. The expanded `build/qk_validation`
+bundle is transferred and verified; all 374 baseline physical fixtures and
+post-test model readback pass. [Evidence and steps](docs/qk-interleaved.md).
 
 1. Complete the remaining attention arithmetic corrections, then deploy.
    The [softmax normalization fix](docs/softmax-normalization.md) from `c07146e`

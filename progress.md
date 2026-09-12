@@ -21,7 +21,10 @@ and meets 100 MHz setup at +1.969 ns. The 4096-token simulated head takes 25.7%
 fewer cycles; no new physical speedup is claimed. The validated SLEEF package
 remains installed. The full build runs from frozen `8fb2d3b` in
 `.cache/qk-interleaved-worktree` (session 32091).
-[Implementation and build gates](docs/qk-interleaved.md).
+[Implementation and build gates](docs/qk-interleaved.md). The expanded
+`build/qk_validation` bundle is transferred and verified (408 files). It passes
+380 head / 412 DMA simulations and 374 baseline physical attention fixtures
+on the installed SLEEF firmware, with full model readback afterward.
 
 **Board recovered and SLEEF firmware deployed:** the user rebooted Kria;
 SSH works on boot `060ac51f-b4a9-4268-afc5-7ca966ff99e8`. The safe diagnostic

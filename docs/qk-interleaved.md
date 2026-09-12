@@ -48,3 +48,31 @@ Repeat physical attention/layer tests, autonomous/FIFO checks, context profiles,
 independent CPU choices and model readbacks on the new package. Compare physical
 latencies only on matching workloads; retain the longer-context, utilization,
 capacity/fault and reproducibility requirements in `GOAL.md`.
+
+## Physical validation preparation
+
+The `build/qk_validation` bundle is transferred to the board with all 408 input
+file hashes verified. It contains 374 attention fixtures, all 30 isolated-layer
+sequences, autonomous-generation fixtures and the FIFO prompt. Seven appended
+head fixtures cover paired rows and 511/512/513-token boundaries while retaining
+all earlier fixture IDs. All 380 expanded simulated heads and 412 expanded DMA commands pass.
+
+The still-installed SLEEF package passes all 374 physical fixtures and 14 rejected
+descriptors. This is the pre-optimization baseline, not a result for the new
+package. Boundary head timings are 253994/254497/255367 cycles at
+511/512/513 tokens; full 1,179,783,168-byte model readback passes afterward.
+[Preparation, expanded simulation and baseline receipts](results/qk-validation-preparation-2026-09-12/).
+
+After verified packaging and activation, use the existing physical-validation
+commands with `build/qk_validation` as the result/input root. Store new attention
+results as `attention-results.json`, preserving the `baseline-*` receipts.
+Compare only corresponding fixture IDs and geometries, then repeat the audited
+autonomous/FIFO and 8/32/128/512-token histories on the new firmware. The original
+[SLEEF runbook](sleef-physical-validation.md) documents the commands and safe
+model/context lifecycle.
+
+A single 1024-token baseline run (eight continuation tokens) is active on the
+installed SLEEF firmware, writing `build/qk_validation/baseline-context-1024.json`
+on the board (session 39027). It is not yet a passing profile or CPU audit.
+Preserve that session and complete its independent audit and model readback;
+serialize new-package deployment after active physical work has finished.

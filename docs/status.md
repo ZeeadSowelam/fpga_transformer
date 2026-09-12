@@ -1,5 +1,17 @@
 # Development status
 
+## 2026-09-12 — interleaved-QK physical validation bundle ready
+
+Seven appended head fixtures cover paired rows and 511/512/513-token boundaries.
+All 380 simulated heads and 412 DMA commands pass. The board has all 408 prepared
+input files with matching hashes, including 374 physical attention fixtures,
+30 isolated-layer sequences, autonomous-generation data and the FIFO prompt.
+The installed SLEEF firmware passes all 374 attention fixtures and 14 rejected
+descriptors, followed by full model readback. These baseline timings await a
+matching run on the future package; no new deployment or speedup is claimed.
+The frozen build's accelerator synthesis has completed; the complete build
+remains active. [Preparation and baseline receipts](results/qk-validation-preparation-2026-09-12/).
+
 ## 2026-09-12 — interleaved QK passes pre-build verification
 
 Two independent dot products now share a fully occupied arithmetic pipeline
