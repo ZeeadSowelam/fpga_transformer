@@ -8,8 +8,10 @@ and stream contract is in [weighted V](weighted-v.md).
 
 The new `0x7fff` firmware is deployed, with passing 100 MHz routed timing.
 Physical attention and isolated layers now match the captured CPU regression.
-A fresh full-model context audit is still required before claiming the chatbot
-correctness issue fixed.
+The new full-model context profile still returns token 720 at position 133 on
+the same prefix for which the existing independent CPU audit selects 578.
+The layer-7 regression is fixed, but the full-model correctness issue remains.
+A fresh independent audit is also running; do not merge this as a complete fix.
 
 ## Validation
 
@@ -85,7 +87,17 @@ package remains available in `.cache/parallel-head-worktree` for rollback.
 
 ## Remaining physical validation gate
 
-Run normal autonomous and FIFO tests, and record a fresh context profile/chat
-history. Independently audit that new physical history through and
-beyond the original position-133 divergence. Keep old failing records unchanged;
-they are regression evidence, not the new expected output stream.
+The [fresh context profile](results/weighted-v-fix-2026-09-12/context-power-profile.json)
+passes transport invariants and repeats exactly at 8/32/128 tokens. Continuation
+is approximately 1.554/1.402/1.009 tokens/s. At context 128 its prompt and output
+prefix through position 133 match the earlier failing history, including PL
+token 720 where CPU selects 578. Its last measured output changes from 16 to
+791, which is not evidence of improved accuracy. The independent audit of this
+fresh profile is running in host session 96262, output
+`build/weighted_v_fix/context_reference`; log `build/weighted_v_fix/context-reference.log`.
+
+Normal autonomous/FIFO regressions and post-test model verification are running
+in board session 46631. After that session exits, replay the new prefix with
+`tools.context_hidden_capture --kv` into a new directory and compare with the
+validated CPU layer trace. Locate the next earliest KV/layer difference, then
+isolate its arithmetic stage. Preserve old failing records unchanged.

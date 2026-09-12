@@ -19,7 +19,11 @@ The weighted-V fix from frozen commit `732eb31` has built and deployed from
 100 MHz timing passes (+0.010 ns setup, +0.011 ns hold); package verification
 and physical control smoke pass. All 227 physical attention fixtures and 144
 isolated layer commands / 368,640 BF16 outputs now match, including the former
-layer-7 failure. A fresh full-model context profile/audit remains in progress.
+layer-7 failure. The fresh context profile still emits 720 at position 133 on
+the prior failing prefix (CPU 578), so full-model correctness remains open.
+Host independent audit session 96262 and board autonomous/FIFO/model-verification
+session 46631 are active. Recheck those handles; after the board workflow exits,
+capture the new prefix's KV state and isolate the next numerical difference.
 [Build and validation status](docs/weighted-v-reduction-fix.md).
 
 [Physical output FIFO backpressure](docs/generation-backpressure.md) now passes

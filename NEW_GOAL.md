@@ -53,9 +53,10 @@ and control smoke; physical numerical validation is underway. See the
    also passes with the new contract. The complete 100 MHz routed build passes
    and is deployed. Physical attention (227 fixtures) and isolated layers 0–8
    (144 commands, 368,640 BF16 outputs) pass, including the former layer-7 failure.
-   Complete autonomous regressions, a fresh context profile and its independent
-   CPU audit through and beyond position 133. Full-model correctness beyond the
-   original divergence remains unproven.
+   The fresh context profile still emits 720 at position 133 on the same history
+   where the existing CPU audit selects 578; the local fix does not resolve full
+   inference. Finish the fresh independent audit and autonomous/FIFO checks, then
+   capture the new valid KV prefix and isolate the next numerical difference.
 2. Repeat the [physical FIFO backpressure test](docs/generation-backpressure.md)
    after deploying the fix. It passes on the previous firmware: a full 16-token
    FIFO holds stable for two seconds and drains to the same 32 outputs as normal

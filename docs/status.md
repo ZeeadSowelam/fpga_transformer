@@ -9,8 +9,12 @@ the new package is deployed on the unchanged board boot. Control/IRQ/arithmetic
 smoke and full model readback pass. All 227 attention fixtures pass, followed by
 144 isolated layer commands / 368,640 exact BF16 outputs, including the former
 layer-7/position-15 failure. The previous package is preserved for rollback.
-A fresh physical context profile is running (session 52609); full-model CPU
-audit beyond position 133 and autonomous/FIFO regressions remain.
+The fresh physical context profile completed and repeats exactly, but still
+returns 720 at position 133 on the history where the CPU audit selects 578.
+The local layer fix is insufficient for full-model correctness. Fresh CPU audit
+session 96262 and board autonomous/FIFO/model-verification session 46631 are
+running. Capture the new KV prefix after the board workflow exits and locate
+the next arithmetic divergence.
 [Evidence and remaining gates](weighted-v-reduction-fix.md).
 
 ## 2026-09-12 — physical output FIFO backpressure passes
