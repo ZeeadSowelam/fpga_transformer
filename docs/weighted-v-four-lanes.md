@@ -45,3 +45,8 @@ The combined full build is active from frozen `bcc052a` in
 `.cache/weighted-v-four-worktree` (session 84033). Its 62 input files are
 hash-bound in [the launch receipt](results/weighted-v-four-lanes-2026-09-12/build-start.json).
 Poll this build rather than restarting it after an observation timeout.
+
+The accelerator out-of-context synthesis checkpoint uses 85,797 LUTs,
+48,727 registers, 54.5 BRAM tiles and 37 DSPs. This excludes the rest of the
+block design and is not final routed fit/timing acceptance.
+[Report and scope](results/weighted-v-four-lanes-2026-09-12/accelerator-synthesis.json).
