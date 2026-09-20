@@ -1,13 +1,27 @@
 # Batch path from sources to a deployable bitstream. Project construction lives
 # in create_control_project.tcl so the GUI and this script build the identical
 # design; only the run steps below are specific to the unattended build.
+# Optional stages allow one synthesis worker while another project routes.
+if {$argc>1} {error "Usage: -tclargs all|synth|implement"}
+set phase [expr {$argc==0 ? "all" : [lindex $argv 0]}]
+if {$phase ni {all synth implement}} {error "Unknown control build phase $phase"}
 set build_root [file normalize [file join [file dirname [info script]] ..]]
+if {$phase eq "implement"} {
+    set root $build_root
+    set output [file join $root build control]
+    exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $root .venv bin python] [file join $root tools control_build.py] inputs
+    open_project [file join $output project bitnet_control.xpr]
+    if {[get_property PROGRESS [get_runs synth_1]] ne "100%"} {error "Synthesis is incomplete"}
+    if {[get_property STATUS [get_runs impl_1]] ne "Not started"} {
+        error "Implementation was already started; inspect its recorded worker before resuming"
+    }
+} else {
 exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $build_root .venv bin python] [file join $build_root tools control_build.py] begin
 source [file join [file dirname [info script]] create_control_project.tcl]
 # Each out-of-context module synthesis peaks near 4 GB, and the design now has
 # five SmartConnects. Running more than two at once exhausts memory on a 16 GB
 # host, which wedges a worker thread pool instead of failing.
-launch_runs synth_1 -jobs 2
+launch_runs synth_1 -jobs [expr {$phase eq "synth" ? 1 : 2}]
 wait_on_run synth_1
 if {[get_property PROGRESS [get_runs synth_1]] ne "100%"} { error "Synthesis failed" }
 # A behavioral memory can simulate correctly while consuming thousands of
@@ -19,6 +33,12 @@ foreach log [glob -nocomplain [file join $output project bitnet_control.runs *_s
     if {[regexp {Applying attribute ram_style[^\n]*not inferred as ram} $synthesis_log]} {
         error "Requested RAM was not inferred; inspect $log before implementation"
     }
+}
+}
+if {$phase eq "synth"} {
+    puts "PASS: synthesis complete; implementation and firmware acceptance remain pending"
+    close_project
+    exit
 }
 # Recover routing-sensitive arithmetic paths before the unchanged setup/hold
 # acceptance gate. Supported by the pinned Vivado 2025.2 implementation flow.

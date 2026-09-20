@@ -33,12 +33,17 @@ def begin(root=ROOT):
     (build / 'build-inputs.json').write_text(json.dumps(sources(root), indent=2) + '\n')
 
 
+def inputs(root=ROOT):
+    saved = json.loads((root / 'build/control/build-inputs.json').read_text())
+    if saved != sources(root):
+        raise ValueError('Control sources changed during the build; rebuild required')
+    return saved
+
+
 def finish(root=ROOT):
     build = root / 'build/control'
-    inputs = json.loads((build / 'build-inputs.json').read_text())
-    if inputs != sources(root):
-        raise ValueError('Control sources changed during the build; rebuild required')
-    receipt = dict(sources=inputs, artifacts={name: digest(build / name) for name in ARTIFACTS})
+    recorded_inputs = inputs(root)
+    receipt = dict(sources=recorded_inputs, artifacts={name: digest(build / name) for name in ARTIFACTS})
     (build / 'build-receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
 
 
@@ -54,6 +59,6 @@ def verify(root=ROOT):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['begin', 'finish', 'verify'])
+    parser.add_argument('command', choices=['begin', 'inputs', 'finish', 'verify'])
     args = parser.parse_args()
     globals()[args.command]()

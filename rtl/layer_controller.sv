@@ -2,7 +2,7 @@
 // One resident BitNet decoder layer. The parent grants exclusive ownership of
 // vector, matvec and attention engines until completion (including clear).
 // No external engine command/ACK may interleave. Reset includes engines/AXI.
-module layer_controller (
+module layer_controller #(parameter integer GROUP_HEADS=1) (
     input logic clk,resetn,cmd_valid,
     output logic cmd_ready,
     input logic cmd_clear,
@@ -88,7 +88,7 @@ module layer_controller (
     assign is_multihead=clearing || active_stage==6;
     assign mh_valid=is_multihead && state==ISSUE;
     assign mh_ack=(is_multihead && state==PREPARE) || state==FINISH;
-    multihead_attention_controller attention (
+    multihead_attention_controller #(.GROUP_HEADS(GROUP_HEADS)) attention (
         .clk(clk),.resetn(resetn),.cmd_valid(mh_valid),.cmd_ready(mh_ready),
         .cmd_clear(clearing),.cmd_layer(layer),.cmd_position(position),
         .cmd_q_addr(workspace+Q),.cmd_k_addr(workspace+K),

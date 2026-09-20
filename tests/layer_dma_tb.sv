@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module layer_dma_tb;
+module layer_dma_tb #(parameter integer GROUP_HEADS=1);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -29,8 +29,8 @@ module layer_dma_tb;
     logic [39:0] attn_q_addr,attn_k_addr,attn_v_addr,attn_y_addr;
     logic [12:0] attn_tokens,attn_position;
     logic [5:0] attn_result_errors;
-    layer_controller dut(.*);
-    localparam logic [39:0] SCRATCH=40'h859121000,CACHE=40'h846521000;
+    layer_controller #(.GROUP_HEADS(GROUP_HEADS)) dut(.*);
+    localparam logic [39:0] SCRATCH=40'h852e75000,CACHE=40'h840275000;
     localparam logic [39:0] X=SCRATCH+40'h40000,Y=SCRATCH+40'h42000,W=SCRATCH;
 
     logic vec_busy,mv_busy,attn_busy,vec_ready_internal,mv_ready_internal,attn_ready_internal;
@@ -219,7 +219,7 @@ module layer_dma_tb;
         .m_axi_bvalid(bus_bvalid[0]),
         .m_axi_bready(bus_bready[0])
     );
-    matvec_dma matvec_engine (
+    matvec_dma #(.RADIX3(1)) matvec_engine (
         .clk(clk),.resetn(resetn),.cmd_valid(mv_cmd_valid && ticks%7!=0),.cmd_ready(mv_ready_internal),
         .cmd_activation_addr(mv_activation_addr),.cmd_weight_addr(mv_weight_addr),.cmd_result_addr(mv_result_addr),
         .cmd_cols(mv_cols),.cmd_rows(mv_rows),.cmd_int16(mv_int16),.cmd_bf16_input(mv_bf16_input),
@@ -265,6 +265,7 @@ module layer_dma_tb;
         .m_axi_bvalid(bus_bvalid[1]),
         .m_axi_bready(bus_bready[1])
     );
+    if(GROUP_HEADS==1) begin: single
     attention_dma attention_engine (
         .clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%11!=0),.cmd_ready(attn_ready_internal),
         .cmd_q_addr(attn_q_addr),.cmd_k_addr(attn_k_addr),.cmd_v_addr(attn_v_addr),.cmd_y_addr(attn_y_addr),
@@ -309,6 +310,52 @@ module layer_dma_tb;
         .m_axi_bvalid(bus_bvalid[2]),
         .m_axi_bready(bus_bready[2])
     );
+    end else begin: grouped
+    attention_group_dma #(.HEADS(GROUP_HEADS)) attention_engine (
+        .cmd_single(1'b0),.clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%11!=0),.cmd_ready(attn_ready_internal),
+        .cmd_q_addr(attn_q_addr),.cmd_k_addr(attn_k_addr),.cmd_v_addr(attn_v_addr),.cmd_y_addr(attn_y_addr),
+        .cmd_tokens(attn_tokens),.cmd_position(attn_position),
+        .ack(attn_ack),.busy(attn_busy),.done(attn_done),.errors(attn_result_errors),
+        .cycles(),.read_beats(),.write_beats(),.read_wait(),
+        .m_axi_araddr(bus_araddr[2]),
+        .m_axi_arlen(bus_arlen[2]),
+        .m_axi_arsize(bus_arsize[2]),
+        .m_axi_arburst(bus_arburst[2]),
+        .m_axi_arid(bus_arid[2]),
+        .m_axi_arcache(bus_arcache[2]),
+        .m_axi_arprot(bus_arprot[2]),
+        .m_axi_arlock(bus_arlock[2]),
+        .m_axi_arqos(bus_arqos[2]),
+        .m_axi_arvalid(bus_arvalid[2]),
+        .m_axi_arready(bus_arready[2]),
+        .m_axi_rdata(bus_rdata[2]),
+        .m_axi_rresp(bus_rresp[2]),
+        .m_axi_rid(bus_rid[2]),
+        .m_axi_rlast(bus_rlast[2]),
+        .m_axi_rvalid(bus_rvalid[2]),
+        .m_axi_rready(bus_rready[2]),
+        .m_axi_awaddr(bus_awaddr[2]),
+        .m_axi_awlen(bus_awlen[2]),
+        .m_axi_awsize(bus_awsize[2]),
+        .m_axi_awburst(bus_awburst[2]),
+        .m_axi_awid(bus_awid[2]),
+        .m_axi_awcache(bus_awcache[2]),
+        .m_axi_awprot(bus_awprot[2]),
+        .m_axi_awlock(bus_awlock[2]),
+        .m_axi_awqos(bus_awqos[2]),
+        .m_axi_awvalid(bus_awvalid[2]),
+        .m_axi_awready(bus_awready[2]),
+        .m_axi_wdata(bus_wdata[2]),
+        .m_axi_wstrb(bus_wstrb[2]),
+        .m_axi_wlast(bus_wlast[2]),
+        .m_axi_wvalid(bus_wvalid[2]),
+        .m_axi_wready(bus_wready[2]),
+        .m_axi_bresp(bus_bresp[2]),
+        .m_axi_bid(bus_bid[2]),
+        .m_axi_bvalid(bus_bvalid[2]),
+        .m_axi_bready(bus_bready[2])
+    );
+    end
     axi_test_memory #(.ADDRESS_BITS(22)) memory (
         .clk(clk),.resetn(resetn),.fault(memory_fault),
         .araddr(mem_araddr),
@@ -350,7 +397,7 @@ module layer_dma_tb;
         .bready(mem_bready)
     );
 
-    localparam integer MASK=(1<<22)-1,LAYER_BEATS=17436672/16;
+    localparam integer MASK=(1<<22)-1,LAYER_BEATS=13987840/16;
     localparam logic [39:0] MODEL=40'h827241000;
     localparam logic [127:0] CANARY=128'hbc80bc80bc80bc80bc80bc80bc80bc80;
     logic [127:0] expected[0:92159],inputs[0:1599],model_original[0:LAYER_BEATS-1];

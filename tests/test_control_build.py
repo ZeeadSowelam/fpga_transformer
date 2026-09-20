@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from tools.control_build import ARTIFACTS, ROOT, begin, finish, sources, verify
+from tools.control_build import ARTIFACTS, ROOT, begin, inputs, finish, sources, verify
 
 
 class ControlBuildTests(unittest.TestCase):
@@ -25,6 +25,15 @@ class ControlBuildTests(unittest.TestCase):
         begin(self.root)
         with self.assertRaises(FileNotFoundError):
             verify(self.root)
+
+    def test_staged_input_validation_does_not_accept_firmware(self):
+        self.assertEqual(inputs(self.root), sources(self.root))
+        with self.assertRaises(FileNotFoundError):
+            verify(self.root)
+        source = self.root / 'rtl/vector_dma.sv'
+        source.write_text(source.read_text() + '\n// changed after synthesis\n')
+        with self.assertRaises(ValueError):
+            inputs(self.root)
 
     def test_changed_sources_during_and_after_build(self):
         source = self.root / 'rtl/vector_dma.sv'

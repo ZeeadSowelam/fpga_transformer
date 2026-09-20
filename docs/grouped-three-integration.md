@@ -1,0 +1,26 @@
+# Three-port column head plus two-query attention
+
+This isolated candidate combines the three-port HP0/HP1/HP2 head ownership
+from `fb90572`, the exact column-accumulator dot datapath from `e90605b`, and
+grouped public attention from `a679a60`. The hardware wrapper selects two
+query heads per shared K/V stream; standalone attention commands still select
+one active query. Projection remains two-port radix-3 at 100 MHz. The chatbot
+interface and model packing remain unchanged.
+
+Public control simulation passes all 39 synthetic vector packets, three-port
+head partitions/faults/canaries, standalone attention, IRQ and owner exclusion
+checks. Four build-driver tests pass. This is not full-model numerical or
+physical acceptance. The component column dot and grouped arithmetic have
+separate exact numerical evidence; this combination still needs its own full
+layer/control, synthesis, routing and board validation.
+
+The three-column head is chosen to leave area for two-query attention. Four
+column-head placement alone uses 107,201 LUTs; adding another query engine
+may exceed KV260 resources. This is a resource estimate, not a proven combined
+fit result. Synthesis must establish actual costs before implementation.
+
+The staged driver accepts `-tclargs synth`, then `-tclargs implement` after
+source-hash verification. Do not rebuild/reset an active run. Firmware is
+accepted only after complete routing, setup/hold closure and source-bound
+packaging. Preserve the live three-port DSP image and four-port experiment
+until this combination proves its end-to-end performance.

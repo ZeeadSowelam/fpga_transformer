@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module bitnet_control_tb;
+module bitnet_control_tb #(parameter integer GROUP_HEADS=1);
     logic clk = 0;
     always #5 clk = ~clk;
     logic resetn = 0;
@@ -161,7 +161,7 @@ module bitnet_control_tb;
     logic attn_axi_bvalid;
     logic attn_axi_bready;
     axi_test_memory attn_mem(.clk(clk), .resetn(resetn), .fault(2'b00), .araddr(attn_axi_araddr), .arlen(attn_axi_arlen), .arsize(attn_axi_arsize), .arburst(attn_axi_arburst), .arid(attn_axi_arid), .arcache(attn_axi_arcache), .arprot(attn_axi_arprot), .arlock(attn_axi_arlock), .arqos(attn_axi_arqos), .arvalid(attn_axi_arvalid), .arready(attn_axi_arready), .rdata(attn_axi_rdata), .rresp(attn_axi_rresp), .rid(attn_axi_rid), .rlast(attn_axi_rlast), .rvalid(attn_axi_rvalid), .rready(attn_axi_rready), .awaddr(attn_axi_awaddr), .awlen(attn_axi_awlen), .awsize(attn_axi_awsize), .awburst(attn_axi_awburst), .awid(attn_axi_awid), .awcache(attn_axi_awcache), .awprot(attn_axi_awprot), .awlock(attn_axi_awlock), .awqos(attn_axi_awqos), .awvalid(attn_axi_awvalid), .awready(attn_axi_awready), .wdata(attn_axi_wdata), .wstrb(attn_axi_wstrb), .wlast(attn_axi_wlast), .wvalid(attn_axi_wvalid), .wready(attn_axi_wready), .bresp(attn_axi_bresp), .bid(attn_axi_bid), .bvalid(attn_axi_bvalid), .bready(attn_axi_bready));
-    bitnet_control dut(.*);
+    bitnet_control #(.GROUP_HEADS(GROUP_HEADS)) dut(.*);
     logic [160:0] beats [0:65535];
     logic [32:0] expected [0:1023];
     integer beat_count, packet_count, packets = 0;

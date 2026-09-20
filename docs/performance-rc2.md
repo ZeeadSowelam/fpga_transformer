@@ -6,8 +6,10 @@ Development branch: `performance-rc2`. Protected correctness/performance baselin
 `~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`. The live
 FPGA now runs the timing-passing `6dd836c` candidate from the independent
 `~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke, full ABI-2 reload/readback and all 128 physical
-projection fixtures pass. Layer/generation validation and matched-context
-chatbot throughput acceptance remain pending.
+projection fixtures pass, as do layer and full-model generation fixtures.
+Matched contexts 8/32/128 show 30–47% higher decode throughput and 41–49%
+lower first-token time. Independent CPU auditing passes all 27 output choices;
+512/1024 profiles are running. Wider-head implementation remains experimental.
 
 ## First change: fast resident-model startup
 
@@ -220,3 +222,85 @@ Vivado leaves the wide feedback accumulators in LUTs and warns that mapped
 reduction DSP cascades are not fully pipelined. Full-design routed timing and
 physical validation are required before combining this with the deployed
 two-port projection candidate.
+
+## First accepted physical RC2 performance
+
+The 100 MHz arithmetic candidate at 6dd836c passes full model readback, all
+128 projection fixtures, five sequential layer-0 tokens (294,400 BF16 values),
+and all five autonomous full-model generation scenarios with zero hidden-state
+errors. Context profiles match RC1 prompts, generated token IDs, and stop
+reasons across both repeats at contexts 8, 32, and 128.
+
+| Context | Decode tok/s | Decode speedup | TTFT seconds | TTFT speedup |
+| --- | ---: | ---: | ---: | ---: |
+| 8 | 2.359 | 1.475x | 1.703 | 1.949x |
+| 32 | 2.152 | 1.429x | 6.786 | 1.948x |
+| 128 | 1.592 | 1.304x | 36.905 | 1.683x |
+
+Measured SOM energy/token improves by 1.314x, 1.334x, and 1.166x respectively.
+These are sampled estimates, not wall-input power measurements. Receipts,
+raw power samples, token histories, and the matched comparison are archived in
+`results/arithmetic-routing-2026-09-20/`. The independent CPU audit passes all
+27 output choices across these contexts, including continuation. This compares
+CPU and exact-head token choices against physical histories, not captured PL
+hidden states or every PL logit. Physical 512/1024 profiles are running; this
+is not completion of PERFORMANCE_GOAL.md.
+
+The unchanged two-port LM head still takes approximately 0.2257 seconds per
+invocation, making wider head processing worthwhile. Separate branch
+`performance-head-three`, source ffd201b, integrates the DSP-mapped three-port
+head with temporary HP2 ownership and passes public control/ownership/fault
+simulation. Full 100 MHz implementation is running. DSP primitive netlist
+validation runs separately on `performance-head-dsp`. Neither experiment is
+deployed; the board continues using accepted candidate 6dd836c.
+
+
+### Measured gap to the current weight interface
+
+`tools.decode_bandwidth_bound` derives stream sizes from the ABI2 layout and
+combines them with physical context timings. At two 128-bit ports and 100 MHz,
+417,546,240 projection bytes plus 656,670,720 head bytes require at least
+0.335693 seconds per token, or 2.979 tok/s. This is an optimistic **weight-only
+interface** ceiling: KV traffic, norms, scales, embeddings, intermediate writes,
+DDR arbitration and compute are excluded. It is not a measured sustainable-DDR
+ceiling and must not replace the fuller goal measurement.
+
+Physical decode reaches 79.2%, 72.2%, and 53.5% of that ceiling at contexts
+8/32/128. The representative head invocation consumes 53.2%, 48.6%, and 35.9%
+of decode time. Its weight payload rate is about 2.909 GB/s. This application
+rate includes head stalls; it does not establish a pure DDR maximum. The
+remaining non-head time also includes attention and other DDR traffic, so it
+cannot all be labeled compute overhead. The receipt is
+`results/arithmetic-routing-2026-09-20/decode-bound.json`.
+
+These measurements support wider head bandwidth for short contexts and grouped
+attention reuse for long contexts. The three-port experiment is still awaiting
+routed timing. Separate branch `performance-head-limbs` tests ten independent
+32-bit accumulator columns mapped to native-width DSP additions, with exact
+carry reconstruction before unchanged BF16 rounding. This targets enough LUT
+savings for four ports; resource savings and physical benefit remain unproven.
+
+
+The column-accumulator experiment at `performance-head-limbs` / `e90605b`
+passes 645 exact arithmetic cases, including full 315-bit sums and 81 explicit
+carry-boundary cases. Full-row latency is 341 cycles versus 331. Standalone
+synthesis uses 9,297 LUTs and 158 DSPs per dot engine, saving 4,475 LUTs
+(32.5%) versus the previous DSP mapping, with +4.192 ns estimated setup slack.
+Receipt commit `aec4df1` records the source-matched result. Complete DMA
+regression passes 40 cases at each width, including five checkpoint cases.
+Four-port head synthesis uses 43,114 LUTs, 18,751 external registers, eight
+BRAM tiles and 632 DSPs, with +3.689 ns estimated setup slack. Commit
+`0d3897d` archives that result. Mapped arithmetic and routed/physical acceptance
+remain pending. Details and arithmetic bounds are documented in
+`docs/head-limbs-experiment.md` on that branch.
+
+
+The full four-port integration is isolated on `performance-head-four` at
+`3ee3b36`. The head temporarily owns HP0–HP3, returning HP2 to vector DMA and
+HP3 to attention after all children drain. Public control tests pass with
+separate read/write fault injection on every port, exact logits and ties,
+partition-write canaries, competing-command rejection, four-port active reset,
+and attention re-use afterward. See `docs/head-four-integration.md` on that
+branch. Full implementation waits for the already-running three-port build;
+the mapped column-netlist check is running independently. The board continues
+using accepted arithmetic candidate 6dd836c.

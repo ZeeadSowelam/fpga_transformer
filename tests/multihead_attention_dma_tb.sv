@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module multihead_attention_dma_tb;
+module multihead_attention_dma_tb #(parameter integer GROUP_HEADS=1);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0;
@@ -19,7 +19,7 @@ module multihead_attention_dma_tb;
     logic [12:0] attn_tokens,attn_position;
     logic [5:0] attn_result_errors=0;
 
-    multihead_attention_controller dut(.*);
+    multihead_attention_controller #(.GROUP_HEADS(GROUP_HEADS)) dut(.*);
     logic copy_ready_internal,attn_ready_internal,copy_busy,attn_busy;
     wire use_attention=attn_busy || attn_cmd_valid;
     integer ticks=0,commands=0,reads=0,writes=0,before_reads,before_writes,copy_jobs=0,attn_jobs=0;
@@ -196,6 +196,7 @@ module multihead_attention_dma_tb;
         .m_axi_bvalid(bus_bvalid[0]),
         .m_axi_bready(bus_bready[0])
     );
+    if(GROUP_HEADS==1) begin: single
     attention_dma attention(
         .clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%7!=0),.cmd_ready(attn_ready_internal),
         .cmd_tokens(attn_tokens),.cmd_position(attn_position),
@@ -240,10 +241,56 @@ module multihead_attention_dma_tb;
         .m_axi_bvalid(bus_bvalid[1]),
         .m_axi_bready(bus_bready[1])
     );
+    end else begin: grouped
+    attention_group_dma #(.HEADS(GROUP_HEADS)) attention(
+        .cmd_single(1'b0),.clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%7!=0),.cmd_ready(attn_ready_internal),
+        .cmd_tokens(attn_tokens),.cmd_position(attn_position),
+        .cmd_q_addr(attn_q_addr),.cmd_k_addr(attn_k_addr),.cmd_v_addr(attn_v_addr),.cmd_y_addr(attn_y_addr),
+        .ack(attn_ack),.busy(attn_busy),.done(attn_done),.errors(attn_result_errors),
+        .cycles(),.read_beats(),.write_beats(),.read_wait(),
+        .m_axi_araddr(bus_araddr[1]),
+        .m_axi_arlen(bus_arlen[1]),
+        .m_axi_arsize(bus_arsize[1]),
+        .m_axi_arburst(bus_arburst[1]),
+        .m_axi_arid(bus_arid[1]),
+        .m_axi_arcache(bus_arcache[1]),
+        .m_axi_arprot(bus_arprot[1]),
+        .m_axi_arlock(bus_arlock[1]),
+        .m_axi_arqos(bus_arqos[1]),
+        .m_axi_arvalid(bus_arvalid[1]),
+        .m_axi_arready(bus_arready[1]),
+        .m_axi_rdata(bus_rdata[1]),
+        .m_axi_rresp(bus_rresp[1]),
+        .m_axi_rid(bus_rid[1]),
+        .m_axi_rlast(bus_rlast[1]),
+        .m_axi_rvalid(bus_rvalid[1]),
+        .m_axi_rready(bus_rready[1]),
+        .m_axi_awaddr(bus_awaddr[1]),
+        .m_axi_awlen(bus_awlen[1]),
+        .m_axi_awsize(bus_awsize[1]),
+        .m_axi_awburst(bus_awburst[1]),
+        .m_axi_awid(bus_awid[1]),
+        .m_axi_awcache(bus_awcache[1]),
+        .m_axi_awprot(bus_awprot[1]),
+        .m_axi_awlock(bus_awlock[1]),
+        .m_axi_awqos(bus_awqos[1]),
+        .m_axi_awvalid(bus_awvalid[1]),
+        .m_axi_awready(bus_awready[1]),
+        .m_axi_wdata(bus_wdata[1]),
+        .m_axi_wstrb(bus_wstrb[1]),
+        .m_axi_wlast(bus_wlast[1]),
+        .m_axi_wvalid(bus_wvalid[1]),
+        .m_axi_wready(bus_wready[1]),
+        .m_axi_bresp(bus_bresp[1]),
+        .m_axi_bid(bus_bid[1]),
+        .m_axi_bvalid(bus_bvalid[1]),
+        .m_axi_bready(bus_bready[1])
+    );
+    end
     // Only one engine owns memory at a time; assert the queues drain before switching.
     axi_test_memory #(.ADDRESS_BITS(20)) mem(.clk(clk),.resetn(resetn),.fault(memory_fault),.araddr(mem_araddr),.arlen(mem_arlen),.arsize(mem_arsize),.arburst(mem_arburst),.arid(mem_arid),.arcache(mem_arcache),.arprot(mem_arprot),.arlock(mem_arlock),.arqos(mem_arqos),.arvalid(mem_arvalid),.arready(mem_arready),.rdata(mem_rdata),.rresp(mem_rresp),.rid(mem_rid),.rlast(mem_rlast),.rvalid(mem_rvalid),.rready(mem_rready),.awaddr(mem_awaddr),.awlen(mem_awlen),.awsize(mem_awsize),.awburst(mem_awburst),.awid(mem_awid),.awcache(mem_awcache),.awprot(mem_awprot),.awlock(mem_awlock),.awqos(mem_awqos),.awvalid(mem_awvalid),.awready(mem_awready),.wdata(mem_wdata),.wstrb(mem_wstrb),.wlast(mem_wlast),.wvalid(mem_wvalid),.wready(mem_wready),.bresp(mem_bresp),.bid(mem_bid),.bvalid(mem_bvalid),.bready(mem_bready));
     localparam integer MASK=(1<<20)-1;
-    localparam logic [39:0] CACHE=40'h846521000,SCRATCH=40'h859121000;
+    localparam logic [39:0] CACHE=40'h840275000,SCRATCH=40'h852e75000;
     localparam logic [39:0] Q=SCRATCH+40'h60ff0,K=SCRATCH+40'h80ff0,V=SCRATCH+40'ha0ff0,Y=SCRATCH+40'hc0ff0;
     localparam logic [127:0] CANARY=128'h1234a55a1234a55a1234a55a1234a55a;
     logic [127:0] queries[0:1599],keys[0:399],values[0:399],outputs[0:1599];
@@ -315,9 +362,9 @@ module multihead_attention_dma_tb;
     task automatic finish(input integer error,copies,heads,cache_error,copy_error,attn_error);
         wait(done); @(negedge clk); #1;
         if(busy || !cmd_ready || errors!==error[3:0] || completed_copies!=copies || completed_heads!=heads ||
-           copy_jobs!=copies || attn_jobs!=heads || cache_errors!==cache_error[2:0] ||
+           copy_jobs!=copies || attn_jobs*GROUP_HEADS!=heads || cache_errors!==cache_error[2:0] ||
            copy_errors!==copy_error[6:0] || attention_errors!==attn_error[5:0] ||
-           reads-before_reads!=copies*16+heads*(16+32*(position+1)) ||
+           reads-before_reads!=copies*16+heads*16+(heads/GROUP_HEADS)*32*(position+1) ||
            writes-before_writes!=(copies+heads)*16 ||
            mem.rc || mem.wc || mem.bc || copy_done || attn_done || copy_busy || attn_busy)
             $fatal(1,"Multihead DMA status/count/drain mismatch e=%h c=%0d h=%0d ce=%h ae=%h read=%0d write=%0d",
@@ -355,8 +402,8 @@ module multihead_attention_dma_tb;
             start(0,0,0,Y); finish(2,10,0,4,kind==2 ? 64 : 32,0);
             if(faulted) $fatal(1,"Copy failure prevented retry");
             fault_target=0; normal(0,0,Y);
-            seed(1,Q); fault_target=2; fault_after=kind==1 ? 0 : kind==2 ? 9 : 19;
-            start(0,0,1,Q); finish(4,10,fault_after+1,0,0,kind==2 ? 32 : 16);
+            seed(1,Q); fault_target=2; fault_after=kind==1 ? 0 : kind==2 ? (10/GROUP_HEADS)-1 : (20/GROUP_HEADS)-1;
+            start(0,0,1,Q); finish(4,10,(fault_after+1)*GROUP_HEADS,0,0,kind==2 ? 32 : 16);
             if(!faulted) $fatal(1,"Attention failure did not poison context");
             start(0,0,1,Y); finish(8,0,0,0,0,0);
             fault_target=0; clear_all(); normal(0,0,Y);
@@ -365,7 +412,7 @@ module multihead_attention_dma_tb;
         mem.memory[(V>>4)&MASK][15:0]=16'h7fc1;
         start(0,0,0,Y); finish(2,6,0,4,16,0); normal(0,0,Y);
         clear_all(); seed(0,Y); mem.memory[(Q>>4)&MASK][15:0]=16'h7fc1;
-        start(0,0,0,Y); finish(4,10,1,0,0,8);
+        start(0,0,0,Y); finish(4,10,GROUP_HEADS,0,0,8);
         start(0,0,0,Y); finish(8,0,0,0,0,0); clear_all(); normal(0,0,Y);
         clear_all(); seed(0,Y); start(0,0,0,Y);
         wait(copy_busy && mem_wvalid && mem_wready); reset_all(); normal(0,0,Y);

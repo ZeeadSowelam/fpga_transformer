@@ -173,7 +173,7 @@ module bitnet_control_wrapper (
     output wire attn_axi_bready
 );
 
-bitnet_control u_core (
+bitnet_control #(.GROUP_HEADS(2)) u_core (
     .clk(clk),
     .resetn(resetn),
     .s_axi_awaddr(s_axi_awaddr),

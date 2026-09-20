@@ -188,6 +188,15 @@ Full ABI-2 reload/readback passes for 1,076,318,208 bytes and all 542 tensor
 hashes (319.271 seconds). All 128 hardware projection fixtures pass, covering
 364,616 output rows, including native BF16 quantization/scaling and invalid
 inputs. Large native-BF16 projections deliver roughly 14–15 Gterms/s in this
-scratch-weight microbenchmark. Complete layer/generation validation and
-matched-context physical performance remain in progress. RC1 files
-remain preserved, but the live FPGA now runs this candidate.
+scratch-weight microbenchmark. Subsequent layer, generation and initial
+matched-context acceptance are recorded below. RC1 files remain preserved,
+but the live FPGA now runs this candidate.
+
+
+Physical acceptance now also passes five resident layer-0 tokens and all five
+full-model generation scenarios. The 8/32/128 profiles pass matched-history
+comparison against RC1, with 1.475x/1.429x/1.304x decode speedups and
+1.949x/1.948x/1.683x TTFT speedups. Independent CPU context auditing passes
+all 27 output choices; 512/1024 physical profiling remains in progress. See the archived layer,
+generation, profile and comparison receipts in
+`results/arithmetic-routing-2026-09-20/` for exact validation scope.
