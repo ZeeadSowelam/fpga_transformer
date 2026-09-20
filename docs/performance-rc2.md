@@ -284,6 +284,9 @@ savings for four ports; resource savings and physical benefit remain unproven.
 The column-accumulator experiment at `performance-head-limbs` / `e90605b`
 passes 645 exact arithmetic cases, including full 315-bit sums and 81 explicit
 carry-boundary cases. Full-row latency is 341 cycles versus 331. Standalone
-synthesis is running; complete DMA, mapped arithmetic and routed/physical
-acceptance remain pending. Details and arithmetic bounds are documented in
+synthesis uses 9,297 LUTs and 158 DSPs per dot engine, saving 4,475 LUTs
+(32.5%) versus the previous DSP mapping, with +4.192 ns estimated setup slack.
+Receipt commit `aec4df1` records the source-matched result. Complete DMA
+regression and four-port head synthesis are running; mapped arithmetic and
+routed/physical acceptance remain pending. Details and arithmetic bounds are documented in
 `docs/head-limbs-experiment.md` on that branch.
