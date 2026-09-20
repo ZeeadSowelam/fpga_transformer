@@ -17,7 +17,19 @@
     "control_abi": 1,
     "capabilities": "0x00007fff"
   },
-  "model_load": "in progress: full ABI2 reload/readback",
+  "model_load": {
+    "passed": true,
+    "verified_bytes": 1076318208,
+    "tensors_verified": 542,
+    "seconds": 319.27084381500026
+  },
   "inference_validated": false,
-  "physical_performance_measured": false
+  "physical_performance_measured": false,
+  "projection_validation": {
+    "passed": true,
+    "fixtures": 128,
+    "output_rows": 364616,
+    "weight_storage": "scratch",
+    "scope": "Physical dual-port projection fixtures, not complete model inference"
+  }
 }

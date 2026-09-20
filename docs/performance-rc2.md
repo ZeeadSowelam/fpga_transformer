@@ -5,9 +5,9 @@ Development branch: `performance-rc2`. Protected correctness/performance baselin
 `rc1` / `weighted-v-four-lanes` at `eb18650`. The protected board baseline is
 `~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`. The live
 FPGA now runs the timing-passing `6dd836c` candidate from the independent
-`~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke passes; a full
-ABI-2 model reload/readback is in progress. Numerical inference and physical
-throughput acceptance remain pending.
+`~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke, full ABI-2 reload/readback and all 128 physical
+projection fixtures pass. Layer/generation validation and matched-context
+chatbot throughput acceptance remain pending.
 
 ## First change: fast resident-model startup
 
@@ -212,3 +212,11 @@ synthesis slack is +3.050 ns at 100 MHz; complete-head and full-design routed
 timing, power and physical throughput remain unverified. This saving makes
 three head ports more plausible, but does not itself establish that they fit.
 Evidence and next steps are in `docs/head-dsp-experiment.md` on that branch.
+
+The complete three-port DSP-backed head now synthesizes to 45,304 LUTs,
+34,491 registers, six BRAM tiles and 171 DSPs (+3.050 ns estimated setup slack
+at 100 MHz). Commit `cfe220b` on `performance-head-dsp` records the evidence.
+Vivado leaves the wide feedback accumulators in LUTs and warns that mapped
+reduction DSP cascades are not fully pipelined. Full-design routed timing and
+physical validation are required before combining this with the deployed
+two-port projection candidate.

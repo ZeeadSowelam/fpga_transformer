@@ -184,6 +184,10 @@ The independent `~/bitnet-performance-abi2` installation on Kria has all 66
 build-source hashes matching the frozen build, compiled native clients and
 five verified layer payloads with the updated simulation manifest. The firmware
 is now activated. MMIO/IRQ smoke passes (1,024 round trips; 100.003 MHz observed).
-A full ABI-2 model reload and DDR readback is running; numerical inference and
-matched-context physical performance have not yet been validated. RC1 files
+Full ABI-2 reload/readback passes for 1,076,318,208 bytes and all 542 tensor
+hashes (319.271 seconds). All 128 hardware projection fixtures pass, covering
+364,616 output rows, including native BF16 quantization/scaling and invalid
+inputs. Large native-BF16 projections deliver roughly 14–15 Gterms/s in this
+scratch-weight microbenchmark. Complete layer/generation validation and
+matched-context physical performance remain in progress. RC1 files
 remain preserved, but the live FPGA now runs this candidate.
