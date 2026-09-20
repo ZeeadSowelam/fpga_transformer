@@ -23,3 +23,7 @@ Three engines suggest roughly 11,328 LUT savings before integration.
 Isolated routing is running. The combined candidate also sets projection
 DMA read bursts to 64 beats, based on the accepted production-pattern probe;
 four-port DMA and full-layer validation are running before full synthesis.
+
+All 190 shared-quantizer four-port projection DMA commands pass with
+64-beat reads: CPU-reference sums, padding, canaries, bounds, errors and
+reset. Source hashes verified. The complete layer simulation is running.
