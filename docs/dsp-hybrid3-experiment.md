@@ -33,3 +33,10 @@ full project synthesis is still running.
 Full project synthesis completes successfully with unchanged source inputs.
 Full-chip implementation is now the fit and timing gate; no physical
 accelerator performance result is claimed yet.
+
+Full-chip implementation failed detailed placement (Place 30-487):
+120,505 combined LUTs against 117,120 available; 1,852 control sets.
+Unplaced instances require 10,173 CLBs with 9,888 available to them.
+Source hashes still match. No route, accepted firmware or deployment exists.
+The next candidate must reduce physical resource/packing pressure; the
+isolated synthesis savings did not establish full-device fit.
