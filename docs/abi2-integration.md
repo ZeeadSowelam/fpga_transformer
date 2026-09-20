@@ -162,6 +162,13 @@ and 380 complete attention heads / 48,640 exact output elements. DMA bounds
 tests now use the generated model size rather than the old ABI1 size; invalid
 dual commands require one validation cycle and no AXI traffic.
 
-Full-layer validation is running for the combined reducer, descriptor, dot,
-softmax and FMA changes. Full routed timing and physical validation remain
-required; the board still runs RC1.
+Combined full-layer validation passes for `6dd836c`: 20 commands, 126 stages
+and 434,560 exact BF16 intermediate elements, including cache/ownership and
+fault recovery. The six complete valid layer commands take 2.09–2.23% more
+simulation cycles than `a23d8e7`; useful read/write counts are unchanged.
+Public-control integration also passes. These are timing fixes with a measured
+simulation latency cost, not a hardware speedup claim.
+
+A new full build is running from frozen `6dd836c` in
+`.cache/performance-arithmetic-worktree`. Full routed timing and physical
+validation remain required; the board still runs RC1.
