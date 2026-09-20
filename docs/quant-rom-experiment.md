@@ -18,9 +18,13 @@ receipts are in `results/quant-rom-2026-09-20/`.
 .venv/bin/python -m tools.sim_quant --vector --reference build/reference/layer0
 ```
 
-A four-port projection synthesis is running to measure actual BRAM/LUT cost.
-The expected reduction is not yet established by a completed report. Full
-DMA/layer validation and physical timing are still required before adopting
-the split ROM in a hardware candidate. This alone may not make the complete
-four-port accelerator fit; shared activation preparation/storage remains a
-separate opportunity.
+Four-port standalone synthesis passes and reduces BRAM from 166 to 136
+tiles (30 saved), with LUTs changing from 35,274 to 35,507 and registers from
+14,928 to 14,961; DSP use remains 19. The coefficient ROM itself falls from
+15 BRAM tiles to 7.5 per child. These include the registered test boundary and
+are not routed utilization. The complete accelerator still does not fit by
+simply replicating these engines: only eight BRAM tiles would remain for all
+other stages. Shared activation preparation/storage is still needed.
+
+Full four-port DMA and layer numerical regression are running. Physical
+timing remains unverified; no board has been changed for this experiment.
