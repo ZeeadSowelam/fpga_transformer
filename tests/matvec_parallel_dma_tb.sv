@@ -121,7 +121,8 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1);
             end
             if (mem0.memory[((RESULT-16)>>4)&32767]!=='1 || mem0.memory[((RESULT+write_beats*16)>>4)&32767]!=='1 || mem1.memory[((RESULT-16)>>4)&32767]!=='1 || mem1.memory[((RESULT+write_beats*16)>>4)&32767]!=='1)
                 $fatal(1,"DMA write damaged canary");
-        end else if (read_beats || write_beats || cycles) $fatal(1,"Invalid DMA generated work");
+        end else if (read_beats || write_beats || cycles!=1)
+            $fatal(1,"Invalid DMA must only spend one cycle validating, with no traffic");
         repeat(4) @(negedge clk); #1;
         if (!done) $fatal(1,"DMA done not sticky");
         ack=1; @(negedge clk); #1; ack=0;
@@ -228,7 +229,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1);
                     0: cmd_bf16_output=0;
                     1: cmd_scale_addr=SCALE+2;
                     2: cmd_scale_addr=40'h7fffffff0;
-                    3: cmd_scale_addr=40'h800000000+1179783168;
+                    3: cmd_scale_addr=40'h800000000+bitnet_model_pkg::MODEL_BYTES;
                     4: cmd_scale_addr=40'h87ffffff0;
                     5: cmd_scale_addr=40'hfffffffff0;
                     6: cmd_result_addr=SCALE;
@@ -241,7 +242,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1);
         end
         // The first and final aligned model beats are legal scale sources.
         for(int edge_case=0;edge_case<2;edge_case++) begin
-            defaults(); cmd_scale_addr=edge_case ? 40'h800000000+1179783168-16 : 40'h800000000;
+            defaults(); cmd_scale_addr=edge_case ? 40'h800000000+bitnet_model_pkg::MODEL_BYTES-16 : 40'h800000000;
             begin mem0.memory[(cmd_scale_addr>>4)&32767]='1; mem1.memory[(cmd_scale_addr>>4)&32767]='1; end
             begin mem0.memory[(cmd_scale_addr>>4)&32767][15:0]=scale; mem1.memory[(cmd_scale_addr>>4)&32767][15:0]=scale; end
             launch(); finish(0);

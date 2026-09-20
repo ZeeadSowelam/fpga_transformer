@@ -141,3 +141,27 @@ radix-3 decoder-to-dot adder tree (-0.298 ns), softmax lane selection/addition
 (-0.298 ns), and fused exponential alignment/addition (-0.275 ns). Recheck
 combined numerical integration and then full implementation. Keep the 125 MHz
 clock experiment separate until the complete design passes timing.
+
+## Dot and softmax pipeline follow-up
+
+The `a23d8e7` build is terminal and failed the final timing gate: setup
+-0.409 ns, hold +0.005 ns. Its final evidence is archived in
+`docs/results/pipeline-routing-2026-09-20/`. No package was accepted or deployed.
+
+The next candidate registers four dot-product subtree sums before combining
+them, retaining elastic flow and one accepted beat per cycle. Softmax lane
+selection now precedes FP32 addition in its own cycle. The fused exponential
+operator registers aligned significands before addition, preserving its full
+precision and single final rounding. These changes add latency; they are
+timing fixes, not claimed end-to-end speedups.
+
+Targeted acceptance in `docs/results/dot-softmax-pipelines-2026-09-20/` covers
+39 dot packets / 3,857 beats, 113 single-DMA commands, 180 dual-DMA commands,
+48,859 FMA cases against native fmaf, 222 softmax rows / 107,241 probabilities,
+and 380 complete attention heads / 48,640 exact output elements. DMA bounds
+tests now use the generated model size rather than the old ABI1 size; invalid
+dual commands require one validation cycle and no AXI traffic.
+
+Full-layer validation is running for the combined reducer, descriptor, dot,
+softmax and FMA changes. Full routed timing and physical validation remain
+required; the board still runs RC1.

@@ -32,6 +32,16 @@ module ternary_dot #(
     logic packet_error;
     logic beat_valid, beat_last, beat_error, accumulate_ready;
     logic signed [SUM_W-1:0] beat_sum;
+    localparam integer GROUPS = LANES >= 16 ? 4 : 1;
+    logic signed [SUM_W-1:0] group_sum [0:GROUPS-1];
+    logic signed [SUM_W-1:0] upper_tree [1:2*GROUPS-1];
+    logic group_valid, group_last, group_error, beat_ready;
+    for (genvar group_index=0;group_index<GROUPS;group_index++) begin : group_leaves
+        assign upper_tree[GROUPS+group_index]=group_sum[group_index];
+    end
+    for (genvar node=1;node<GROUPS;node++) begin : group_tree
+        assign upper_tree[node]=upper_tree[2*node]+upper_tree[2*node+1];
+    end
 
     initial begin
         if (LANES < 1 || (LANES & (LANES-1)) != 0)
@@ -62,10 +72,11 @@ module ternary_dot #(
         assign tree[node] = tree[2*node] + tree[2*node+1];
     end
 
-    // Elastic beat register prevents the adder tree from merging into the
-    // accumulator carry path. Both stages sustain one accepted beat per clock.
+    // Register subtrees separately from the final beat sum and accumulator.
+    // Elastic stages preserve one accepted beat per cycle under backpressure.
     assign accumulate_ready = !out_valid || out_ready;
-    assign in_ready = resetn && (!beat_valid || accumulate_ready);
+    assign beat_ready = !beat_valid || accumulate_ready;
+    assign in_ready = resetn && (!group_valid || beat_ready);
     always_ff @(posedge clk) begin
         if (!resetn) begin
             accumulator <= '0;
@@ -77,15 +88,25 @@ module ternary_dot #(
             beat_last <= 1'b0;
             beat_error <= 1'b0;
             beat_sum <= '0;
+            group_valid <= 0; group_last <= 0; group_error <= 0;
+            for(integer i=0;i<GROUPS;i++) group_sum[i]<='0;
         end else begin
             if (out_valid && out_ready)
                 out_valid <= 1'b0;
             if (in_ready) begin
-                beat_valid <= in_valid;
+                group_valid <= in_valid;
                 if (in_valid) begin
-                    beat_sum <= tree[1];
-                    beat_last <= in_last;
-                    beat_error <= |bad_code;
+                    for(integer i=0;i<GROUPS;i++) group_sum[i]<=tree[GROUPS+i];
+                    group_last <= in_last;
+                    group_error <= |bad_code;
+                end
+            end
+            if (beat_ready) begin
+                beat_valid <= group_valid;
+                if (group_valid) begin
+                    beat_sum <= upper_tree[1];
+                    beat_last <= group_last;
+                    beat_error <= group_error;
                 end
             end
             if (beat_valid && accumulate_ready) begin

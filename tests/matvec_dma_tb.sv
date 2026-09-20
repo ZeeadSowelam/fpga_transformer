@@ -171,7 +171,7 @@ module matvec_dma_tb #(parameter RADIX3=0);
                     0: cmd_bf16_output=0;
                     1: cmd_scale_addr=SCALE+2;
                     2: cmd_scale_addr=40'h7fffffff0;
-                    3: cmd_scale_addr=40'h800000000+1179783168;
+                    3: cmd_scale_addr=40'h800000000+bitnet_model_pkg::MODEL_BYTES;
                     4: cmd_scale_addr=40'h87ffffff0;
                     5: cmd_scale_addr=40'hfffffffff0;
                     6: cmd_result_addr=SCALE;
@@ -184,7 +184,7 @@ module matvec_dma_tb #(parameter RADIX3=0);
         end
         // The first and final aligned model beats are legal scale sources.
         for(int edge_case=0;edge_case<2;edge_case++) begin
-            defaults(); cmd_scale_addr=edge_case ? 40'h800000000+1179783168-16 : 40'h800000000;
+            defaults(); cmd_scale_addr=edge_case ? 40'h800000000+bitnet_model_pkg::MODEL_BYTES-16 : 40'h800000000;
             mem.memory[(cmd_scale_addr>>4)&32767]='1;
             mem.memory[(cmd_scale_addr>>4)&32767][15:0]=scale;
             launch(); finish(0);
