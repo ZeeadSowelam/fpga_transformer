@@ -114,3 +114,30 @@ the projection and layer fixtures. Their fixture-file ABI remains 1 because
 the token/hidden/logit payload format did not change; the model-image ABI is 2.
 [Reference comparison](results/abi2-active-2026-09-20/reference-comparison.json),
 [generation fixture receipt](results/abi2-active-2026-09-20/generation-fixtures.json).
+
+## Routed-path follow-up: reducer and descriptor boundaries
+
+The frozen `a23d8e7` pipeline candidate completed routing with setup slack
+-0.437 ns and hold slack +0.005 ns before the separate post-route physical
+optimization step. It is not accepted for deployment. Detailed diagnostics
+remain in `build/pipeline-route-diagnostics/`; grouped worst paths are archived
+in `docs/results/reducer-descriptor-pipelines-2026-09-20/`.
+
+The worst path runs from the RMSNorm reduction count through accumulator
+selection and FP32 addition. A new operand register separates selection from
+addition, preserving every reduction and rounding operation in the same order.
+It adds one cycle per reduction add. The next path class crosses the layer
+command mux and the dual-matvec descriptor validator; the controller now
+captures the descriptor before validating/partitioning it, adding one setup
+cycle. Invalid commands still launch no child or memory traffic.
+
+The follow-up changes pass 1,021 exact cascade reductions, 302 partition tests,
+356 vector commands / 28,081 result beats, and public-control simulation with
+39 synthetic packets. These results do not establish complete layer acceptance,
+new routed timing or board performance.
+
+Before the next full build, address the remaining routed path classes: the
+radix-3 decoder-to-dot adder tree (-0.298 ns), softmax lane selection/addition
+(-0.298 ns), and fused exponential alignment/addition (-0.275 ns). Recheck
+combined numerical integration and then full implementation. Keep the 125 MHz
+clock experiment separate until the complete design passes timing.

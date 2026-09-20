@@ -26,59 +26,83 @@ module matvec_partition_controller #(parameter integer RADIX3=1) (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::*;
-    typedef enum logic [1:0] {IDLE,RUN,FINISH} state_t;
+    typedef enum logic [1:0] {IDLE,PREPARE,RUN,FINISH} state_t;
     state_t state;
+    typedef struct packed {
+        logic [39:0] activation_addr, weight_addr, result_addr, scale_addr;
+        logic [15:0] cols, rows, weight_scale;
+        logic int16, bf16_output, bf16_input, scale_from_ddr;
+        logic signed [8:0] shift;
+    } command_t;
+    command_t command;
+
     logic [1:0] enabled,pending,launched,finished;
     // The command contract admits only multiples of 64 columns.
-    wire [12:0] radix3_groups=({1'b0,cmd_cols[15:6],2'b00}+13'd4)/13'd5;
-    wire [31:0] stride=RADIX3 ? 32'(radix3_groups)<<4 : 32'(cmd_cols)>>2;
-    wire [31:0] weight_bytes=stride*32'(cmd_rows);
-    wire [31:0] activation_bytes=32'(cmd_cols)<<(cmd_int16 || cmd_bf16_input);
-    wire [31:0] lanes=cmd_bf16_output ? 8 : 4;
-    wire split=32'(cmd_rows)>lanes;
-    wire [31:0] left=split ? ((32'(cmd_rows)>>1)+lanes-1)&~(lanes-1) : 32'(cmd_rows);
-    wire [31:0] result_bytes=((32'(cmd_rows)+lanes-1)/(cmd_bf16_output ? 8 : 4))*16;
-    wire [40:0] ae={1'b0,cmd_activation_addr}+41'(activation_bytes);
-    wire [40:0] we={1'b0,cmd_weight_addr}+41'(weight_bytes);
-    wire [40:0] re={1'b0,cmd_result_addr}+41'(result_bytes);
-    wire [40:0] se={1'b0,cmd_scale_addr}+41'd16;
-    wire valid_command=cmd_cols!=0 && cmd_cols<=FFN_DIM && cmd_cols[5:0]==0 && cmd_rows!=0 && cmd_rows<=FFN_DIM &&
-        cmd_activation_addr[3:0]==0 && cmd_weight_addr[3:0]==0 && cmd_result_addr[3:0]==0 &&
-        {1'b0,cmd_activation_addr}>=DDR_BASE && ae<=DDR_LIMIT &&
-        {1'b0,cmd_weight_addr}>=DDR_BASE && we<=DDR_LIMIT &&
-        {1'b0,cmd_result_addr}>=DDR_BASE && re<=DDR_LIMIT &&
-        (re<={1'b0,cmd_activation_addr} || {1'b0,cmd_result_addr}>=ae) &&
-        (re<={1'b0,cmd_weight_addr} || {1'b0,cmd_result_addr}>=we) &&
-        (!cmd_scale_from_ddr || (cmd_bf16_output && cmd_scale_addr[3:0]==0 &&
-          {1'b0,cmd_scale_addr}>=DDR_BASE && se<=DDR_BASE+MODEL_BYTES &&
-          (re<={1'b0,cmd_scale_addr} || {1'b0,cmd_result_addr}>=se)));
+    wire [12:0] radix3_groups=({1'b0,command.cols[15:6],2'b00}+13'd4)/13'd5;
+    wire [31:0] stride=RADIX3 ? 32'(radix3_groups)<<4 : 32'(command.cols)>>2;
+    wire [31:0] weight_bytes=stride*32'(command.rows);
+    wire [31:0] activation_bytes=32'(command.cols)<<(command.int16 || command.bf16_input);
+    wire [31:0] lanes=command.bf16_output ? 8 : 4;
+    wire split=32'(command.rows)>lanes;
+    wire [31:0] left=split ? ((32'(command.rows)>>1)+lanes-1)&~(lanes-1) : 32'(command.rows);
+    wire [31:0] result_bytes=((32'(command.rows)+lanes-1)/(command.bf16_output ? 8 : 4))*16;
+    wire [40:0] ae={1'b0,command.activation_addr}+41'(activation_bytes);
+    wire [40:0] we={1'b0,command.weight_addr}+41'(weight_bytes);
+    wire [40:0] re={1'b0,command.result_addr}+41'(result_bytes);
+    wire [40:0] se={1'b0,command.scale_addr}+41'd16;
+    wire valid_command=command.cols!=0 && command.cols<=FFN_DIM && command.cols[5:0]==0 && command.rows!=0 && command.rows<=FFN_DIM &&
+        command.activation_addr[3:0]==0 && command.weight_addr[3:0]==0 && command.result_addr[3:0]==0 &&
+        {1'b0,command.activation_addr}>=DDR_BASE && ae<=DDR_LIMIT &&
+        {1'b0,command.weight_addr}>=DDR_BASE && we<=DDR_LIMIT &&
+        {1'b0,command.result_addr}>=DDR_BASE && re<=DDR_LIMIT &&
+        (re<={1'b0,command.activation_addr} || {1'b0,command.result_addr}>=ae) &&
+        (re<={1'b0,command.weight_addr} || {1'b0,command.result_addr}>=we) &&
+        (!command.scale_from_ddr || (command.bf16_output && command.scale_addr[3:0]==0 &&
+          {1'b0,command.scale_addr}>=DDR_BASE && se<=DDR_BASE+MODEL_BYTES &&
+          (re<={1'b0,command.scale_addr} || {1'b0,command.result_addr}>=se)));
     assign cmd_ready=resetn && !busy;
     assign child_cmd_valid=resetn && state==RUN ? pending : 2'b00;
     always_ff @(posedge clk) begin
         if(!resetn) begin
             state<=IDLE;busy<=0;done<=0;errors<=0;cycles<=0;read_beats<=0;write_beats<=0;read_wait<=0;compute_stalls<=0;
-            enabled<=0;pending<=0;launched<=0;finished<=0;
+            enabled<=0;pending<=0;launched<=0;finished<=0;command<='0;
             child_activation_addr<=0;child_scale_addr<=0;child_cols<=0;child_weight_scale<=0;
             child_int16<=0;child_bf16_output<=0;child_bf16_input<=0;child_scale_from_ddr<=0;child_shift<=0;
             for(integer i=0;i<2;i++) begin child_weight_addr[i]<=0;child_result_addr[i]<=0;child_rows[i]<=0;end
         end else if(cmd_valid && cmd_ready) begin
             done<=0;errors<=0;cycles<=0;read_beats<=0;write_beats<=0;read_wait<=0;compute_stalls<=0;
-            enabled<=split ? 2'b11 : 2'b01;pending<=split ? 2'b11 : 2'b01;launched<=0;finished<=0;
-            child_activation_addr<=cmd_activation_addr;child_scale_addr<=cmd_scale_addr;child_cols<=cmd_cols;
-            child_weight_scale<=cmd_weight_scale;child_int16<=cmd_int16;child_bf16_output<=cmd_bf16_output;
-            child_bf16_input<=cmd_bf16_input;child_scale_from_ddr<=cmd_scale_from_ddr;child_shift<=cmd_shift;
-            child_weight_addr[0]<=cmd_weight_addr;child_weight_addr[1]<=cmd_weight_addr+40'(left*stride);
-            child_result_addr[0]<=cmd_result_addr;child_result_addr[1]<=cmd_result_addr+40'(left*(cmd_bf16_output ? 2 : 4));
-            child_rows[0]<=16'(left);child_rows[1]<=cmd_rows-16'(left);
-            if(valid_command) begin state<=RUN;busy<=1;end
-            else begin pending<=0;done<=1;errors<=1;end
+            // Capture the descriptor before stride/span validation; the layer
+            // controller's command mux must not feed the entire validation path.
+            state<=PREPARE;busy<=1;pending<=0;launched<=0;finished<=0;
+            command.activation_addr<=cmd_activation_addr;
+            command.weight_addr<=cmd_weight_addr;
+            command.result_addr<=cmd_result_addr;
+            command.cols<=cmd_cols;
+            command.rows<=cmd_rows;
+            command.int16<=cmd_int16;
+            command.bf16_output<=cmd_bf16_output;
+            command.bf16_input<=cmd_bf16_input;
+            command.shift<=cmd_shift;
+            command.weight_scale<=cmd_weight_scale;
+            command.scale_from_ddr<=cmd_scale_from_ddr;
+            command.scale_addr<=cmd_scale_addr;
         end else if(busy) begin
             cycles<=cycles+1;
             read_beats<=(launched[0] ? child_read_beats[0] : 0)+(launched[1] ? child_read_beats[1] : 0);
             write_beats<=(launched[0] ? child_write_beats[0] : 0)+(launched[1] ? child_write_beats[1] : 0);
             read_wait<=(launched[0] ? child_read_wait[0] : 0)+(launched[1] ? child_read_wait[1] : 0);
             compute_stalls<=(launched[0] ? child_compute_stalls[0] : 0)+(launched[1] ? child_compute_stalls[1] : 0);
-            if(state==RUN) begin
+            if(state==PREPARE) begin
+                enabled<=split ? 2'b11 : 2'b01;pending<=split ? 2'b11 : 2'b01;launched<=0;finished<=0;
+                child_activation_addr<=command.activation_addr;child_scale_addr<=command.scale_addr;child_cols<=command.cols;
+                child_weight_scale<=command.weight_scale;child_int16<=command.int16;child_bf16_output<=command.bf16_output;
+                child_bf16_input<=command.bf16_input;child_scale_from_ddr<=command.scale_from_ddr;child_shift<=command.shift;
+                child_weight_addr[0]<=command.weight_addr;child_weight_addr[1]<=command.weight_addr+40'(left*stride);
+                child_result_addr[0]<=command.result_addr;child_result_addr[1]<=command.result_addr+40'(left*(command.bf16_output ? 2 : 4));
+                child_rows[0]<=16'(left);child_rows[1]<=command.rows-16'(left);
+                if(valid_command) begin state<=RUN;busy<=1;end
+                else begin pending<=0;busy<=0;done<=1;errors<=1;state<=IDLE;end
+            end else if(state==RUN) begin
                 for(integer i=0;i<2;i++) begin
                     if(pending[i] && child_cmd_ready[i]) begin pending[i]<=0;launched[i]<=1;end
                     if(launched[i] && child_done[i]) finished[i]<=1;

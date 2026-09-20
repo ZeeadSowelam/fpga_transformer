@@ -16,15 +16,15 @@ module fp32_cascade_sum (
     import bitnet_fp32_pkg::*;
     typedef enum logic [3:0] {IDLE, INPUT_VALUE, INPUT_ROUND,
         FLUSH_ALIGN, FLUSH_ROUND, MERGE_ALIGN, MERGE_ROUND,
-        COMBINE_ALIGN, COMBINE_ROUND, SUM_ALIGN, SUM_ROUND} state_t;
-    state_t state;
+        COMBINE_ALIGN, COMBINE_ROUND, SUM_ALIGN, SUM_ROUND, ADD} state_t;
+    state_t state, round_state;
     logic [31:0] low [0:31], high [0:31];
     logic [15:0] count, size, body;
     logic [4:0] cursor, destination;
     logic [1:0] stream;
     fp32_partial_t partial;
     wire [4:0] input_destination=count<body ? count[4:0] : {2'b0,count[2:0]};
-    logic [31:0] add_a, add_b;
+    logic [31:0] add_a, add_b, operand_a, operand_b;
     always_comb begin
         add_a=low[cursor]; add_b=high[cursor];
         case (state)
@@ -35,7 +35,7 @@ module fp32_cascade_sum (
             default: ;
         endcase
     end
-    wire [$bits(fp32_partial_t)-1:0] addition=fp32_add_partial(add_a,add_b);
+    wire [$bits(fp32_partial_t)-1:0] addition=fp32_add_partial(operand_a,operand_b);
     assign in_ready=resetn && state==INPUT_VALUE;
 
     always_ff @(posedge clk) begin
@@ -43,6 +43,7 @@ module fp32_cascade_sum (
             state<=IDLE; busy<=0; done<=0; total<=0;
             count<=0; size<=0; body<=0; cursor<=0; destination<=0; stream<=1;
             partial<=fp32_special(32'd0);
+            operand_a<=0; operand_b<=0; round_state<=IDLE;
             for (integer i=0;i<32;i=i+1) begin low[i]<=0; high[i]<=0; end
         end else if (start && !busy) begin
             size<=length; body<={length[15:5],5'b0}; count<=0;
@@ -51,9 +52,12 @@ module fp32_cascade_sum (
             state<=length<32 ? MERGE_ALIGN : INPUT_VALUE;
         end else case (state)
             INPUT_VALUE: if (in_valid) begin
-                partial<=addition;
-                destination<=input_destination; state<=INPUT_ROUND;
+                operand_a<=add_a; operand_b<=add_b;
+                destination<=input_destination; round_state<=INPUT_ROUND; state<=ADD;
             end
+            // Keep array selection / index comparison out of the FP32 adder.
+            // An extra cycle preserves the original floating-point sum order.
+            ADD: begin partial<=addition; state<=round_state; end
             INPUT_ROUND: begin
                 low[destination]<=fp32_round(partial); count<=count+1;
                 cursor<=0;
@@ -63,7 +67,7 @@ module fp32_cascade_sum (
                 else state<=INPUT_VALUE;
             end
             FLUSH_ALIGN: begin
-                partial<=addition; state<=FLUSH_ROUND;
+                operand_a<=add_a; operand_b<=add_b; round_state<=FLUSH_ROUND; state<=ADD;
             end
             FLUSH_ROUND: begin
                 high[cursor]<=fp32_round(partial); low[cursor]<=0;
@@ -72,7 +76,7 @@ module fp32_cascade_sum (
                 else state<=FLUSH_ALIGN;
             end
             MERGE_ALIGN: begin
-                partial<=addition; state<=MERGE_ROUND;
+                operand_a<=add_a; operand_b<=add_b; round_state<=MERGE_ROUND; state<=ADD;
             end
             MERGE_ROUND: begin
                 low[cursor]<=fp32_round(partial); cursor<=cursor+1;
@@ -80,8 +84,8 @@ module fp32_cascade_sum (
                 else state<=MERGE_ALIGN;
             end
             COMBINE_ALIGN: begin
-                partial<=addition;
-                state<=COMBINE_ROUND;
+                operand_a<=add_a; operand_b<=add_b;
+                round_state<=COMBINE_ROUND; state<=ADD;
             end
             COMBINE_ROUND: begin
                 low[cursor]<=fp32_round(partial);
@@ -91,7 +95,7 @@ module fp32_cascade_sum (
                 end else begin stream<=stream+1; state<=COMBINE_ALIGN; end
             end
             SUM_ALIGN: begin
-                partial<=addition; state<=SUM_ROUND;
+                operand_a<=add_a; operand_b<=add_b; round_state<=SUM_ROUND; state<=ADD;
             end
             SUM_ROUND: begin
                 total<=fp32_round(partial); cursor<=cursor+1;

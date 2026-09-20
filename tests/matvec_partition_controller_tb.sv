@@ -103,7 +103,10 @@ module matvec_partition_controller_tb;
                 12: cmd_cols=65535;
             endcase
             launch();
-            if(!done || busy || errors!=1 || child_cmd_valid || cycles) $fatal(1,"Invalid global descriptor issued work");
+            // Rejection follows the descriptor capture/validation boundary.
+            if(child_cmd_valid) $fatal(1,"Child launched before validation");
+            wait(done); @(negedge clk);
+            if(!done || busy || errors!=1 || child_cmd_valid || cycles!=1) $fatal(1,"Invalid global descriptor issued work");
             repeat(3) @(negedge clk);
             if(launches[0]!=before0 || launches[1]!=before1) $fatal(1,"Rejected descriptor launched child");
             checks++;
