@@ -153,3 +153,23 @@ the experiment separately while fixing the dual-matvec full-design timing;
 revisit after reducing arithmetic cost or combining grouped-query reuse/wider
 QK. Detailed evidence and reproduction commands are in `docs/weighted-v-eight.md`
 on that branch. It has not been integrated or deployed.
+
+## Separate PL/AXI clock experiment
+
+Branch `performance-clock-config`, commit `ee4221c`, prepares a common
+configurable compute/AXI clock, with 125 MHz as its first candidate. The PS
+input remains nominally 100 MHz; a Clocking Wizard drives the accelerator,
+all four HP ports and control interconnect. Reset waits for MMCM lock.
+
+Generated-IP simulation passed 512 output periods including reset/relock.
+Standalone IP synthesis derives the expected 8.000 ns clock from a 10 ns
+input. The public control simulation checks the reported clock register and
+rejected writes; host tests reject inconsistent package clock records and
+wrong physical input clocks. Build receipts include the propagated clock
+period, packaging validates it, and deployment checks the physical input.
+
+This is preparation only: no full 125 MHz implementation, deployment or
+chatbot speed measurement has occurred. Complete routed timing at 100 MHz
+first, then evaluate a source-matched 125 MHz build and physical correctness
+plus matched-context throughput/TTFT and energy. Detailed reproduction and
+evidence are in `docs/clock-frequency-experiment.md` on that branch.
