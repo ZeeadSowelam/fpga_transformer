@@ -73,10 +73,33 @@ behavior remains available; the Vivado wrapper still selects it pending
 acceptance.
 
 The default two-port public-control regression passes with the new muxes.
-Full-layer simulation at `--control --group-heads 2 --mvm-ports 4` is running,
-with initial intermediate values matching. Its completion is not yet proven.
+Full-layer simulation at `--control --group-heads 2 --mvm-ports 4` passes
+20 commands, 126 checked stages and 434,560 exact BF16 values, including
+partial fault/recovery checks. Complete layer calculations take 1.672–1.702x
+fewer cycles than the two-port simulation, with 5,582 additional read beats
+per complete layer from replicated activation/scale preparation. This is
+functional simulation, not a physical DDR-controller or chatbot result.
 Standalone vector/attention/projection conflict tests now pass in both
 directions with real DMA peers, correct AXI-Lite rejection and complete drain.
 Reproduce using `tools.sim_layer --control --group-heads 2 --mvm-ports 4
---ownership-only`; this mode performs no full-layer numerical checks. The
-full numerical run remains separate.
+--ownership-only`; this mode performs no full-layer numerical checks. The full numerical run is separately recorded in `layer-control-results.json`.
+
+## Resource rejection of direct replication
+
+The four-port standalone synthesis completes, but the replicated implementation
+uses **166 BRAM tiles** (148 RAMB36 + 36 RAMB18), exceeding the entire KV260's
+144 before any attention, vector, head or interconnect logic. It cannot be
+selected as the next physical candidate. The registered timing wrapper uses
+35,274 LUTs and 14,928 FFs; its accelerator instance alone uses 33,898 LUTs,
+13,018 FFs and 19 DSPs. These are synthesis figures, not routed utilization.
+
+Each child consumes 41.5 BRAM tiles: activation quantization uses 19.5,
+including its coefficient ROM, and the radix-3 core uses 22 for the wide
+activation cache and associated storage. Repeating these across four children
+is the immediate fit limit. A matching two-port resource probe is running.
+
+Next investigate shared activation quantization and shared/better-packed
+activation storage, with synchronized weight issue or buffering for independent
+DDR stalls. Those changes must retain exact scaling and error behavior. The
+passing replicated implementation remains a numerical reference and a larger
+FPGA opportunity; no full physical build should be launched for it as-is.
