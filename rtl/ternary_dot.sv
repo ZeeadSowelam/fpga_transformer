@@ -44,26 +44,28 @@ module ternary_dot #(
         if (ACC_W < SUM_W) $fatal(1, "ACC_W too small for one beat");
     end
     for (genvar lane=0; lane<LANES; lane++) begin : terms
-        wire signed [SUM_W-1:0] activation =
-            {{(SUM_W-ACT_W){in_activations[lane*ACT_W+ACT_W-1]}},
-             in_activations[lane*ACT_W +: ACT_W]};
+        wire signed [ACT_W-1:0] activation = in_activations[lane*ACT_W +: ACT_W];
+        logic signed [1:0] factor;
         always_comb begin
             bad_code[lane] = 0;
             case (in_weights[lane*2 +: 2])
-                0: products[lane] = -activation;
-                1: products[lane] = '0;
-                2: products[lane] = activation;
-                default: begin products[lane]='0; bad_code[lane]=1; end
+                0: factor = -2'sd1;
+                1: factor = 2'sd0;
+                2: factor = 2'sd1;
+                default: begin factor=0; bad_code[lane]=1; end
             endcase
         end
+        // The signed product includes the extra bit needed for -MIN_INT.
+        // Map this registered product to a DSP multiplier instead of a wide
+        // LUT negation/zero-selection network.
+        (* use_dsp="yes" *) wire signed [ACT_W+1:0] product = activation * factor;
+        assign products[lane] = product;
     end
     assign ready_pipe[LEVELS] = !valid_pipe[LEVELS] || accumulate_ready;
     assign in_ready = resetn && ready_pipe[0];
     for (genvar level=0; level<=LEVELS; level++) begin : reduction
         localparam integer COUNT = LANES >> level;
-        // Keep conditional sign/zero selection in LUTs; reserve DSPs for adders.
-        localparam DSP_STYLE = level==0 ? "no" : "yes";
-        (* use_dsp=DSP_STYLE *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
+        (* use_dsp="yes" *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
         if (level<LEVELS) assign ready_pipe[level] = !valid_pipe[level] || ready_pipe[level+1];
         for (genvar node=0; node<COUNT; node++) begin : nodes
             if (level==0) begin
