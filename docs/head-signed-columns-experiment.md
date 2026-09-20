@@ -12,3 +12,7 @@ All 564 exact-dot cases pass, including 414 checkpoint-derived cases,
 subnormals, extremes, cancellation, faults and stalls. Full-length latency
 remains 341 cycles. Synthesis, DMA validation and routing remain pending;
 no resource savings or board speedup is claimed yet.
+
+All 58 parallel-head DMA commands pass, including five checkpoint-backed
+commands, packed logits, argmax, stalls, fault draining and descriptor
+boundaries. Source hashes match; synthesis is still running.
