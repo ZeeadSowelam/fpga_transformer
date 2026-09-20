@@ -61,7 +61,9 @@ module ternary_dot #(
     assign in_ready = resetn && ready_pipe[0];
     for (genvar level=0; level<=LEVELS; level++) begin : reduction
         localparam integer COUNT = LANES >> level;
-        (* use_dsp="yes" *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
+        // Keep conditional sign/zero selection in LUTs; reserve DSPs for adders.
+        localparam DSP_STYLE = level==0 ? "no" : "yes";
+        (* use_dsp=DSP_STYLE *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
         if (level<LEVELS) assign ready_pipe[level] = !valid_pipe[level] || ready_pipe[level+1];
         for (genvar node=0; node<COUNT; node++) begin : nodes
             if (level==0) begin
