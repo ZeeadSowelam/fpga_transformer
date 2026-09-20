@@ -82,6 +82,43 @@ module ternary_dot_tb;
         resetn = 0;
         @(negedge clk);
         if (out_valid) $fatal(1, "Reset failed to clear pending result");
+        // Flush work at every age, including a filled, blocked pipeline.
+        // Checking a fresh exact packet after each reset detects stale data or
+        // packet-error metadata leaking from any elastic reduction stage.
+        for (integer age=0; age<16; age++) begin
+            resetn = 1;
+            out_ready = 0;
+            in_valid = 1;
+            in_last = 1;
+            in_activations = {16{8'd127}};
+            in_weights = {16{2'd3}}; // poison every queued packet
+            repeat (age+1) @(negedge clk);
+            resetn = 0;
+            in_valid = 0;
+            @(negedge clk);
+            if (out_valid || in_ready) $fatal(1, "Flush handshake age %0d", age);
+            resetn = 1;
+            out_ready = 1;
+            repeat (20) begin
+                @(negedge clk);
+                if (out_valid) $fatal(1, "Stale output after flush age %0d", age);
+            end
+            out_ready = 0;
+            in_valid = 1;
+            in_activations = {16{8'd7}};
+            in_weights = {16{2'd2}};
+            @(negedge clk);
+            in_valid = 0;
+            for (integer delay_cycles=0; delay_cycles<32 && !out_valid; delay_cycles++)
+                @(negedge clk);
+            if (!out_valid || out_error || out_sum !== 32'sd112)
+                $fatal(1, "Fresh packet corrupted after flush age %0d", age);
+            out_ready = 1;
+            @(negedge clk);
+            resetn = 0;
+            @(negedge clk);
+        end
+        $display("PASS: 16 pipeline-age resets and fresh-packet recovery");
         $display("PASS: %0d packets, %0d beats, %0d cycles", received, sent, cycles);
         $finish;
     end

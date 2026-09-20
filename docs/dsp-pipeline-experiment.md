@@ -22,3 +22,8 @@ remain unproven. No board firmware was changed.
 The four-port shared-quantizer DMA test now passes all 190 commands,
 including independent CPU-reference sums, padding, canaries, bounds, faults
 and reset. Receipt source hashes verified. Physical routing remains pending.
+
+Additional reset coverage passes: 16 reset ages exercise partial and filled
+elastic pipelines with poisoned packet metadata and blocked output. Each
+reset must discard every queued result; a fresh exact packet must then pass
+without stale sum/error state. The updated source-bound dot receipt is archived.
