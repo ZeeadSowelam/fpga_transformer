@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // Two independent memory ports; the partition controller owns both until drained.
-module lm_head_parallel_dma (
+module lm_head_parallel_dma #(parameter integer PORTS=2) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -13,51 +13,51 @@ module lm_head_parallel_dma (
     output logic [2:0] engine_errors,
     output logic [31:0] selected_token, completed_rows, cycles, read_beats, write_beats,
     output logic [15:0] selected_logit,
-    output logic [39:0] m_axi_araddr [2],
-    output logic [7:0] m_axi_arlen [2],
-    output logic [2:0] m_axi_arsize [2],
-    output logic [1:0] m_axi_arburst [2],
-    output logic [5:0] m_axi_arid [2],
-    output logic [3:0] m_axi_arcache [2],
-    output logic [2:0] m_axi_arprot [2],
-    output logic m_axi_arlock [2],
-    output logic [3:0] m_axi_arqos [2],
-    output logic m_axi_arvalid [2],
-    input logic m_axi_arready [2],
-    input logic [127:0] m_axi_rdata [2],
-    input logic [1:0] m_axi_rresp [2],
-    input logic [5:0] m_axi_rid [2],
-    input logic m_axi_rlast [2], m_axi_rvalid [2],
-    output logic m_axi_rready [2],
-    output logic [39:0] m_axi_awaddr [2],
-    output logic [7:0] m_axi_awlen [2],
-    output logic [2:0] m_axi_awsize [2],
-    output logic [1:0] m_axi_awburst [2],
-    output logic [5:0] m_axi_awid [2],
-    output logic [3:0] m_axi_awcache [2],
-    output logic [2:0] m_axi_awprot [2],
-    output logic m_axi_awlock [2],
-    output logic [3:0] m_axi_awqos [2],
-    output logic m_axi_awvalid [2],
-    input logic m_axi_awready [2],
-    output logic [127:0] m_axi_wdata [2],
-    output logic [15:0] m_axi_wstrb [2],
-    output logic m_axi_wlast [2], m_axi_wvalid [2],
-    input logic m_axi_wready [2],
-    input logic [1:0] m_axi_bresp [2],
-    input logic [5:0] m_axi_bid [2],
-    input logic m_axi_bvalid [2],
-    output logic m_axi_bready [2]
+    output logic [39:0] m_axi_araddr [PORTS],
+    output logic [7:0] m_axi_arlen [PORTS],
+    output logic [2:0] m_axi_arsize [PORTS],
+    output logic [1:0] m_axi_arburst [PORTS],
+    output logic [5:0] m_axi_arid [PORTS],
+    output logic [3:0] m_axi_arcache [PORTS],
+    output logic [2:0] m_axi_arprot [PORTS],
+    output logic m_axi_arlock [PORTS],
+    output logic [3:0] m_axi_arqos [PORTS],
+    output logic m_axi_arvalid [PORTS],
+    input logic m_axi_arready [PORTS],
+    input logic [127:0] m_axi_rdata [PORTS],
+    input logic [1:0] m_axi_rresp [PORTS],
+    input logic [5:0] m_axi_rid [PORTS],
+    input logic m_axi_rlast [PORTS], m_axi_rvalid [PORTS],
+    output logic m_axi_rready [PORTS],
+    output logic [39:0] m_axi_awaddr [PORTS],
+    output logic [7:0] m_axi_awlen [PORTS],
+    output logic [2:0] m_axi_awsize [PORTS],
+    output logic [1:0] m_axi_awburst [PORTS],
+    output logic [5:0] m_axi_awid [PORTS],
+    output logic [3:0] m_axi_awcache [PORTS],
+    output logic [2:0] m_axi_awprot [PORTS],
+    output logic m_axi_awlock [PORTS],
+    output logic [3:0] m_axi_awqos [PORTS],
+    output logic m_axi_awvalid [PORTS],
+    input logic m_axi_awready [PORTS],
+    output logic [127:0] m_axi_wdata [PORTS],
+    output logic [15:0] m_axi_wstrb [PORTS],
+    output logic m_axi_wlast [PORTS], m_axi_wvalid [PORTS],
+    input logic m_axi_wready [PORTS],
+    input logic [1:0] m_axi_bresp [PORTS],
+    input logic [5:0] m_axi_bid [PORTS],
+    input logic m_axi_bvalid [PORTS],
+    output logic m_axi_bready [PORTS]
 );
-    logic [1:0] child_cmd_valid,child_cmd_ready,child_done;
-    logic [39:0] child_hidden_addr,child_logits_addr[2];
-    logic [31:0] child_first_row[2],child_rows[2],child_token[2],child_completed_rows[2],
-                 child_read_beats[2],child_write_beats[2];
+    logic [PORTS-1:0] child_cmd_valid,child_cmd_ready,child_done;
+    logic [39:0] child_hidden_addr,child_logits_addr[PORTS];
+    logic [31:0] child_first_row[PORTS],child_rows[PORTS],child_token[PORTS],child_completed_rows[PORTS],
+                 child_read_beats[PORTS],child_write_beats[PORTS];
     logic child_capture;
-    logic [3:0] child_errors[2];
-    logic [2:0] child_engine_errors[2];
-    logic [15:0] child_logit[2];
-    lm_head_partition_controller controller (
+    logic [3:0] child_errors[PORTS];
+    logic [2:0] child_engine_errors[PORTS];
+    logic [15:0] child_logit[PORTS];
+    lm_head_partition_controller #(.PORTS(PORTS)) controller (
         .clk(clk),
         .resetn(resetn),
         .cmd_valid(cmd_valid),
@@ -94,7 +94,7 @@ module lm_head_parallel_dma (
         .child_write_beats(child_write_beats),
         .child_logit(child_logit)
     );
-    for (genvar i=0;i<2;i++) begin : lane
+    for (genvar i=0;i<PORTS;i++) begin : lane
         lm_head_dma dma (
             .clk(clk),
             .resetn(resetn),

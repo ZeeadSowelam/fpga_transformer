@@ -19,12 +19,13 @@ module lm_head_dot (
     state_t state;
     logic [8:0] beats, count;
     logic [2:0] valid;
-    logic [15:0] product [0:7];
+    (* use_dsp="yes" *) logic [15:0] product [0:7];
     logic [8:0] shift [0:7];
     logic [7:0] sign0, sign1;
     logic [314:0] aligned [0:7];
-    logic signed [314:0] signed_product [0:7], accum [0:7];
-    logic signed [314:0] pairs [0:3], halves [0:1], total;
+    logic signed [314:0] signed_product [0:7];
+    (* use_dsp="yes" *) logic signed [314:0] accum [0:7];
+    (* use_dsp="yes" *) logic signed [314:0] pairs [0:3], halves [0:1], total;
     logic round_ready, round_valid;
     logic [15:0] round_value;
     wire fire=in_valid && in_ready;
