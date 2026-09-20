@@ -20,3 +20,12 @@ Source-verified synthesis completes: 30,935 LUTs, 19,068 fabric registers,
 100 BRAM tiles, 248 DSPs. Compared with forcing DSPs at every stage, this
 saves 552 DSPs at a cost of 2,236 LUTs. Full-chip LUT fit remains tight and
 unproven; isolated routing and a fresh full-layer check are next.
+
+Full-layer validation passes 20 commands, 126 stages and 434,560 exact BF16
+intermediate values. Identical fixtures preserve baseline command/error/stage
+and DDR counts; cycle differences are archived. Source hashes verified.
+
+Isolated routing closes 100 MHz with setup +0.891 ns and hold +0.011 ns.
+Both synthesis and route input manifests verified. Full-chip synthesis is
+the next resource gate; this result does not establish complete accelerator
+fit, timing, or physical chatbot performance.
