@@ -120,3 +120,16 @@ zero). Run `.venv/bin/python -m tools.sim_layer --control --group-heads 2
 standalone four-port shared synthesis is also running. Do not select this
 configuration for board deployment until full-layer correctness, resource
 fit, routed timing, and source-bound packaging pass.
+
+
+## Shared projection synthesis result
+
+Standalone four-port synthesis passes: 31,556 LUTs, 14,063 registers,
+83 RAMB36 + 34 RAMB18 = 100 BRAM tiles, and 16 DSPs. Compact replicated
+quantizers used 136 tiles and 35,507 LUTs; the original replicated design used
+166 tiles. Sharing therefore saves another 36 tiles and 3,951 LUTs relative
+to the compact version. Each projection lane retains its 22-tile activation/
+decoder storage; the common quantizer uses 12 tiles. These counts include the
+registered timing wrapper and do not establish full-accelerator fit. Source
+hashes were rechecked after successful synthesis and are archived with the
+hierarchical utilization report. Full public-layer simulation is still active.
