@@ -176,16 +176,24 @@ evidence are in `docs/clock-frequency-experiment.md` on that branch.
 
 ## Separate LM-head width preparation
 
-Branch `performance-head-width`, commit `8596229`, parameterizes the existing
+Branch `performance-head-width`, latest arithmetic validation `64d26f6`, parameterizes the existing
 LM-head controller and DMA wrapper for two to four ports. Its scheduling tests
 pass 199/200/201 commands for two/three/four ports, including contiguous aligned
 partitions, capture overlap, delayed peers, argmax ties and faults. The existing
 two-port controller regression passes 94 commands; the two actual DMA engines
 pass 53 synthetic numerical/AXI tests.
 
-Three/four-port arithmetic, synthesis, board ownership and performance remain
-unverified. The routed earlier design uses about 19,100 LUTs per head DMA
-child, so adding an unchanged third child likely exceeds available full-design
-LUTs. Reduce exact arithmetic cost and measure complete configurations before
-integration. Reproduction, evidence and next steps are in
-`docs/head-width-experiment.md` on that branch.
+The subsequent real-DMA test passes 40 identical commands at each width,
+including five checkpoint-derived cases, exact logits/argmax, shared-memory
+capture ownership, traffic counts and global AXI faults. On 256-row simulation
+workloads, three ports improve cycles by 1.45x and four ports by 1.97–1.99x
+relative to two ports. These independent AXI queues do not model shared DDR
+contention; the results are not complete-vocabulary or chatbot benchmarks.
+
+Standalone three/four-port synthesis is running from `64d26f6`. Full-design
+synthesis, board ownership and physical performance remain unverified. The
+routed earlier design uses about 19,100 LUTs per head DMA child, so adding an
+unchanged third child likely exceeds available full-design LUTs. Reduce exact
+arithmetic cost and measure complete configurations before integration.
+Reproduction, evidence and next steps are in `docs/head-width-experiment.md`
+on that branch.
