@@ -133,3 +133,12 @@ decoder storage; the common quantizer uses 12 tiles. These counts include the
 registered timing wrapper and do not establish full-accelerator fit. Source
 hashes were rechecked after successful synthesis and are archived with the
 hierarchical utilization report. Full public-layer simulation is still active.
+
+
+The Vivado wrapper now selects four projection ports and shared quantization,
+and the project source list includes both shared-preparation modules. This
+candidate retains the inherited 125 MHz common compute/AXI configuration,
+two-query attention and three-port column head. Board configuration generation
+checks pass. Full-design synthesis is the next resource gate after the active
+125 MHz implementation finishes; no candidate firmware has been built or
+deployed from this branch.
