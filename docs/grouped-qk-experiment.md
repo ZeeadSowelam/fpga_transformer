@@ -119,3 +119,33 @@ requested-RAM inference failure was reported. This confirms the full storage
 cost of the shared-softmax design. It remains an out-of-context estimate;
 choosing a head width and integrating DMA/controllers requires a full-design
 resource and timing check. Source snapshot: 14da417.
+
+## AXI DMA and cache-controller integration
+
+`attention_group_dma` reads contiguous Q vectors, reads shared K and V once,
+and writes contiguous output vectors. It converts each head's final marker
+into a single final marker for the complete DMA write. Bounds/alias checks
+cover the entire group; completion waits for both arithmetic and AXI writes.
+
+Two/four-query DMA passes 70/60 commands, including every accepted complete
+attention fixture, 4096-token contexts, DDR boundary/canary checks, stalled
+AXI, read/write/protocol faults, in-place Q replacement, and system reset.
+At 4096 unmasked tokens the simulated counts are 1,567,739 / 2,237,867 cycles.
+These fixtures differ between widths, so these counts are not a matched
+speedup measurement. Read beats are 16*HEADS + 32*tokens per group.
+
+The multihead controller now accepts GROUP_HEADS=1/2/4, preserving its default
+and reporting logical completed heads. It advances only within a shared KV
+group. Controller regressions cover every layer and position plus faults and
+recovery at each width. Full cache/COPY/attention DMA regressions pass 61
+commands per width, comparing 30 full 2560-element output vectors (76,800 BF16
+elements) against the CPU checkpoint trace, including in-place outputs,
+append ordering, errors and reset. Test address oracles now match ABI2.
+
+Reproduce with `.venv/bin/python -m tools.sim_grouped_attention_dma` after the
+complete grouped arithmetic fixtures exist; use
+`.venv/bin/python -m tools.sim_multihead --group-heads 2` and add
+`--dma --reference-root /home/kyle/fpga_transformer` for the checkpoint path.
+Repeat the multihead checks with widths 1 and 4. Receipts live beside the
+existing grouped-attention evidence. Layer/public control integration, full
+resource/timing checks and board performance remain outstanding.

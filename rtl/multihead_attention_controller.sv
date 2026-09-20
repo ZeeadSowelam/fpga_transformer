@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Append this token's rotated K/V, then evaluate all query heads in PL.
 // The parent grants exclusive use of the vector COPY and attention engines.
-module multihead_attention_controller (
+module multihead_attention_controller #(parameter integer GROUP_HEADS=1) (
     input logic clk,resetn,cmd_valid,
     output logic cmd_ready,
     input logic cmd_clear,
@@ -33,6 +33,8 @@ module multihead_attention_controller (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::*;
+    initial if(GROUP_HEADS!=1 && GROUP_HEADS!=2 && GROUP_HEADS!=4)
+        $fatal(1,"Attention group must divide the four queries per KV head");
     localparam integer HEAD_BYTES=HEAD_DIM*2;
     localparam integer QUERY_BYTES=N_HEADS*HEAD_BYTES;
     localparam logic [40:0] CACHE_BASE=DDR_BASE+KV_OFFSET;
@@ -127,11 +129,11 @@ module multihead_attention_controller (
                 ATTN_PREPARE: state<=ATTN_ISSUE;
                 ATTN_ISSUE: if(attn_cmd_ready) state<=ATTN_WAIT;
                 ATTN_WAIT: if(attn_done) begin
-                    completed_heads<=completed_heads+1;
+                    completed_heads<=completed_heads+GROUP_HEADS;
                     if(attn_result_errors!=0) begin
                         attention_errors<=attn_result_errors; errors<=4; faulted<=1; state<=FINISH;
-                    end else if(head==N_HEADS-1) state<=FINISH;
-                    else begin head<=head+1; state<=LOOKUP_PREPARE; end
+                    end else if(head==N_HEADS-GROUP_HEADS) state<=FINISH;
+                    else begin head<=head+GROUP_HEADS; state<=LOOKUP_PREPARE; end
                 end
                 FINISH: begin done<=1; state<=IDLE; end
                 default: state<=IDLE;

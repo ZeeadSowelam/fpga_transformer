@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module multihead_attention_controller_tb;
+module multihead_attention_controller_tb #(parameter integer GROUP_HEADS=1);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0;
@@ -18,9 +18,9 @@ module multihead_attention_controller_tb;
     logic [39:0] attn_q_addr,attn_k_addr,attn_v_addr,attn_y_addr;
     logic [12:0] attn_tokens,attn_position;
     logic [5:0] attn_result_errors=0;
-    multihead_attention_controller dut(.*);
+    multihead_attention_controller #(.GROUP_HEADS(GROUP_HEADS)) dut(.*);
     localparam logic [39:0] DDR=40'h800000000,LIMIT=40'h880000000;
-    localparam logic [39:0] CACHE=40'h846521000,SCRATCH=40'h859121000;
+    localparam logic [39:0] CACHE=40'h840275000,SCRATCH=40'h852e75000;
     localparam logic [39:0] Q=SCRATCH+40'h60ff0,K=SCRATCH+40'h80ff0;
     localparam logic [39:0] V=SCRATCH+40'ha0ff0,Y=SCRATCH+40'hc0ff0;
     integer ticks=0,commands=0,copy_pending=0,attn_pending=0,issued_copy=0,issued_head=0;
@@ -67,7 +67,7 @@ module multihead_attention_controller_tb;
             if(attn_pending>0) begin
                 attn_pending<=attn_pending-1;
                 if(attn_pending==1) begin
-                    attn_done<=1; attn_result_errors<=(issued_head-1==attn_fail) ? attn_fault : 0;
+                    attn_done<=1; attn_result_errors<=(issued_head-GROUP_HEADS==attn_fail) ? attn_fault : 0;
                 end
             end
             if(copy_cmd_valid && copy_cmd_ready) begin
@@ -84,7 +84,7 @@ module multihead_attention_controller_tb;
                    attn_v_addr!==row(expected_layer,1,issued_head/4,0) ||
                    attn_tokens!=expected_position+1 || attn_position!=expected_position)
                     $fatal(1,"Incorrect grouped-query attention descriptor l=%0d p=%0d h=%0d",expected_layer,expected_position,issued_head);
-                issued_head++; attn_pending<=2+ticks%5;
+                issued_head+=GROUP_HEADS; attn_pending<=2+ticks%5;
             end
         end
     end
@@ -162,9 +162,9 @@ module multihead_attention_controller_tb;
             if(faulted) $fatal(1,"Uncommitted copy failure prevented retry");
             copy_fail=-1; normal(0,1);
         end
-        for(integer n=0;n<20;n++) begin
+        for(integer n=0;n<20;n+=GROUP_HEADS) begin
             clear_all(); attn_fail=n; attn_fault=1<<(n%6);
-            start(0,0,0,Q,K,V,Y); finish(4,10,n+1,0);
+            start(0,0,0,Q,K,V,Y); finish(4,10,n+GROUP_HEADS,0);
             start(0,0,0,Q,K,V,Y); finish(8,0,0,0);
             attn_fail=-1; clear_all(); normal(0,0);
         end
