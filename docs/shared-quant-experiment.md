@@ -150,3 +150,11 @@ projections, two-query attention, public ownership rejection, IRQs, faults
 and recovery. The source-bound receipt is `layer-results.json`. Full-design
 synthesis is starting with one worker; this numerical gate does not establish
 fit, timing, or board speed.
+
+
+The full-layer comparison uses identical fixtures and matches all 20 command
+errors, stage counts and write counts. Each successful 18-stage layer saves
+8,352 read beats (133,632 bytes). Cycle changes range from about -0.09% to
++0.07%, including random-stall alignment. Shared preparation therefore
+preserves layer performance in this model while reducing traffic and storage;
+physical gains remain to be measured. See `layer-cycle-comparison.json`.
