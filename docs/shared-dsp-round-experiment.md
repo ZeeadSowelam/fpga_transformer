@@ -29,3 +29,12 @@ Next gates:
 5. Compare complete-chatbot performance before selecting the best combination.
    Continue clock, prefill reuse and practical DDR-ceiling work required by
    PERFORMANCE_GOAL.md; this candidate alone does not complete that objective.
+
+
+Combined full-layer validation passes: 20 commands, 126 checked stages and
+434,560 exact BF16 intermediates. Command errors, stage counts and DDR
+read/write counts match the DSP-only baseline; cycle deltas are archived.
+Eight host clock/build tests also pass. This candidate is ready for full
+synthesis, which is starting with one worker while the preceding DSP-only
+core synthesis has completed its main work. Fit, timing, generated-clock
+simulation and board validation remain outstanding.
