@@ -53,7 +53,11 @@
     ],
     "repeats": 2,
     "matched_baseline_histories": true,
-    "independent_context_cpu_audit": "running",
+    "independent_context_cpu_audit": {
+      "passed": true,
+      "compared_outputs": 27,
+      "scope": "Independent CPU transformer plus exact head choices; not physical hidden/logit captures"
+    },
     "long_context_profiles": "running",
     "scope": "Physical matched context workloads; performance goal remains incomplete"
   }

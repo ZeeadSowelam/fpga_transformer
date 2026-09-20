@@ -8,8 +8,8 @@ FPGA now runs the timing-passing `6dd836c` candidate from the independent
 `~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke, full ABI-2 reload/readback and all 128 physical
 projection fixtures pass, as do layer and full-model generation fixtures.
 Matched contexts 8/32/128 show 30–47% higher decode throughput and 41–49%
-lower first-token time. Independent CPU auditing and 512/1024 profiles are
-running; wider-head implementation remains experimental.
+lower first-token time. Independent CPU auditing passes all 27 output choices;
+512/1024 profiles are running. Wider-head implementation remains experimental.
 
 ## First change: fast resident-model startup
 
@@ -240,9 +240,11 @@ reasons across both repeats at contexts 8, 32, and 128.
 Measured SOM energy/token improves by 1.314x, 1.334x, and 1.166x respectively.
 These are sampled estimates, not wall-input power measurements. Receipts,
 raw power samples, token histories, and the matched comparison are archived in
-`results/arithmetic-routing-2026-09-20/`. The independent CPU audit of these
-histories and physical 512/1024 profiles are running; this is not completion
-of PERFORMANCE_GOAL.md.
+`results/arithmetic-routing-2026-09-20/`. The independent CPU audit passes all
+27 output choices across these contexts, including continuation. This compares
+CPU and exact-head token choices against physical histories, not captured PL
+hidden states or every PL logit. Physical 512/1024 profiles are running; this
+is not completion of PERFORMANCE_GOAL.md.
 
 The unchanged two-port LM head still takes approximately 0.2257 seconds per
 invocation, making wider head processing worthwhile. Separate branch
@@ -277,3 +279,11 @@ routed timing. Separate branch `performance-head-limbs` tests ten independent
 32-bit accumulator columns mapped to native-width DSP additions, with exact
 carry reconstruction before unchanged BF16 rounding. This targets enough LUT
 savings for four ports; resource savings and physical benefit remain unproven.
+
+
+The column-accumulator experiment at `performance-head-limbs` / `e90605b`
+passes 645 exact arithmetic cases, including full 315-bit sums and 81 explicit
+carry-boundary cases. Full-row latency is 341 cycles versus 331. Standalone
+synthesis is running; complete DMA, mapped arithmetic and routed/physical
+acceptance remain pending. Details and arithmetic bounds are documented in
+`docs/head-limbs-experiment.md` on that branch.
