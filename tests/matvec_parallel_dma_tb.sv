@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
+module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2, SHARED_QUANT=0);
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,busy,done,ack=0;
@@ -55,7 +55,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
     wire [1:0] fault1=fault_target==4 ? 2'd2 : fault_target>=0 && fault_target!=1 ? 2'd0 : fault;
     wire [1:0] fault2=fault_target==4 ? 2'd1 : fault_target>=0 && fault_target!=2 ? 2'd0 : fault;
     wire [1:0] fault3=fault_target==4 ? 2'd2 : fault_target>=0 && fault_target!=3 ? 2'd0 : fault;
-    matvec_parallel_dma #(.RADIX3(RADIX3),.PORTS(PORTS)) dut(
+    matvec_parallel_dma #(.RADIX3(RADIX3),.PORTS(PORTS),.SHARED_QUANT(SHARED_QUANT)) dut(
         .m_axi_araddr(m_axi_araddr[0:PORTS-1]),
         .m_axi_arlen(m_axi_arlen[0:PORTS-1]),
         .m_axi_arsize(m_axi_arsize[0:PORTS-1]),
@@ -182,7 +182,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
         if (errors!==expected_error || busy || mem0.rc || mem0.wc || mem0.bc || mem1.rc || mem1.wc || mem1.bc || mem2.rc || mem2.wc || mem2.bc || mem3.rc || mem3.wc || mem3.bc)
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
         if (!expected_error[0]) begin
-            if (read_beats!=partitions()*((cols*((mode||bf16_input)+1)/16)+resident_scale)+weight_beats(cols,rows) || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
+            if (read_beats!=(SHARED_QUANT && bf16_input ? 1 : partitions())*(cols*((mode||bf16_input)+1)/16)+partitions()*resident_scale+weight_beats(cols,rows) || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
             for (int row=0;row<rows;row++) begin
                 observed=output_beat(row*(bf16_mode ? 2 : 4));
@@ -264,7 +264,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
                 resident_scale=0;
             end
         end
-        // Resident scale errors finish before any activation/weight/output DMA.
+        // Shared preparation precedes scale checks; failed lanes never read weights or write outputs.
         resident_scale=1;
         // A bad scale cancels only its own partition; the healthy peer drains.
         for(integer target=0;target<PORTS;target++) begin
@@ -273,7 +273,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
             fault_target=target; fault=1; defaults(); launch();
             wait(done); @(negedge clk); #1;
             healthy_rows=rows-(target==partitions()-1 ? rows-target*left_rows() : left_rows());
-            expected_reads=partitions()+(partitions()-1)*cols*2/16+weight_beats(cols,healthy_rows);
+            expected_reads=partitions()+(SHARED_QUANT && bf16_input ? 1 : partitions()-1)*cols*2/16+weight_beats(cols,healthy_rows);
             if(errors!=2 || busy || read_beats!=expected_reads || write_beats!=(healthy_rows+7)/8 ||
                mem0.rc || mem0.wc || mem0.bc || mem1.rc || mem1.wc || mem1.bc || mem2.rc || mem2.wc || mem2.bc || mem3.rc || mem3.wc || mem3.bc)
                 $fatal(1,"One failed scale did not drain healthy peer");
@@ -294,9 +294,9 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2);
             for(int i=-1;i<=(rows+7)/8;i++) begin mem0.memory[((RESULT+i*16)>>4)&32767]='1; mem1.memory[((RESULT+i*16)>>4)&32767]='1; mem2.memory[((RESULT+i*16)>>4)&32767]='1; mem3.memory[((RESULT+i*16)>>4)&32767]='1; end
             before_ar=(mem0.accepted_ar+mem1.accepted_ar+mem2.accepted_ar+mem3.accepted_ar); before_aw=(mem0.accepted_aw+mem1.accepted_aw+mem2.accepted_aw+mem3.accepted_aw);
             fault=f; launch(); wait(done); @(negedge clk); #1;
-            if(errors!=2 || busy || read_beats!=partitions() || write_beats || !cycles ||
-               mem0.rc || mem0.wc || mem0.bc || mem1.rc || mem1.wc || mem1.bc || mem2.rc || mem2.wc || mem2.bc || mem3.rc || mem3.wc || mem3.bc || (mem0.accepted_ar+mem1.accepted_ar+mem2.accepted_ar+mem3.accepted_ar)!=before_ar+partitions() || (mem0.accepted_aw+mem1.accepted_aw+mem2.accepted_aw+mem3.accepted_aw)!=before_aw)
-                $fatal(1,"Failed scale read did not stop before projection DMA");
+            if(errors!=2 || busy || read_beats!=partitions()+(SHARED_QUANT && bf16_input ? cols*2/16 : 0) || write_beats || !cycles ||
+               mem0.rc || mem0.wc || mem0.bc || mem1.rc || mem1.wc || mem1.bc || mem2.rc || mem2.wc || mem2.bc || mem3.rc || mem3.wc || mem3.bc || (mem0.accepted_ar+mem1.accepted_ar+mem2.accepted_ar+mem3.accepted_ar)!=before_ar+partitions()+(SHARED_QUANT && bf16_input ? 1+(cols*2/16-1+15)/16 : 0) || (mem0.accepted_aw+mem1.accepted_aw+mem2.accepted_aw+mem3.accepted_aw)!=before_aw)
+                $fatal(1,"Failed scale drain: errors=%h busy=%b reads=%0d writes=%0d queues=%0d/%0d/%0d/%0d AR delta=%0d expected=%0d AW delta=%0d",errors,busy,read_beats,write_beats,mem0.rc,mem1.rc,mem2.rc,mem3.rc,(mem0.accepted_ar+mem1.accepted_ar+mem2.accepted_ar+mem3.accepted_ar)-before_ar,partitions()+(SHARED_QUANT && bf16_input ? 1+(cols*2/16-1+15)/16 : 0),(mem0.accepted_aw+mem1.accepted_aw+mem2.accepted_aw+mem3.accepted_aw)-before_aw);
             for(int i=-1;i<=(rows+7)/8;i++)
                 for(integer peer=0;peer<4;peer++) if(peer_beat(peer,((RESULT+i*16)>>4)&32767)!=='1) $fatal(1,"Failed scale read changed output");
             checked++;

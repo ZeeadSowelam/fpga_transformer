@@ -75,3 +75,31 @@ errors, canaries and reset/retry. The external test supplies precomputed
 coefficients; it does not yet connect the shared quantizer or parent memory
 arbitration. The parallel wrapper continues to use the default local mode.
 Reproduce with `tools.sim_radix3_matvec --external-quant` and `--dma`.
+
+
+## Integrated parallel DMA
+
+`matvec_parallel_dma.SHARED_QUANT=1` now owns port 0 temporarily to read
+BF16 activations once, runs one shared quantizer, then returns the read port
+to its projection lane and broadcasts exact coefficients to all active
+children. Integer commands retain their original read path. Per-lane scale
+failure cancels that lane without blocking healthy consumers; parent done
+waits for both DMA and broadcast drain. Invalid descriptors issue no traffic.
+
+The four-port integrated path passes 190 commands against independent
+checkpoint-derived outputs, including read/write faults on every port,
+all-lane scale failures, canaries, reset and retry. The original four-port
+mode also passed before test parameterization. Active shared preparation
+changes scale-failure traffic: one activation read occurs before scale checks,
+and the test buffer at offset 0xff0 requires an extra 4-KiB-boundary burst.
+The first active run exposed that test expectation; detailed counters proved
+324 read beats, 25 bursts, zero writes and fully drained queues.
+
+Reproduce: `.venv/bin/python -m tools.sim_radix3_matvec --parallel-dma
+--ports 4 --shared-quant` (one shell line). Receipts and simulation log are in
+`results/shared-quant-2026-09-20/parallel-four-*`.
+
+The timing wrapper and `scripts/synth_matvec_parallel.tcl` accept shared mode
+as the third Tcl argument (`4 synth 1`). Synthesis, full public-layer
+integration/validation and physical timing remain outstanding; this result
+establishes functionality, not FPGA fit or chatbot performance.

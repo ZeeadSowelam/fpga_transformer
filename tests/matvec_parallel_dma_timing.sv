@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // Registered boundary retains and times command, AXI and completion paths.
-module matvec_parallel_dma_timing #(parameter integer PORTS=2) (
+module matvec_parallel_dma_timing #(parameter integer PORTS=2, SHARED_QUANT=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -177,7 +177,7 @@ module matvec_parallel_dma_timing #(parameter integer PORTS=2) (
         m_axi_bvalid_q<=m_axi_bvalid;
         m_axi_bready<=m_axi_bready_d;
     end
-    matvec_parallel_dma #(.RADIX3(1),.PORTS(PORTS)) dut (
+    matvec_parallel_dma #(.RADIX3(1),.PORTS(PORTS),.SHARED_QUANT(SHARED_QUANT)) dut (
         .clk(clk),
         .resetn(resetn_q),
         .cmd_valid(cmd_valid_q),
