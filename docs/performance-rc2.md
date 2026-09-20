@@ -1,0 +1,55 @@
+# Performance development after RC1
+
+Active objective: [PERFORMANCE_GOAL.md](../PERFORMANCE_GOAL.md).
+Development branch: `performance-rc2`. Protected correctness/performance baseline:
+`rc1` / `weighted-v-four-lanes` at `eb18650`. The tested board installation remains
+`~/bitnet-v1-rc1`; experiments run in `~/bitnet-performance`.
+
+## First change: fast resident-model startup
+
+`./chat.sh` initializes FPGA state, then attempts resident reuse. On the first
+launch or after a reboot/identity mismatch it performs the original full model
+load and validation. `./chat.sh --full-validation` explicitly forces that path.
+All chat arguments and per-interaction statistics remain available.
+
+The fast path checks the model manifest against the compiled layout/source lock,
+file size and file identity (path, inode, timestamps), the Linux boot ID, and a
+4096-byte identity marker at the final page of the accelerator reservation.
+The marker includes model and manifest SHA-256 values and a random validation
+nonce. The same marker must match the root-owned `/run/bitnet-resident-model.json`
+record. The existing 4096-byte model header must also match. The C helper checks
+the live no-map reservation and takes the existing UIO ownership lock.
+
+The marker is outside model/KV/scratch; the C loader rejects an overlapping
+scratch layout. Full load/verify invalidates it before memory operations, and
+publishes it only after successful model validation under the same UIO lock.
+Changing model packing/layout, boot, source-file identity or marker forces a full
+load. A failed wrapper validation leaves no usable cache record. The startup
+wrapper serializes itself with `/run/lock/bitnet-model-init.lock`.
+
+**Scope:** fast reuse probes 8 KiB and does not scan the model body. It cannot
+detect arbitrary silent corruption outside those pages. Use full validation
+after any suspected corruption, external writes, or DDR configuration changes,
+and for numerical acceptance. Never count a probe as a full readback; its
+`verified_bytes` is zero. RTL-only reloads that preserve DDR can reuse residency.
+The legacy full loader remains supported and invalidates the reuse marker.
+
+## Performance experiment sequence
+
+1. Measure full startup versus warm reuse and test identity invalidation. Preserve
+   the original short-chat output and interface.
+2. Derive useful traffic from the actual layout and engine requests, including
+   KV reuse and prefill weight rereads. Calculate interface and measured DDR
+   ceilings. The pinned model hidden size is 2560 (the earlier conversation's
+   2048 answer was incorrect); it has 20 Q heads, five KV heads and 30 layers.
+3. Implement/verify five-trit packing and throughput-matched decode; start with
+   two-port row-partitioned projections. Measure fit/timing before wider routing.
+4. Explore shared/grouped attention, wider weighted-V and vocabulary partitions,
+   fast AXI domains and token-tiled prefill. Preserve exact numerical boundaries.
+5. Combine compatible winners, profile contexts 8/32/128/512/1024 against RC1,
+   measure the remaining DDR/compute/dependency gap, and document larger-device
+   opportunities. End-to-end tok/s and TTFT remain co-equal acceptance metrics.
+
+No throughput improvement is claimed from the startup change: it reduces the
+development loop outside inference. Full goal completion requires the measured
+hardware improvements and acceptance gates in PERFORMANCE_GOAL.md.

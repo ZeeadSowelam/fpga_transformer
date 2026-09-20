@@ -18,6 +18,7 @@ def main():
     parser.add_argument('command',choices=['check','load','verify'])
     parser.add_argument('model',type=Path)
     parser.add_argument('--results',type=Path)
+    parser.add_argument('--resident-marker',type=Path,help='Publish identity after successful full DDR verification')
     args=parser.parse_args()
     if args.command!='check':
         if os.geteuid()!=0: parser.error('DDR loading/verification must run as root on the board')
@@ -31,7 +32,9 @@ def main():
     partial=args.results.with_suffix('.partial.json')
     partial.unlink(missing_ok=True)
     try:
-        subprocess.run([str(ROOT/'ps/model_load'),args.command,str(args.model/'model.bin'),str(partial)],check=True)
+        command=[str(ROOT/'ps/model_load'),args.command,str(args.model/'model.bin'),str(partial)]
+        if args.resident_marker: command.append(str(args.resident_marker))
+        subprocess.run(command,check=True)
         if sha256(args.model/'model.bin')!=manifest['image_sha256']:
             raise ValueError('Model file changed during DDR operation')
         result=json.loads(partial.read_text())
