@@ -49,3 +49,7 @@ Integrated control-core synthesis uses 99,133 LUTs, 55,351 fabric registers,
 including the new 64-beat projection readers. Source inputs verified.
 Interconnect and physical packing remain outside this result; full project
 synthesis and placement/routing must still establish deployable fit.
+
+Full project synthesis completes successfully with unchanged build-input
+hashes. Placement/routing is now running as the full-chip fit and timing
+gate. There is no accepted new firmware or board performance result yet.
