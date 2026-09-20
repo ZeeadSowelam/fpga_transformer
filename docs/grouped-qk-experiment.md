@@ -77,3 +77,36 @@ four-query grouping as a larger-device or further-area-optimization option.
 This is an engineering inference from standalone area, not a full-design fit
 failure. Grouped V synthesis at both widths is now running to complete the
 arithmetic resource comparison.
+
+
+## Complete grouped attention
+
+`attention_group_head` now connects the stages through synchronous per-query
+score and probability banks. One softmax engine normalizes each query in turn,
+then probabilities are read in token-major order for the shared-V stage. The
+external interface receives one Q group, one K stream and one V stream, and
+emits tagged head-major vectors. Invalid descriptors, error propagation,
+completion and reset remain at command scope. Memory contents do not require
+reset clearing because every used entry is overwritten by each command.
+
+Complete-stream verification passes 38 two-query and 28 four-query cases. Every
+softmax probability and every output BF16 element is checked against the
+independent numerical contracts; checkpoint cases also match captured CPU
+probabilities and attention outputs. Tests include 4096 tokens, odd lengths,
+512-token block boundaries, causal masking, nonfinite operands, stream-framing
+faults, descriptor rejection, reset, input stalls and output backpressure.
+Accepted K and V counts are each exactly 16*tokens, independent of query count.
+Receipts are attention-{2,4}-heads.json in the results directory.
+
+The randomized 4096-token unmasked cases take 1,553,993 cycles for two queries
+and 2,223,964 cycles for four queries. Shared softmax serializes normalization,
+so complete-group scaling is smaller than QK-only scaling. These are different
+random fixtures across widths; no matched sequential-head or physical speedup
+is claimed. AXI DMA, multihead/layer integration and physical acceptance are
+still required.
+
+Grouped V synthesis uses 14,578 LUTs / 2,530 registers / eight BRAM tiles /
+16 DSPs for two queries, or 29,121 LUTs / 5,028 registers / sixteen BRAM tiles /
+32 DSPs for four queries. Estimated setup slack is +1.983 ns in both cases at
+100 MHz. Complete grouped-attention synthesis is the next resource gate; it
+must account for softmax and the additional score/probability storage.
