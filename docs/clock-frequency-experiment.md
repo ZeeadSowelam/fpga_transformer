@@ -1,9 +1,12 @@
 # Configurable PL/AXI clock experiment
 
-Branch: `performance-clock-config`, based on `5076a3b`.
+Current integration: `performance-grouped-125`, based on `06b3cab`, with
+three-port column head, two-query attention and the extra FMA normalization
+stage. The original clock-only preparation was `performance-clock-config`.
 
 This is a prepared 125 MHz experiment, not an accepted hardware build or a
-measured chatbot speedup. RC1 remains the deployed baseline. Full-design
+measured chatbot speedup. RC1 remains the protected baseline; the board currently runs the four-port
+100 MHz candidate. Full-design
 implementation and physical validation are still required before integration.
 
 ## Clock contract
@@ -70,3 +73,14 @@ At 100/125/150/200 MHz the four 128-bit interfaces have ideal aggregate
 ceilings of 6.4/8.0/9.6/12.8 GB/s. These are not sustainable DDR measurements.
 Higher clocks help only where the active engines can consume the bandwidth;
 resource pressure, routing, DDR contention and stage dependencies remain.
+
+## Current combined integration
+
+The common-clock change has been integrated with the staged build driver and
+its per-run synthesis thread limit. Clock configuration is loaded even when
+entering the implementation-only phase in a fresh Vivado process. Board
+configuration consistency and eight host clock/build-receipt tests pass.
+Public control passes all 39 synthetic vector packets with two-query grouping,
+standalone single-query compatibility and the read-only 125 MHz register.
+The inherited vendor clock receipts above describe the original experiment;
+fresh combined project/clock checks are being run before full synthesis.
