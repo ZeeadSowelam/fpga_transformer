@@ -25,12 +25,39 @@ bind each run to its source hashes. Reproduce with:
 .venv/bin/python -m tools.sim_matvec_partition --ports 4
 ```
 
-These tests use behavioral child engines. Real four-port DMA arithmetic,
-output canaries, AXI fault/drain handling, public-control ownership, full-layer
-integration, physical fit/timing and board performance remain unverified.
+The controller tests above use behavioral children. Real-DMA simulation now
+also passes: 182 commands with two ports and 190 with four, using 103 source
+fixtures containing 3,483 rows (3,150 checkpoint-derived/repeated rows). The
+same independent integer/BF16 references are used at both widths. Tests cover
+padding and canaries on all four memory peers, isolated read/write failures
+on every active port, resident-scale failure with healthy peers draining,
+invalid descriptors, reset during active work, and recovery. The four-port
+run observes 24,946 cycles with all four reads accepted simultaneously.
+
+The first run stopped at a test precondition: the final 17-row BF16 fixture
+activated only three ports. Adding a 128-row fixture ensures every port is
+active for subsequent per-port faults; no RTL arithmetic change was required.
+
+```bash
+.venv/bin/python -m tools.sim_radix3_matvec --parallel-dma --ports 2
+.venv/bin/python -m tools.sim_radix3_matvec --parallel-dma --ports 4
+.venv/bin/python -m tools.compare_projection_ports \
+  build/radix3-parallel-dma-sim-2 build/radix3-parallel-dma-sim-4 \
+  --output build/projection-port-comparison.json
+```
+
+The source/fixture-verified comparison covers 143 matched arithmetic commands.
+On checkpoint-derived 128-row BF16-input cases, four ports reduce cycles by
+1.309–1.341x versus two ports. These are independent stalled AXI models,
+not a shared DDR controller or physical chatbot measurements. They indicate
+that activation preparation and other fixed work already limit small-row
+scaling; full model row counts must be measured before predicting gains.
+The inherited fixture names include `two_ports` but their hashes and answers
+are identical between widths.
+
 The accelerator still instantiates the default two-port projection. Next,
-parameterize its existing real-DMA numerical testbench, then connect HP2/HP3
-under exclusive projection ownership and run the public layer regression.
-Do not claim a four-port projection speedup until complete physical workloads
-pass. Replicating activation preparation may limit gains; assess those cycles
-and resource pressure before choosing replication over shared preparation.
+connect HP2/HP3 under exclusive projection ownership, run public-control and
+full-layer numerical regression, then measure synthesis area and physical
+timing. Board correctness/performance, wider physical memory use and a
+chatbot speedup remain unproven. Assess activation-preparation costs and
+resource pressure before choosing replication over shared preparation.
