@@ -13,3 +13,9 @@ subnormals, cancellation, zero, invalid operands and stream/reset checks.
 A no-stall 2560-element dot still takes 341 cycles. Isolated synthesis is
 running. Resource savings, physical timing, model fixtures, DMA integration
 and board acceptance remain unproven. No firmware has been deployed.
+
+Isolated synthesis completes: 8,825 LUTs, 1,104 fabric registers and
+158 DSPs. Parallel-head DMA simulation passes; its source-verified receipt
+is archived. The earlier 9,681 LUT figure is from integrated optimization,
+so a matched isolated baseline is needed for a precise savings claim.
+Physical timing and combined fit remain pending.
