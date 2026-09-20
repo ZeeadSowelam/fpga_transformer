@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Bring-up AXI-Lite control + integer arithmetic, ABI 1. This is not the full
 // inference controller. Addresses are relative to a 64 KiB PS aperture.
-module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2) (
+module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0) (
     input logic clk,
     input logic resetn,
     input logic [15:0] s_axi_awaddr,
@@ -537,7 +537,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2) (
     logic [31:0] mvm_cycles, mvm_read_beats, mvm_write_beats, mvm_read_wait, mvm_compute_stalls;
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
-    matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS)) mvm (
+    matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT)) mvm (
         .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy && !gc_owned && !ddr_busy && (MVM_PORTS==2 || (!vec_busy && !attn_busy)))), .cmd_ready(mvm_ready),
         .cmd_activation_addr(lc_busy ? lc_mv_activation_addr : mvm_activation_addr), .cmd_weight_addr(lc_busy ? lc_mv_weight_addr : mvm_weight_addr), .cmd_result_addr(lc_busy ? lc_mv_result_addr : mvm_result_addr),
         .cmd_cols(lc_busy ? lc_mv_cols : mvm_dimensions[15:0]), .cmd_rows(lc_busy ? lc_mv_rows : mvm_dimensions[31:16]),

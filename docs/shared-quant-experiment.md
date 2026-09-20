@@ -103,3 +103,20 @@ The timing wrapper and `scripts/synth_matvec_parallel.tcl` accept shared mode
 as the third Tcl argument (`4 synth 1`). Synthesis, full public-layer
 integration/validation and physical timing remain outstanding; this result
 establishes functionality, not FPGA fit or chatbot performance.
+
+
+The two-port shared path also passes its complete DMA suite. A fresh default
+four-port run using the same parameterized test passes, and source-verified
+comparison covers 143 matched fixture commands. For checkpoint-derived
+128-row BF16 cases without resident scale, shared/local cycle ratios stay
+within about 1%; randomized AXI stall alignment is part of these measurements.
+This supports sharing for resource savings, not an isolated throughput claim.
+See `parallel-two-results.json`, `parallel-four-local-results.json`, and
+`shared-versus-local-cycles.json`.
+
+`bitnet_control` and the public layer test now expose `SHARED_QUANT` (default
+zero). Run `.venv/bin/python -m tools.sim_layer --control --group-heads 2
+--mvm-ports 4 --shared-quant` on one line. Full-layer verification is running;
+standalone four-port shared synthesis is also running. Do not select this
+configuration for board deployment until full-layer correctness, resource
+fit, routed timing, and source-bound packaging pass.

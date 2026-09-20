@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2);
+module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -95,7 +95,7 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2);
     logic [3:0] [5:0] bus_bid;
     logic [3:0]  bus_bvalid;
     logic [3:0]  bus_bready;
-    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS)) dut (
+    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT)) dut (
         .clk(clk),
         .resetn(resetn),
         .s_axi_awaddr(s_axi_awaddr),
