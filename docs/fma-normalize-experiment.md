@@ -27,3 +27,9 @@ For the timing comparison, write the original fp32_fma.sv from 2a2c46b to
 build/fma-frequency/baseline.sv, then run scripts/route_fma_frequency.tcl.
 The script limits threads and compares both variants under the same 8 ns
 clock. No PS clock or DDR timing is changed by this isolated experiment.
+
+The isolated 125 MHz route comparison completed. Baseline setup/hold is
++0.307/+0.105 ns; the new pipeline is +1.339/+0.055 ns. Resources change
+from 2,232 LUTs / 374 registers to 2,262 LUTs / 532 registers, with two DSPs
+in both. This supports a full-design 125 MHz experiment but does not prove
+full timing closure or a speedup. Reports and checkpoint hashes are archived.
