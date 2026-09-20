@@ -59,3 +59,19 @@ remains separate. Run `tools.sim_shared_quantizer --reference
 build/reference/layer0`. Receipts cover the combined quantizer and fanout,
 not an AXI reader or projection DMA. External-activation DMA mode, ownership,
 shared error/counter accounting and full-layer integration remain pending.
+
+## External activation DMA mode
+
+`matvec_dma.EXTERNAL_QUANT=1` now accepts externally prepared int16
+coefficients, final-beat tag, common shift and quantization errors. Its local
+quantizer is removed by the static generate branch, and BF16 commands skip
+activation DDR reads while retaining scale, weight and result DMA. Integer
+commands keep the original path. External readiness is gated by the active
+quantization state, so failed scale reads cannot consume coefficients.
+
+Both external mode and the original local mode pass 113 real-DMA commands
+with independent checkpoint-derived references, exact counters, response
+errors, canaries and reset/retry. The external test supplies precomputed
+coefficients; it does not yet connect the shared quantizer or parent memory
+arbitration. The parallel wrapper continues to use the default local mode.
+Reproduce with `tools.sim_radix3_matvec --external-quant` and `--dma`.

@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module matvec_dma_tb #(parameter RADIX3=0);
+module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,busy,done,ack=0;
@@ -49,8 +49,13 @@ module matvec_dma_tb #(parameter RADIX3=0);
     logic [5:0] m_axi_bid;
     logic m_axi_bvalid;
     logic m_axi_bready;
+    logic [127:0] external_data,external_words[864];
+    logic external_valid,external_last,external_ready;
+    logic signed [8:0] external_shift;
+    logic [2:0] external_errors;
+    integer external_index=0,external_file;
     logic [1:0] fault=0;
-    matvec_dma #(.RADIX3(RADIX3)) dut(.*);
+    matvec_dma #(.RADIX3(RADIX3),.EXTERNAL_QUANT(EXTERNAL_QUANT)) dut(.*);
     function integer weight_beats(input integer columns,row_count);
         return row_count*(RADIX3 ? (columns+79)/80 : columns/64);
     endfunction
@@ -59,6 +64,12 @@ module matvec_dma_tb #(parameter RADIX3=0);
     localparam logic [39:0] SCALE=40'h800070ff0;
     logic [31:0] expected[0:127];
     integer cf,af,wf,rf,sf,cases,cols,rows,core_errors,activation_fault,weight_fault,checked=0,mode=0,bf16_mode=0,shift,scale,output_error,bf16_input;
+    assign external_data=external_words[external_index<864 ? external_index : 0];
+    assign external_valid=EXTERNAL_QUANT && bf16_input && external_index<cols/8;
+    assign external_last=external_index==cols/8-1;
+    assign external_shift=9'(shift);
+    assign external_errors=(output_error & 256) ? 3'd4 : 3'd0;
+    always @(posedge clk) if(resetn && external_valid && external_ready) external_index++;
     logic [31:0] integer_expected,scaled_expected;
     integer tick=0;
     logic [127:0] beat;
@@ -77,7 +88,7 @@ module matvec_dma_tb #(parameter RADIX3=0);
         if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
         if (!expected_error[0]) begin
-            if (read_beats!=(cols*((mode||bf16_input)+1)/16)+weight_beats(cols,rows)+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
+            if (read_beats!=(EXTERNAL_QUANT && bf16_input ? 0 : cols*((mode||bf16_input)+1)/16)+weight_beats(cols,rows)+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
             for (int row=0;row<rows;row++) begin
                 if (bf16_mode) begin
@@ -100,6 +111,7 @@ module matvec_dma_tb #(parameter RADIX3=0);
         checked++;
     endtask
     task automatic defaults;
+        external_index=0;
         cmd_activation_addr=ACT; cmd_weight_addr=WEIGHT; cmd_result_addr=RESULT;
         cmd_cols=cols; cmd_rows=rows; cmd_int16=mode;
         cmd_bf16_output=bf16_mode; cmd_shift=bf16_input ? 9'sd113 : shift; cmd_weight_scale=scale; cmd_bf16_input=bf16_input;
@@ -114,6 +126,8 @@ module matvec_dma_tb #(parameter RADIX3=0);
         if (!$value$plusargs("CASES=%d",cases)) $fatal(1,"Missing cases");
         cf=$fopen("matvec_cases.txt","r"); af=$fopen("matvec_activations.hex","r");
         wf=$fopen("matvec_weights.hex","r"); rf=$fopen("matvec_results.hex","r"); sf=$fopen("matvec_scaled.hex","r");
+        external_file=$fopen("matvec_core_activations.hex","r");
+        if (!external_file) $fatal(1,"Missing external coefficients");
         if (!cf || !af || !wf || !rf || !sf) $fatal(1,"Missing vectors");
         repeat(3) @(negedge clk); #1; resetn=1;
         for (int c=0;c<cases;c++) begin
@@ -123,6 +137,8 @@ module matvec_dma_tb #(parameter RADIX3=0);
                 if ($fscanf(af,"%h",beat)!=1) $fatal(1,"Missing vector");
                 mem.memory[((ACT+i*16)>>4)&32767]=beat;
             end
+            for (int i=0;i<cols*((mode||bf16_input)+1)/16;i++)
+                if($fscanf(external_file,"%h",external_words[i])!=1) $fatal(1,"Missing external coefficients");
             for (int i=0;i<weight_beats(cols,rows);i++) begin
                 if ($fscanf(wf,"%h",beat)!=1) $fatal(1,"Missing matrix");
                 mem.memory[((WEIGHT+i*16)>>4)&32767]=beat;

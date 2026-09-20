@@ -3,7 +3,7 @@
 // vector, compute int32 row sums, and write them back. The final 128-bit output
 // beat is zero-padded. Completion waits for computation and every AXI response.
 // Response errors drain normally; reset requires fabric reset/quiescence.
-module matvec_dma #(parameter integer RADIX3=0) (
+module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -16,6 +16,11 @@ module matvec_dma #(parameter integer RADIX3=0) (
     input logic [15:0] cmd_weight_scale,
     input logic cmd_scale_from_ddr,
     input logic [39:0] cmd_scale_addr,
+    input logic [127:0] external_data,
+    input logic external_valid,external_last,
+    input logic signed [8:0] external_shift,
+    input logic [2:0] external_errors,
+    output logic external_ready,
     input logic ack,
     output logic busy, done,
     output logic [8:0] errors, // invalid command, AXI read/write, core[3:0], scaling, quantization
@@ -125,6 +130,17 @@ module matvec_dma #(parameter integer RADIX3=0) (
         .out_last(scaled_last),.out_error(scaled_error)
     );
 
+    assign external_ready=EXTERNAL_QUANT && resetn && bf16_input && state==QUANTIZE && activation_ready;
+    if(EXTERNAL_QUANT) begin : external_quantization
+        assign quant_ready=1'b1;
+        assign quant_input_ready=1'b0;
+        assign quant_data=external_data;
+        assign quant_valid=external_valid && state==QUANTIZE && bf16_input;
+        assign quant_last=external_last;
+        assign quant_shift=external_shift;
+        assign quant_errors=external_errors;
+        assign quant_done=external_valid && external_ready && external_last;
+    end else begin : local_quantization
     bf16_quantizer #(.MAX_COLS(FFN_DIM)) quantizer (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire && bf16_input),.cmd_ready(quant_ready),.cmd_cols(columns),
         .busy(),.done(quant_done),.errors(quant_errors),.in_data(rd_data),
@@ -132,6 +148,8 @@ module matvec_dma #(parameter integer RADIX3=0) (
         .out_data(quant_data),.out_valid(quant_valid),.out_ready(bf16_input && activation_ready),
         .out_last(quant_last),.out_shift(quant_shift)
     );
+
+    end
 
     if (RADIX3) begin : radix3_path
     radix3_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
@@ -155,7 +173,7 @@ module matvec_dma #(parameter integer RADIX3=0) (
     );
     end
     axi_read_stream reader (
-        .clk(clk), .resetn(resetn), .cmd_valid(start_fire || weight_start || scale_start), .cmd_ready(rd_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid((start_fire && !(EXTERNAL_QUANT && bf16_input)) || weight_start || scale_start), .cmd_ready(rd_ready),
         .cmd_addr(state == SCALE_START ? scale_addr : state == START ? activation_addr : weight_addr),
         .cmd_bytes(state == SCALE_START ? 32'd16 : state == START ? activation_bytes : weight_bytes),
         .busy(), .done(rd_done), .error(rd_error),
@@ -262,7 +280,7 @@ module matvec_dma #(parameter integer RADIX3=0) (
                             end else state<=START;
                         end
                     end
-                    START: if (start_fire) state <= ACTIVATIONS;
+                    START: if (start_fire) state <= EXTERNAL_QUANT && bf16_input ? QUANTIZE : ACTIVATIONS;
                     ACTIVATIONS: if (rd_done) begin
                         errors[1] <= errors[1] || rd_error;
                         read_beats <= read_beats+rd_beats; read_wait <= read_wait+rd_wait; state <= bf16_input ? QUANTIZE : WEIGHT_START;

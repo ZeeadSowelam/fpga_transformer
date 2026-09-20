@@ -109,6 +109,7 @@ module matvec_parallel_dma #(parameter integer RADIX3=1, PORTS=2) (
     );
     for (genvar i=0;i<PORTS;i++) begin : lane
         matvec_dma #(.RADIX3(RADIX3)) dma (
+            .external_data(128'd0),.external_valid(1'b0),.external_last(1'b0),.external_shift(9'sd0),.external_errors(3'd0),.external_ready(),
             .clk(clk),
             .resetn(resetn),
             .cmd_valid(child_cmd_valid[i]),

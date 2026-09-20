@@ -220,6 +220,7 @@ module layer_dma_tb #(parameter integer GROUP_HEADS=1);
         .m_axi_bready(bus_bready[0])
     );
     matvec_dma #(.RADIX3(1)) matvec_engine (
+            .external_data(128'd0),.external_valid(1'b0),.external_last(1'b0),.external_shift(9'sd0),.external_errors(3'd0),.external_ready(),
         .clk(clk),.resetn(resetn),.cmd_valid(mv_cmd_valid && ticks%7!=0),.cmd_ready(mv_ready_internal),
         .cmd_activation_addr(mv_activation_addr),.cmd_weight_addr(mv_weight_addr),.cmd_result_addr(mv_result_addr),
         .cmd_cols(mv_cols),.cmd_rows(mv_rows),.cmd_int16(mv_int16),.cmd_bf16_input(mv_bf16_input),

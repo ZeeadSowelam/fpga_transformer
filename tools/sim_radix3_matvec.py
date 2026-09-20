@@ -108,14 +108,17 @@ def add_parallel_vectors(work, metadata):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--external-quant',action='store_true')
     parser.add_argument('--ports',type=int,choices=(2,4),default=2)
     parser.add_argument('--dma',action='store_true')
     parser.add_argument('--parallel-dma',action='store_true',help='Exercise parallel real DMA children on independent AXI memory models')
     parser.add_argument('--partition-vectors',action='store_true',help='Use the same expanded fixtures for a single-DMA comparison')
     args=parser.parse_args()
-    args.dma = args.dma or args.parallel_dma or args.partition_vectors
+    if args.external_quant and args.parallel_dma: parser.error('External quantization is not integrated into parallel DMA yet')
+    args.dma = args.dma or args.parallel_dma or args.partition_vectors or args.external_quant
     work=ROOT/('build/radix3-parallel-dma-sim' if args.parallel_dma else 'build/radix3-single-partition-sim' if args.partition_vectors else 'build/radix3-dma-sim' if args.dma else 'build/radix3-matvec-sim');
     if args.parallel_dma: work=work.with_name(work.name+f'-{args.ports}')
+    if args.external_quant: work=work.with_name(work.name+'-external')
     work.mkdir(parents=True,exist_ok=True)
     receipt=work/'results.json';receipt.unlink(missing_ok=True)
     checkpoint=ROOT/'.cache/model/model.safetensors'
@@ -145,7 +148,7 @@ def main():
     vivado=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin'))
     log=''
     for command in [['xvlog','--sv',*[str(ROOT/name) for name in sources]],
-                    ['xelab',top,'-generic_top','RADIX3=1',*(['-generic_top',f'PORTS={args.ports}'] if args.parallel_dma else []),'-s','radix3_matvec_sim'],
+                    ['xelab',top,'-generic_top','RADIX3=1',*(['-generic_top',f'PORTS={args.ports}'] if args.parallel_dma else ['-generic_top','EXTERNAL_QUANT=1'] if args.external_quant else []),'-s','radix3_matvec_sim'],
                     ['xsim','radix3_matvec_sim','-runall','-testplusarg',f'CASES={metadata["cases"]}']]:
         result=subprocess.run([str(vivado/command[0]),*command[1:]],cwd=work,
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -154,10 +157,11 @@ def main():
         if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout: raise RuntimeError(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout: raise RuntimeError('No completion')
     if any(sha256(ROOT/name)!=value for name,value in hashes.items()): raise RuntimeError('Sources changed')
-    receipt.write_text(json.dumps(dict(passed=True,ports=args.ports if args.parallel_dma else 1,**metadata,sources=hashes,checkpoint_sha256=source_hash,
+    receipt.write_text(json.dumps(dict(passed=True,external_quant=args.external_quant,ports=args.ports if args.parallel_dma else 1,**metadata,sources=hashes,checkpoint_sha256=source_hash,
                                       log_sha256=sha256(work/'simulation.log'),
                                       vectors={name:sha256(work/name) for name in ['matvec_cases.txt','matvec_activations.hex','matvec_core_activations.hex','matvec_weights.hex','matvec_results.hex','matvec_scaled.hex']},
-                                      scope=('Parallel real radix-3 projection DMAs, independent AXI memory models, BF16 quantization/scaling and partition ownership; no board integration' if args.parallel_dma else
+                                      scope=('Projection DMA with independently precomputed external coefficients/shift/errors; no integrated shared quantizer or activation DDR read' if args.external_quant else
+                                             'Parallel real radix-3 projection DMAs, independent AXI memory models, BF16 quantization/scaling and partition ownership; no board integration' if args.parallel_dma else
                                              'Radix-3 projection DMA, BF16 quantization/scaling, DDR model faults/bounds/canaries; no board integration' if args.dma else
                                              '80-term integer matvec core with radix-3 weights, signed int8/int16 and checkpoint-derived inputs; no DMA/scaling or board integration')),indent=2)+'\n')
 
