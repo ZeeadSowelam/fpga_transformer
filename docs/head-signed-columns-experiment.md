@@ -16,3 +16,10 @@ no resource savings or board speedup is claimed yet.
 All 58 parallel-head DMA commands pass, including five checkpoint-backed
 commands, packed logits, argmax, stalls, fault draining and descriptor
 boundaries. Source hashes match; synthesis is still running.
+
+Source-verified isolated synthesis completes at 5,521 LUTs, 1,248 fabric
+registers and 158 DSPs, saving 3,776 LUTs versus the matched original dot.
+Three engines suggest roughly 11,328 LUT savings before integration.
+Isolated routing is running. The combined candidate also sets projection
+DMA read bursts to 64 beats, based on the accepted production-pattern probe;
+four-port DMA and full-layer validation are running before full synthesis.
