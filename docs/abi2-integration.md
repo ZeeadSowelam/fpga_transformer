@@ -83,11 +83,26 @@ the frozen `19dd991` build. Component regressions pass 2,319,576 scalar
 quantization cases, 54 quantizer vectors and 396 vector commands. Full-layer
 regression for these two changes passes all 20 commands and 434,560 BF16 values.
 The final routed critical path also runs from weighted-V accumulator BRAM into
-the block-merge FP32 adder. A third change registers those merge operands;
-attention and full-layer regressions for the combined changes are running.
+the block-merge FP32 adder. A third change registers those merge operands.
+The combined changes pass 380 attention-head commands and the full 20-command
+layer regression: 126 stages and 434,560 exact BF16 values, including recovery
+after injected faults. The refreshed board-layer fixture payloads are unchanged;
+their updated manifest is staged on Kria and all five payload hashes pass.
 A new routed build is still required to establish their timing effect.
 The board remains on RC1 throughout.
 [Failed build timing and source evidence](results/dual-matvec-timing-2026-09-20/result.json).
+
+The next full build is running in `.cache/performance-pipeline-worktree`, frozen
+at `a23d8e7`. The staged `~/bitnet-performance-abi2` source archive has been
+updated to that commit; all 66 build-source hashes match the frozen checkout.
+No candidate firmware has been deployed. Linux reports the running PL0 clock
+as 99,999,999 Hz, consistent with the nominal 100 MHz clock contract.
+
+Control-module synthesis for `a23d8e7` uses 96,760 LUTs, 52,918 registers,
+103.5 BRAM tiles and 44 DSPs. That is 288 fewer LUTs and 591 more registers
+than the prior control-module synthesis. These counts exclude the outer AXI
+interconnect and do not establish full-design timing.
+[Pipeline simulation acceptance](results/timing-pipelines-2026-09-20/acceptance.json).
 
 The CPU model reference and both exact LM-head audits were regenerated because
 their provenance included the changed packing/layout tools. Comparison with
