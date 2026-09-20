@@ -34,6 +34,14 @@ and for numerical acceptance. Never count a probe as a full readback; its
 `verified_bytes` is zero. RTL-only reloads that preserve DDR can reuse residency.
 The legacy full loader remains supported and invalidates the reuse marker.
 
+Physical verification on 2026-09-20 passes in the separate experiment directory:
+full model preparation took 335.619 seconds; warm preparation after FPGA
+reinitialization took 0.054 seconds. Both runs generated identical greeting
+tokens, with approximately 1.597 decode tokens/s. These startup times exclude
+FPGA activation, tokenizer startup and inference. All 69 host tests passed,
+followed by seven focused cache tests including an additional file-identity case.
+[Raw receipts and acceptance](results/performance-startup-2026-09-20/acceptance.json).
+
 ## Performance experiment sequence
 
 1. Measure full startup versus warm reuse and test identity invalidation. Preserve
