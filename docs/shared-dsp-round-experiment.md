@@ -44,3 +44,9 @@ The generated Clocking Wizard model passes 512 periods at 100 MHz, including
 reset/relock behavior. Its source-bound receipt is `clock-results.json`.
 This verifies the generated clock model, not full-design timing or physical
 clock frequency. Full combined synthesis remains active.
+
+
+Combined control-core synthesis measures 109,441 LUTs, 134 BRAM tiles and
+1,043 DSPs: 2,912 fewer LUTs than the DSP-only core. Source-input verification
+passes and the core report is archived. Full project synthesis is still
+finishing; these counts exclude interconnect/top and do not prove route/timing.
