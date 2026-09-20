@@ -50,8 +50,8 @@ module fp32_ops_tb;
             expected=vectors[index][95:64];
             operation=vectors[index][97:96];
             case (operation)
-                2'd0: begin @(negedge clk); expect_equal(fp32_add(a,b),"add"); end
-                2'd1: begin @(negedge clk); expect_equal(fp32_mul(a,b),"mul"); end
+                2'd0: begin @(negedge clk); expect_equal(fp32_add(a,b),"add"); expect_equal(fp32_finish_round(fp32_prepare_round(fp32_add_partial(a,b))),"staged add round"); end
+                2'd1: begin @(negedge clk); expect_equal(fp32_mul(a,b),"mul"); expect_equal(fp32_finish_round(fp32_prepare_round(fp32_mul_partial(a,b))),"staged multiply round"); end
                 2'd2: begin
                     wait (divide_ready);
                     @(posedge clk); divide_valid<=1;

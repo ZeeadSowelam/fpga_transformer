@@ -56,6 +56,53 @@ package bitnet_fp32_pkg;
         end
     endfunction
 
+    // Register between these functions to separate leading-bit/exponent
+    // selection from the variable shift and round-to-nearest-even increment.
+    typedef struct packed {
+        logic special;
+        logic [31:0] value;
+        logic sign, subnormal;
+        logic signed [12:0] exponent, shift;
+        logic [51:0] significand;
+    } fp32_round_input_t;
+
+    function automatic fp32_round_input_t fp32_prepare_round(input fp32_partial_t partial);
+        logic signed [12:0] leading, weight, exponent;
+        begin
+            fp32_prepare_round='0;
+            fp32_prepare_round.sign=partial.sign;
+            fp32_prepare_round.significand=partial.significand;
+            if (partial.special || partial.significand==0) begin
+                fp32_prepare_round.special=1;
+                fp32_prepare_round.value=partial.special ? partial.value : {partial.sign,31'd0};
+            end else begin
+                leading=0;
+                for(integer i=0;i<52;i++) if(partial.significand[i]) leading=13'(i);
+                weight=13'($signed(partial.exponent));
+                exponent=weight+leading-13'sd23;
+                fp32_prepare_round.exponent=exponent;
+                fp32_prepare_round.subnormal=exponent<=0;
+                fp32_prepare_round.shift=exponent<=0 ? 13'sd1-weight : leading-13'sd23;
+            end
+        end
+    endfunction
+
+    function automatic logic [31:0] fp32_finish_round(input fp32_round_input_t prepared);
+        logic [63:0] rounded;
+        logic signed [12:0] exponent;
+        begin
+            rounded=fp32_round_shift({12'd0,prepared.significand},$signed(prepared.shift));
+            exponent=$signed(prepared.exponent);
+            if(prepared.special) fp32_finish_round=prepared.value;
+            else if(prepared.subnormal) fp32_finish_round={prepared.sign,7'd0,rounded[23:0]};
+            else begin
+                if(rounded[24]) begin rounded=rounded>>1;exponent=exponent+13'sd1;end
+                fp32_finish_round=exponent>=255 ? {prepared.sign,8'hff,23'd0}
+                    : {prepared.sign,8'(exponent),rounded[22:0]};
+            end
+        end
+    endfunction
+
     function automatic logic [31:0] fp32_round(input fp32_partial_t partial);
         logic signed [12:0] leading, exponent, weight;
         logic [63:0] rounded;

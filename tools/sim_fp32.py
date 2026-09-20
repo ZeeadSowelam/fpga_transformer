@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify the FP32 add/multiply/divide/square-root primitives against NumPy."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -88,8 +89,12 @@ def main():
     args=parser.parse_args()
     output=ROOT/'build/fp32_sim'
     metadata=generate(output,args.scale)
+    (output/'results.json').unlink(missing_ok=True)
     print(json.dumps(metadata),flush=True)
     sources=['rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv','rtl/fp32_sqrt.sv','tests/fp32_ops_tb.sv']
+    digest=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    hashes={name:digest(ROOT/name) for name in sources+['tools/sim_fp32.py']}
+    log=''
     for command in [
         ['xvlog','--sv',*[str(ROOT/source) for source in sources]],
         ['xelab','fp32_ops_tb','-s','fp32_sim'],
@@ -98,10 +103,14 @@ def main():
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=output,
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         print(result.stdout,end='',flush=True)
+        log+=result.stdout
+        (output/'simulation.log').write_text(log)
         if result.returncode or 'Fatal:' in result.stdout or 'FATAL' in result.stdout:
             raise SystemExit(f'{command[0]} failed')
         if command[0]=='xsim' and 'PASS:' not in result.stdout:
             raise SystemExit('Simulation did not complete')
 
+    if any(digest(ROOT/name)!=value for name,value in hashes.items()): raise SystemExit('Sources changed during simulation')
+    (output/'results.json').write_text(json.dumps(dict(passed=True,**metadata,sources=hashes,vectors_sha256=digest(output/'fp32_vectors.hex'),log_sha256=digest(output/'simulation.log'),scope='NumPy FP32 references; staged and original add/multiply rounding, division and square root'),indent=2)+'\n')
 
 if __name__=='__main__': main()
