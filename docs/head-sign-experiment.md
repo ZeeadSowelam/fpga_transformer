@@ -19,3 +19,10 @@ Isolated synthesis completes: 8,825 LUTs, 1,104 fabric registers and
 is archived. The earlier 9,681 LUT figure is from integrated optimization,
 so a matched isolated baseline is needed for a precise savings claim.
 Physical timing and combined fit remain pending.
+
+Matched isolated baseline synthesis uses 9,297 LUTs, 3,400 fabric registers
+and 158 DSPs. Narrow sign saves 472 LUTs and 2,296 registers per dot.
+Three copies would save roughly 1,416 LUTs before integration, less than
+the prior full-chip LUT excess; another reduction is likely required.
+Expanded dot tests pass 564 commands including 414 checkpoint cases;
+checkpoint-backed parallel DMA tests also pass. Isolated routing is running.
