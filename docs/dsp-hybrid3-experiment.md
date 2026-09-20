@@ -23,3 +23,9 @@ exactly on identical fixtures. Physical routing is still running.
 Isolated physical timing passes 100 MHz: setup +0.873 ns and hold +0.011 ns.
 Synthesis and route input hashes verified. Full-chip synthesis is next;
 isolated fit/timing and layer simulation do not prove board performance.
+
+The complete control core synthesizes at 109,965 LUTs, 61,719 fabric
+registers, 134 BRAM tiles and 1,197 DSPs. Build-input hashes verified. This
+is 5,397 fewer core LUTs than selective adders, at a cost of 420 DSPs.
+Interconnect overhead and physical placement/routing remain to be checked;
+full project synthesis is still running.
