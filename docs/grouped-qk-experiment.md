@@ -149,3 +149,21 @@ complete grouped arithmetic fixtures exist; use
 Repeat the multihead checks with widths 1 and 4. Receipts live beside the
 existing grouped-attention evidence. Layer/public control integration, full
 resource/timing checks and board performance remain outstanding.
+
+## Layer integration in progress
+
+The layer controller now forwards GROUP_HEADS=1/2/4 to its cache/attention
+controller. All three widths pass complete control sequencing over every
+layer and position, including descriptor, ownership, fault and reset checks.
+The independent literal tensor/cache oracle and direct DMA harness were
+updated to ABI2 (five-trit packing). Full numerical layer DMA simulations
+are running for widths 1/2/4; intermediate matches do not establish completion.
+Run `.venv/bin/python -m tools.sim_layer --group-heads 2 --dma` with the pinned
+model and layer trace present under build/model and build/reference. Public
+control grouping remains explicitly rejected by the runner until integrated.
+
+For public integration, preserve standalone one-head attention commands while
+using grouped commands under layer ownership. Prefer enabling one active
+query in the same grouped datapath over duplicating the complete old engine.
+Then connect the group-width parameter through decoder/layer control and test
+full public command ownership and IRQ behavior before a combined FPGA build.

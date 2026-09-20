@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module layer_controller_tb;
+module layer_controller_tb #(parameter integer GROUP_HEADS=1);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -32,9 +32,9 @@ module layer_controller_tb;
 `ifdef DECODER_ENGINE_TEST
     decoder_engine_layer_adapter dut(.*);
 `else
-    layer_controller dut(.*);
+    layer_controller #(.GROUP_HEADS(GROUP_HEADS)) dut(.*);
 `endif
-    localparam logic [39:0] SCRATCH=40'h859121000,CACHE=40'h846521000;
+    localparam logic [39:0] SCRATCH=40'h852e75000,CACHE=40'h840275000;
     localparam logic [39:0] X=SCRATCH+40'h40000,Y=SCRATCH+40'h42000,W=SCRATCH;
     integer ticks=0,commands=0,pending=0,kind=0,peer_stage=0;
     integer issued_copy=0,issued_head=0,issued_vec=0,issued_mv=0,stage_pulses=0;
@@ -131,7 +131,7 @@ module layer_controller_tb;
                    attn_v_addr!==row(expected_layer,1,issued_head/4,0) ||
                    attn_tokens!=expected_position+1 || attn_position!=expected_position)
                     $fatal(1,"Incorrect attention in layer l=%0d p=%0d h=%0d",expected_layer,expected_position,issued_head);
-                fail_pending=issued_head==fail_head; issued_head++; kind=2; pending<=5+ticks%6;
+                fail_pending=issued_head==fail_head; issued_head+=GROUP_HEADS; kind=2; pending<=5+ticks%6;
             end
         end
     end
@@ -224,10 +224,10 @@ module layer_controller_tb;
             start(0,0,0,X,Y,W); finish(32,0);
             fail_copy=-1; clear_all(); normal(29,0);
         end
-        for(integer n=0;n<20;n++) begin
+        for(integer n=0;n<20;n+=GROUP_HEADS) begin
             clear_all(); fail_head=n;
             start(0,0,0,X,Y,W); finish(16,6);
-            if(issued_copy!=10 || issued_head!=n+1) $fatal(1,"Attention error did not stop layer");
+            if(issued_copy!=10 || issued_head!=n+GROUP_HEADS) $fatal(1,"Attention error did not stop layer");
             start(0,0,0,X,Y,W); finish(32,0);
             fail_head=-1; clear_all(); normal(0,0);
         end

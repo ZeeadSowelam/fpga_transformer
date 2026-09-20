@@ -13,13 +13,17 @@ from tools.model_spec import ROOT
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
+    if args.control and args.group_heads!=1:
+        parser.error('Grouped public-control integration is not implemented yet')
     args.dma = args.dma or args.control
     out = ROOT / ('build/layer_control_dma_sim' if args.control else 'build/layer_dma_sim' if args.dma else 'build/layer_sim')
+    if args.group_heads!=1: out=out.with_name(out.name+f'-group{args.group_heads}')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     sources = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
@@ -42,13 +46,14 @@ def main():
                     'rtl/bf16_quant_params.sv', 'rtl/bf16_quant_element.sv', 'rtl/bf16_quantizer.sv',
                     'rtl/bf16_mul.sv', 'rtl/bf16_projection_scale.sv', 'rtl/ternary_dot.sv',
                     'rtl/ternary_matvec.sv', 'rtl/matvec_dma.sv', 'tests/axi_test_memory.sv']
+        sources += ['rtl/'+name+'.sv' for name in ['radix3_decode','radix3_matvec','attention_group_qk','attention_group_v','attention_group_head','attention_group_dma']]
         for name in ['rope_frequency.mem', 'rope_atan.mem', 'quant_scale.mem', 'quant_coeff.mem']:
             shutil.copyfile(ROOT / 'rtl' / name, out / name)
             extra_inputs.append('rtl/' + name)
         extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
                          'model/layout.json', 'model/source.lock.json']
     if args.control:
-        sources += ['rtl/radix3_decode.sv','rtl/radix3_matvec.sv','rtl/matvec_partition_controller.sv',
+        sources += ['rtl/matvec_partition_controller.sv',
                     'rtl/matvec_parallel_dma.sv','tests/axi_multiport_test_memory.sv']
         sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/lm_head_partition_controller.sv', 'rtl/lm_head_parallel_dma.sv', 'rtl/generation_controller.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
@@ -59,7 +64,7 @@ def main():
         extra_inputs.append('tests/layer_descriptor_oracle.svh')
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
-                    ['xelab', top, '-s', 'layer_sim', '--timescale', '1ns/1ps'],
+                    ['xelab', top, *([] if args.control else ['-generic_top',f'GROUP_HEADS={args.group_heads}']), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall']]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -82,7 +87,7 @@ def main():
                     raise SystemExit('Missing per-command measurements')
     if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
-    record = dict(passed=True, commands=int(completed[1]),
+    record = dict(passed=True, group_heads=args.group_heads, commands=int(completed[1]),
                   scope=('Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'
                          if args.control else 'Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'
                          if args.dma else 'Complete layer command sequencing with behavioral engine peers; '
