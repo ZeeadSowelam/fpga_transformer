@@ -23,7 +23,9 @@ module fp32_exp_negative_tb;
     end
     always @(posedge clk) begin
         cycles++;
-        if (cycles>10000000) $fatal(1,"Exp timeout");
+        // Thirteen dependent FMAs per regular input; include the extra
+        // normalization cycle and randomized handshakes in the suite budget.
+        if (cycles>count*128+20000) $fatal(1,"Exp timeout after %0d/%0d results",result_index,count);
         if (active && resetn) begin
             if (stalled && (!out_valid || {out_error,out_value}!==held))
                 $fatal(1,"Exp output changed under stall");
@@ -56,7 +58,7 @@ module fp32_exp_negative_tb;
         repeat(3) @(negedge clk); #1; resetn=1;
         wait(result_index==count); @(negedge clk); #1; active=0; in_valid=0; out_ready=0;
         // Abort throughout the fused-operation sequence and check nested reset.
-        for (integer delay_cycles=0;delay_cycles<70;delay_cycles++) begin
+        for (integer delay_cycles=0;delay_cycles<100;delay_cycles++) begin
             send(32'hbf800000); repeat(delay_cycles) @(negedge clk); reset_core();
             repeat(5) @(negedge clk);
             if (out_valid || !in_ready) $fatal(1,"Exp stale result after active reset");

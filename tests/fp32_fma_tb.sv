@@ -30,7 +30,7 @@ module fp32_fma_tb;
         $readmemh("vectors.hex",vectors,0,count-1);
         reset_core();
         // Reset during each arithmetic stage and while holding an output.
-        for (integer stage=0;stage<4;stage++) begin
+        for (integer stage=0;stage<5;stage++) begin
             issue({32'h3f800000,32'h3f800000,32'h3f800000});
             repeat(stage) @(negedge clk);
             reset_core();
