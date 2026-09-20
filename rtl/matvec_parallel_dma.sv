@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
-// Own both memory ports until both row partitions have drained.
-module matvec_parallel_dma #(parameter integer RADIX3=1) (
+// Own every selected memory port until all row partitions have drained.
+module matvec_parallel_dma #(parameter integer RADIX3=1, PORTS=2) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -17,50 +17,50 @@ module matvec_parallel_dma #(parameter integer RADIX3=1) (
     output logic busy, done,
     output logic [8:0] errors, // invalid command, AXI read/write, core[3:0], scaling, quantization
     output logic [31:0] cycles, read_beats, write_beats, read_wait, compute_stalls,
-    output logic [39:0] m_axi_araddr [2],
-    output logic [7:0] m_axi_arlen [2],
-    output logic [2:0] m_axi_arsize [2],
-    output logic [1:0] m_axi_arburst [2],
-    output logic [5:0] m_axi_arid [2],
-    output logic [3:0] m_axi_arcache [2],
-    output logic [2:0] m_axi_arprot [2],
-    output logic m_axi_arlock [2],
-    output logic [3:0] m_axi_arqos [2],
-    output logic m_axi_arvalid [2],
-    input logic m_axi_arready [2],
-    input logic [127:0] m_axi_rdata [2],
-    input logic [1:0] m_axi_rresp [2],
-    input logic [5:0] m_axi_rid [2],
-    input logic m_axi_rlast [2], m_axi_rvalid [2],
-    output logic m_axi_rready [2],
-    output logic [39:0] m_axi_awaddr [2],
-    output logic [7:0] m_axi_awlen [2],
-    output logic [2:0] m_axi_awsize [2],
-    output logic [1:0] m_axi_awburst [2],
-    output logic [5:0] m_axi_awid [2],
-    output logic [3:0] m_axi_awcache [2],
-    output logic [2:0] m_axi_awprot [2],
-    output logic m_axi_awlock [2],
-    output logic [3:0] m_axi_awqos [2],
-    output logic m_axi_awvalid [2],
-    input logic m_axi_awready [2],
-    output logic [127:0] m_axi_wdata [2],
-    output logic [15:0] m_axi_wstrb [2],
-    output logic m_axi_wlast [2], m_axi_wvalid [2],
-    input logic m_axi_wready [2],
-    input logic [1:0] m_axi_bresp [2],
-    input logic [5:0] m_axi_bid [2],
-    input logic m_axi_bvalid [2],
-    output logic m_axi_bready [2]
+    output logic [39:0] m_axi_araddr [PORTS],
+    output logic [7:0] m_axi_arlen [PORTS],
+    output logic [2:0] m_axi_arsize [PORTS],
+    output logic [1:0] m_axi_arburst [PORTS],
+    output logic [5:0] m_axi_arid [PORTS],
+    output logic [3:0] m_axi_arcache [PORTS],
+    output logic [2:0] m_axi_arprot [PORTS],
+    output logic m_axi_arlock [PORTS],
+    output logic [3:0] m_axi_arqos [PORTS],
+    output logic m_axi_arvalid [PORTS],
+    input logic m_axi_arready [PORTS],
+    input logic [127:0] m_axi_rdata [PORTS],
+    input logic [1:0] m_axi_rresp [PORTS],
+    input logic [5:0] m_axi_rid [PORTS],
+    input logic m_axi_rlast [PORTS], m_axi_rvalid [PORTS],
+    output logic m_axi_rready [PORTS],
+    output logic [39:0] m_axi_awaddr [PORTS],
+    output logic [7:0] m_axi_awlen [PORTS],
+    output logic [2:0] m_axi_awsize [PORTS],
+    output logic [1:0] m_axi_awburst [PORTS],
+    output logic [5:0] m_axi_awid [PORTS],
+    output logic [3:0] m_axi_awcache [PORTS],
+    output logic [2:0] m_axi_awprot [PORTS],
+    output logic m_axi_awlock [PORTS],
+    output logic [3:0] m_axi_awqos [PORTS],
+    output logic m_axi_awvalid [PORTS],
+    input logic m_axi_awready [PORTS],
+    output logic [127:0] m_axi_wdata [PORTS],
+    output logic [15:0] m_axi_wstrb [PORTS],
+    output logic m_axi_wlast [PORTS], m_axi_wvalid [PORTS],
+    input logic m_axi_wready [PORTS],
+    input logic [1:0] m_axi_bresp [PORTS],
+    input logic [5:0] m_axi_bid [PORTS],
+    input logic m_axi_bvalid [PORTS],
+    output logic m_axi_bready [PORTS]
 );
-    logic [1:0] child_cmd_valid,child_cmd_ready,child_done;
-    logic [8:0] child_errors[2];
-    logic [31:0] child_read_beats[2],child_write_beats[2],child_read_wait[2],child_compute_stalls[2];
-    logic [39:0] child_activation_addr,child_weight_addr[2],child_result_addr[2],child_scale_addr;
-    logic [15:0] child_cols,child_rows[2],child_weight_scale;
+    logic [PORTS-1:0] child_cmd_valid,child_cmd_ready,child_done;
+    logic [8:0] child_errors[PORTS];
+    logic [31:0] child_read_beats[PORTS],child_write_beats[PORTS],child_read_wait[PORTS],child_compute_stalls[PORTS];
+    logic [39:0] child_activation_addr,child_weight_addr[PORTS],child_result_addr[PORTS],child_scale_addr;
+    logic [15:0] child_cols,child_rows[PORTS],child_weight_scale;
     logic child_int16,child_bf16_output,child_bf16_input,child_scale_from_ddr;
     logic signed [8:0] child_shift;
-    matvec_partition_controller #(.RADIX3(RADIX3)) controller (
+    matvec_partition_controller #(.RADIX3(RADIX3),.PORTS(PORTS)) controller (
         .clk(clk),
         .resetn(resetn),
         .cmd_valid(cmd_valid),
@@ -107,7 +107,7 @@ module matvec_parallel_dma #(parameter integer RADIX3=1) (
         .child_scale_from_ddr(child_scale_from_ddr),
         .child_shift(child_shift)
     );
-    for (genvar i=0;i<2;i++) begin : lane
+    for (genvar i=0;i<PORTS;i++) begin : lane
         matvec_dma #(.RADIX3(RADIX3)) dma (
             .clk(clk),
             .resetn(resetn),
