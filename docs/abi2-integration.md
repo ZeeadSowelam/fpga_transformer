@@ -29,7 +29,7 @@ The control RTL now uses `matvec_parallel_dma`, selecting radix-3 when the
 generated `MODEL_ABI` is 2. Child 0 uses HP1, child 1 uses HP0. It rejects
 diagnostic commands while matvec owns these ports and rejects matvec commands
 while diagnostics are active. The public AXI-Lite regression passes using the
-currently configured ABI 1, including exact int32/BF16 results, counters,
+currently configured ABI 2, including exact int32/BF16 results, counters,
 output partition boundaries and LM-head/generation ownership.
 
 ## Remaining before a board candidate
@@ -44,21 +44,26 @@ The running board remains RC1. Complete these connected changes next:
    128 ABI-2 fixtures covering 364,616 output rows, with checkpoint and independent
    BF16 references unchanged. The native benchmark understands the new payload
    geometry and aggregate two-port counters.
-2. Finish full-layer numerical simulation. Its input regions now follow the
+2. Full-layer numerical simulation passes 20 commands, 126 checked stages and
+   434,560 exact BF16 values, including faults and recovery. Input regions follow the
    manifest, and the public-control test uses four independent AXI queues backed
    by one shared memory. The original 18 intermediate comparisons remain intact.
 3. Migrate any remaining component/reference tests with old layout assumptions
    as they enter the candidate acceptance path. Preserve independent numerical
    references and explicitly separate historical baseline measurements.
-4. Freeze a complete candidate checkout and build the full Vivado design.
+4. Finish the full Vivado build in the frozen candidate checkout.
    Standalone dual-DMA timing passes at 100 MHz, but full-design fit/timing is
    still unproven.
-5. Deploy independent candidate model/firmware assets on Kria. The existing
-   performance directory has symlinks into RC1 assets: replace those links
-   before installing new images, rather than overwriting their targets.
+5. Deploy the candidate firmware to the new `bitnet-performance-abi2` directory
+   on Kria. Its source, model and compiled native clients are already staged;
+   the transferred model SHA-256 matches. RC1 assets remain separate.
 6. Force full model validation, compare projections/layers/generated tokens
    with the pinned reference and RC1, then measure TTFT/decode on matched
    contexts 8/32/128/512/1024. Continue the remaining performance experiments.
 
 These are integration gates, not completion of PERFORMANCE_GOAL.md. No new
 physical inference throughput is claimed yet.
+
+The full candidate build is running from `.cache/performance-dual-worktree` at
+`19dd991`. The board's FPGA has not yet been changed.
+[Pre-deployment evidence](results/abi2-active-2026-09-20/acceptance.json).

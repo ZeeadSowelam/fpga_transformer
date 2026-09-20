@@ -84,13 +84,14 @@ failures and exact partition output checks. On identical 128-row BF16 fixtures,
 the dual engine shows a 1.45–1.49× cycle speedup over the single engine, depending on
 projection shape. This is a behavioral simulation result, not a board speedup.
 [Implementation, measurements and next integration](matvec-parallel.md).
-ABI-2 production constants, board port ownership, full-design timing and physical
-numerical/throughput validation remain required.
+Full-design timing and physical numerical/throughput validation remain required.
 
 The complete dual DMA now closes standalone 100 MHz timing (+0.085 ns setup,
 +0.010 ns hold), using 83 BRAM tiles. The production packer reproduces the
 verified ABI-2 candidate exactly, and the public control RTL now connects both
 matvec ports with tested diagnostic/LM-head exclusion. The default model ABI is
-now 2, projection board fixtures are migrated, and complete-layer validation is
-running with a shared four-port memory model.
+now 2, projection board fixtures are migrated, and complete-layer validation
+passes 126 stages and 434,560 exact BF16 intermediate values with a shared
+four-port memory model. The full candidate build is running in an isolated
+checkout; the model and native clients are staged separately on Kria.
 [Current integration status and next gates](abi2-integration.md).
