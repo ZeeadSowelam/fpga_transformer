@@ -287,6 +287,20 @@ carry-boundary cases. Full-row latency is 341 cycles versus 331. Standalone
 synthesis uses 9,297 LUTs and 158 DSPs per dot engine, saving 4,475 LUTs
 (32.5%) versus the previous DSP mapping, with +4.192 ns estimated setup slack.
 Receipt commit `aec4df1` records the source-matched result. Complete DMA
-regression and four-port head synthesis are running; mapped arithmetic and
-routed/physical acceptance remain pending. Details and arithmetic bounds are documented in
+regression passes 40 cases at each width, including five checkpoint cases.
+Four-port head synthesis uses 43,114 LUTs, 18,751 external registers, eight
+BRAM tiles and 632 DSPs, with +3.689 ns estimated setup slack. Commit
+`0d3897d` archives that result. Mapped arithmetic and routed/physical acceptance
+remain pending. Details and arithmetic bounds are documented in
 `docs/head-limbs-experiment.md` on that branch.
+
+
+The full four-port integration is isolated on `performance-head-four` at
+`3ee3b36`. The head temporarily owns HP0–HP3, returning HP2 to vector DMA and
+HP3 to attention after all children drain. Public control tests pass with
+separate read/write fault injection on every port, exact logits and ties,
+partition-write canaries, competing-command rejection, four-port active reset,
+and attention re-use afterward. See `docs/head-four-integration.md` on that
+branch. Full implementation waits for the already-running three-port build;
+the mapped column-netlist check is running independently. The board continues
+using accepted arithmetic candidate 6dd836c.
