@@ -15,3 +15,8 @@ physical timing, full-chip integration and board performance remain pending.
 The four-port shared-quantizer DMA test passes all 190 commands, including
 CPU-reference sums, padding, canaries, bounds, faults and reset. All receipt
 source hashes verified. Synthesis resources and timing remain pending.
+
+Source-verified synthesis completes: 30,935 LUTs, 19,068 fabric registers,
+100 BRAM tiles, 248 DSPs. Compared with forcing DSPs at every stage, this
+saves 552 DSPs at a cost of 2,236 LUTs. Full-chip LUT fit remains tight and
+unproven; isolated routing and a fresh full-layer check are next.
