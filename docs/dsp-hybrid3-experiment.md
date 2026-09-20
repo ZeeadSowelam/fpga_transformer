@@ -19,3 +19,7 @@ Full public-layer validation passes: 20 commands, 126 stages, 434,560 exact
 BF16 intermediate values. Source hashes verified. All per-command cycles,
 DDR read/write counts, errors and stages match the selective-adder baseline
 exactly on identical fixtures. Physical routing is still running.
+
+Isolated physical timing passes 100 MHz: setup +0.873 ns and hold +0.011 ns.
+Synthesis and route input hashes verified. Full-chip synthesis is next;
+isolated fit/timing and layer simulation do not prove board performance.
