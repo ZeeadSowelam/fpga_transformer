@@ -61,3 +61,19 @@ full-layer numerical regression, then measure synthesis area and physical
 timing. Board correctness/performance, wider physical memory use and a
 chatbot speedup remain unproven. Assess activation-preparation costs and
 resource pressure before choosing replication over shared preparation.
+
+## Public-control integration in progress
+
+`bitnet_control.MVM_PORTS` now selects two or four projection DMAs. In the
+four-port configuration, projection children 0/1 retain HP1/HP0 and children
+2/3 borrow HP2/HP3 until every child drains. Vector and attention response
+handshakes are masked while projection owns their ports. Standalone commands
+are rejected on resource conflicts in both directions. Default two-port
+behavior remains available; the Vivado wrapper still selects it pending
+acceptance.
+
+The default two-port public-control regression passes with the new muxes.
+Full-layer simulation at `--control --group-heads 2 --mvm-ports 4` is running,
+with initial intermediate values matching. Its completion is not yet proven.
+Explicit standalone vector/attention/projection conflict tests are also still
+required before selecting four ports in the physical wrapper.
