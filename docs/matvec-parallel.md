@@ -10,8 +10,8 @@ Counters aggregate traffic and stalls; root cycles measure elapsed clock cycles.
 The control RTL now connects child 0 to HP1 and child 1 to HP0. Matvec owns both
 until completion; diagnostics cannot start during matvec, and matvec cannot
 start during a diagnostic. LM-head ownership remains mutually exclusive.
-The public-control regression passes with this wiring using the currently
-selected ABI-1 model. RC1 firmware on the board and the chatbot interface remain
+The public-control regression passes with this wiring using the selected
+ABI-2 model. RC1 firmware on the board and the chatbot interface remain
 unchanged; the new control design has not been deployed.
 
 Evidence: [dual-DMA receipt](results/matvec-parallel-2026-09-20/dual-results.json),
@@ -70,9 +70,8 @@ or TTFT. Physical measurements must account for the shared DDR controller.
 ## Remaining integration
 
 Production model tools and generated RTL/C constants now support ABI 2 from one
-layout specification. The default model ABI remains 1 until the fixture and
-board-validation consumers have been migrated. Select ABI 2, regenerate all
-constants, migrate the full-layer/reference and board tests, then build and route
+layout specification. ABI 2 is selected and projection fixtures are migrated.
+Finish the full-layer/reference and board tests, then build and route
 the complete accelerator. Deploy the new
 model into an independent directory, force full validation, then compare
 projection/layer/token results and end-to-end performance against RC1.

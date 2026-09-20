@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ALIGNMENT = 4096
 REGION_BYTES = 2 * 1024**3
-MODEL_ABI = 1  # Switch with board RTL/loader integration; RC1 remains ABI 1.
+MODEL_ABI = 2  # Five-trit projection rows; RC1's ABI 1 remains on its protected branch.
 
 
 def config():

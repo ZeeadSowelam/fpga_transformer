@@ -47,14 +47,16 @@ static void fixture(const char *path,uint64_t weight_offset,uint64_t scale_offse
     FILE *f=fopen(path,"rb");
     if (!f) fail("open matrix fixture");
     unsigned char header[40];
-    require(fread(header,1,sizeof header,f)==sizeof header && !memcmp(header,"BNTMVM3\0",8),"Wrong fixture header");
+    const char *magic=BITNET_MODEL_ABI==2 ? "BNTMVM4" : "BNTMVM3";
+    require(fread(header,1,sizeof header,f)==sizeof header && !memcmp(header,magic,8),"Wrong fixture header/model ABI");
     uint32_t cols=le32(header+8),rows=le32(header+12),abytes=le32(header+16),wbytes=le32(header+20);
     uint32_t expected_errors=le32(header+24);
     uint32_t format=le32(header+28),int16_mode=format&1,bf16_output=(format>>1)&1;
     uint32_t bf16_input=(format>>2)&1;
     uint32_t shift=le32(header+32),scale=le32(header+36);
     require(format<=7 && shift<=511 && scale<=65535 && cols && cols<=6912 && !(cols%64) && rows && rows<=6912 &&
-            abytes==cols*((int16_mode||bf16_input)+1) && wbytes==cols*rows/4 &&
+            abytes==cols*((int16_mode||bf16_input)+1) &&
+            wbytes==rows*(BITNET_MODEL_ABI==2 ? ((cols+79)/80)*16 : cols/4) &&
             !(expected_errors&~448u),"Invalid fixture dimensions/flags");
     require(!int16_mode || (rd(8)&16),"Firmware lacks int16 coefficient support");
     require(!bf16_output || (rd(8)&32),"Firmware lacks BF16 output scaling");
@@ -115,7 +117,11 @@ static void fixture(const char *path,uint64_t weight_offset,uint64_t scale_offse
         fprintf(stderr,"%s: status=%08x expected=%08x\n",name,status,2|(expected_errors<<2));
         fail("Matrix command error");
     }
-    require((rd(IRQ_STATUS)&8) && rbeats==abytes/16+wbytes/16 && wbeats==rbytes/16 && cycles>=wbytes/16,
+    uint32_t partitions=rows>elements_per_beat ? 2 : 1;
+    uint32_t left_rows=partitions==2 ? ((rows/2+elements_per_beat-1)/elements_per_beat)*elements_per_beat : rows;
+    uint32_t largest_rows=left_rows>rows-left_rows ? left_rows : rows-left_rows;
+    require((rd(IRQ_STATUS)&8) && rbeats==partitions*(abytes/16)+wbytes/16 &&
+            wbeats==rbytes/16 && cycles>=largest_rows*(wbytes/rows)/16,
             "Matrix IRQ/counters wrong");
     barrier();
     for (uint32_t i=0;i<rows;i++) {

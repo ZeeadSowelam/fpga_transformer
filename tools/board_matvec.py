@@ -8,8 +8,10 @@ import subprocess
 import tempfile
 try:
     from .model_image import verify_image,sha256
+    from .model_spec import MODEL_ABI
 except ImportError:
     from model_image import verify_image,sha256
+    from model_spec import MODEL_ABI
 
 
 def main():
@@ -22,6 +24,7 @@ def main():
     args.results.parent.mkdir(parents=True,exist_ok=True)
     args.results.unlink(missing_ok=True)
     manifest=json.loads((args.fixtures/'manifest.json').read_text())
+    if manifest.get('model_abi',1)!=MODEL_ABI: raise ValueError('Fixture/model ABI mismatch')
     resident=verify_image(args.resident) if args.resident else None
     if resident and manifest['packed_image_sha256']!=resident['image_sha256']:
         raise ValueError('Fixtures and resident model use different images')
@@ -38,7 +41,8 @@ def main():
         paths.append(str(path))
         if resident:
             tensor=tensors[fixture['tensor']]
-            if tensor['shape']!=[fixture['rows'],fixture['cols']] or tensor['format']!='ternary_u2_rowmajor':
+            expected_format='ternary_radix3_5_rowmajor' if MODEL_ABI==2 else 'ternary_u2_rowmajor'
+            if tensor['shape']!=[fixture['rows'],fixture['cols']] or tensor['format']!=expected_format:
                 raise ValueError('Resident fixture tensor geometry/format mismatch')
             scale=tensors[fixture['tensor'].removesuffix('.weight')+'.weight_scale']
             offsets.append(f'{tensor["offset"]} {scale["offset"]}\n')

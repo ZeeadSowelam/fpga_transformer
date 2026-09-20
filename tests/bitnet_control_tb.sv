@@ -315,6 +315,9 @@ module bitnet_control_tb;
         logic [127:0] result_beat;
         logic [15:0] bf16_expected[0:4]='{16'h3f30,16'hbfa8,16'h3f20,16'h3f30,16'hbfa8};
         logic [15:0] quant_expected[0:4]='{16'hbf00,16'h0000,16'h3f00,16'hbf00,16'h0000};
+        read_reg('h24,status);
+        if(status!=bitnet_model_pkg::MODEL_ABI) $fatal(1,"Firmware model ABI register mismatch");
+        write_reg('h24,0,15,0,2);
         for (int mode=0;mode<8;mode++) begin
         write_reg('h14,8);
         // 5 rows x 2560 columns, testing both cache replay and partial output beat.
@@ -489,7 +492,7 @@ module bitnet_control_tb;
         write_reg('h600,3); polls=0;
         do begin read_reg('h604,got); polls++; end while(!got[1] && polls<100);
         if(got!=2) $fatal(1,"Decoder clear failed");
-        read_reg('h620,got); if(got!=32'h59165000) $fatal(1,"Decoder result low address");
+        read_reg('h620,got); if(got!=32'(bitnet_board_pkg::SCRATCH_BASE+'h44000)) $fatal(1,"Decoder result low address");
         read_reg('h624,got); if(got!=8) $fatal(1,"Decoder result high address");
         write_reg('h628,1);
         for(integer i=0;i<320;i++) vec_mem.memory[(('h1000+i*16)>>4)&32767]={8{16'h3f80}};
@@ -543,7 +546,7 @@ module bitnet_control_tb;
         if(dut.gc_head_cmd) begin
             if(stub_delay || stub_hdelay || !dut.gc_owned || dut.head_dma.cmd_capture ||
                dut.head_dma.cmd_first_row!=0 || dut.head_dma.cmd_rows!=128256 ||
-               dut.head_dma.cmd_hidden_addr!=40'h859165000) $fatal(1,"Public generation head descriptor");
+               dut.head_dma.cmd_hidden_addr!=40'(bitnet_board_pkg::SCRATCH_BASE+'h44000)) $fatal(1,"Public generation head descriptor");
             stub_hdelay<=7;
         end
         if(stub_hdelay>0) begin
@@ -623,7 +626,7 @@ module bitnet_control_tb;
     endtask
 
     task automatic head_tests;
-        localparam logic [39:0] X=40'h859161000,Y=40'h859171000,W=40'h800001000;
+        localparam logic [39:0] X=40'(bitnet_board_pkg::SCRATCH_BASE+'h40000),Y=40'(bitnet_board_pkg::SCRATCH_BASE+'h50000),W=40'h800001000;
         logic [31:0] got;
         integer polls,mv_ar,ve_ar,at_ar;
         write_reg('h14,0);

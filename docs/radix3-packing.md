@@ -55,7 +55,7 @@ Evidence: [model verification](results/radix3-2026-09-20/model-verification.json
 
 The production packer now supports `--abi-version 2` and reproduces the candidate
 image and manifest exactly. Packing, image headers, layer-address derivation and
-generated loader constants share the versioned model layout. The default remains
-ABI 1 until board fixtures and full-design acceptance are migrated together.
-Next: activate ABI 2 throughout the board pipeline, validate complete layers and
+generated loader constants share the versioned model layout. ABI 2 is now the
+development default; the running RC1 board installation remains separate.
+Next: validate complete layers and
 generation, then measure full-model TTFT/decode against RC1.

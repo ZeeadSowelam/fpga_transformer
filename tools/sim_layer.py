@@ -48,6 +48,8 @@ def main():
         extra_inputs += ['tools/layer_fixtures.py', 'tools/attention_reference.py',
                          'model/layout.json', 'model/source.lock.json']
     if args.control:
+        sources += ['rtl/radix3_decode.sv','rtl/radix3_matvec.sv','rtl/matvec_partition_controller.sv',
+                    'rtl/matvec_parallel_dma.sv','tests/axi_multiport_test_memory.sv']
         sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/lm_head_partition_controller.sv', 'rtl/lm_head_parallel_dma.sv', 'rtl/generation_controller.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
     completed = None

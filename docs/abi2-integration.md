@@ -34,19 +34,22 @@ output partition boundaries and LM-head/generation ownership.
 
 ## Remaining before a board candidate
 
-The default `MODEL_ABI` in `tools/model_spec.py` is deliberately still 1. The
-running board remains RC1. Complete these connected changes next:
+The default `MODEL_ABI` in `tools/model_spec.py` is now 2, and regenerated model,
+board and layer constants select the radix-3 engine in the control design.
+The public-control regression passes with this format. Register `0x24` exposes
+the model ABI, and native clients reject mismatched firmware before use.
+The running board remains RC1. Complete these connected changes next:
 
-1. Update projection board fixture geometry, payload magic/ABI checks and
-   expected read counts for row padding and duplicated activation/scale reads.
-   Relevant consumers include `tools/matvec_fixtures.py`,
-   `tools/board_matvec.py` and the native matvec benchmark.
-2. Migrate full-layer fixture regions and reference tests that embed old model,
-   KV or scratch addresses. Keep their independent numerical references intact;
-   do not merely change expected outputs to match RTL.
-3. Select model ABI 2, regenerate model/board/layer constants, and rerun public
-   control, actual projection and full-layer numerical simulations with the
-   new packing. Update the remaining simulation source lists for the dual engine.
+1. Run the migrated projection fixtures on hardware. The generator now produces
+   128 ABI-2 fixtures covering 364,616 output rows, with checkpoint and independent
+   BF16 references unchanged. The native benchmark understands the new payload
+   geometry and aggregate two-port counters.
+2. Finish full-layer numerical simulation. Its input regions now follow the
+   manifest, and the public-control test uses four independent AXI queues backed
+   by one shared memory. The original 18 intermediate comparisons remain intact.
+3. Migrate any remaining component/reference tests with old layout assumptions
+   as they enter the candidate acceptance path. Preserve independent numerical
+   references and explicitly separate historical baseline measurements.
 4. Freeze a complete candidate checkout and build the full Vivado design.
    Standalone dual-DMA timing passes at 100 MHz, but full-design fit/timing is
    still unproven.

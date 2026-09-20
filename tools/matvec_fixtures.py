@@ -7,7 +7,9 @@ from pathlib import Path
 import struct
 import numpy as np
 from tools.fetch_model import sha256
-from tools.model_spec import ROOT, config, validate_header
+from tools.model_spec import ROOT, config, layout, validate_header
+from tools.model_image import validate_manifest
+from tools.radix3 import pack_codes
 from tools.pack_model import read_header
 from tools.numerical import bf16_bits, bf16_float, projection
 
@@ -20,6 +22,8 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
     header,start = read_header(checkpoint)
     validate_header(header,config())
     manifest = json.loads(manifest_path.read_text())
+    abi=manifest['abi_version']
+    validate_manifest(manifest,layout(abi_version=abi),lock,config())
     rng = np.random.default_rng(260128)
     output.mkdir(parents=True,exist_ok=True)
     records = []
@@ -36,10 +40,20 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
 
     def emit(name,cols,rows,activation,weights,expected,errors=0,tensor=None,int16=False,token=None,
              bf16_output=False,shift=0,scale=0,bf16_input=False):
-        if len(activation)!=cols*(1+(int16 or bf16_input)) or len(weights)!=rows*cols//4 or len(expected)!=rows:
+        row_bytes=16*((cols+79)//80) if abi==2 else cols//4
+        if abi==2 and tensor is None:
+            # Corner fixtures are specified in the old scalar lane notation;
+            # preserve their independent answers while converting the payload.
+            raw=np.frombuffer(weights,np.uint8).reshape(rows,cols//4)
+            codes=np.stack([(raw>>shift)&3 for shift in (0,2,4,6)],axis=-1).reshape(rows,cols)
+            if np.any(codes==3):
+                if not np.all(codes==3): raise ValueError('Mixed invalid corner fixture')
+                weights=bytes([255])*(rows*row_bytes)
+            else: weights=pack_codes(codes).tobytes()
+        if len(activation)!=cols*(1+(int16 or bf16_input)) or len(weights)!=rows*row_bytes or len(expected)!=rows:
             raise ValueError('Fixture geometry mismatch')
         path=output/(name+'.bin')
-        path.write_bytes(struct.pack('<8s8I',b'BNTMVM3\0',cols,rows,len(activation),len(weights),errors,
+        path.write_bytes(struct.pack('<8s8I',b'BNTMVM4\0' if abi==2 else b'BNTMVM3\0',cols,rows,len(activation),len(weights),errors,
                                     int(int16)|(int(bf16_output)<<1)|(int(bf16_input)<<2),shift&511,scale)+
                          activation+weights+np.asarray(expected,dtype='<i4').tobytes())
         records.append(dict(file=path.name,tensor=tensor,cols=cols,rows=rows,errors=errors,
@@ -51,12 +65,12 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
     with checkpoint.open('rb') as source,image.open('rb') as packed:
         for tensor in manifest['tensors']:
             name=tensor['name']
-            if tensor['format']!='ternary_u2_rowmajor' or '.layers.0.' not in name:
+            if tensor['format'] not in ('ternary_u2_rowmajor','ternary_radix3_5_rowmajor') or '.layers.0.' not in name:
                 continue
             entry=header[name]; quarter,cols=entry['shape']; rows=quarter*4
             activation=rng.integers(-128,128,size=cols,dtype=np.int16).astype(np.int8)
             source.seek(start+entry['data_offsets'][0])
-            hf=np.frombuffer(source.read(tensor['bytes']),dtype=np.uint8).reshape(quarter,cols)
+            hf=np.frombuffer(source.read(entry['data_offsets'][1]-entry['data_offsets'][0]),dtype=np.uint8).reshape(quarter,cols)
             expected=[]
             for plane in range(4):
                 codes=(hf>>(2*plane))&3
@@ -128,7 +142,7 @@ def generate(checkpoint, image, manifest_path, output, reference=None):
         errors=(256 if invalid.any() else 0)|(128 if not np.isfinite(values).all() else 0)
         emit('native_'+name,64,5,bits.tobytes(),bytes([0xaa])*(5*16),bf16_bits(values),
              errors=errors,bf16_input=True,bf16_output=True,shift=113,scale=0x3f80)
-    result=dict(checkpoint_sha256=locked['sha256'],packed_image_sha256=manifest['image_sha256'],
+    result=dict(model_abi=abi,checkpoint_sha256=locked['sha256'],packed_image_sha256=manifest['image_sha256'],
                 reference_vectors_sha256=reference_record['vectors_sha256'] if reference_record else None,fixtures=records)
     (output/'manifest.json').write_text(json.dumps(result,indent=2)+'\n')
     print(f'PASS: {len(records)} hardware matrices, {sum(r["rows"] for r in records)} rows')

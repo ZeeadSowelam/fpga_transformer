@@ -6,7 +6,7 @@ import numpy as np
 
 from tools.attention_reference import rotate
 from tools.fetch_model import sha256
-from tools.model_spec import ROOT
+from tools.model_spec import ROOT, config, layer_constants
 
 
 def write_beats(stream, values):
@@ -40,8 +40,10 @@ def generate(out: Path):
         raise ValueError('Packed layer descriptors differ from RTL layout')
     # A 64 MiB alias memory holds the full layer, layer-0 cache and scratch
     # simultaneously. Assert their disjointness instead of relying on aliases.
-    offset, length, mask = 656674816, 17436672, (1 << 26) - 1
-    regions = [(offset, length), (1179783168, 10485760), (1494355968, 0x44000)]
+    constants=layer_constants(config(),layout)
+    offset, length, mask = constants['LAYER0_OFFSET'], constants['LAYER_STRIDE_BYTES'], (1 << 26) - 1
+    regions = [(offset,length), (layout['kv_cache']['offset'],layout['kv_cache']['bytes']//config()['num_hidden_layers']),
+               (layout['scratch']['offset'],0x44000)]
     occupied = set()
     for start, count in regions:
         addresses = {(a & mask) >> 4 for a in range(start, start + count, 16)}

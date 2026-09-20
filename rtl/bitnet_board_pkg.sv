@@ -2,6 +2,6 @@
 package bitnet_board_pkg;
     localparam logic [40:0] DDR_BASE = 41'h00800000000;
     localparam logic [40:0] DDR_LIMIT = 41'h00880000000;
-    localparam logic [40:0] SCRATCH_BASE = 41'h00859121000;
+    localparam logic [40:0] SCRATCH_BASE = 41'h00852e75000;
     localparam logic [40:0] SCRATCH_BYTES = 41'h00001000000;
 endpackage

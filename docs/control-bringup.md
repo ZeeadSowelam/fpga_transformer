@@ -81,6 +81,7 @@ Unaligned, undefined, and unsupported accesses return AXI SLVERR.
 | `0x18` | IRQ status | Bit 0 software pending (write 1 clears); bit 1 dot result valid; bits 2–5 DDR/matrix/vector/attention done |
 | `0x1c` | IRQ trigger | Write bit 0 to set software pending |
 | `0x20` | Ticks | Free-running 32-bit PL cycle count, wraps naturally |
+| `0x24` | Model ABI | Read-only model packing/layout version; RC2 clients require it to match their generated model constants |
 | `0x40–0x4c` | Activations | Sixteen signed int8 lanes, first lane in low byte of `0x40` |
 | `0x50` | Weights | Sixteen two-bit codes, first lane in bits 1:0 |
 | `0x54` | Submit | Write bit 0 to submit one beat; bit 1 marks packet end |

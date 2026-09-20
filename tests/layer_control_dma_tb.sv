@@ -49,7 +49,7 @@ module layer_control_dma_tb;
     logic  s_axi_rvalid;
     logic  s_axi_rready=0;
     logic  irq;
-    localparam logic [39:0] SCRATCH=40'h859121000,CACHE=40'h846521000;
+    localparam logic [39:0] SCRATCH=40'(bitnet_board_pkg::SCRATCH_BASE),CACHE=40'(bitnet_board_pkg::DDR_BASE+bitnet_model_pkg::KV_OFFSET);
     localparam logic [39:0] X=SCRATCH+40'h40000,Y=SCRATCH+40'h42000,W=SCRATCH;
 
     logic vec_busy,mv_busy,attn_busy,ddr_busy;
@@ -59,149 +59,42 @@ module layer_control_dma_tb;
     wire [1:0] owner=ddr_busy ? 3 : (attn_busy || attn_cmd_valid) ? 2 : (mv_busy || mv_cmd_valid) ? 1 : 0;
     wire [1:0] memory_fault=active_stage==fault_stage ? fault_kind[1:0] : 0;
     logic [3:0] [39:0] bus_araddr;
-    logic [39:0] mem_araddr;
     logic [3:0] [7:0] bus_arlen;
-    logic [7:0] mem_arlen;
     logic [3:0] [2:0] bus_arsize;
-    logic [2:0] mem_arsize;
     logic [3:0] [1:0] bus_arburst;
-    logic [1:0] mem_arburst;
     logic [3:0] [5:0] bus_arid;
-    logic [5:0] mem_arid;
     logic [3:0] [3:0] bus_arcache;
-    logic [3:0] mem_arcache;
     logic [3:0] [2:0] bus_arprot;
-    logic [2:0] mem_arprot;
     logic [3:0]  bus_arlock;
-    logic  mem_arlock;
     logic [3:0] [3:0] bus_arqos;
-    logic [3:0] mem_arqos;
     logic [3:0]  bus_arvalid;
-    logic  mem_arvalid;
     logic [3:0]  bus_arready;
-    logic  mem_arready;
     logic [3:0] [127:0] bus_rdata;
-    logic [127:0] mem_rdata;
     logic [3:0] [1:0] bus_rresp;
-    logic [1:0] mem_rresp;
     logic [3:0] [5:0] bus_rid;
-    logic [5:0] mem_rid;
     logic [3:0]  bus_rlast;
-    logic  mem_rlast;
     logic [3:0]  bus_rvalid;
-    logic  mem_rvalid;
     logic [3:0]  bus_rready;
-    logic  mem_rready;
     logic [3:0] [39:0] bus_awaddr;
-    logic [39:0] mem_awaddr;
     logic [3:0] [7:0] bus_awlen;
-    logic [7:0] mem_awlen;
     logic [3:0] [2:0] bus_awsize;
-    logic [2:0] mem_awsize;
     logic [3:0] [1:0] bus_awburst;
-    logic [1:0] mem_awburst;
     logic [3:0] [5:0] bus_awid;
-    logic [5:0] mem_awid;
     logic [3:0] [3:0] bus_awcache;
-    logic [3:0] mem_awcache;
     logic [3:0] [2:0] bus_awprot;
-    logic [2:0] mem_awprot;
     logic [3:0]  bus_awlock;
-    logic  mem_awlock;
     logic [3:0] [3:0] bus_awqos;
-    logic [3:0] mem_awqos;
     logic [3:0]  bus_awvalid;
-    logic  mem_awvalid;
     logic [3:0]  bus_awready;
-    logic  mem_awready;
     logic [3:0] [127:0] bus_wdata;
-    logic [127:0] mem_wdata;
     logic [3:0] [15:0] bus_wstrb;
-    logic [15:0] mem_wstrb;
     logic [3:0]  bus_wlast;
-    logic  mem_wlast;
     logic [3:0]  bus_wvalid;
-    logic  mem_wvalid;
     logic [3:0]  bus_wready;
-    logic  mem_wready;
     logic [3:0] [1:0] bus_bresp;
-    logic [1:0] mem_bresp;
     logic [3:0] [5:0] bus_bid;
-    logic [5:0] mem_bid;
     logic [3:0]  bus_bvalid;
-    logic  mem_bvalid;
     logic [3:0]  bus_bready;
-    logic  mem_bready;
-    assign mem_araddr=bus_araddr[owner];
-    assign mem_arlen=bus_arlen[owner];
-    assign mem_arsize=bus_arsize[owner];
-    assign mem_arburst=bus_arburst[owner];
-    assign mem_arid=bus_arid[owner];
-    assign mem_arcache=bus_arcache[owner];
-    assign mem_arprot=bus_arprot[owner];
-    assign mem_arlock=bus_arlock[owner];
-    assign mem_arqos=bus_arqos[owner];
-    assign mem_arvalid=bus_arvalid[owner];
-    assign bus_arready[0]=owner==0 ? mem_arready : '0;
-    assign bus_arready[1]=owner==1 ? mem_arready : '0;
-    assign bus_arready[2]=owner==2 ? mem_arready : '0;
-    assign bus_arready[3]=owner==3 ? mem_arready : '0;
-    assign bus_rdata[0]=owner==0 ? mem_rdata : '0;
-    assign bus_rdata[1]=owner==1 ? mem_rdata : '0;
-    assign bus_rdata[2]=owner==2 ? mem_rdata : '0;
-    assign bus_rdata[3]=owner==3 ? mem_rdata : '0;
-    assign bus_rresp[0]=owner==0 ? mem_rresp : '0;
-    assign bus_rresp[1]=owner==1 ? mem_rresp : '0;
-    assign bus_rresp[2]=owner==2 ? mem_rresp : '0;
-    assign bus_rresp[3]=owner==3 ? mem_rresp : '0;
-    assign bus_rid[0]=owner==0 ? mem_rid : '0;
-    assign bus_rid[1]=owner==1 ? mem_rid : '0;
-    assign bus_rid[2]=owner==2 ? mem_rid : '0;
-    assign bus_rid[3]=owner==3 ? mem_rid : '0;
-    assign bus_rlast[0]=owner==0 ? mem_rlast : '0;
-    assign bus_rlast[1]=owner==1 ? mem_rlast : '0;
-    assign bus_rlast[2]=owner==2 ? mem_rlast : '0;
-    assign bus_rlast[3]=owner==3 ? mem_rlast : '0;
-    assign bus_rvalid[0]=owner==0 ? mem_rvalid : '0;
-    assign bus_rvalid[1]=owner==1 ? mem_rvalid : '0;
-    assign bus_rvalid[2]=owner==2 ? mem_rvalid : '0;
-    assign bus_rvalid[3]=owner==3 ? mem_rvalid : '0;
-    assign mem_rready=bus_rready[owner];
-    assign mem_awaddr=bus_awaddr[owner];
-    assign mem_awlen=bus_awlen[owner];
-    assign mem_awsize=bus_awsize[owner];
-    assign mem_awburst=bus_awburst[owner];
-    assign mem_awid=bus_awid[owner];
-    assign mem_awcache=bus_awcache[owner];
-    assign mem_awprot=bus_awprot[owner];
-    assign mem_awlock=bus_awlock[owner];
-    assign mem_awqos=bus_awqos[owner];
-    assign mem_awvalid=bus_awvalid[owner];
-    assign bus_awready[0]=owner==0 ? mem_awready : '0;
-    assign bus_awready[1]=owner==1 ? mem_awready : '0;
-    assign bus_awready[2]=owner==2 ? mem_awready : '0;
-    assign bus_awready[3]=owner==3 ? mem_awready : '0;
-    assign mem_wdata=bus_wdata[owner];
-    assign mem_wstrb=bus_wstrb[owner];
-    assign mem_wlast=bus_wlast[owner];
-    assign mem_wvalid=bus_wvalid[owner];
-    assign bus_wready[0]=owner==0 ? mem_wready : '0;
-    assign bus_wready[1]=owner==1 ? mem_wready : '0;
-    assign bus_wready[2]=owner==2 ? mem_wready : '0;
-    assign bus_wready[3]=owner==3 ? mem_wready : '0;
-    assign bus_bresp[0]=owner==0 ? mem_bresp : '0;
-    assign bus_bresp[1]=owner==1 ? mem_bresp : '0;
-    assign bus_bresp[2]=owner==2 ? mem_bresp : '0;
-    assign bus_bresp[3]=owner==3 ? mem_bresp : '0;
-    assign bus_bid[0]=owner==0 ? mem_bid : '0;
-    assign bus_bid[1]=owner==1 ? mem_bid : '0;
-    assign bus_bid[2]=owner==2 ? mem_bid : '0;
-    assign bus_bid[3]=owner==3 ? mem_bid : '0;
-    assign bus_bvalid[0]=owner==0 ? mem_bvalid : '0;
-    assign bus_bvalid[1]=owner==1 ? mem_bvalid : '0;
-    assign bus_bvalid[2]=owner==2 ? mem_bvalid : '0;
-    assign bus_bvalid[3]=owner==3 ? mem_bvalid : '0;
-    assign mem_bready=bus_bready[owner];
     bitnet_control dut (
         .clk(clk),
         .resetn(resetn),
@@ -430,49 +323,49 @@ module layer_control_dma_tb;
     assign vec_done=dut.vec_done;
     assign mv_done=dut.mvm_done;
     assign attn_done=dut.attn_done;
-    axi_test_memory #(.ADDRESS_BITS(22)) memory (
+    axi_multiport_test_memory #(.ADDRESS_BITS(22)) memory (
         .clk(clk),.resetn(resetn),.fault(memory_fault),
-        .araddr(mem_araddr),
-        .arlen(mem_arlen),
-        .arsize(mem_arsize),
-        .arburst(mem_arburst),
-        .arid(mem_arid),
-        .arcache(mem_arcache),
-        .arprot(mem_arprot),
-        .arlock(mem_arlock),
-        .arqos(mem_arqos),
-        .arvalid(mem_arvalid),
-        .arready(mem_arready),
-        .rdata(mem_rdata),
-        .rresp(mem_rresp),
-        .rid(mem_rid),
-        .rlast(mem_rlast),
-        .rvalid(mem_rvalid),
-        .rready(mem_rready),
-        .awaddr(mem_awaddr),
-        .awlen(mem_awlen),
-        .awsize(mem_awsize),
-        .awburst(mem_awburst),
-        .awid(mem_awid),
-        .awcache(mem_awcache),
-        .awprot(mem_awprot),
-        .awlock(mem_awlock),
-        .awqos(mem_awqos),
-        .awvalid(mem_awvalid),
-        .awready(mem_awready),
-        .wdata(mem_wdata),
-        .wstrb(mem_wstrb),
-        .wlast(mem_wlast),
-        .wvalid(mem_wvalid),
-        .wready(mem_wready),
-        .bresp(mem_bresp),
-        .bid(mem_bid),
-        .bvalid(mem_bvalid),
-        .bready(mem_bready)
+        .bus_araddr(bus_araddr),
+        .bus_arlen(bus_arlen),
+        .bus_arsize(bus_arsize),
+        .bus_arburst(bus_arburst),
+        .bus_arid(bus_arid),
+        .bus_arcache(bus_arcache),
+        .bus_arprot(bus_arprot),
+        .bus_arlock(bus_arlock),
+        .bus_arqos(bus_arqos),
+        .bus_arvalid(bus_arvalid),
+        .bus_arready(bus_arready),
+        .bus_rdata(bus_rdata),
+        .bus_rresp(bus_rresp),
+        .bus_rid(bus_rid),
+        .bus_rlast(bus_rlast),
+        .bus_rvalid(bus_rvalid),
+        .bus_rready(bus_rready),
+        .bus_awaddr(bus_awaddr),
+        .bus_awlen(bus_awlen),
+        .bus_awsize(bus_awsize),
+        .bus_awburst(bus_awburst),
+        .bus_awid(bus_awid),
+        .bus_awcache(bus_awcache),
+        .bus_awprot(bus_awprot),
+        .bus_awlock(bus_awlock),
+        .bus_awqos(bus_awqos),
+        .bus_awvalid(bus_awvalid),
+        .bus_awready(bus_awready),
+        .bus_wdata(bus_wdata),
+        .bus_wstrb(bus_wstrb),
+        .bus_wlast(bus_wlast),
+        .bus_wvalid(bus_wvalid),
+        .bus_wready(bus_wready),
+        .bus_bresp(bus_bresp),
+        .bus_bid(bus_bid),
+        .bus_bvalid(bus_bvalid),
+        .bus_bready(bus_bready)
     );
 
-    localparam integer MASK=(1<<22)-1,LAYER_BEATS=17436672/16;
-    localparam logic [39:0] MODEL=40'h827241000;
+    localparam integer MASK=(1<<22)-1,LAYER_BEATS=bitnet_layer_pkg::LAYER_STRIDE_BYTES/16;
+    localparam logic [39:0] MODEL=40'(bitnet_board_pkg::DDR_BASE+bitnet_layer_pkg::LAYER0_OFFSET);
     localparam logic [127:0] CANARY=128'hbc80bc80bc80bc80bc80bc80bc80bc80;
     logic [127:0] expected[0:92159],inputs[0:1599],model_original[0:LAYER_BEATS-1];
     logic [39:0] current_y;
@@ -507,10 +400,10 @@ module layer_control_dma_tb;
         if(resetn) begin
             if((vec_busy && mv_busy) || (vec_busy && attn_busy) || (mv_busy && attn_busy))
                 $fatal(1,"Overlapping DMA engines");
-            if(previous_owner!=owner && (memory.rc || memory.wc || memory.bc || mem_rvalid || mem_bvalid))
+            if(previous_owner!=owner && (memory.rc || memory.wc || memory.bc || (|bus_rvalid) || (|bus_bvalid)))
                 $fatal(1,"Memory ownership changed with outstanding traffic");
-            if(mem_rvalid && mem_rready) reads++;
-            if(mem_wvalid && mem_wready) writes++;
+            reads+=$countones(bus_rvalid & bus_rready);
+            writes+=$countones(bus_wvalid & bus_wready);
             if(stage_done) begin
                 if(completed_stages!=local_stages+1 || vec_busy || mv_busy || attn_busy ||
                    memory.rc || memory.wc || memory.bc) $fatal(1,"Premature stage completion");
@@ -679,7 +572,7 @@ module layer_control_dma_tb;
         wait(done); @(negedge clk); #1;
         if(busy || !cmd_ready || errors!==error[5:0] || completed_stages!=stages || local_stages!=stages ||
            vec_busy || mv_busy || attn_busy || vec_done || mv_done || attn_done ||
-           memory.rc || memory.wc || memory.bc || mem_rvalid || mem_bvalid)
+           memory.rc || memory.wc || memory.bc || (|bus_rvalid) || (|bus_bvalid))
             $fatal(1,"Layer DMA completion error=%h vec=%h mv=%h mh=%h cache=%h copy=%h attn=%h stages=%0d",
                    errors,vector_errors,matvec_errors,multihead_errors,cache_errors,copy_errors,attention_errors,completed_stages);
         if((error==1 || error==2 || error==32 || (error==0 && stages==0)) &&

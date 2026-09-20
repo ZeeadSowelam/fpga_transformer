@@ -32,7 +32,7 @@ class Radix3Tests(unittest.TestCase):
         with self.assertRaises(ValueError): pack_codes(np.array([[3]],np.uint8))
 
     def test_layout_fits_and_bf16_unchanged(self):
-        old,new=layout(),candidate_layout()
+        old,new=layout(abi_version=1),candidate_layout()
         self.assertLess(new['model_bytes'],old['model_bytes'])
         self.assertEqual(new['abi_version'],2)
         self.assertLessEqual(new['used_bytes'],new['region_bytes']-4096)

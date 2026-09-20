@@ -1,10 +1,10 @@
 {
-  "abi_version": 1,
+  "abi_version": 2,
   "alignment": 4096,
   "region_bytes": 2147483648,
   "address_mode": "relative_to_runtime_ddr_base",
-  "model_bytes": 1179783168,
-  "used_bytes": 1511133184,
+  "model_bytes": 1076318208,
+  "used_bytes": 1407668224,
   "tensors": [
     {
       "name": "model.embed_tokens.weight",
@@ -64,16 +64,17 @@
     {
       "name": "model.layers.0.self_attn.q_proj.weight",
       "offset": 656719872,
-      "bytes": 1638400,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.self_attn.k_proj.weight_scale",
-      "offset": 658358272,
+      "offset": 658030592,
       "bytes": 2,
       "shape": [
         1
@@ -82,17 +83,18 @@
     },
     {
       "name": "model.layers.0.self_attn.k_proj.weight",
-      "offset": 658362368,
-      "bytes": 409600,
+      "offset": 658034688,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.self_attn.v_proj.weight_scale",
-      "offset": 658771968,
+      "offset": 658362368,
       "bytes": 2,
       "shape": [
         1
@@ -101,17 +103,18 @@
     },
     {
       "name": "model.layers.0.self_attn.v_proj.weight",
-      "offset": 658776064,
-      "bytes": 409600,
+      "offset": 658366464,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.self_attn.o_proj.weight_scale",
-      "offset": 659185664,
+      "offset": 658694144,
       "bytes": 2,
       "shape": [
         1
@@ -120,17 +123,18 @@
     },
     {
       "name": "model.layers.0.self_attn.o_proj.weight",
-      "offset": 659189760,
-      "bytes": 1638400,
+      "offset": 658698240,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.mlp.gate_proj.weight_scale",
-      "offset": 660828160,
+      "offset": 660008960,
       "bytes": 2,
       "shape": [
         1
@@ -139,17 +143,18 @@
     },
     {
       "name": "model.layers.0.mlp.gate_proj.weight",
-      "offset": 660832256,
-      "bytes": 4423680,
+      "offset": 660013056,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.mlp.up_proj.weight_scale",
-      "offset": 665255936,
+      "offset": 663552000,
       "bytes": 2,
       "shape": [
         1
@@ -158,17 +163,18 @@
     },
     {
       "name": "model.layers.0.mlp.up_proj.weight",
-      "offset": 665260032,
-      "bytes": 4423680,
+      "offset": 663556096,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.0.mlp.down_proj.weight_scale",
-      "offset": 669683712,
+      "offset": 667095040,
       "bytes": 2,
       "shape": [
         1
@@ -177,17 +183,18 @@
     },
     {
       "name": "model.layers.0.mlp.down_proj.weight",
-      "offset": 669687808,
-      "bytes": 4423680,
+      "offset": 667099136,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.1.input_layernorm.weight",
-      "offset": 674111488,
+      "offset": 670662656,
       "bytes": 5120,
       "shape": [
         2560
@@ -196,7 +203,7 @@
     },
     {
       "name": "model.layers.1.post_attention_layernorm.weight",
-      "offset": 674119680,
+      "offset": 670670848,
       "bytes": 5120,
       "shape": [
         2560
@@ -205,7 +212,7 @@
     },
     {
       "name": "model.layers.1.self_attn.attn_sub_norm.weight",
-      "offset": 674127872,
+      "offset": 670679040,
       "bytes": 5120,
       "shape": [
         2560
@@ -214,7 +221,7 @@
     },
     {
       "name": "model.layers.1.mlp.ffn_sub_norm.weight",
-      "offset": 674136064,
+      "offset": 670687232,
       "bytes": 13824,
       "shape": [
         6912
@@ -223,7 +230,7 @@
     },
     {
       "name": "model.layers.1.self_attn.q_proj.weight_scale",
-      "offset": 674152448,
+      "offset": 670703616,
       "bytes": 2,
       "shape": [
         1
@@ -232,17 +239,18 @@
     },
     {
       "name": "model.layers.1.self_attn.q_proj.weight",
-      "offset": 674156544,
-      "bytes": 1638400,
+      "offset": 670707712,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.self_attn.k_proj.weight_scale",
-      "offset": 675794944,
+      "offset": 672018432,
       "bytes": 2,
       "shape": [
         1
@@ -251,17 +259,18 @@
     },
     {
       "name": "model.layers.1.self_attn.k_proj.weight",
-      "offset": 675799040,
-      "bytes": 409600,
+      "offset": 672022528,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.self_attn.v_proj.weight_scale",
-      "offset": 676208640,
+      "offset": 672350208,
       "bytes": 2,
       "shape": [
         1
@@ -270,17 +279,18 @@
     },
     {
       "name": "model.layers.1.self_attn.v_proj.weight",
-      "offset": 676212736,
-      "bytes": 409600,
+      "offset": 672354304,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.self_attn.o_proj.weight_scale",
-      "offset": 676622336,
+      "offset": 672681984,
       "bytes": 2,
       "shape": [
         1
@@ -289,17 +299,18 @@
     },
     {
       "name": "model.layers.1.self_attn.o_proj.weight",
-      "offset": 676626432,
-      "bytes": 1638400,
+      "offset": 672686080,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.mlp.gate_proj.weight_scale",
-      "offset": 678264832,
+      "offset": 673996800,
       "bytes": 2,
       "shape": [
         1
@@ -308,17 +319,18 @@
     },
     {
       "name": "model.layers.1.mlp.gate_proj.weight",
-      "offset": 678268928,
-      "bytes": 4423680,
+      "offset": 674000896,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.mlp.up_proj.weight_scale",
-      "offset": 682692608,
+      "offset": 677539840,
       "bytes": 2,
       "shape": [
         1
@@ -327,17 +339,18 @@
     },
     {
       "name": "model.layers.1.mlp.up_proj.weight",
-      "offset": 682696704,
-      "bytes": 4423680,
+      "offset": 677543936,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.1.mlp.down_proj.weight_scale",
-      "offset": 687120384,
+      "offset": 681082880,
       "bytes": 2,
       "shape": [
         1
@@ -346,17 +359,18 @@
     },
     {
       "name": "model.layers.1.mlp.down_proj.weight",
-      "offset": 687124480,
-      "bytes": 4423680,
+      "offset": 681086976,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.2.input_layernorm.weight",
-      "offset": 691548160,
+      "offset": 684650496,
       "bytes": 5120,
       "shape": [
         2560
@@ -365,7 +379,7 @@
     },
     {
       "name": "model.layers.2.post_attention_layernorm.weight",
-      "offset": 691556352,
+      "offset": 684658688,
       "bytes": 5120,
       "shape": [
         2560
@@ -374,7 +388,7 @@
     },
     {
       "name": "model.layers.2.self_attn.attn_sub_norm.weight",
-      "offset": 691564544,
+      "offset": 684666880,
       "bytes": 5120,
       "shape": [
         2560
@@ -383,7 +397,7 @@
     },
     {
       "name": "model.layers.2.mlp.ffn_sub_norm.weight",
-      "offset": 691572736,
+      "offset": 684675072,
       "bytes": 13824,
       "shape": [
         6912
@@ -392,7 +406,7 @@
     },
     {
       "name": "model.layers.2.self_attn.q_proj.weight_scale",
-      "offset": 691589120,
+      "offset": 684691456,
       "bytes": 2,
       "shape": [
         1
@@ -401,17 +415,18 @@
     },
     {
       "name": "model.layers.2.self_attn.q_proj.weight",
-      "offset": 691593216,
-      "bytes": 1638400,
+      "offset": 684695552,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.self_attn.k_proj.weight_scale",
-      "offset": 693231616,
+      "offset": 686006272,
       "bytes": 2,
       "shape": [
         1
@@ -420,17 +435,18 @@
     },
     {
       "name": "model.layers.2.self_attn.k_proj.weight",
-      "offset": 693235712,
-      "bytes": 409600,
+      "offset": 686010368,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.self_attn.v_proj.weight_scale",
-      "offset": 693645312,
+      "offset": 686338048,
       "bytes": 2,
       "shape": [
         1
@@ -439,17 +455,18 @@
     },
     {
       "name": "model.layers.2.self_attn.v_proj.weight",
-      "offset": 693649408,
-      "bytes": 409600,
+      "offset": 686342144,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.self_attn.o_proj.weight_scale",
-      "offset": 694059008,
+      "offset": 686669824,
       "bytes": 2,
       "shape": [
         1
@@ -458,17 +475,18 @@
     },
     {
       "name": "model.layers.2.self_attn.o_proj.weight",
-      "offset": 694063104,
-      "bytes": 1638400,
+      "offset": 686673920,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.mlp.gate_proj.weight_scale",
-      "offset": 695701504,
+      "offset": 687984640,
       "bytes": 2,
       "shape": [
         1
@@ -477,17 +495,18 @@
     },
     {
       "name": "model.layers.2.mlp.gate_proj.weight",
-      "offset": 695705600,
-      "bytes": 4423680,
+      "offset": 687988736,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.mlp.up_proj.weight_scale",
-      "offset": 700129280,
+      "offset": 691527680,
       "bytes": 2,
       "shape": [
         1
@@ -496,17 +515,18 @@
     },
     {
       "name": "model.layers.2.mlp.up_proj.weight",
-      "offset": 700133376,
-      "bytes": 4423680,
+      "offset": 691531776,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.2.mlp.down_proj.weight_scale",
-      "offset": 704557056,
+      "offset": 695070720,
       "bytes": 2,
       "shape": [
         1
@@ -515,17 +535,18 @@
     },
     {
       "name": "model.layers.2.mlp.down_proj.weight",
-      "offset": 704561152,
-      "bytes": 4423680,
+      "offset": 695074816,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.3.input_layernorm.weight",
-      "offset": 708984832,
+      "offset": 698638336,
       "bytes": 5120,
       "shape": [
         2560
@@ -534,7 +555,7 @@
     },
     {
       "name": "model.layers.3.post_attention_layernorm.weight",
-      "offset": 708993024,
+      "offset": 698646528,
       "bytes": 5120,
       "shape": [
         2560
@@ -543,7 +564,7 @@
     },
     {
       "name": "model.layers.3.self_attn.attn_sub_norm.weight",
-      "offset": 709001216,
+      "offset": 698654720,
       "bytes": 5120,
       "shape": [
         2560
@@ -552,7 +573,7 @@
     },
     {
       "name": "model.layers.3.mlp.ffn_sub_norm.weight",
-      "offset": 709009408,
+      "offset": 698662912,
       "bytes": 13824,
       "shape": [
         6912
@@ -561,7 +582,7 @@
     },
     {
       "name": "model.layers.3.self_attn.q_proj.weight_scale",
-      "offset": 709025792,
+      "offset": 698679296,
       "bytes": 2,
       "shape": [
         1
@@ -570,17 +591,18 @@
     },
     {
       "name": "model.layers.3.self_attn.q_proj.weight",
-      "offset": 709029888,
-      "bytes": 1638400,
+      "offset": 698683392,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.self_attn.k_proj.weight_scale",
-      "offset": 710668288,
+      "offset": 699994112,
       "bytes": 2,
       "shape": [
         1
@@ -589,17 +611,18 @@
     },
     {
       "name": "model.layers.3.self_attn.k_proj.weight",
-      "offset": 710672384,
-      "bytes": 409600,
+      "offset": 699998208,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.self_attn.v_proj.weight_scale",
-      "offset": 711081984,
+      "offset": 700325888,
       "bytes": 2,
       "shape": [
         1
@@ -608,17 +631,18 @@
     },
     {
       "name": "model.layers.3.self_attn.v_proj.weight",
-      "offset": 711086080,
-      "bytes": 409600,
+      "offset": 700329984,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.self_attn.o_proj.weight_scale",
-      "offset": 711495680,
+      "offset": 700657664,
       "bytes": 2,
       "shape": [
         1
@@ -627,17 +651,18 @@
     },
     {
       "name": "model.layers.3.self_attn.o_proj.weight",
-      "offset": 711499776,
-      "bytes": 1638400,
+      "offset": 700661760,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.mlp.gate_proj.weight_scale",
-      "offset": 713138176,
+      "offset": 701972480,
       "bytes": 2,
       "shape": [
         1
@@ -646,17 +671,18 @@
     },
     {
       "name": "model.layers.3.mlp.gate_proj.weight",
-      "offset": 713142272,
-      "bytes": 4423680,
+      "offset": 701976576,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.mlp.up_proj.weight_scale",
-      "offset": 717565952,
+      "offset": 705515520,
       "bytes": 2,
       "shape": [
         1
@@ -665,17 +691,18 @@
     },
     {
       "name": "model.layers.3.mlp.up_proj.weight",
-      "offset": 717570048,
-      "bytes": 4423680,
+      "offset": 705519616,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.3.mlp.down_proj.weight_scale",
-      "offset": 721993728,
+      "offset": 709058560,
       "bytes": 2,
       "shape": [
         1
@@ -684,17 +711,18 @@
     },
     {
       "name": "model.layers.3.mlp.down_proj.weight",
-      "offset": 721997824,
-      "bytes": 4423680,
+      "offset": 709062656,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.4.input_layernorm.weight",
-      "offset": 726421504,
+      "offset": 712626176,
       "bytes": 5120,
       "shape": [
         2560
@@ -703,7 +731,7 @@
     },
     {
       "name": "model.layers.4.post_attention_layernorm.weight",
-      "offset": 726429696,
+      "offset": 712634368,
       "bytes": 5120,
       "shape": [
         2560
@@ -712,7 +740,7 @@
     },
     {
       "name": "model.layers.4.self_attn.attn_sub_norm.weight",
-      "offset": 726437888,
+      "offset": 712642560,
       "bytes": 5120,
       "shape": [
         2560
@@ -721,7 +749,7 @@
     },
     {
       "name": "model.layers.4.mlp.ffn_sub_norm.weight",
-      "offset": 726446080,
+      "offset": 712650752,
       "bytes": 13824,
       "shape": [
         6912
@@ -730,7 +758,7 @@
     },
     {
       "name": "model.layers.4.self_attn.q_proj.weight_scale",
-      "offset": 726462464,
+      "offset": 712667136,
       "bytes": 2,
       "shape": [
         1
@@ -739,17 +767,18 @@
     },
     {
       "name": "model.layers.4.self_attn.q_proj.weight",
-      "offset": 726466560,
-      "bytes": 1638400,
+      "offset": 712671232,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.self_attn.k_proj.weight_scale",
-      "offset": 728104960,
+      "offset": 713981952,
       "bytes": 2,
       "shape": [
         1
@@ -758,17 +787,18 @@
     },
     {
       "name": "model.layers.4.self_attn.k_proj.weight",
-      "offset": 728109056,
-      "bytes": 409600,
+      "offset": 713986048,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.self_attn.v_proj.weight_scale",
-      "offset": 728518656,
+      "offset": 714313728,
       "bytes": 2,
       "shape": [
         1
@@ -777,17 +807,18 @@
     },
     {
       "name": "model.layers.4.self_attn.v_proj.weight",
-      "offset": 728522752,
-      "bytes": 409600,
+      "offset": 714317824,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.self_attn.o_proj.weight_scale",
-      "offset": 728932352,
+      "offset": 714645504,
       "bytes": 2,
       "shape": [
         1
@@ -796,17 +827,18 @@
     },
     {
       "name": "model.layers.4.self_attn.o_proj.weight",
-      "offset": 728936448,
-      "bytes": 1638400,
+      "offset": 714649600,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.mlp.gate_proj.weight_scale",
-      "offset": 730574848,
+      "offset": 715960320,
       "bytes": 2,
       "shape": [
         1
@@ -815,17 +847,18 @@
     },
     {
       "name": "model.layers.4.mlp.gate_proj.weight",
-      "offset": 730578944,
-      "bytes": 4423680,
+      "offset": 715964416,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.mlp.up_proj.weight_scale",
-      "offset": 735002624,
+      "offset": 719503360,
       "bytes": 2,
       "shape": [
         1
@@ -834,17 +867,18 @@
     },
     {
       "name": "model.layers.4.mlp.up_proj.weight",
-      "offset": 735006720,
-      "bytes": 4423680,
+      "offset": 719507456,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.4.mlp.down_proj.weight_scale",
-      "offset": 739430400,
+      "offset": 723046400,
       "bytes": 2,
       "shape": [
         1
@@ -853,17 +887,18 @@
     },
     {
       "name": "model.layers.4.mlp.down_proj.weight",
-      "offset": 739434496,
-      "bytes": 4423680,
+      "offset": 723050496,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.5.input_layernorm.weight",
-      "offset": 743858176,
+      "offset": 726614016,
       "bytes": 5120,
       "shape": [
         2560
@@ -872,7 +907,7 @@
     },
     {
       "name": "model.layers.5.post_attention_layernorm.weight",
-      "offset": 743866368,
+      "offset": 726622208,
       "bytes": 5120,
       "shape": [
         2560
@@ -881,7 +916,7 @@
     },
     {
       "name": "model.layers.5.self_attn.attn_sub_norm.weight",
-      "offset": 743874560,
+      "offset": 726630400,
       "bytes": 5120,
       "shape": [
         2560
@@ -890,7 +925,7 @@
     },
     {
       "name": "model.layers.5.mlp.ffn_sub_norm.weight",
-      "offset": 743882752,
+      "offset": 726638592,
       "bytes": 13824,
       "shape": [
         6912
@@ -899,7 +934,7 @@
     },
     {
       "name": "model.layers.5.self_attn.q_proj.weight_scale",
-      "offset": 743899136,
+      "offset": 726654976,
       "bytes": 2,
       "shape": [
         1
@@ -908,17 +943,18 @@
     },
     {
       "name": "model.layers.5.self_attn.q_proj.weight",
-      "offset": 743903232,
-      "bytes": 1638400,
+      "offset": 726659072,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.self_attn.k_proj.weight_scale",
-      "offset": 745541632,
+      "offset": 727969792,
       "bytes": 2,
       "shape": [
         1
@@ -927,17 +963,18 @@
     },
     {
       "name": "model.layers.5.self_attn.k_proj.weight",
-      "offset": 745545728,
-      "bytes": 409600,
+      "offset": 727973888,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.self_attn.v_proj.weight_scale",
-      "offset": 745955328,
+      "offset": 728301568,
       "bytes": 2,
       "shape": [
         1
@@ -946,17 +983,18 @@
     },
     {
       "name": "model.layers.5.self_attn.v_proj.weight",
-      "offset": 745959424,
-      "bytes": 409600,
+      "offset": 728305664,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.self_attn.o_proj.weight_scale",
-      "offset": 746369024,
+      "offset": 728633344,
       "bytes": 2,
       "shape": [
         1
@@ -965,17 +1003,18 @@
     },
     {
       "name": "model.layers.5.self_attn.o_proj.weight",
-      "offset": 746373120,
-      "bytes": 1638400,
+      "offset": 728637440,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.mlp.gate_proj.weight_scale",
-      "offset": 748011520,
+      "offset": 729948160,
       "bytes": 2,
       "shape": [
         1
@@ -984,17 +1023,18 @@
     },
     {
       "name": "model.layers.5.mlp.gate_proj.weight",
-      "offset": 748015616,
-      "bytes": 4423680,
+      "offset": 729952256,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.mlp.up_proj.weight_scale",
-      "offset": 752439296,
+      "offset": 733491200,
       "bytes": 2,
       "shape": [
         1
@@ -1003,17 +1043,18 @@
     },
     {
       "name": "model.layers.5.mlp.up_proj.weight",
-      "offset": 752443392,
-      "bytes": 4423680,
+      "offset": 733495296,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.5.mlp.down_proj.weight_scale",
-      "offset": 756867072,
+      "offset": 737034240,
       "bytes": 2,
       "shape": [
         1
@@ -1022,17 +1063,18 @@
     },
     {
       "name": "model.layers.5.mlp.down_proj.weight",
-      "offset": 756871168,
-      "bytes": 4423680,
+      "offset": 737038336,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.6.input_layernorm.weight",
-      "offset": 761294848,
+      "offset": 740601856,
       "bytes": 5120,
       "shape": [
         2560
@@ -1041,7 +1083,7 @@
     },
     {
       "name": "model.layers.6.post_attention_layernorm.weight",
-      "offset": 761303040,
+      "offset": 740610048,
       "bytes": 5120,
       "shape": [
         2560
@@ -1050,7 +1092,7 @@
     },
     {
       "name": "model.layers.6.self_attn.attn_sub_norm.weight",
-      "offset": 761311232,
+      "offset": 740618240,
       "bytes": 5120,
       "shape": [
         2560
@@ -1059,7 +1101,7 @@
     },
     {
       "name": "model.layers.6.mlp.ffn_sub_norm.weight",
-      "offset": 761319424,
+      "offset": 740626432,
       "bytes": 13824,
       "shape": [
         6912
@@ -1068,7 +1110,7 @@
     },
     {
       "name": "model.layers.6.self_attn.q_proj.weight_scale",
-      "offset": 761335808,
+      "offset": 740642816,
       "bytes": 2,
       "shape": [
         1
@@ -1077,17 +1119,18 @@
     },
     {
       "name": "model.layers.6.self_attn.q_proj.weight",
-      "offset": 761339904,
-      "bytes": 1638400,
+      "offset": 740646912,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.self_attn.k_proj.weight_scale",
-      "offset": 762978304,
+      "offset": 741957632,
       "bytes": 2,
       "shape": [
         1
@@ -1096,17 +1139,18 @@
     },
     {
       "name": "model.layers.6.self_attn.k_proj.weight",
-      "offset": 762982400,
-      "bytes": 409600,
+      "offset": 741961728,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.self_attn.v_proj.weight_scale",
-      "offset": 763392000,
+      "offset": 742289408,
       "bytes": 2,
       "shape": [
         1
@@ -1115,17 +1159,18 @@
     },
     {
       "name": "model.layers.6.self_attn.v_proj.weight",
-      "offset": 763396096,
-      "bytes": 409600,
+      "offset": 742293504,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.self_attn.o_proj.weight_scale",
-      "offset": 763805696,
+      "offset": 742621184,
       "bytes": 2,
       "shape": [
         1
@@ -1134,17 +1179,18 @@
     },
     {
       "name": "model.layers.6.self_attn.o_proj.weight",
-      "offset": 763809792,
-      "bytes": 1638400,
+      "offset": 742625280,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.mlp.gate_proj.weight_scale",
-      "offset": 765448192,
+      "offset": 743936000,
       "bytes": 2,
       "shape": [
         1
@@ -1153,17 +1199,18 @@
     },
     {
       "name": "model.layers.6.mlp.gate_proj.weight",
-      "offset": 765452288,
-      "bytes": 4423680,
+      "offset": 743940096,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.mlp.up_proj.weight_scale",
-      "offset": 769875968,
+      "offset": 747479040,
       "bytes": 2,
       "shape": [
         1
@@ -1172,17 +1219,18 @@
     },
     {
       "name": "model.layers.6.mlp.up_proj.weight",
-      "offset": 769880064,
-      "bytes": 4423680,
+      "offset": 747483136,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.6.mlp.down_proj.weight_scale",
-      "offset": 774303744,
+      "offset": 751022080,
       "bytes": 2,
       "shape": [
         1
@@ -1191,17 +1239,18 @@
     },
     {
       "name": "model.layers.6.mlp.down_proj.weight",
-      "offset": 774307840,
-      "bytes": 4423680,
+      "offset": 751026176,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.7.input_layernorm.weight",
-      "offset": 778731520,
+      "offset": 754589696,
       "bytes": 5120,
       "shape": [
         2560
@@ -1210,7 +1259,7 @@
     },
     {
       "name": "model.layers.7.post_attention_layernorm.weight",
-      "offset": 778739712,
+      "offset": 754597888,
       "bytes": 5120,
       "shape": [
         2560
@@ -1219,7 +1268,7 @@
     },
     {
       "name": "model.layers.7.self_attn.attn_sub_norm.weight",
-      "offset": 778747904,
+      "offset": 754606080,
       "bytes": 5120,
       "shape": [
         2560
@@ -1228,7 +1277,7 @@
     },
     {
       "name": "model.layers.7.mlp.ffn_sub_norm.weight",
-      "offset": 778756096,
+      "offset": 754614272,
       "bytes": 13824,
       "shape": [
         6912
@@ -1237,7 +1286,7 @@
     },
     {
       "name": "model.layers.7.self_attn.q_proj.weight_scale",
-      "offset": 778772480,
+      "offset": 754630656,
       "bytes": 2,
       "shape": [
         1
@@ -1246,17 +1295,18 @@
     },
     {
       "name": "model.layers.7.self_attn.q_proj.weight",
-      "offset": 778776576,
-      "bytes": 1638400,
+      "offset": 754634752,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.self_attn.k_proj.weight_scale",
-      "offset": 780414976,
+      "offset": 755945472,
       "bytes": 2,
       "shape": [
         1
@@ -1265,17 +1315,18 @@
     },
     {
       "name": "model.layers.7.self_attn.k_proj.weight",
-      "offset": 780419072,
-      "bytes": 409600,
+      "offset": 755949568,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.self_attn.v_proj.weight_scale",
-      "offset": 780828672,
+      "offset": 756277248,
       "bytes": 2,
       "shape": [
         1
@@ -1284,17 +1335,18 @@
     },
     {
       "name": "model.layers.7.self_attn.v_proj.weight",
-      "offset": 780832768,
-      "bytes": 409600,
+      "offset": 756281344,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.self_attn.o_proj.weight_scale",
-      "offset": 781242368,
+      "offset": 756609024,
       "bytes": 2,
       "shape": [
         1
@@ -1303,17 +1355,18 @@
     },
     {
       "name": "model.layers.7.self_attn.o_proj.weight",
-      "offset": 781246464,
-      "bytes": 1638400,
+      "offset": 756613120,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.mlp.gate_proj.weight_scale",
-      "offset": 782884864,
+      "offset": 757923840,
       "bytes": 2,
       "shape": [
         1
@@ -1322,17 +1375,18 @@
     },
     {
       "name": "model.layers.7.mlp.gate_proj.weight",
-      "offset": 782888960,
-      "bytes": 4423680,
+      "offset": 757927936,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.mlp.up_proj.weight_scale",
-      "offset": 787312640,
+      "offset": 761466880,
       "bytes": 2,
       "shape": [
         1
@@ -1341,17 +1395,18 @@
     },
     {
       "name": "model.layers.7.mlp.up_proj.weight",
-      "offset": 787316736,
-      "bytes": 4423680,
+      "offset": 761470976,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.7.mlp.down_proj.weight_scale",
-      "offset": 791740416,
+      "offset": 765009920,
       "bytes": 2,
       "shape": [
         1
@@ -1360,17 +1415,18 @@
     },
     {
       "name": "model.layers.7.mlp.down_proj.weight",
-      "offset": 791744512,
-      "bytes": 4423680,
+      "offset": 765014016,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.8.input_layernorm.weight",
-      "offset": 796168192,
+      "offset": 768577536,
       "bytes": 5120,
       "shape": [
         2560
@@ -1379,7 +1435,7 @@
     },
     {
       "name": "model.layers.8.post_attention_layernorm.weight",
-      "offset": 796176384,
+      "offset": 768585728,
       "bytes": 5120,
       "shape": [
         2560
@@ -1388,7 +1444,7 @@
     },
     {
       "name": "model.layers.8.self_attn.attn_sub_norm.weight",
-      "offset": 796184576,
+      "offset": 768593920,
       "bytes": 5120,
       "shape": [
         2560
@@ -1397,7 +1453,7 @@
     },
     {
       "name": "model.layers.8.mlp.ffn_sub_norm.weight",
-      "offset": 796192768,
+      "offset": 768602112,
       "bytes": 13824,
       "shape": [
         6912
@@ -1406,7 +1462,7 @@
     },
     {
       "name": "model.layers.8.self_attn.q_proj.weight_scale",
-      "offset": 796209152,
+      "offset": 768618496,
       "bytes": 2,
       "shape": [
         1
@@ -1415,17 +1471,18 @@
     },
     {
       "name": "model.layers.8.self_attn.q_proj.weight",
-      "offset": 796213248,
-      "bytes": 1638400,
+      "offset": 768622592,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.self_attn.k_proj.weight_scale",
-      "offset": 797851648,
+      "offset": 769933312,
       "bytes": 2,
       "shape": [
         1
@@ -1434,17 +1491,18 @@
     },
     {
       "name": "model.layers.8.self_attn.k_proj.weight",
-      "offset": 797855744,
-      "bytes": 409600,
+      "offset": 769937408,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.self_attn.v_proj.weight_scale",
-      "offset": 798265344,
+      "offset": 770265088,
       "bytes": 2,
       "shape": [
         1
@@ -1453,17 +1511,18 @@
     },
     {
       "name": "model.layers.8.self_attn.v_proj.weight",
-      "offset": 798269440,
-      "bytes": 409600,
+      "offset": 770269184,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.self_attn.o_proj.weight_scale",
-      "offset": 798679040,
+      "offset": 770596864,
       "bytes": 2,
       "shape": [
         1
@@ -1472,17 +1531,18 @@
     },
     {
       "name": "model.layers.8.self_attn.o_proj.weight",
-      "offset": 798683136,
-      "bytes": 1638400,
+      "offset": 770600960,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.mlp.gate_proj.weight_scale",
-      "offset": 800321536,
+      "offset": 771911680,
       "bytes": 2,
       "shape": [
         1
@@ -1491,17 +1551,18 @@
     },
     {
       "name": "model.layers.8.mlp.gate_proj.weight",
-      "offset": 800325632,
-      "bytes": 4423680,
+      "offset": 771915776,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.mlp.up_proj.weight_scale",
-      "offset": 804749312,
+      "offset": 775454720,
       "bytes": 2,
       "shape": [
         1
@@ -1510,17 +1571,18 @@
     },
     {
       "name": "model.layers.8.mlp.up_proj.weight",
-      "offset": 804753408,
-      "bytes": 4423680,
+      "offset": 775458816,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.8.mlp.down_proj.weight_scale",
-      "offset": 809177088,
+      "offset": 778997760,
       "bytes": 2,
       "shape": [
         1
@@ -1529,17 +1591,18 @@
     },
     {
       "name": "model.layers.8.mlp.down_proj.weight",
-      "offset": 809181184,
-      "bytes": 4423680,
+      "offset": 779001856,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.9.input_layernorm.weight",
-      "offset": 813604864,
+      "offset": 782565376,
       "bytes": 5120,
       "shape": [
         2560
@@ -1548,7 +1611,7 @@
     },
     {
       "name": "model.layers.9.post_attention_layernorm.weight",
-      "offset": 813613056,
+      "offset": 782573568,
       "bytes": 5120,
       "shape": [
         2560
@@ -1557,7 +1620,7 @@
     },
     {
       "name": "model.layers.9.self_attn.attn_sub_norm.weight",
-      "offset": 813621248,
+      "offset": 782581760,
       "bytes": 5120,
       "shape": [
         2560
@@ -1566,7 +1629,7 @@
     },
     {
       "name": "model.layers.9.mlp.ffn_sub_norm.weight",
-      "offset": 813629440,
+      "offset": 782589952,
       "bytes": 13824,
       "shape": [
         6912
@@ -1575,7 +1638,7 @@
     },
     {
       "name": "model.layers.9.self_attn.q_proj.weight_scale",
-      "offset": 813645824,
+      "offset": 782606336,
       "bytes": 2,
       "shape": [
         1
@@ -1584,17 +1647,18 @@
     },
     {
       "name": "model.layers.9.self_attn.q_proj.weight",
-      "offset": 813649920,
-      "bytes": 1638400,
+      "offset": 782610432,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.self_attn.k_proj.weight_scale",
-      "offset": 815288320,
+      "offset": 783921152,
       "bytes": 2,
       "shape": [
         1
@@ -1603,17 +1667,18 @@
     },
     {
       "name": "model.layers.9.self_attn.k_proj.weight",
-      "offset": 815292416,
-      "bytes": 409600,
+      "offset": 783925248,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.self_attn.v_proj.weight_scale",
-      "offset": 815702016,
+      "offset": 784252928,
       "bytes": 2,
       "shape": [
         1
@@ -1622,17 +1687,18 @@
     },
     {
       "name": "model.layers.9.self_attn.v_proj.weight",
-      "offset": 815706112,
-      "bytes": 409600,
+      "offset": 784257024,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.self_attn.o_proj.weight_scale",
-      "offset": 816115712,
+      "offset": 784584704,
       "bytes": 2,
       "shape": [
         1
@@ -1641,17 +1707,18 @@
     },
     {
       "name": "model.layers.9.self_attn.o_proj.weight",
-      "offset": 816119808,
-      "bytes": 1638400,
+      "offset": 784588800,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.mlp.gate_proj.weight_scale",
-      "offset": 817758208,
+      "offset": 785899520,
       "bytes": 2,
       "shape": [
         1
@@ -1660,17 +1727,18 @@
     },
     {
       "name": "model.layers.9.mlp.gate_proj.weight",
-      "offset": 817762304,
-      "bytes": 4423680,
+      "offset": 785903616,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.mlp.up_proj.weight_scale",
-      "offset": 822185984,
+      "offset": 789442560,
       "bytes": 2,
       "shape": [
         1
@@ -1679,17 +1747,18 @@
     },
     {
       "name": "model.layers.9.mlp.up_proj.weight",
-      "offset": 822190080,
-      "bytes": 4423680,
+      "offset": 789446656,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.9.mlp.down_proj.weight_scale",
-      "offset": 826613760,
+      "offset": 792985600,
       "bytes": 2,
       "shape": [
         1
@@ -1698,17 +1767,18 @@
     },
     {
       "name": "model.layers.9.mlp.down_proj.weight",
-      "offset": 826617856,
-      "bytes": 4423680,
+      "offset": 792989696,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.10.input_layernorm.weight",
-      "offset": 831041536,
+      "offset": 796553216,
       "bytes": 5120,
       "shape": [
         2560
@@ -1717,7 +1787,7 @@
     },
     {
       "name": "model.layers.10.post_attention_layernorm.weight",
-      "offset": 831049728,
+      "offset": 796561408,
       "bytes": 5120,
       "shape": [
         2560
@@ -1726,7 +1796,7 @@
     },
     {
       "name": "model.layers.10.self_attn.attn_sub_norm.weight",
-      "offset": 831057920,
+      "offset": 796569600,
       "bytes": 5120,
       "shape": [
         2560
@@ -1735,7 +1805,7 @@
     },
     {
       "name": "model.layers.10.mlp.ffn_sub_norm.weight",
-      "offset": 831066112,
+      "offset": 796577792,
       "bytes": 13824,
       "shape": [
         6912
@@ -1744,7 +1814,7 @@
     },
     {
       "name": "model.layers.10.self_attn.q_proj.weight_scale",
-      "offset": 831082496,
+      "offset": 796594176,
       "bytes": 2,
       "shape": [
         1
@@ -1753,17 +1823,18 @@
     },
     {
       "name": "model.layers.10.self_attn.q_proj.weight",
-      "offset": 831086592,
-      "bytes": 1638400,
+      "offset": 796598272,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.self_attn.k_proj.weight_scale",
-      "offset": 832724992,
+      "offset": 797908992,
       "bytes": 2,
       "shape": [
         1
@@ -1772,17 +1843,18 @@
     },
     {
       "name": "model.layers.10.self_attn.k_proj.weight",
-      "offset": 832729088,
-      "bytes": 409600,
+      "offset": 797913088,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.self_attn.v_proj.weight_scale",
-      "offset": 833138688,
+      "offset": 798240768,
       "bytes": 2,
       "shape": [
         1
@@ -1791,17 +1863,18 @@
     },
     {
       "name": "model.layers.10.self_attn.v_proj.weight",
-      "offset": 833142784,
-      "bytes": 409600,
+      "offset": 798244864,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.self_attn.o_proj.weight_scale",
-      "offset": 833552384,
+      "offset": 798572544,
       "bytes": 2,
       "shape": [
         1
@@ -1810,17 +1883,18 @@
     },
     {
       "name": "model.layers.10.self_attn.o_proj.weight",
-      "offset": 833556480,
-      "bytes": 1638400,
+      "offset": 798576640,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.mlp.gate_proj.weight_scale",
-      "offset": 835194880,
+      "offset": 799887360,
       "bytes": 2,
       "shape": [
         1
@@ -1829,17 +1903,18 @@
     },
     {
       "name": "model.layers.10.mlp.gate_proj.weight",
-      "offset": 835198976,
-      "bytes": 4423680,
+      "offset": 799891456,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.mlp.up_proj.weight_scale",
-      "offset": 839622656,
+      "offset": 803430400,
       "bytes": 2,
       "shape": [
         1
@@ -1848,17 +1923,18 @@
     },
     {
       "name": "model.layers.10.mlp.up_proj.weight",
-      "offset": 839626752,
-      "bytes": 4423680,
+      "offset": 803434496,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.10.mlp.down_proj.weight_scale",
-      "offset": 844050432,
+      "offset": 806973440,
       "bytes": 2,
       "shape": [
         1
@@ -1867,17 +1943,18 @@
     },
     {
       "name": "model.layers.10.mlp.down_proj.weight",
-      "offset": 844054528,
-      "bytes": 4423680,
+      "offset": 806977536,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.11.input_layernorm.weight",
-      "offset": 848478208,
+      "offset": 810541056,
       "bytes": 5120,
       "shape": [
         2560
@@ -1886,7 +1963,7 @@
     },
     {
       "name": "model.layers.11.post_attention_layernorm.weight",
-      "offset": 848486400,
+      "offset": 810549248,
       "bytes": 5120,
       "shape": [
         2560
@@ -1895,7 +1972,7 @@
     },
     {
       "name": "model.layers.11.self_attn.attn_sub_norm.weight",
-      "offset": 848494592,
+      "offset": 810557440,
       "bytes": 5120,
       "shape": [
         2560
@@ -1904,7 +1981,7 @@
     },
     {
       "name": "model.layers.11.mlp.ffn_sub_norm.weight",
-      "offset": 848502784,
+      "offset": 810565632,
       "bytes": 13824,
       "shape": [
         6912
@@ -1913,7 +1990,7 @@
     },
     {
       "name": "model.layers.11.self_attn.q_proj.weight_scale",
-      "offset": 848519168,
+      "offset": 810582016,
       "bytes": 2,
       "shape": [
         1
@@ -1922,17 +1999,18 @@
     },
     {
       "name": "model.layers.11.self_attn.q_proj.weight",
-      "offset": 848523264,
-      "bytes": 1638400,
+      "offset": 810586112,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.self_attn.k_proj.weight_scale",
-      "offset": 850161664,
+      "offset": 811896832,
       "bytes": 2,
       "shape": [
         1
@@ -1941,17 +2019,18 @@
     },
     {
       "name": "model.layers.11.self_attn.k_proj.weight",
-      "offset": 850165760,
-      "bytes": 409600,
+      "offset": 811900928,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.self_attn.v_proj.weight_scale",
-      "offset": 850575360,
+      "offset": 812228608,
       "bytes": 2,
       "shape": [
         1
@@ -1960,17 +2039,18 @@
     },
     {
       "name": "model.layers.11.self_attn.v_proj.weight",
-      "offset": 850579456,
-      "bytes": 409600,
+      "offset": 812232704,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.self_attn.o_proj.weight_scale",
-      "offset": 850989056,
+      "offset": 812560384,
       "bytes": 2,
       "shape": [
         1
@@ -1979,17 +2059,18 @@
     },
     {
       "name": "model.layers.11.self_attn.o_proj.weight",
-      "offset": 850993152,
-      "bytes": 1638400,
+      "offset": 812564480,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.mlp.gate_proj.weight_scale",
-      "offset": 852631552,
+      "offset": 813875200,
       "bytes": 2,
       "shape": [
         1
@@ -1998,17 +2079,18 @@
     },
     {
       "name": "model.layers.11.mlp.gate_proj.weight",
-      "offset": 852635648,
-      "bytes": 4423680,
+      "offset": 813879296,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.mlp.up_proj.weight_scale",
-      "offset": 857059328,
+      "offset": 817418240,
       "bytes": 2,
       "shape": [
         1
@@ -2017,17 +2099,18 @@
     },
     {
       "name": "model.layers.11.mlp.up_proj.weight",
-      "offset": 857063424,
-      "bytes": 4423680,
+      "offset": 817422336,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.11.mlp.down_proj.weight_scale",
-      "offset": 861487104,
+      "offset": 820961280,
       "bytes": 2,
       "shape": [
         1
@@ -2036,17 +2119,18 @@
     },
     {
       "name": "model.layers.11.mlp.down_proj.weight",
-      "offset": 861491200,
-      "bytes": 4423680,
+      "offset": 820965376,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.12.input_layernorm.weight",
-      "offset": 865914880,
+      "offset": 824528896,
       "bytes": 5120,
       "shape": [
         2560
@@ -2055,7 +2139,7 @@
     },
     {
       "name": "model.layers.12.post_attention_layernorm.weight",
-      "offset": 865923072,
+      "offset": 824537088,
       "bytes": 5120,
       "shape": [
         2560
@@ -2064,7 +2148,7 @@
     },
     {
       "name": "model.layers.12.self_attn.attn_sub_norm.weight",
-      "offset": 865931264,
+      "offset": 824545280,
       "bytes": 5120,
       "shape": [
         2560
@@ -2073,7 +2157,7 @@
     },
     {
       "name": "model.layers.12.mlp.ffn_sub_norm.weight",
-      "offset": 865939456,
+      "offset": 824553472,
       "bytes": 13824,
       "shape": [
         6912
@@ -2082,7 +2166,7 @@
     },
     {
       "name": "model.layers.12.self_attn.q_proj.weight_scale",
-      "offset": 865955840,
+      "offset": 824569856,
       "bytes": 2,
       "shape": [
         1
@@ -2091,17 +2175,18 @@
     },
     {
       "name": "model.layers.12.self_attn.q_proj.weight",
-      "offset": 865959936,
-      "bytes": 1638400,
+      "offset": 824573952,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.self_attn.k_proj.weight_scale",
-      "offset": 867598336,
+      "offset": 825884672,
       "bytes": 2,
       "shape": [
         1
@@ -2110,17 +2195,18 @@
     },
     {
       "name": "model.layers.12.self_attn.k_proj.weight",
-      "offset": 867602432,
-      "bytes": 409600,
+      "offset": 825888768,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.self_attn.v_proj.weight_scale",
-      "offset": 868012032,
+      "offset": 826216448,
       "bytes": 2,
       "shape": [
         1
@@ -2129,17 +2215,18 @@
     },
     {
       "name": "model.layers.12.self_attn.v_proj.weight",
-      "offset": 868016128,
-      "bytes": 409600,
+      "offset": 826220544,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.self_attn.o_proj.weight_scale",
-      "offset": 868425728,
+      "offset": 826548224,
       "bytes": 2,
       "shape": [
         1
@@ -2148,17 +2235,18 @@
     },
     {
       "name": "model.layers.12.self_attn.o_proj.weight",
-      "offset": 868429824,
-      "bytes": 1638400,
+      "offset": 826552320,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.mlp.gate_proj.weight_scale",
-      "offset": 870068224,
+      "offset": 827863040,
       "bytes": 2,
       "shape": [
         1
@@ -2167,17 +2255,18 @@
     },
     {
       "name": "model.layers.12.mlp.gate_proj.weight",
-      "offset": 870072320,
-      "bytes": 4423680,
+      "offset": 827867136,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.mlp.up_proj.weight_scale",
-      "offset": 874496000,
+      "offset": 831406080,
       "bytes": 2,
       "shape": [
         1
@@ -2186,17 +2275,18 @@
     },
     {
       "name": "model.layers.12.mlp.up_proj.weight",
-      "offset": 874500096,
-      "bytes": 4423680,
+      "offset": 831410176,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.12.mlp.down_proj.weight_scale",
-      "offset": 878923776,
+      "offset": 834949120,
       "bytes": 2,
       "shape": [
         1
@@ -2205,17 +2295,18 @@
     },
     {
       "name": "model.layers.12.mlp.down_proj.weight",
-      "offset": 878927872,
-      "bytes": 4423680,
+      "offset": 834953216,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.13.input_layernorm.weight",
-      "offset": 883351552,
+      "offset": 838516736,
       "bytes": 5120,
       "shape": [
         2560
@@ -2224,7 +2315,7 @@
     },
     {
       "name": "model.layers.13.post_attention_layernorm.weight",
-      "offset": 883359744,
+      "offset": 838524928,
       "bytes": 5120,
       "shape": [
         2560
@@ -2233,7 +2324,7 @@
     },
     {
       "name": "model.layers.13.self_attn.attn_sub_norm.weight",
-      "offset": 883367936,
+      "offset": 838533120,
       "bytes": 5120,
       "shape": [
         2560
@@ -2242,7 +2333,7 @@
     },
     {
       "name": "model.layers.13.mlp.ffn_sub_norm.weight",
-      "offset": 883376128,
+      "offset": 838541312,
       "bytes": 13824,
       "shape": [
         6912
@@ -2251,7 +2342,7 @@
     },
     {
       "name": "model.layers.13.self_attn.q_proj.weight_scale",
-      "offset": 883392512,
+      "offset": 838557696,
       "bytes": 2,
       "shape": [
         1
@@ -2260,17 +2351,18 @@
     },
     {
       "name": "model.layers.13.self_attn.q_proj.weight",
-      "offset": 883396608,
-      "bytes": 1638400,
+      "offset": 838561792,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.self_attn.k_proj.weight_scale",
-      "offset": 885035008,
+      "offset": 839872512,
       "bytes": 2,
       "shape": [
         1
@@ -2279,17 +2371,18 @@
     },
     {
       "name": "model.layers.13.self_attn.k_proj.weight",
-      "offset": 885039104,
-      "bytes": 409600,
+      "offset": 839876608,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.self_attn.v_proj.weight_scale",
-      "offset": 885448704,
+      "offset": 840204288,
       "bytes": 2,
       "shape": [
         1
@@ -2298,17 +2391,18 @@
     },
     {
       "name": "model.layers.13.self_attn.v_proj.weight",
-      "offset": 885452800,
-      "bytes": 409600,
+      "offset": 840208384,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.self_attn.o_proj.weight_scale",
-      "offset": 885862400,
+      "offset": 840536064,
       "bytes": 2,
       "shape": [
         1
@@ -2317,17 +2411,18 @@
     },
     {
       "name": "model.layers.13.self_attn.o_proj.weight",
-      "offset": 885866496,
-      "bytes": 1638400,
+      "offset": 840540160,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.mlp.gate_proj.weight_scale",
-      "offset": 887504896,
+      "offset": 841850880,
       "bytes": 2,
       "shape": [
         1
@@ -2336,17 +2431,18 @@
     },
     {
       "name": "model.layers.13.mlp.gate_proj.weight",
-      "offset": 887508992,
-      "bytes": 4423680,
+      "offset": 841854976,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.mlp.up_proj.weight_scale",
-      "offset": 891932672,
+      "offset": 845393920,
       "bytes": 2,
       "shape": [
         1
@@ -2355,17 +2451,18 @@
     },
     {
       "name": "model.layers.13.mlp.up_proj.weight",
-      "offset": 891936768,
-      "bytes": 4423680,
+      "offset": 845398016,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.13.mlp.down_proj.weight_scale",
-      "offset": 896360448,
+      "offset": 848936960,
       "bytes": 2,
       "shape": [
         1
@@ -2374,17 +2471,18 @@
     },
     {
       "name": "model.layers.13.mlp.down_proj.weight",
-      "offset": 896364544,
-      "bytes": 4423680,
+      "offset": 848941056,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.14.input_layernorm.weight",
-      "offset": 900788224,
+      "offset": 852504576,
       "bytes": 5120,
       "shape": [
         2560
@@ -2393,7 +2491,7 @@
     },
     {
       "name": "model.layers.14.post_attention_layernorm.weight",
-      "offset": 900796416,
+      "offset": 852512768,
       "bytes": 5120,
       "shape": [
         2560
@@ -2402,7 +2500,7 @@
     },
     {
       "name": "model.layers.14.self_attn.attn_sub_norm.weight",
-      "offset": 900804608,
+      "offset": 852520960,
       "bytes": 5120,
       "shape": [
         2560
@@ -2411,7 +2509,7 @@
     },
     {
       "name": "model.layers.14.mlp.ffn_sub_norm.weight",
-      "offset": 900812800,
+      "offset": 852529152,
       "bytes": 13824,
       "shape": [
         6912
@@ -2420,7 +2518,7 @@
     },
     {
       "name": "model.layers.14.self_attn.q_proj.weight_scale",
-      "offset": 900829184,
+      "offset": 852545536,
       "bytes": 2,
       "shape": [
         1
@@ -2429,17 +2527,18 @@
     },
     {
       "name": "model.layers.14.self_attn.q_proj.weight",
-      "offset": 900833280,
-      "bytes": 1638400,
+      "offset": 852549632,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.self_attn.k_proj.weight_scale",
-      "offset": 902471680,
+      "offset": 853860352,
       "bytes": 2,
       "shape": [
         1
@@ -2448,17 +2547,18 @@
     },
     {
       "name": "model.layers.14.self_attn.k_proj.weight",
-      "offset": 902475776,
-      "bytes": 409600,
+      "offset": 853864448,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.self_attn.v_proj.weight_scale",
-      "offset": 902885376,
+      "offset": 854192128,
       "bytes": 2,
       "shape": [
         1
@@ -2467,17 +2567,18 @@
     },
     {
       "name": "model.layers.14.self_attn.v_proj.weight",
-      "offset": 902889472,
-      "bytes": 409600,
+      "offset": 854196224,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.self_attn.o_proj.weight_scale",
-      "offset": 903299072,
+      "offset": 854523904,
       "bytes": 2,
       "shape": [
         1
@@ -2486,17 +2587,18 @@
     },
     {
       "name": "model.layers.14.self_attn.o_proj.weight",
-      "offset": 903303168,
-      "bytes": 1638400,
+      "offset": 854528000,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.mlp.gate_proj.weight_scale",
-      "offset": 904941568,
+      "offset": 855838720,
       "bytes": 2,
       "shape": [
         1
@@ -2505,17 +2607,18 @@
     },
     {
       "name": "model.layers.14.mlp.gate_proj.weight",
-      "offset": 904945664,
-      "bytes": 4423680,
+      "offset": 855842816,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.mlp.up_proj.weight_scale",
-      "offset": 909369344,
+      "offset": 859381760,
       "bytes": 2,
       "shape": [
         1
@@ -2524,17 +2627,18 @@
     },
     {
       "name": "model.layers.14.mlp.up_proj.weight",
-      "offset": 909373440,
-      "bytes": 4423680,
+      "offset": 859385856,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.14.mlp.down_proj.weight_scale",
-      "offset": 913797120,
+      "offset": 862924800,
       "bytes": 2,
       "shape": [
         1
@@ -2543,17 +2647,18 @@
     },
     {
       "name": "model.layers.14.mlp.down_proj.weight",
-      "offset": 913801216,
-      "bytes": 4423680,
+      "offset": 862928896,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.15.input_layernorm.weight",
-      "offset": 918224896,
+      "offset": 866492416,
       "bytes": 5120,
       "shape": [
         2560
@@ -2562,7 +2667,7 @@
     },
     {
       "name": "model.layers.15.post_attention_layernorm.weight",
-      "offset": 918233088,
+      "offset": 866500608,
       "bytes": 5120,
       "shape": [
         2560
@@ -2571,7 +2676,7 @@
     },
     {
       "name": "model.layers.15.self_attn.attn_sub_norm.weight",
-      "offset": 918241280,
+      "offset": 866508800,
       "bytes": 5120,
       "shape": [
         2560
@@ -2580,7 +2685,7 @@
     },
     {
       "name": "model.layers.15.mlp.ffn_sub_norm.weight",
-      "offset": 918249472,
+      "offset": 866516992,
       "bytes": 13824,
       "shape": [
         6912
@@ -2589,7 +2694,7 @@
     },
     {
       "name": "model.layers.15.self_attn.q_proj.weight_scale",
-      "offset": 918265856,
+      "offset": 866533376,
       "bytes": 2,
       "shape": [
         1
@@ -2598,17 +2703,18 @@
     },
     {
       "name": "model.layers.15.self_attn.q_proj.weight",
-      "offset": 918269952,
-      "bytes": 1638400,
+      "offset": 866537472,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.self_attn.k_proj.weight_scale",
-      "offset": 919908352,
+      "offset": 867848192,
       "bytes": 2,
       "shape": [
         1
@@ -2617,17 +2723,18 @@
     },
     {
       "name": "model.layers.15.self_attn.k_proj.weight",
-      "offset": 919912448,
-      "bytes": 409600,
+      "offset": 867852288,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.self_attn.v_proj.weight_scale",
-      "offset": 920322048,
+      "offset": 868179968,
       "bytes": 2,
       "shape": [
         1
@@ -2636,17 +2743,18 @@
     },
     {
       "name": "model.layers.15.self_attn.v_proj.weight",
-      "offset": 920326144,
-      "bytes": 409600,
+      "offset": 868184064,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.self_attn.o_proj.weight_scale",
-      "offset": 920735744,
+      "offset": 868511744,
       "bytes": 2,
       "shape": [
         1
@@ -2655,17 +2763,18 @@
     },
     {
       "name": "model.layers.15.self_attn.o_proj.weight",
-      "offset": 920739840,
-      "bytes": 1638400,
+      "offset": 868515840,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.mlp.gate_proj.weight_scale",
-      "offset": 922378240,
+      "offset": 869826560,
       "bytes": 2,
       "shape": [
         1
@@ -2674,17 +2783,18 @@
     },
     {
       "name": "model.layers.15.mlp.gate_proj.weight",
-      "offset": 922382336,
-      "bytes": 4423680,
+      "offset": 869830656,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.mlp.up_proj.weight_scale",
-      "offset": 926806016,
+      "offset": 873369600,
       "bytes": 2,
       "shape": [
         1
@@ -2693,17 +2803,18 @@
     },
     {
       "name": "model.layers.15.mlp.up_proj.weight",
-      "offset": 926810112,
-      "bytes": 4423680,
+      "offset": 873373696,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.15.mlp.down_proj.weight_scale",
-      "offset": 931233792,
+      "offset": 876912640,
       "bytes": 2,
       "shape": [
         1
@@ -2712,17 +2823,18 @@
     },
     {
       "name": "model.layers.15.mlp.down_proj.weight",
-      "offset": 931237888,
-      "bytes": 4423680,
+      "offset": 876916736,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.16.input_layernorm.weight",
-      "offset": 935661568,
+      "offset": 880480256,
       "bytes": 5120,
       "shape": [
         2560
@@ -2731,7 +2843,7 @@
     },
     {
       "name": "model.layers.16.post_attention_layernorm.weight",
-      "offset": 935669760,
+      "offset": 880488448,
       "bytes": 5120,
       "shape": [
         2560
@@ -2740,7 +2852,7 @@
     },
     {
       "name": "model.layers.16.self_attn.attn_sub_norm.weight",
-      "offset": 935677952,
+      "offset": 880496640,
       "bytes": 5120,
       "shape": [
         2560
@@ -2749,7 +2861,7 @@
     },
     {
       "name": "model.layers.16.mlp.ffn_sub_norm.weight",
-      "offset": 935686144,
+      "offset": 880504832,
       "bytes": 13824,
       "shape": [
         6912
@@ -2758,7 +2870,7 @@
     },
     {
       "name": "model.layers.16.self_attn.q_proj.weight_scale",
-      "offset": 935702528,
+      "offset": 880521216,
       "bytes": 2,
       "shape": [
         1
@@ -2767,17 +2879,18 @@
     },
     {
       "name": "model.layers.16.self_attn.q_proj.weight",
-      "offset": 935706624,
-      "bytes": 1638400,
+      "offset": 880525312,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.self_attn.k_proj.weight_scale",
-      "offset": 937345024,
+      "offset": 881836032,
       "bytes": 2,
       "shape": [
         1
@@ -2786,17 +2899,18 @@
     },
     {
       "name": "model.layers.16.self_attn.k_proj.weight",
-      "offset": 937349120,
-      "bytes": 409600,
+      "offset": 881840128,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.self_attn.v_proj.weight_scale",
-      "offset": 937758720,
+      "offset": 882167808,
       "bytes": 2,
       "shape": [
         1
@@ -2805,17 +2919,18 @@
     },
     {
       "name": "model.layers.16.self_attn.v_proj.weight",
-      "offset": 937762816,
-      "bytes": 409600,
+      "offset": 882171904,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.self_attn.o_proj.weight_scale",
-      "offset": 938172416,
+      "offset": 882499584,
       "bytes": 2,
       "shape": [
         1
@@ -2824,17 +2939,18 @@
     },
     {
       "name": "model.layers.16.self_attn.o_proj.weight",
-      "offset": 938176512,
-      "bytes": 1638400,
+      "offset": 882503680,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.mlp.gate_proj.weight_scale",
-      "offset": 939814912,
+      "offset": 883814400,
       "bytes": 2,
       "shape": [
         1
@@ -2843,17 +2959,18 @@
     },
     {
       "name": "model.layers.16.mlp.gate_proj.weight",
-      "offset": 939819008,
-      "bytes": 4423680,
+      "offset": 883818496,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.mlp.up_proj.weight_scale",
-      "offset": 944242688,
+      "offset": 887357440,
       "bytes": 2,
       "shape": [
         1
@@ -2862,17 +2979,18 @@
     },
     {
       "name": "model.layers.16.mlp.up_proj.weight",
-      "offset": 944246784,
-      "bytes": 4423680,
+      "offset": 887361536,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.16.mlp.down_proj.weight_scale",
-      "offset": 948670464,
+      "offset": 890900480,
       "bytes": 2,
       "shape": [
         1
@@ -2881,17 +2999,18 @@
     },
     {
       "name": "model.layers.16.mlp.down_proj.weight",
-      "offset": 948674560,
-      "bytes": 4423680,
+      "offset": 890904576,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.17.input_layernorm.weight",
-      "offset": 953098240,
+      "offset": 894468096,
       "bytes": 5120,
       "shape": [
         2560
@@ -2900,7 +3019,7 @@
     },
     {
       "name": "model.layers.17.post_attention_layernorm.weight",
-      "offset": 953106432,
+      "offset": 894476288,
       "bytes": 5120,
       "shape": [
         2560
@@ -2909,7 +3028,7 @@
     },
     {
       "name": "model.layers.17.self_attn.attn_sub_norm.weight",
-      "offset": 953114624,
+      "offset": 894484480,
       "bytes": 5120,
       "shape": [
         2560
@@ -2918,7 +3037,7 @@
     },
     {
       "name": "model.layers.17.mlp.ffn_sub_norm.weight",
-      "offset": 953122816,
+      "offset": 894492672,
       "bytes": 13824,
       "shape": [
         6912
@@ -2927,7 +3046,7 @@
     },
     {
       "name": "model.layers.17.self_attn.q_proj.weight_scale",
-      "offset": 953139200,
+      "offset": 894509056,
       "bytes": 2,
       "shape": [
         1
@@ -2936,17 +3055,18 @@
     },
     {
       "name": "model.layers.17.self_attn.q_proj.weight",
-      "offset": 953143296,
-      "bytes": 1638400,
+      "offset": 894513152,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.self_attn.k_proj.weight_scale",
-      "offset": 954781696,
+      "offset": 895823872,
       "bytes": 2,
       "shape": [
         1
@@ -2955,17 +3075,18 @@
     },
     {
       "name": "model.layers.17.self_attn.k_proj.weight",
-      "offset": 954785792,
-      "bytes": 409600,
+      "offset": 895827968,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.self_attn.v_proj.weight_scale",
-      "offset": 955195392,
+      "offset": 896155648,
       "bytes": 2,
       "shape": [
         1
@@ -2974,17 +3095,18 @@
     },
     {
       "name": "model.layers.17.self_attn.v_proj.weight",
-      "offset": 955199488,
-      "bytes": 409600,
+      "offset": 896159744,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.self_attn.o_proj.weight_scale",
-      "offset": 955609088,
+      "offset": 896487424,
       "bytes": 2,
       "shape": [
         1
@@ -2993,17 +3115,18 @@
     },
     {
       "name": "model.layers.17.self_attn.o_proj.weight",
-      "offset": 955613184,
-      "bytes": 1638400,
+      "offset": 896491520,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.mlp.gate_proj.weight_scale",
-      "offset": 957251584,
+      "offset": 897802240,
       "bytes": 2,
       "shape": [
         1
@@ -3012,17 +3135,18 @@
     },
     {
       "name": "model.layers.17.mlp.gate_proj.weight",
-      "offset": 957255680,
-      "bytes": 4423680,
+      "offset": 897806336,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.mlp.up_proj.weight_scale",
-      "offset": 961679360,
+      "offset": 901345280,
       "bytes": 2,
       "shape": [
         1
@@ -3031,17 +3155,18 @@
     },
     {
       "name": "model.layers.17.mlp.up_proj.weight",
-      "offset": 961683456,
-      "bytes": 4423680,
+      "offset": 901349376,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.17.mlp.down_proj.weight_scale",
-      "offset": 966107136,
+      "offset": 904888320,
       "bytes": 2,
       "shape": [
         1
@@ -3050,17 +3175,18 @@
     },
     {
       "name": "model.layers.17.mlp.down_proj.weight",
-      "offset": 966111232,
-      "bytes": 4423680,
+      "offset": 904892416,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.18.input_layernorm.weight",
-      "offset": 970534912,
+      "offset": 908455936,
       "bytes": 5120,
       "shape": [
         2560
@@ -3069,7 +3195,7 @@
     },
     {
       "name": "model.layers.18.post_attention_layernorm.weight",
-      "offset": 970543104,
+      "offset": 908464128,
       "bytes": 5120,
       "shape": [
         2560
@@ -3078,7 +3204,7 @@
     },
     {
       "name": "model.layers.18.self_attn.attn_sub_norm.weight",
-      "offset": 970551296,
+      "offset": 908472320,
       "bytes": 5120,
       "shape": [
         2560
@@ -3087,7 +3213,7 @@
     },
     {
       "name": "model.layers.18.mlp.ffn_sub_norm.weight",
-      "offset": 970559488,
+      "offset": 908480512,
       "bytes": 13824,
       "shape": [
         6912
@@ -3096,7 +3222,7 @@
     },
     {
       "name": "model.layers.18.self_attn.q_proj.weight_scale",
-      "offset": 970575872,
+      "offset": 908496896,
       "bytes": 2,
       "shape": [
         1
@@ -3105,17 +3231,18 @@
     },
     {
       "name": "model.layers.18.self_attn.q_proj.weight",
-      "offset": 970579968,
-      "bytes": 1638400,
+      "offset": 908500992,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.self_attn.k_proj.weight_scale",
-      "offset": 972218368,
+      "offset": 909811712,
       "bytes": 2,
       "shape": [
         1
@@ -3124,17 +3251,18 @@
     },
     {
       "name": "model.layers.18.self_attn.k_proj.weight",
-      "offset": 972222464,
-      "bytes": 409600,
+      "offset": 909815808,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.self_attn.v_proj.weight_scale",
-      "offset": 972632064,
+      "offset": 910143488,
       "bytes": 2,
       "shape": [
         1
@@ -3143,17 +3271,18 @@
     },
     {
       "name": "model.layers.18.self_attn.v_proj.weight",
-      "offset": 972636160,
-      "bytes": 409600,
+      "offset": 910147584,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.self_attn.o_proj.weight_scale",
-      "offset": 973045760,
+      "offset": 910475264,
       "bytes": 2,
       "shape": [
         1
@@ -3162,17 +3291,18 @@
     },
     {
       "name": "model.layers.18.self_attn.o_proj.weight",
-      "offset": 973049856,
-      "bytes": 1638400,
+      "offset": 910479360,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.mlp.gate_proj.weight_scale",
-      "offset": 974688256,
+      "offset": 911790080,
       "bytes": 2,
       "shape": [
         1
@@ -3181,17 +3311,18 @@
     },
     {
       "name": "model.layers.18.mlp.gate_proj.weight",
-      "offset": 974692352,
-      "bytes": 4423680,
+      "offset": 911794176,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.mlp.up_proj.weight_scale",
-      "offset": 979116032,
+      "offset": 915333120,
       "bytes": 2,
       "shape": [
         1
@@ -3200,17 +3331,18 @@
     },
     {
       "name": "model.layers.18.mlp.up_proj.weight",
-      "offset": 979120128,
-      "bytes": 4423680,
+      "offset": 915337216,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.18.mlp.down_proj.weight_scale",
-      "offset": 983543808,
+      "offset": 918876160,
       "bytes": 2,
       "shape": [
         1
@@ -3219,17 +3351,18 @@
     },
     {
       "name": "model.layers.18.mlp.down_proj.weight",
-      "offset": 983547904,
-      "bytes": 4423680,
+      "offset": 918880256,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.19.input_layernorm.weight",
-      "offset": 987971584,
+      "offset": 922443776,
       "bytes": 5120,
       "shape": [
         2560
@@ -3238,7 +3371,7 @@
     },
     {
       "name": "model.layers.19.post_attention_layernorm.weight",
-      "offset": 987979776,
+      "offset": 922451968,
       "bytes": 5120,
       "shape": [
         2560
@@ -3247,7 +3380,7 @@
     },
     {
       "name": "model.layers.19.self_attn.attn_sub_norm.weight",
-      "offset": 987987968,
+      "offset": 922460160,
       "bytes": 5120,
       "shape": [
         2560
@@ -3256,7 +3389,7 @@
     },
     {
       "name": "model.layers.19.mlp.ffn_sub_norm.weight",
-      "offset": 987996160,
+      "offset": 922468352,
       "bytes": 13824,
       "shape": [
         6912
@@ -3265,7 +3398,7 @@
     },
     {
       "name": "model.layers.19.self_attn.q_proj.weight_scale",
-      "offset": 988012544,
+      "offset": 922484736,
       "bytes": 2,
       "shape": [
         1
@@ -3274,17 +3407,18 @@
     },
     {
       "name": "model.layers.19.self_attn.q_proj.weight",
-      "offset": 988016640,
-      "bytes": 1638400,
+      "offset": 922488832,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.self_attn.k_proj.weight_scale",
-      "offset": 989655040,
+      "offset": 923799552,
       "bytes": 2,
       "shape": [
         1
@@ -3293,17 +3427,18 @@
     },
     {
       "name": "model.layers.19.self_attn.k_proj.weight",
-      "offset": 989659136,
-      "bytes": 409600,
+      "offset": 923803648,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.self_attn.v_proj.weight_scale",
-      "offset": 990068736,
+      "offset": 924131328,
       "bytes": 2,
       "shape": [
         1
@@ -3312,17 +3447,18 @@
     },
     {
       "name": "model.layers.19.self_attn.v_proj.weight",
-      "offset": 990072832,
-      "bytes": 409600,
+      "offset": 924135424,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.self_attn.o_proj.weight_scale",
-      "offset": 990482432,
+      "offset": 924463104,
       "bytes": 2,
       "shape": [
         1
@@ -3331,17 +3467,18 @@
     },
     {
       "name": "model.layers.19.self_attn.o_proj.weight",
-      "offset": 990486528,
-      "bytes": 1638400,
+      "offset": 924467200,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.mlp.gate_proj.weight_scale",
-      "offset": 992124928,
+      "offset": 925777920,
       "bytes": 2,
       "shape": [
         1
@@ -3350,17 +3487,18 @@
     },
     {
       "name": "model.layers.19.mlp.gate_proj.weight",
-      "offset": 992129024,
-      "bytes": 4423680,
+      "offset": 925782016,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.mlp.up_proj.weight_scale",
-      "offset": 996552704,
+      "offset": 929320960,
       "bytes": 2,
       "shape": [
         1
@@ -3369,17 +3507,18 @@
     },
     {
       "name": "model.layers.19.mlp.up_proj.weight",
-      "offset": 996556800,
-      "bytes": 4423680,
+      "offset": 929325056,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.19.mlp.down_proj.weight_scale",
-      "offset": 1000980480,
+      "offset": 932864000,
       "bytes": 2,
       "shape": [
         1
@@ -3388,17 +3527,18 @@
     },
     {
       "name": "model.layers.19.mlp.down_proj.weight",
-      "offset": 1000984576,
-      "bytes": 4423680,
+      "offset": 932868096,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.20.input_layernorm.weight",
-      "offset": 1005408256,
+      "offset": 936431616,
       "bytes": 5120,
       "shape": [
         2560
@@ -3407,7 +3547,7 @@
     },
     {
       "name": "model.layers.20.post_attention_layernorm.weight",
-      "offset": 1005416448,
+      "offset": 936439808,
       "bytes": 5120,
       "shape": [
         2560
@@ -3416,7 +3556,7 @@
     },
     {
       "name": "model.layers.20.self_attn.attn_sub_norm.weight",
-      "offset": 1005424640,
+      "offset": 936448000,
       "bytes": 5120,
       "shape": [
         2560
@@ -3425,7 +3565,7 @@
     },
     {
       "name": "model.layers.20.mlp.ffn_sub_norm.weight",
-      "offset": 1005432832,
+      "offset": 936456192,
       "bytes": 13824,
       "shape": [
         6912
@@ -3434,7 +3574,7 @@
     },
     {
       "name": "model.layers.20.self_attn.q_proj.weight_scale",
-      "offset": 1005449216,
+      "offset": 936472576,
       "bytes": 2,
       "shape": [
         1
@@ -3443,17 +3583,18 @@
     },
     {
       "name": "model.layers.20.self_attn.q_proj.weight",
-      "offset": 1005453312,
-      "bytes": 1638400,
+      "offset": 936476672,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.self_attn.k_proj.weight_scale",
-      "offset": 1007091712,
+      "offset": 937787392,
       "bytes": 2,
       "shape": [
         1
@@ -3462,17 +3603,18 @@
     },
     {
       "name": "model.layers.20.self_attn.k_proj.weight",
-      "offset": 1007095808,
-      "bytes": 409600,
+      "offset": 937791488,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.self_attn.v_proj.weight_scale",
-      "offset": 1007505408,
+      "offset": 938119168,
       "bytes": 2,
       "shape": [
         1
@@ -3481,17 +3623,18 @@
     },
     {
       "name": "model.layers.20.self_attn.v_proj.weight",
-      "offset": 1007509504,
-      "bytes": 409600,
+      "offset": 938123264,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.self_attn.o_proj.weight_scale",
-      "offset": 1007919104,
+      "offset": 938450944,
       "bytes": 2,
       "shape": [
         1
@@ -3500,17 +3643,18 @@
     },
     {
       "name": "model.layers.20.self_attn.o_proj.weight",
-      "offset": 1007923200,
-      "bytes": 1638400,
+      "offset": 938455040,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.mlp.gate_proj.weight_scale",
-      "offset": 1009561600,
+      "offset": 939765760,
       "bytes": 2,
       "shape": [
         1
@@ -3519,17 +3663,18 @@
     },
     {
       "name": "model.layers.20.mlp.gate_proj.weight",
-      "offset": 1009565696,
-      "bytes": 4423680,
+      "offset": 939769856,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.mlp.up_proj.weight_scale",
-      "offset": 1013989376,
+      "offset": 943308800,
       "bytes": 2,
       "shape": [
         1
@@ -3538,17 +3683,18 @@
     },
     {
       "name": "model.layers.20.mlp.up_proj.weight",
-      "offset": 1013993472,
-      "bytes": 4423680,
+      "offset": 943312896,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.20.mlp.down_proj.weight_scale",
-      "offset": 1018417152,
+      "offset": 946851840,
       "bytes": 2,
       "shape": [
         1
@@ -3557,17 +3703,18 @@
     },
     {
       "name": "model.layers.20.mlp.down_proj.weight",
-      "offset": 1018421248,
-      "bytes": 4423680,
+      "offset": 946855936,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.21.input_layernorm.weight",
-      "offset": 1022844928,
+      "offset": 950419456,
       "bytes": 5120,
       "shape": [
         2560
@@ -3576,7 +3723,7 @@
     },
     {
       "name": "model.layers.21.post_attention_layernorm.weight",
-      "offset": 1022853120,
+      "offset": 950427648,
       "bytes": 5120,
       "shape": [
         2560
@@ -3585,7 +3732,7 @@
     },
     {
       "name": "model.layers.21.self_attn.attn_sub_norm.weight",
-      "offset": 1022861312,
+      "offset": 950435840,
       "bytes": 5120,
       "shape": [
         2560
@@ -3594,7 +3741,7 @@
     },
     {
       "name": "model.layers.21.mlp.ffn_sub_norm.weight",
-      "offset": 1022869504,
+      "offset": 950444032,
       "bytes": 13824,
       "shape": [
         6912
@@ -3603,7 +3750,7 @@
     },
     {
       "name": "model.layers.21.self_attn.q_proj.weight_scale",
-      "offset": 1022885888,
+      "offset": 950460416,
       "bytes": 2,
       "shape": [
         1
@@ -3612,17 +3759,18 @@
     },
     {
       "name": "model.layers.21.self_attn.q_proj.weight",
-      "offset": 1022889984,
-      "bytes": 1638400,
+      "offset": 950464512,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.self_attn.k_proj.weight_scale",
-      "offset": 1024528384,
+      "offset": 951775232,
       "bytes": 2,
       "shape": [
         1
@@ -3631,17 +3779,18 @@
     },
     {
       "name": "model.layers.21.self_attn.k_proj.weight",
-      "offset": 1024532480,
-      "bytes": 409600,
+      "offset": 951779328,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.self_attn.v_proj.weight_scale",
-      "offset": 1024942080,
+      "offset": 952107008,
       "bytes": 2,
       "shape": [
         1
@@ -3650,17 +3799,18 @@
     },
     {
       "name": "model.layers.21.self_attn.v_proj.weight",
-      "offset": 1024946176,
-      "bytes": 409600,
+      "offset": 952111104,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.self_attn.o_proj.weight_scale",
-      "offset": 1025355776,
+      "offset": 952438784,
       "bytes": 2,
       "shape": [
         1
@@ -3669,17 +3819,18 @@
     },
     {
       "name": "model.layers.21.self_attn.o_proj.weight",
-      "offset": 1025359872,
-      "bytes": 1638400,
+      "offset": 952442880,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.mlp.gate_proj.weight_scale",
-      "offset": 1026998272,
+      "offset": 953753600,
       "bytes": 2,
       "shape": [
         1
@@ -3688,17 +3839,18 @@
     },
     {
       "name": "model.layers.21.mlp.gate_proj.weight",
-      "offset": 1027002368,
-      "bytes": 4423680,
+      "offset": 953757696,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.mlp.up_proj.weight_scale",
-      "offset": 1031426048,
+      "offset": 957296640,
       "bytes": 2,
       "shape": [
         1
@@ -3707,17 +3859,18 @@
     },
     {
       "name": "model.layers.21.mlp.up_proj.weight",
-      "offset": 1031430144,
-      "bytes": 4423680,
+      "offset": 957300736,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.21.mlp.down_proj.weight_scale",
-      "offset": 1035853824,
+      "offset": 960839680,
       "bytes": 2,
       "shape": [
         1
@@ -3726,17 +3879,18 @@
     },
     {
       "name": "model.layers.21.mlp.down_proj.weight",
-      "offset": 1035857920,
-      "bytes": 4423680,
+      "offset": 960843776,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.22.input_layernorm.weight",
-      "offset": 1040281600,
+      "offset": 964407296,
       "bytes": 5120,
       "shape": [
         2560
@@ -3745,7 +3899,7 @@
     },
     {
       "name": "model.layers.22.post_attention_layernorm.weight",
-      "offset": 1040289792,
+      "offset": 964415488,
       "bytes": 5120,
       "shape": [
         2560
@@ -3754,7 +3908,7 @@
     },
     {
       "name": "model.layers.22.self_attn.attn_sub_norm.weight",
-      "offset": 1040297984,
+      "offset": 964423680,
       "bytes": 5120,
       "shape": [
         2560
@@ -3763,7 +3917,7 @@
     },
     {
       "name": "model.layers.22.mlp.ffn_sub_norm.weight",
-      "offset": 1040306176,
+      "offset": 964431872,
       "bytes": 13824,
       "shape": [
         6912
@@ -3772,7 +3926,7 @@
     },
     {
       "name": "model.layers.22.self_attn.q_proj.weight_scale",
-      "offset": 1040322560,
+      "offset": 964448256,
       "bytes": 2,
       "shape": [
         1
@@ -3781,17 +3935,18 @@
     },
     {
       "name": "model.layers.22.self_attn.q_proj.weight",
-      "offset": 1040326656,
-      "bytes": 1638400,
+      "offset": 964452352,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.self_attn.k_proj.weight_scale",
-      "offset": 1041965056,
+      "offset": 965763072,
       "bytes": 2,
       "shape": [
         1
@@ -3800,17 +3955,18 @@
     },
     {
       "name": "model.layers.22.self_attn.k_proj.weight",
-      "offset": 1041969152,
-      "bytes": 409600,
+      "offset": 965767168,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.self_attn.v_proj.weight_scale",
-      "offset": 1042378752,
+      "offset": 966094848,
       "bytes": 2,
       "shape": [
         1
@@ -3819,17 +3975,18 @@
     },
     {
       "name": "model.layers.22.self_attn.v_proj.weight",
-      "offset": 1042382848,
-      "bytes": 409600,
+      "offset": 966098944,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.self_attn.o_proj.weight_scale",
-      "offset": 1042792448,
+      "offset": 966426624,
       "bytes": 2,
       "shape": [
         1
@@ -3838,17 +3995,18 @@
     },
     {
       "name": "model.layers.22.self_attn.o_proj.weight",
-      "offset": 1042796544,
-      "bytes": 1638400,
+      "offset": 966430720,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.mlp.gate_proj.weight_scale",
-      "offset": 1044434944,
+      "offset": 967741440,
       "bytes": 2,
       "shape": [
         1
@@ -3857,17 +4015,18 @@
     },
     {
       "name": "model.layers.22.mlp.gate_proj.weight",
-      "offset": 1044439040,
-      "bytes": 4423680,
+      "offset": 967745536,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.mlp.up_proj.weight_scale",
-      "offset": 1048862720,
+      "offset": 971284480,
       "bytes": 2,
       "shape": [
         1
@@ -3876,17 +4035,18 @@
     },
     {
       "name": "model.layers.22.mlp.up_proj.weight",
-      "offset": 1048866816,
-      "bytes": 4423680,
+      "offset": 971288576,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.22.mlp.down_proj.weight_scale",
-      "offset": 1053290496,
+      "offset": 974827520,
       "bytes": 2,
       "shape": [
         1
@@ -3895,17 +4055,18 @@
     },
     {
       "name": "model.layers.22.mlp.down_proj.weight",
-      "offset": 1053294592,
-      "bytes": 4423680,
+      "offset": 974831616,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.23.input_layernorm.weight",
-      "offset": 1057718272,
+      "offset": 978395136,
       "bytes": 5120,
       "shape": [
         2560
@@ -3914,7 +4075,7 @@
     },
     {
       "name": "model.layers.23.post_attention_layernorm.weight",
-      "offset": 1057726464,
+      "offset": 978403328,
       "bytes": 5120,
       "shape": [
         2560
@@ -3923,7 +4084,7 @@
     },
     {
       "name": "model.layers.23.self_attn.attn_sub_norm.weight",
-      "offset": 1057734656,
+      "offset": 978411520,
       "bytes": 5120,
       "shape": [
         2560
@@ -3932,7 +4093,7 @@
     },
     {
       "name": "model.layers.23.mlp.ffn_sub_norm.weight",
-      "offset": 1057742848,
+      "offset": 978419712,
       "bytes": 13824,
       "shape": [
         6912
@@ -3941,7 +4102,7 @@
     },
     {
       "name": "model.layers.23.self_attn.q_proj.weight_scale",
-      "offset": 1057759232,
+      "offset": 978436096,
       "bytes": 2,
       "shape": [
         1
@@ -3950,17 +4111,18 @@
     },
     {
       "name": "model.layers.23.self_attn.q_proj.weight",
-      "offset": 1057763328,
-      "bytes": 1638400,
+      "offset": 978440192,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.self_attn.k_proj.weight_scale",
-      "offset": 1059401728,
+      "offset": 979750912,
       "bytes": 2,
       "shape": [
         1
@@ -3969,17 +4131,18 @@
     },
     {
       "name": "model.layers.23.self_attn.k_proj.weight",
-      "offset": 1059405824,
-      "bytes": 409600,
+      "offset": 979755008,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.self_attn.v_proj.weight_scale",
-      "offset": 1059815424,
+      "offset": 980082688,
       "bytes": 2,
       "shape": [
         1
@@ -3988,17 +4151,18 @@
     },
     {
       "name": "model.layers.23.self_attn.v_proj.weight",
-      "offset": 1059819520,
-      "bytes": 409600,
+      "offset": 980086784,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.self_attn.o_proj.weight_scale",
-      "offset": 1060229120,
+      "offset": 980414464,
       "bytes": 2,
       "shape": [
         1
@@ -4007,17 +4171,18 @@
     },
     {
       "name": "model.layers.23.self_attn.o_proj.weight",
-      "offset": 1060233216,
-      "bytes": 1638400,
+      "offset": 980418560,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.mlp.gate_proj.weight_scale",
-      "offset": 1061871616,
+      "offset": 981729280,
       "bytes": 2,
       "shape": [
         1
@@ -4026,17 +4191,18 @@
     },
     {
       "name": "model.layers.23.mlp.gate_proj.weight",
-      "offset": 1061875712,
-      "bytes": 4423680,
+      "offset": 981733376,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.mlp.up_proj.weight_scale",
-      "offset": 1066299392,
+      "offset": 985272320,
       "bytes": 2,
       "shape": [
         1
@@ -4045,17 +4211,18 @@
     },
     {
       "name": "model.layers.23.mlp.up_proj.weight",
-      "offset": 1066303488,
-      "bytes": 4423680,
+      "offset": 985276416,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.23.mlp.down_proj.weight_scale",
-      "offset": 1070727168,
+      "offset": 988815360,
       "bytes": 2,
       "shape": [
         1
@@ -4064,17 +4231,18 @@
     },
     {
       "name": "model.layers.23.mlp.down_proj.weight",
-      "offset": 1070731264,
-      "bytes": 4423680,
+      "offset": 988819456,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.24.input_layernorm.weight",
-      "offset": 1075154944,
+      "offset": 992382976,
       "bytes": 5120,
       "shape": [
         2560
@@ -4083,7 +4251,7 @@
     },
     {
       "name": "model.layers.24.post_attention_layernorm.weight",
-      "offset": 1075163136,
+      "offset": 992391168,
       "bytes": 5120,
       "shape": [
         2560
@@ -4092,7 +4260,7 @@
     },
     {
       "name": "model.layers.24.self_attn.attn_sub_norm.weight",
-      "offset": 1075171328,
+      "offset": 992399360,
       "bytes": 5120,
       "shape": [
         2560
@@ -4101,7 +4269,7 @@
     },
     {
       "name": "model.layers.24.mlp.ffn_sub_norm.weight",
-      "offset": 1075179520,
+      "offset": 992407552,
       "bytes": 13824,
       "shape": [
         6912
@@ -4110,7 +4278,7 @@
     },
     {
       "name": "model.layers.24.self_attn.q_proj.weight_scale",
-      "offset": 1075195904,
+      "offset": 992423936,
       "bytes": 2,
       "shape": [
         1
@@ -4119,17 +4287,18 @@
     },
     {
       "name": "model.layers.24.self_attn.q_proj.weight",
-      "offset": 1075200000,
-      "bytes": 1638400,
+      "offset": 992428032,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.self_attn.k_proj.weight_scale",
-      "offset": 1076838400,
+      "offset": 993738752,
       "bytes": 2,
       "shape": [
         1
@@ -4138,17 +4307,18 @@
     },
     {
       "name": "model.layers.24.self_attn.k_proj.weight",
-      "offset": 1076842496,
-      "bytes": 409600,
+      "offset": 993742848,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.self_attn.v_proj.weight_scale",
-      "offset": 1077252096,
+      "offset": 994070528,
       "bytes": 2,
       "shape": [
         1
@@ -4157,17 +4327,18 @@
     },
     {
       "name": "model.layers.24.self_attn.v_proj.weight",
-      "offset": 1077256192,
-      "bytes": 409600,
+      "offset": 994074624,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.self_attn.o_proj.weight_scale",
-      "offset": 1077665792,
+      "offset": 994402304,
       "bytes": 2,
       "shape": [
         1
@@ -4176,17 +4347,18 @@
     },
     {
       "name": "model.layers.24.self_attn.o_proj.weight",
-      "offset": 1077669888,
-      "bytes": 1638400,
+      "offset": 994406400,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.mlp.gate_proj.weight_scale",
-      "offset": 1079308288,
+      "offset": 995717120,
       "bytes": 2,
       "shape": [
         1
@@ -4195,17 +4367,18 @@
     },
     {
       "name": "model.layers.24.mlp.gate_proj.weight",
-      "offset": 1079312384,
-      "bytes": 4423680,
+      "offset": 995721216,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.mlp.up_proj.weight_scale",
-      "offset": 1083736064,
+      "offset": 999260160,
       "bytes": 2,
       "shape": [
         1
@@ -4214,17 +4387,18 @@
     },
     {
       "name": "model.layers.24.mlp.up_proj.weight",
-      "offset": 1083740160,
-      "bytes": 4423680,
+      "offset": 999264256,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.24.mlp.down_proj.weight_scale",
-      "offset": 1088163840,
+      "offset": 1002803200,
       "bytes": 2,
       "shape": [
         1
@@ -4233,17 +4407,18 @@
     },
     {
       "name": "model.layers.24.mlp.down_proj.weight",
-      "offset": 1088167936,
-      "bytes": 4423680,
+      "offset": 1002807296,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.25.input_layernorm.weight",
-      "offset": 1092591616,
+      "offset": 1006370816,
       "bytes": 5120,
       "shape": [
         2560
@@ -4252,7 +4427,7 @@
     },
     {
       "name": "model.layers.25.post_attention_layernorm.weight",
-      "offset": 1092599808,
+      "offset": 1006379008,
       "bytes": 5120,
       "shape": [
         2560
@@ -4261,7 +4436,7 @@
     },
     {
       "name": "model.layers.25.self_attn.attn_sub_norm.weight",
-      "offset": 1092608000,
+      "offset": 1006387200,
       "bytes": 5120,
       "shape": [
         2560
@@ -4270,7 +4445,7 @@
     },
     {
       "name": "model.layers.25.mlp.ffn_sub_norm.weight",
-      "offset": 1092616192,
+      "offset": 1006395392,
       "bytes": 13824,
       "shape": [
         6912
@@ -4279,7 +4454,7 @@
     },
     {
       "name": "model.layers.25.self_attn.q_proj.weight_scale",
-      "offset": 1092632576,
+      "offset": 1006411776,
       "bytes": 2,
       "shape": [
         1
@@ -4288,17 +4463,18 @@
     },
     {
       "name": "model.layers.25.self_attn.q_proj.weight",
-      "offset": 1092636672,
-      "bytes": 1638400,
+      "offset": 1006415872,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.self_attn.k_proj.weight_scale",
-      "offset": 1094275072,
+      "offset": 1007726592,
       "bytes": 2,
       "shape": [
         1
@@ -4307,17 +4483,18 @@
     },
     {
       "name": "model.layers.25.self_attn.k_proj.weight",
-      "offset": 1094279168,
-      "bytes": 409600,
+      "offset": 1007730688,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.self_attn.v_proj.weight_scale",
-      "offset": 1094688768,
+      "offset": 1008058368,
       "bytes": 2,
       "shape": [
         1
@@ -4326,17 +4503,18 @@
     },
     {
       "name": "model.layers.25.self_attn.v_proj.weight",
-      "offset": 1094692864,
-      "bytes": 409600,
+      "offset": 1008062464,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.self_attn.o_proj.weight_scale",
-      "offset": 1095102464,
+      "offset": 1008390144,
       "bytes": 2,
       "shape": [
         1
@@ -4345,17 +4523,18 @@
     },
     {
       "name": "model.layers.25.self_attn.o_proj.weight",
-      "offset": 1095106560,
-      "bytes": 1638400,
+      "offset": 1008394240,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.mlp.gate_proj.weight_scale",
-      "offset": 1096744960,
+      "offset": 1009704960,
       "bytes": 2,
       "shape": [
         1
@@ -4364,17 +4543,18 @@
     },
     {
       "name": "model.layers.25.mlp.gate_proj.weight",
-      "offset": 1096749056,
-      "bytes": 4423680,
+      "offset": 1009709056,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.mlp.up_proj.weight_scale",
-      "offset": 1101172736,
+      "offset": 1013248000,
       "bytes": 2,
       "shape": [
         1
@@ -4383,17 +4563,18 @@
     },
     {
       "name": "model.layers.25.mlp.up_proj.weight",
-      "offset": 1101176832,
-      "bytes": 4423680,
+      "offset": 1013252096,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.25.mlp.down_proj.weight_scale",
-      "offset": 1105600512,
+      "offset": 1016791040,
       "bytes": 2,
       "shape": [
         1
@@ -4402,17 +4583,18 @@
     },
     {
       "name": "model.layers.25.mlp.down_proj.weight",
-      "offset": 1105604608,
-      "bytes": 4423680,
+      "offset": 1016795136,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.26.input_layernorm.weight",
-      "offset": 1110028288,
+      "offset": 1020358656,
       "bytes": 5120,
       "shape": [
         2560
@@ -4421,7 +4603,7 @@
     },
     {
       "name": "model.layers.26.post_attention_layernorm.weight",
-      "offset": 1110036480,
+      "offset": 1020366848,
       "bytes": 5120,
       "shape": [
         2560
@@ -4430,7 +4612,7 @@
     },
     {
       "name": "model.layers.26.self_attn.attn_sub_norm.weight",
-      "offset": 1110044672,
+      "offset": 1020375040,
       "bytes": 5120,
       "shape": [
         2560
@@ -4439,7 +4621,7 @@
     },
     {
       "name": "model.layers.26.mlp.ffn_sub_norm.weight",
-      "offset": 1110052864,
+      "offset": 1020383232,
       "bytes": 13824,
       "shape": [
         6912
@@ -4448,7 +4630,7 @@
     },
     {
       "name": "model.layers.26.self_attn.q_proj.weight_scale",
-      "offset": 1110069248,
+      "offset": 1020399616,
       "bytes": 2,
       "shape": [
         1
@@ -4457,17 +4639,18 @@
     },
     {
       "name": "model.layers.26.self_attn.q_proj.weight",
-      "offset": 1110073344,
-      "bytes": 1638400,
+      "offset": 1020403712,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.self_attn.k_proj.weight_scale",
-      "offset": 1111711744,
+      "offset": 1021714432,
       "bytes": 2,
       "shape": [
         1
@@ -4476,17 +4659,18 @@
     },
     {
       "name": "model.layers.26.self_attn.k_proj.weight",
-      "offset": 1111715840,
-      "bytes": 409600,
+      "offset": 1021718528,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.self_attn.v_proj.weight_scale",
-      "offset": 1112125440,
+      "offset": 1022046208,
       "bytes": 2,
       "shape": [
         1
@@ -4495,17 +4679,18 @@
     },
     {
       "name": "model.layers.26.self_attn.v_proj.weight",
-      "offset": 1112129536,
-      "bytes": 409600,
+      "offset": 1022050304,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.self_attn.o_proj.weight_scale",
-      "offset": 1112539136,
+      "offset": 1022377984,
       "bytes": 2,
       "shape": [
         1
@@ -4514,17 +4699,18 @@
     },
     {
       "name": "model.layers.26.self_attn.o_proj.weight",
-      "offset": 1112543232,
-      "bytes": 1638400,
+      "offset": 1022382080,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.mlp.gate_proj.weight_scale",
-      "offset": 1114181632,
+      "offset": 1023692800,
       "bytes": 2,
       "shape": [
         1
@@ -4533,17 +4719,18 @@
     },
     {
       "name": "model.layers.26.mlp.gate_proj.weight",
-      "offset": 1114185728,
-      "bytes": 4423680,
+      "offset": 1023696896,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.mlp.up_proj.weight_scale",
-      "offset": 1118609408,
+      "offset": 1027235840,
       "bytes": 2,
       "shape": [
         1
@@ -4552,17 +4739,18 @@
     },
     {
       "name": "model.layers.26.mlp.up_proj.weight",
-      "offset": 1118613504,
-      "bytes": 4423680,
+      "offset": 1027239936,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.26.mlp.down_proj.weight_scale",
-      "offset": 1123037184,
+      "offset": 1030778880,
       "bytes": 2,
       "shape": [
         1
@@ -4571,17 +4759,18 @@
     },
     {
       "name": "model.layers.26.mlp.down_proj.weight",
-      "offset": 1123041280,
-      "bytes": 4423680,
+      "offset": 1030782976,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.27.input_layernorm.weight",
-      "offset": 1127464960,
+      "offset": 1034346496,
       "bytes": 5120,
       "shape": [
         2560
@@ -4590,7 +4779,7 @@
     },
     {
       "name": "model.layers.27.post_attention_layernorm.weight",
-      "offset": 1127473152,
+      "offset": 1034354688,
       "bytes": 5120,
       "shape": [
         2560
@@ -4599,7 +4788,7 @@
     },
     {
       "name": "model.layers.27.self_attn.attn_sub_norm.weight",
-      "offset": 1127481344,
+      "offset": 1034362880,
       "bytes": 5120,
       "shape": [
         2560
@@ -4608,7 +4797,7 @@
     },
     {
       "name": "model.layers.27.mlp.ffn_sub_norm.weight",
-      "offset": 1127489536,
+      "offset": 1034371072,
       "bytes": 13824,
       "shape": [
         6912
@@ -4617,7 +4806,7 @@
     },
     {
       "name": "model.layers.27.self_attn.q_proj.weight_scale",
-      "offset": 1127505920,
+      "offset": 1034387456,
       "bytes": 2,
       "shape": [
         1
@@ -4626,17 +4815,18 @@
     },
     {
       "name": "model.layers.27.self_attn.q_proj.weight",
-      "offset": 1127510016,
-      "bytes": 1638400,
+      "offset": 1034391552,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.self_attn.k_proj.weight_scale",
-      "offset": 1129148416,
+      "offset": 1035702272,
       "bytes": 2,
       "shape": [
         1
@@ -4645,17 +4835,18 @@
     },
     {
       "name": "model.layers.27.self_attn.k_proj.weight",
-      "offset": 1129152512,
-      "bytes": 409600,
+      "offset": 1035706368,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.self_attn.v_proj.weight_scale",
-      "offset": 1129562112,
+      "offset": 1036034048,
       "bytes": 2,
       "shape": [
         1
@@ -4664,17 +4855,18 @@
     },
     {
       "name": "model.layers.27.self_attn.v_proj.weight",
-      "offset": 1129566208,
-      "bytes": 409600,
+      "offset": 1036038144,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.self_attn.o_proj.weight_scale",
-      "offset": 1129975808,
+      "offset": 1036365824,
       "bytes": 2,
       "shape": [
         1
@@ -4683,17 +4875,18 @@
     },
     {
       "name": "model.layers.27.self_attn.o_proj.weight",
-      "offset": 1129979904,
-      "bytes": 1638400,
+      "offset": 1036369920,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.mlp.gate_proj.weight_scale",
-      "offset": 1131618304,
+      "offset": 1037680640,
       "bytes": 2,
       "shape": [
         1
@@ -4702,17 +4895,18 @@
     },
     {
       "name": "model.layers.27.mlp.gate_proj.weight",
-      "offset": 1131622400,
-      "bytes": 4423680,
+      "offset": 1037684736,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.mlp.up_proj.weight_scale",
-      "offset": 1136046080,
+      "offset": 1041223680,
       "bytes": 2,
       "shape": [
         1
@@ -4721,17 +4915,18 @@
     },
     {
       "name": "model.layers.27.mlp.up_proj.weight",
-      "offset": 1136050176,
-      "bytes": 4423680,
+      "offset": 1041227776,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.27.mlp.down_proj.weight_scale",
-      "offset": 1140473856,
+      "offset": 1044766720,
       "bytes": 2,
       "shape": [
         1
@@ -4740,17 +4935,18 @@
     },
     {
       "name": "model.layers.27.mlp.down_proj.weight",
-      "offset": 1140477952,
-      "bytes": 4423680,
+      "offset": 1044770816,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.28.input_layernorm.weight",
-      "offset": 1144901632,
+      "offset": 1048334336,
       "bytes": 5120,
       "shape": [
         2560
@@ -4759,7 +4955,7 @@
     },
     {
       "name": "model.layers.28.post_attention_layernorm.weight",
-      "offset": 1144909824,
+      "offset": 1048342528,
       "bytes": 5120,
       "shape": [
         2560
@@ -4768,7 +4964,7 @@
     },
     {
       "name": "model.layers.28.self_attn.attn_sub_norm.weight",
-      "offset": 1144918016,
+      "offset": 1048350720,
       "bytes": 5120,
       "shape": [
         2560
@@ -4777,7 +4973,7 @@
     },
     {
       "name": "model.layers.28.mlp.ffn_sub_norm.weight",
-      "offset": 1144926208,
+      "offset": 1048358912,
       "bytes": 13824,
       "shape": [
         6912
@@ -4786,7 +4982,7 @@
     },
     {
       "name": "model.layers.28.self_attn.q_proj.weight_scale",
-      "offset": 1144942592,
+      "offset": 1048375296,
       "bytes": 2,
       "shape": [
         1
@@ -4795,17 +4991,18 @@
     },
     {
       "name": "model.layers.28.self_attn.q_proj.weight",
-      "offset": 1144946688,
-      "bytes": 1638400,
+      "offset": 1048379392,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.self_attn.k_proj.weight_scale",
-      "offset": 1146585088,
+      "offset": 1049690112,
       "bytes": 2,
       "shape": [
         1
@@ -4814,17 +5011,18 @@
     },
     {
       "name": "model.layers.28.self_attn.k_proj.weight",
-      "offset": 1146589184,
-      "bytes": 409600,
+      "offset": 1049694208,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.self_attn.v_proj.weight_scale",
-      "offset": 1146998784,
+      "offset": 1050021888,
       "bytes": 2,
       "shape": [
         1
@@ -4833,17 +5031,18 @@
     },
     {
       "name": "model.layers.28.self_attn.v_proj.weight",
-      "offset": 1147002880,
-      "bytes": 409600,
+      "offset": 1050025984,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.self_attn.o_proj.weight_scale",
-      "offset": 1147412480,
+      "offset": 1050353664,
       "bytes": 2,
       "shape": [
         1
@@ -4852,17 +5051,18 @@
     },
     {
       "name": "model.layers.28.self_attn.o_proj.weight",
-      "offset": 1147416576,
-      "bytes": 1638400,
+      "offset": 1050357760,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.mlp.gate_proj.weight_scale",
-      "offset": 1149054976,
+      "offset": 1051668480,
       "bytes": 2,
       "shape": [
         1
@@ -4871,17 +5071,18 @@
     },
     {
       "name": "model.layers.28.mlp.gate_proj.weight",
-      "offset": 1149059072,
-      "bytes": 4423680,
+      "offset": 1051672576,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.mlp.up_proj.weight_scale",
-      "offset": 1153482752,
+      "offset": 1055211520,
       "bytes": 2,
       "shape": [
         1
@@ -4890,17 +5091,18 @@
     },
     {
       "name": "model.layers.28.mlp.up_proj.weight",
-      "offset": 1153486848,
-      "bytes": 4423680,
+      "offset": 1055215616,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.28.mlp.down_proj.weight_scale",
-      "offset": 1157910528,
+      "offset": 1058754560,
       "bytes": 2,
       "shape": [
         1
@@ -4909,17 +5111,18 @@
     },
     {
       "name": "model.layers.28.mlp.down_proj.weight",
-      "offset": 1157914624,
-      "bytes": 4423680,
+      "offset": 1058758656,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.layers.29.input_layernorm.weight",
-      "offset": 1162338304,
+      "offset": 1062322176,
       "bytes": 5120,
       "shape": [
         2560
@@ -4928,7 +5131,7 @@
     },
     {
       "name": "model.layers.29.post_attention_layernorm.weight",
-      "offset": 1162346496,
+      "offset": 1062330368,
       "bytes": 5120,
       "shape": [
         2560
@@ -4937,7 +5140,7 @@
     },
     {
       "name": "model.layers.29.self_attn.attn_sub_norm.weight",
-      "offset": 1162354688,
+      "offset": 1062338560,
       "bytes": 5120,
       "shape": [
         2560
@@ -4946,7 +5149,7 @@
     },
     {
       "name": "model.layers.29.mlp.ffn_sub_norm.weight",
-      "offset": 1162362880,
+      "offset": 1062346752,
       "bytes": 13824,
       "shape": [
         6912
@@ -4955,7 +5158,7 @@
     },
     {
       "name": "model.layers.29.self_attn.q_proj.weight_scale",
-      "offset": 1162379264,
+      "offset": 1062363136,
       "bytes": 2,
       "shape": [
         1
@@ -4964,17 +5167,18 @@
     },
     {
       "name": "model.layers.29.self_attn.q_proj.weight",
-      "offset": 1162383360,
-      "bytes": 1638400,
+      "offset": 1062367232,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.self_attn.k_proj.weight_scale",
-      "offset": 1164021760,
+      "offset": 1063677952,
       "bytes": 2,
       "shape": [
         1
@@ -4983,17 +5187,18 @@
     },
     {
       "name": "model.layers.29.self_attn.k_proj.weight",
-      "offset": 1164025856,
-      "bytes": 409600,
+      "offset": 1063682048,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.self_attn.v_proj.weight_scale",
-      "offset": 1164435456,
+      "offset": 1064009728,
       "bytes": 2,
       "shape": [
         1
@@ -5002,17 +5207,18 @@
     },
     {
       "name": "model.layers.29.self_attn.v_proj.weight",
-      "offset": 1164439552,
-      "bytes": 409600,
+      "offset": 1064013824,
+      "bytes": 327680,
       "shape": [
         640,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.self_attn.o_proj.weight_scale",
-      "offset": 1164849152,
+      "offset": 1064341504,
       "bytes": 2,
       "shape": [
         1
@@ -5021,17 +5227,18 @@
     },
     {
       "name": "model.layers.29.self_attn.o_proj.weight",
-      "offset": 1164853248,
-      "bytes": 1638400,
+      "offset": 1064345600,
+      "bytes": 1310720,
       "shape": [
         2560,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.mlp.gate_proj.weight_scale",
-      "offset": 1166491648,
+      "offset": 1065656320,
       "bytes": 2,
       "shape": [
         1
@@ -5040,17 +5247,18 @@
     },
     {
       "name": "model.layers.29.mlp.gate_proj.weight",
-      "offset": 1166495744,
-      "bytes": 4423680,
+      "offset": 1065660416,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.mlp.up_proj.weight_scale",
-      "offset": 1170919424,
+      "offset": 1069199360,
       "bytes": 2,
       "shape": [
         1
@@ -5059,17 +5267,18 @@
     },
     {
       "name": "model.layers.29.mlp.up_proj.weight",
-      "offset": 1170923520,
-      "bytes": 4423680,
+      "offset": 1069203456,
+      "bytes": 3538944,
       "shape": [
         6912,
         2560
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 512
     },
     {
       "name": "model.layers.29.mlp.down_proj.weight_scale",
-      "offset": 1175347200,
+      "offset": 1072742400,
       "bytes": 2,
       "shape": [
         1
@@ -5078,17 +5287,18 @@
     },
     {
       "name": "model.layers.29.mlp.down_proj.weight",
-      "offset": 1175351296,
-      "bytes": 4423680,
+      "offset": 1072746496,
+      "bytes": 3563520,
       "shape": [
         2560,
         6912
       ],
-      "format": "ternary_u2_rowmajor"
+      "format": "ternary_radix3_5_rowmajor",
+      "row_stride_bytes": 1392
     },
     {
       "name": "model.norm.weight",
-      "offset": 1179774976,
+      "offset": 1076310016,
       "bytes": 5120,
       "shape": [
         2560
@@ -5097,7 +5307,7 @@
     }
   ],
   "kv_cache": {
-    "offset": 1179783168,
+    "offset": 1076318208,
     "bytes": 314572800,
     "shape": [
       30,
@@ -5116,7 +5326,7 @@
     ]
   },
   "scratch": {
-    "offset": 1494355968,
+    "offset": 1390891008,
     "bytes": 16777216
   },
   "aliases": {

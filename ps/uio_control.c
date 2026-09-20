@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 #include "uio_control.h"
+#include "model_config.h"
 static volatile uint32_t *registers;
 static int device_fd;
 
@@ -89,6 +90,7 @@ static void open_control_impl(int generation_owner) {
     registers = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_SHARED, device_fd, 0);
     if (registers == MAP_FAILED) fail("mmap UIO");
     if (rd(0)==0x424e5431) {
+        require(rd(0x24)==BITNET_MODEL_ABI,"Firmware/model packing ABI mismatch; load matching firmware");
         uint32_t capabilities = rd(8);
         if (capabilities & 8192)
             require(!(rd(0x804)&(generation_owner ? 1 : 0x101)), "Generation owns active or retained context; clear it through its owner before using diagnostic clients");

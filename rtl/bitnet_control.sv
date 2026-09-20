@@ -973,6 +973,7 @@ module bitnet_control (
                     16'h0014: s_axi_rdata <= {22'd0, irq_enable};
                     16'h0018: s_axi_rdata <= {22'd0, irq_sources};
                     16'h0020: s_axi_rdata <= ticks;
+                    16'h0024: s_axi_rdata <= bitnet_model_pkg::MODEL_ABI;
                     16'h0040: s_axi_rdata <= activations[31:0];
                     16'h0044: s_axi_rdata <= activations[63:32];
                     16'h0048: s_axi_rdata <= activations[95:64];
