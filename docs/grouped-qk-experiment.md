@@ -110,3 +110,12 @@ Grouped V synthesis uses 14,578 LUTs / 2,530 registers / eight BRAM tiles /
 32 DSPs for four queries. Estimated setup slack is +1.983 ns in both cases at
 100 MHz. Complete grouped-attention synthesis is the next resource gate; it
 must account for softmax and the additional score/probability storage.
+
+
+Complete two-query attention synthesizes to 31,032 LUTs, 17,262 registers,
+22 BRAM tiles and 28 DSPs, with +1.404 ns estimated setup slack at 100 MHz.
+The eight additional score/probability RAM tiles infer as block RAM; no
+requested-RAM inference failure was reported. This confirms the full storage
+cost of the shared-softmax design. It remains an out-of-context estimate;
+choosing a head width and integrating DMA/controllers requires a full-design
+resource and timing check. Source snapshot: 14da417.
