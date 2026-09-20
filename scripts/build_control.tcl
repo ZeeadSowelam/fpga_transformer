@@ -6,6 +6,7 @@ if {$argc>1} {error "Usage: -tclargs all|synth|implement"}
 set phase [expr {$argc==0 ? "all" : [lindex $argv 0]}]
 if {$phase ni {all synth implement}} {error "Unknown control build phase $phase"}
 set build_root [file normalize [file join [file dirname [info script]] ..]]
+source [file join $build_root boards kv260 board_config.tcl]
 if {$phase eq "implement"} {
     set root $build_root
     set output [file join $root build control]
@@ -55,6 +56,16 @@ wait_on_run impl_1
 if {[get_property PROGRESS [get_runs impl_1]] ne "100%"} { error "Implementation failed" }
 open_run impl_1
 if {[get_property PERIOD [get_clocks clk_pl_0]] != 10.0} { error "PL0 must be timed at the physical 100 MHz" }
+set control_clock_pin [get_pins -hier -filter {NAME =~ */control/inst/clk}]
+if {[llength $control_clock_pin]!=1} { error "Missing or ambiguous control clock sink" }
+set control_clock [get_clocks -of_objects $control_clock_pin]
+if {[llength $control_clock]!=1} { error "Missing or ambiguous generated control clock" }
+set control_period [get_property PERIOD $control_clock]
+if {abs($control_period-1000000000.0/$BITNET_PL_CLOCK_HZ)>0.000501} { error "Wrong generated control clock period" }
+set clock_channel [open [file join $output clock.json] w]
+puts $clock_channel [format {{"nominal_hz":%d,"input_period_ns":10.0,"output_period_ns":%.6f,"output_clock":"%s"}} \
+    $BITNET_PL_CLOCK_HZ $control_period [get_property NAME $control_clock]]
+close $clock_channel
 report_utilization -file [file join $output utilization.rpt]
 report_timing_summary -file [file join $output timing.rpt]
 set setup_slack [get_property SLACK [get_timing_paths -max_paths 1 -setup]]

@@ -2,6 +2,7 @@
 #pragma once
 #include <stdint.h>
 #define BITNET_RESERVED_PATH "/sys/firmware/devicetree/base/reserved-memory/bitnet@800000000"
+#define BITNET_PL_CLOCK_HZ UINT32_C(125000000)
 #define BITNET_DDR_BASE UINT64_C(0x800000000)
 #define BITNET_DDR_LIMIT UINT64_C(0x880000000)
 #define BITNET_SCRATCH_BASE UINT64_C(0x852e75000)

@@ -8,6 +8,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+try:
+    from tools.control_clock import check_input_clock, validate_clock
+except ImportError:
+    from control_clock import check_input_clock, validate_clock
 
 
 def sha(path):
@@ -23,6 +27,9 @@ def main():
     manifest = json.loads((args.package / 'manifest.json').read_text())
     if manifest['application'] != 'bitnet-control':
         raise ValueError('Unsupported firmware application')
+    validate_clock(manifest['clocks'],manifest['board']['pl_clock_hz'])
+    input_hz=check_input_clock()
+    print(f'PL0 input {input_hz} Hz; package control clock {manifest["board"]["pl_clock_hz"]} Hz',flush=True)
     files = manifest['files']
     if set(files) != {'bitnet-control.bit.bin', 'bitnet-control.dtbo', 'shell.json'}:
         raise ValueError('Unexpected package contents')

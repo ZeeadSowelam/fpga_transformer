@@ -51,8 +51,18 @@ set_property -dict [list \
     CONFIG.PSU__SAXIGP5__DATA_WIDTH {128} \
     CONFIG.PSU__USE__IRQ0 {1} \
     CONFIG.PSU__FPGA_PL0_ENABLE {1} \
+    CONFIG.PSU__PSS_REF_CLK__FREQMHZ {33.333333} \
+    CONFIG.PSU__CRL_APB__PL0_REF_CTRL__SRCSEL {IOPLL} \
     CONFIG.PSU__CRL_APB__PL0_REF_CTRL__FREQMHZ {100} \
 ] $ps
+set clkgen [create_bd_cell -type ip -vlnv xilinx.com:ip:clk_wiz:6.0 clkgen]
+set_property -dict [list CONFIG.PRIM_SOURCE {No_buffer} \
+    CONFIG.PRIM_IN_FREQ [expr {[get_property CONFIG.FREQ_HZ [get_bd_pins ps/pl_clk0]]/1000000.0}] \
+    CONFIG.CLKOUT1_REQUESTED_OUT_FREQ [expr {$BITNET_PL_CLOCK_HZ/1000000.0}] \
+    CONFIG.RESET_TYPE {ACTIVE_LOW}] $clkgen
+set_property CONFIG.PRIM_IN_FREQ.VALUE_SRC USER $clkgen
+connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins clkgen/clk_in1]
+connect_bd_net [get_bd_pins ps/pl_resetn0] [get_bd_pins clkgen/resetn]
 set reset [create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 reset]
 set control [create_bd_cell -type module -reference bitnet_control_wrapper control]
 set fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 fabric]
@@ -67,11 +77,12 @@ set attention_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $attention_fabric
 set interrupt [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 interrupt]
 set_property -dict [list CONFIG.NUM_PORTS {1}] $interrupt
-connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/maxihpm0_fpd_aclk] [get_bd_pins fabric/aclk] [get_bd_pins reset/slowest_sync_clk] [get_bd_pins control/clk]
-connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp0_fpd_aclk] [get_bd_pins memory_fabric/aclk]
-connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp1_fpd_aclk] [get_bd_pins matvec_fabric/aclk]
-connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp2_fpd_aclk] [get_bd_pins vector_fabric/aclk]
-connect_bd_net [get_bd_pins ps/pl_clk0] [get_bd_pins ps/saxihp3_fpd_aclk] [get_bd_pins attention_fabric/aclk]
+connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/maxihpm0_fpd_aclk] [get_bd_pins fabric/aclk] [get_bd_pins reset/slowest_sync_clk] [get_bd_pins control/clk]
+connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp0_fpd_aclk] [get_bd_pins memory_fabric/aclk]
+connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp1_fpd_aclk] [get_bd_pins matvec_fabric/aclk]
+connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp2_fpd_aclk] [get_bd_pins vector_fabric/aclk]
+connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp3_fpd_aclk] [get_bd_pins attention_fabric/aclk]
+connect_bd_net [get_bd_pins clkgen/locked] [get_bd_pins reset/dcm_locked]
 connect_bd_net [get_bd_pins ps/pl_resetn0] [get_bd_pins reset/ext_reset_in]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins fabric/aresetn] [get_bd_pins control/resetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins memory_fabric/aresetn]
@@ -108,6 +119,12 @@ set attention_ddr [get_bd_addr_segs -quiet ps/SAXIGP5/HP3_DDR_HIGH]
 if {[llength $attention_ddr] != 1} { error "PS HP3 high-DDR segment missing" }
 assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_address_space [get_bd_addr_spaces control/attn_axi] $attention_ddr -force
 validate_bd_design
+# Validate the actual divider ratio against the physical 100 MHz PS input.
+# PS metadata has an eight-Hz rounding difference; the input XDC fixes its
+# nominal physical period, so use that input for the output-frequency check.
+set generated_hz [expr {100000000.0 * [get_property CONFIG.MMCM_CLKFBOUT_MULT_F $clkgen] / \
+    [get_property CONFIG.MMCM_DIVCLK_DIVIDE $clkgen] / [get_property CONFIG.MMCM_CLKOUT0_DIVIDE_F $clkgen]}]
+if {abs($generated_hz-$BITNET_PL_CLOCK_HZ)>0.001} { error "Clocking Wizard cannot produce requested PL frequency: $generated_hz" }
 save_bd_design
 generate_target all [get_files system.bd]
 set wrapper [make_wrapper -files [get_files system.bd] -top]

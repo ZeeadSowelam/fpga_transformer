@@ -41,7 +41,7 @@ def main():
             ([ROOT / 'ps' / name for name in ['control_smoke.c', 'ddr_bench.c', 'port_bandwidth_bench.c', 'matvec_bench.c', 'vector_bench.c', 'attention_bench.c', 'layer_bench.c', 'uio_control.c',
               'decoder_bench.c', 'head_bench.c', 'generation_bench.c', 'token_transport.c', 'uio_control.h', 'board_config.h', 'model_config.h', 'model_load.c', 'model_memory.c', 'model_memory.h',
               'reserved_memory.c', 'reserved_memory.h', 'Makefile']], REMOTE + '/ps/', False),
-            ([ROOT / 'tools' / name for name in ['board_deploy.py', 'board_memory.py', 'board_matvec.py',
+            ([ROOT / 'tools' / name for name in ['board_deploy.py', 'control_clock.py', 'board_memory.py', 'board_matvec.py',
               'board_vector.py', 'board_attention.py', 'board_layer.py', 'board_decoder.py', 'board_head.py', 'board_generation.py', 'board_model.py', 'model_image.py', 'model_spec.py']], REMOTE + '/tools/', False),
             ([ROOT / 'model' / name for name in ['layout.json','config.json','source.lock.json']], REMOTE + '/model/', False),
             ([ROOT / 'boards/kv260/memory.json'], REMOTE + '/boards/kv260/', False),

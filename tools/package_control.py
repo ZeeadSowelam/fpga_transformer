@@ -4,11 +4,11 @@ import argparse
 import hashlib
 import json
 import os
-import re
 from pathlib import Path
 import shutil
 import subprocess
 from tools.control_build import verify
+from tools.control_clock import validate_clock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,8 +30,7 @@ def main():
     timing = (build / 'timing.rpt').read_text()
     if 'All user specified timing constraints are met.' not in timing:
         raise SystemExit('Control build has not passed timing')
-    if not re.search(r'^clk_pl_0\s+\{[^}]+\}\s+10\.000\s+100\.000\s*$', timing, re.MULTILINE):
-        raise SystemExit('Control timing report must constrain the physical PL clock to 100 MHz')
+    clocks=validate_clock(json.loads((build/'clock.json').read_text()),cfg['pl_clock_hz'])
     output = ROOT / 'build/firmware/bitnet-control'
     output.mkdir(parents=True, exist_ok=True)
     bit = output / 'bitnet-control.bit'
@@ -78,7 +77,7 @@ def main():
                     '-o', str(output / 'bitnet-control.dtbo'), str(dts)], check=True)
     (output / 'shell.json').write_text(json.dumps({'shell_type': 'XRT_FLAT', 'num_slots': '1'}, indent=2) + '\n')
     files = ['bitnet-control.bit.bin', 'bitnet-control.dtbo', 'shell.json']
-    manifest = dict(application='bitnet-control', board=cfg,
+    manifest = dict(application='bitnet-control', board=cfg, clocks=clocks,
                     files={f: dict(bytes=(output / f).stat().st_size, sha256=sha(output / f)) for f in files},
                     sources=receipt['sources'],
                     build_artifacts=receipt['artifacts'],

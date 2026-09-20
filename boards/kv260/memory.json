@@ -4,5 +4,6 @@
   "reserved_node": "bitnet@800000000",
   "fit_config": "conf-smk-k26-revA-sck-kv-g-revB",
   "control_base": 2751463424,
-  "control_bytes": 65536
+  "control_bytes": 65536,
+  "pl_clock_hz": 125000000
 }
