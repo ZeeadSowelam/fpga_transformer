@@ -533,14 +533,14 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2);
     task automatic admission_tests;
         logic [31:0] status;
         for(integer i=0;i<8192;i++) memory.memory[index_of(SCRATCH+'h60000+i*16)]=CANARY;
-        for(integer i=0;i<64;i++) memory.memory[index_of(SCRATCH+'h80000+i*16)]=128'h55555555555555555555555555555555;
+        for(integer i=0;i<4096;i++) memory.memory[index_of(SCRATCH+'h80000+i*16)]=128'h79797979797979797979797979797979;
         // Both layer execution and clear require every real DMA engine idle.
         for(integer e=0;e<4;e++) begin
             case(e)
                 0: begin address_reg('h108,SCRATCH+'h60000); write_reg('h110,8192); write_reg('h100,1); end
                 1: begin
                     address_reg('h208,SCRATCH+'h60000); address_reg('h210,SCRATCH+'h80000);
-                    address_reg('h218,SCRATCH+'ha0000); write_reg('h220,{16'd64,16'd64}); write_reg('h23c,0);
+                    address_reg('h218,SCRATCH+'ha0000); write_reg('h220,{16'd64,16'd2560}); write_reg('h23c,0);
                     write_reg('h200,1);
                 end
                 2: begin
@@ -554,6 +554,19 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2);
                 end
             endcase
             if(!(ddr_busy || mv_busy || vec_busy || attn_busy)) $fatal(1,"Admission peer not busy");
+            if(MVM_PORTS==4) begin
+                if(e==1) begin
+                    if(!mv_busy) $fatal(1,"Projection finished before ownership probe");
+                    write_reg('h300,1,15,0,2);
+                    if(!mv_busy) $fatal(1,"Projection finished before attention probe");
+                    write_reg('h400,1,15,1,2);
+                    if(vec_busy || attn_busy) $fatal(1,"Projection allowed conflicting engine");
+                end else if(e==2 || e==3) begin
+                    if(!(vec_busy || attn_busy)) $fatal(1,"Peer finished before projection probe");
+                    write_reg('h200,1,15,1,2);
+                    if(mv_busy) $fatal(1,"Peer allowed conflicting projection");
+                end
+            end
             write_reg('h500,1,15,0,2); write_reg('h500,3,15,1,2);
             write_reg('h800,1,15,0,2); write_reg('h808,1,15,0,2);
             write_reg('h700,1,15,0,2);
@@ -614,7 +627,15 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2);
         $readmemh("expected.hex",expected);
         $readmemh("input.hex",inputs);
         for(integer i=0;i<LAYER_BEATS;i++) model_original[i]=memory.memory[index_of(MODEL+i*16)];
-        prepare_buffers(); reset_all(); write_reg('h14,124); admission_tests(); clear_all();
+        prepare_buffers(); reset_all(); write_reg('h14,124); admission_tests();
+        if($test$plusargs("OWNERSHIP_ONLY")) begin
+            if(memory.rc || memory.wc || memory.bc || ddr_busy || mv_busy || vec_busy || attn_busy)
+                $fatal(1,"Standalone ownership tests left work active");
+            $display("PASS: standalone projection ownership conflicts and all-peer drain");
+            $display("PASS: 0 layer commands; standalone ownership-only run");
+            $finish;
+        end
+        clear_all();
         for(integer p=0;p<5;p++) begin
             token=p; prepare_buffers(); stale_completions(); start(0,0,p); run_conflicts(); finish(0,18);
         end

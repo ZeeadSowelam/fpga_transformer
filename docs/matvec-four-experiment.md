@@ -75,5 +75,8 @@ acceptance.
 The default two-port public-control regression passes with the new muxes.
 Full-layer simulation at `--control --group-heads 2 --mvm-ports 4` is running,
 with initial intermediate values matching. Its completion is not yet proven.
-Explicit standalone vector/attention/projection conflict tests are also still
-required before selecting four ports in the physical wrapper.
+Standalone vector/attention/projection conflict tests now pass in both
+directions with real DMA peers, correct AXI-Lite rejection and complete drain.
+Reproduce using `tools.sim_layer --control --group-heads 2 --mvm-ports 4
+--ownership-only`; this mode performs no full-layer numerical checks. The
+full numerical run remains separate.

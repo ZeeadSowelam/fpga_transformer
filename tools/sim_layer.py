@@ -13,6 +13,7 @@ from tools.model_spec import ROOT
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ownership-only',action='store_true')
     parser.add_argument('--mvm-ports',type=int,choices=(2,4),default=2)
     parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
@@ -20,12 +21,15 @@ def main():
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
+    if args.ownership_only and (not args.control or args.mvm_ports!=4):
+        parser.error('--ownership-only requires --control --mvm-ports 4')
     args.dma = args.dma or args.control
     out = ROOT / ('build/layer_control_dma_sim' if args.control else 'build/layer_dma_sim' if args.dma else 'build/layer_sim')
     if args.group_heads!=1: out=out.with_name(out.name+f'-group{args.group_heads}')
     if args.mvm_ports!=2:
         if not args.control: parser.error('--mvm-ports requires --control')
         out=out.with_name(out.name+f'-mvm{args.mvm_ports}')
+    if args.ownership_only: out=out.with_name(out.name+'-ownership')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     sources = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
@@ -67,7 +71,7 @@ def main():
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}'] if args.control else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
-                    ['xsim', 'layer_sim', '-runall']]:
+                    ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else [])]]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(result.stdout, end='', flush=True)
@@ -77,7 +81,9 @@ def main():
             completed = re.search(r'PASS: (\d+) layer commands', result.stdout)
             if not completed:
                 raise SystemExit('Layer simulation did not complete')
-            if args.dma:
+            if args.ownership_only and 'PASS: standalone projection ownership conflicts and all-peer drain' not in result.stdout:
+                raise SystemExit('Ownership checks did not complete')
+            if args.dma and not args.ownership_only:
                 verified = re.search(r'VERIFIED: (\d+) stages / (\d+) BF16 intermediate elements', result.stdout)
                 if not verified or int(verified[1]) < 90 or int(verified[2]) < fixtures['compared_elements_per_token'] * 5:
                     raise SystemExit('Missing full-layer intermediate comparisons')
@@ -90,7 +96,8 @@ def main():
     if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
     record = dict(passed=True, mvm_ports=args.mvm_ports, group_heads=args.group_heads, commands=int(completed[1]),
-                  scope=('Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'
+                  scope=('Standalone four-port projection conflict rejection against vector/attention, real DMA and drain; no layer numerical validation or physical deployment' if args.ownership_only else
+                         'Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'
                          if args.control else 'Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'
                          if args.dma else 'Complete layer command sequencing with behavioral engine peers; '
                          'not DMA arithmetic, complete-layer numerical validation or deployment'),
