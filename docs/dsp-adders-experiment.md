@@ -34,3 +34,7 @@ Full accelerator core synthesis uses 115,362 LUTs (98.50%), 64,127 fabric
 registers, 134 BRAM tiles and 777 DSPs. These numbers exclude interconnect
 and top-level overhead; full-chip fit is not established and LUT capacity
 is a serious risk. Source inputs verified; remaining IP synthesis is running.
+
+Full project synthesis completed successfully and build-input verification
+passes. Implementation is now the authoritative full-chip resource/timing
+gate; the 98.5% core LUT usage alone does not prove fit.
