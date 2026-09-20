@@ -26,7 +26,8 @@ module ternary_dot #(
 );
     // Sign extend before negating the most-negative signed coefficient.
     localparam integer SUM_W = ACT_W + 1 + $clog2(LANES);
-    logic signed [SUM_W-1:0] tree [1:2*LANES-1];
+    // Trade spare DSP arithmetic for LUT/routing capacity in wide projections.
+    (* use_dsp="yes" *) logic signed [SUM_W-1:0] tree [1:2*LANES-1];
     logic [LANES-1:0] bad_code;
     logic signed [ACC_W-1:0] accumulator;
     logic packet_error;
@@ -34,7 +35,7 @@ module ternary_dot #(
     logic signed [SUM_W-1:0] beat_sum;
     localparam integer GROUPS = LANES >= 16 ? 4 : 1;
     logic signed [SUM_W-1:0] group_sum [0:GROUPS-1];
-    logic signed [SUM_W-1:0] upper_tree [1:2*GROUPS-1];
+    (* use_dsp="yes" *) logic signed [SUM_W-1:0] upper_tree [1:2*GROUPS-1];
     logic group_valid, group_last, group_error, beat_ready;
     for (genvar group_index=0;group_index<GROUPS;group_index++) begin : group_leaves
         assign upper_tree[GROUPS+group_index]=group_sum[group_index];
