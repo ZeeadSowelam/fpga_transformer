@@ -6,8 +6,10 @@ Development branch: `performance-rc2`. Protected correctness/performance baselin
 `~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`. The live
 FPGA now runs the timing-passing `6dd836c` candidate from the independent
 `~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke, full ABI-2 reload/readback and all 128 physical
-projection fixtures pass. Layer/generation validation and matched-context
-chatbot throughput acceptance remain pending.
+projection fixtures pass, as do layer and full-model generation fixtures.
+Matched contexts 8/32/128 show 30–47% higher decode throughput and 41–49%
+lower first-token time. Independent CPU auditing and 512/1024 profiles are
+running; wider-head implementation remains experimental.
 
 ## First change: fast resident-model startup
 
