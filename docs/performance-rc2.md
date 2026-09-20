@@ -61,3 +61,9 @@ followed by seven focused cache tests including an additional file-identity case
 No throughput improvement is claimed from the startup change: it reduces the
 development loop outside inference. Full goal completion requires the measured
 hardware improvements and acceptance gates in PERFORMANCE_GOAL.md.
+
+Five-trit candidate packing now verifies every checkpoint tensor and reduces
+the image by 103,464,960 bytes. The 80-weight/clock streaming decoder passes
+simulation and standalone routed timing at 200 MHz, using four BRAM tiles and
+four LUTs. [Format, evidence and integration next steps](radix3-packing.md).
+The candidate image and decoder are not yet integrated into board inference.
