@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // Registered boundary retains and times command, AXI and completion paths.
-module matvec_parallel_dma_timing (
+module matvec_parallel_dma_timing #(parameter integer PORTS=2) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -17,41 +17,41 @@ module matvec_parallel_dma_timing (
     output logic busy, done,
     output logic [8:0] errors, // invalid command, AXI read/write, core[3:0], scaling, quantization
     output logic [31:0] cycles, read_beats, write_beats, read_wait, compute_stalls,
-    output logic [39:0] m_axi_araddr [2],
-    output logic [7:0] m_axi_arlen [2],
-    output logic [2:0] m_axi_arsize [2],
-    output logic [1:0] m_axi_arburst [2],
-    output logic [5:0] m_axi_arid [2],
-    output logic [3:0] m_axi_arcache [2],
-    output logic [2:0] m_axi_arprot [2],
-    output logic m_axi_arlock [2],
-    output logic [3:0] m_axi_arqos [2],
-    output logic m_axi_arvalid [2],
-    input logic m_axi_arready [2],
-    input logic [127:0] m_axi_rdata [2],
-    input logic [1:0] m_axi_rresp [2],
-    input logic [5:0] m_axi_rid [2],
-    input logic m_axi_rlast [2], m_axi_rvalid [2],
-    output logic m_axi_rready [2],
-    output logic [39:0] m_axi_awaddr [2],
-    output logic [7:0] m_axi_awlen [2],
-    output logic [2:0] m_axi_awsize [2],
-    output logic [1:0] m_axi_awburst [2],
-    output logic [5:0] m_axi_awid [2],
-    output logic [3:0] m_axi_awcache [2],
-    output logic [2:0] m_axi_awprot [2],
-    output logic m_axi_awlock [2],
-    output logic [3:0] m_axi_awqos [2],
-    output logic m_axi_awvalid [2],
-    input logic m_axi_awready [2],
-    output logic [127:0] m_axi_wdata [2],
-    output logic [15:0] m_axi_wstrb [2],
-    output logic m_axi_wlast [2], m_axi_wvalid [2],
-    input logic m_axi_wready [2],
-    input logic [1:0] m_axi_bresp [2],
-    input logic [5:0] m_axi_bid [2],
-    input logic m_axi_bvalid [2],
-    output logic m_axi_bready [2]
+    output logic [39:0] m_axi_araddr [PORTS],
+    output logic [7:0] m_axi_arlen [PORTS],
+    output logic [2:0] m_axi_arsize [PORTS],
+    output logic [1:0] m_axi_arburst [PORTS],
+    output logic [5:0] m_axi_arid [PORTS],
+    output logic [3:0] m_axi_arcache [PORTS],
+    output logic [2:0] m_axi_arprot [PORTS],
+    output logic m_axi_arlock [PORTS],
+    output logic [3:0] m_axi_arqos [PORTS],
+    output logic m_axi_arvalid [PORTS],
+    input logic m_axi_arready [PORTS],
+    input logic [127:0] m_axi_rdata [PORTS],
+    input logic [1:0] m_axi_rresp [PORTS],
+    input logic [5:0] m_axi_rid [PORTS],
+    input logic m_axi_rlast [PORTS], m_axi_rvalid [PORTS],
+    output logic m_axi_rready [PORTS],
+    output logic [39:0] m_axi_awaddr [PORTS],
+    output logic [7:0] m_axi_awlen [PORTS],
+    output logic [2:0] m_axi_awsize [PORTS],
+    output logic [1:0] m_axi_awburst [PORTS],
+    output logic [5:0] m_axi_awid [PORTS],
+    output logic [3:0] m_axi_awcache [PORTS],
+    output logic [2:0] m_axi_awprot [PORTS],
+    output logic m_axi_awlock [PORTS],
+    output logic [3:0] m_axi_awqos [PORTS],
+    output logic m_axi_awvalid [PORTS],
+    input logic m_axi_awready [PORTS],
+    output logic [127:0] m_axi_wdata [PORTS],
+    output logic [15:0] m_axi_wstrb [PORTS],
+    output logic m_axi_wlast [PORTS], m_axi_wvalid [PORTS],
+    input logic m_axi_wready [PORTS],
+    input logic [1:0] m_axi_bresp [PORTS],
+    input logic [5:0] m_axi_bid [PORTS],
+    input logic m_axi_bvalid [PORTS],
+    output logic m_axi_bready [PORTS]
 );
     logic resetn_q;
     logic cmd_valid_q;
@@ -77,43 +77,43 @@ module matvec_parallel_dma_timing (
     logic [31:0] write_beats_d;
     logic [31:0] read_wait_d;
     logic [31:0] compute_stalls_d;
-    logic [39:0] m_axi_araddr_d [2];
-    logic [7:0] m_axi_arlen_d [2];
-    logic [2:0] m_axi_arsize_d [2];
-    logic [1:0] m_axi_arburst_d [2];
-    logic [5:0] m_axi_arid_d [2];
-    logic [3:0] m_axi_arcache_d [2];
-    logic [2:0] m_axi_arprot_d [2];
-    logic m_axi_arlock_d [2];
-    logic [3:0] m_axi_arqos_d [2];
-    logic m_axi_arvalid_d [2];
-    logic m_axi_arready_q [2];
-    logic [127:0] m_axi_rdata_q [2];
-    logic [1:0] m_axi_rresp_q [2];
-    logic [5:0] m_axi_rid_q [2];
-    logic m_axi_rlast_q [2];
-    logic m_axi_rvalid_q [2];
-    logic m_axi_rready_d [2];
-    logic [39:0] m_axi_awaddr_d [2];
-    logic [7:0] m_axi_awlen_d [2];
-    logic [2:0] m_axi_awsize_d [2];
-    logic [1:0] m_axi_awburst_d [2];
-    logic [5:0] m_axi_awid_d [2];
-    logic [3:0] m_axi_awcache_d [2];
-    logic [2:0] m_axi_awprot_d [2];
-    logic m_axi_awlock_d [2];
-    logic [3:0] m_axi_awqos_d [2];
-    logic m_axi_awvalid_d [2];
-    logic m_axi_awready_q [2];
-    logic [127:0] m_axi_wdata_d [2];
-    logic [15:0] m_axi_wstrb_d [2];
-    logic m_axi_wlast_d [2];
-    logic m_axi_wvalid_d [2];
-    logic m_axi_wready_q [2];
-    logic [1:0] m_axi_bresp_q [2];
-    logic [5:0] m_axi_bid_q [2];
-    logic m_axi_bvalid_q [2];
-    logic m_axi_bready_d [2];
+    logic [39:0] m_axi_araddr_d [PORTS];
+    logic [7:0] m_axi_arlen_d [PORTS];
+    logic [2:0] m_axi_arsize_d [PORTS];
+    logic [1:0] m_axi_arburst_d [PORTS];
+    logic [5:0] m_axi_arid_d [PORTS];
+    logic [3:0] m_axi_arcache_d [PORTS];
+    logic [2:0] m_axi_arprot_d [PORTS];
+    logic m_axi_arlock_d [PORTS];
+    logic [3:0] m_axi_arqos_d [PORTS];
+    logic m_axi_arvalid_d [PORTS];
+    logic m_axi_arready_q [PORTS];
+    logic [127:0] m_axi_rdata_q [PORTS];
+    logic [1:0] m_axi_rresp_q [PORTS];
+    logic [5:0] m_axi_rid_q [PORTS];
+    logic m_axi_rlast_q [PORTS];
+    logic m_axi_rvalid_q [PORTS];
+    logic m_axi_rready_d [PORTS];
+    logic [39:0] m_axi_awaddr_d [PORTS];
+    logic [7:0] m_axi_awlen_d [PORTS];
+    logic [2:0] m_axi_awsize_d [PORTS];
+    logic [1:0] m_axi_awburst_d [PORTS];
+    logic [5:0] m_axi_awid_d [PORTS];
+    logic [3:0] m_axi_awcache_d [PORTS];
+    logic [2:0] m_axi_awprot_d [PORTS];
+    logic m_axi_awlock_d [PORTS];
+    logic [3:0] m_axi_awqos_d [PORTS];
+    logic m_axi_awvalid_d [PORTS];
+    logic m_axi_awready_q [PORTS];
+    logic [127:0] m_axi_wdata_d [PORTS];
+    logic [15:0] m_axi_wstrb_d [PORTS];
+    logic m_axi_wlast_d [PORTS];
+    logic m_axi_wvalid_d [PORTS];
+    logic m_axi_wready_q [PORTS];
+    logic [1:0] m_axi_bresp_q [PORTS];
+    logic [5:0] m_axi_bid_q [PORTS];
+    logic m_axi_bvalid_q [PORTS];
+    logic m_axi_bready_d [PORTS];
     always_ff @(posedge clk) begin
         resetn_q<=resetn;
         cmd_valid_q<=cmd_valid;
@@ -177,7 +177,7 @@ module matvec_parallel_dma_timing (
         m_axi_bvalid_q<=m_axi_bvalid;
         m_axi_bready<=m_axi_bready_d;
     end
-    matvec_parallel_dma #(.RADIX3(1)) dut (
+    matvec_parallel_dma #(.RADIX3(1),.PORTS(PORTS)) dut (
         .clk(clk),
         .resetn(resetn_q),
         .cmd_valid(cmd_valid_q),
