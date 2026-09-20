@@ -43,3 +43,9 @@ validation. Keep this as a follow-up experiment, not an accepted design.
 Complete public-layer simulation passes with four projection ports, shared
 quantization, 64-beat reads and two-query attention. All source hashes match
 the archived receipt. Full-chip synthesis is still running.
+
+Integrated control-core synthesis uses 99,133 LUTs, 55,351 fabric registers,
+134 BRAM tiles and 1,197 DSPs. This saves 10,832 core LUTs versus hybrid3,
+including the new 64-beat projection readers. Source inputs verified.
+Interconnect and physical packing remain outside this result; full project
+synthesis and placement/routing must still establish deployable fit.
