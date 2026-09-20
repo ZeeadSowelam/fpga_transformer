@@ -102,3 +102,38 @@ AXI interface limits, hypothetical DDR rates and context-dependent KV reuse.
 These analytical bounds are not physical performance measurements. Fresh CPU
 and exact-head audits reproduce the saved reference arrays and generated tokens
 without changes; generation fixtures are ready for the board candidate.
+
+## Matched context and energy comparisons
+
+`tools.context_performance_compare` accepts one or more profiler files per side,
+requires identical contexts, prompt IDs, output IDs and stop reasons, and derives
+rates from command wall times. It reports repeat means/ranges and approximate
+SOM energy from raw phase power samples. Changed clocks are supported; raw
+generation cycle counts are not used for long prefill timing. Numerical audits
+and firmware/model provenance remain separate acceptance gates.
+
+```bash
+.venv/bin/python -m tools.context_performance_compare \
+  --baseline docs/results/weighted-v-four-lanes-2026-09-12/context-profile.json \
+             docs/results/weighted-v-four-lanes-2026-09-12/context-512-profile.json \
+             docs/results/weighted-v-four-lanes-2026-09-12/context-1024-profile.json \
+  --candidate build/abi2-context-profile.json build/abi2-context-512-profile.json \
+              build/abi2-context-1024-profile.json \
+  --output build/abi2-context-comparison.json
+```
+
+The candidate filenames above are future physical outputs. Applying the tool
+to the existing RC1 archive gives the baseline below; no new inference was run.
+
+| Context | Repeats | TTFT (s) | Decode tok/s | Estimated decode SOM J/token |
+| --- | ---: | ---: | ---: | ---: |
+| 8 | 2 | 3.318 | 1.599 | 2.262 |
+| 32 | 2 | 13.217 | 1.506 | 2.382 |
+| 128 | 2 | 62.113 | 1.221 | 2.857 |
+| 512 | 2 | 406.656 | 0.694 | 4.831 |
+| 1024 | 1 | 1237.205 | 0.441 | 7.530 |
+
+Energy is mean sampled SOM watts times command duration divided by actual
+output count, without idle subtraction. It includes PS/PL/DDR power and is not
+an integrated wall-input measurement. Sensor cadence and phase boundaries limit
+precision. One repeat at context 1024 gives no run-to-run variation estimate.
