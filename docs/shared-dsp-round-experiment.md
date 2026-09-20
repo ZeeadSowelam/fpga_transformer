@@ -58,3 +58,7 @@ compilation evidence only; native Kria rebuild and physical client acceptance
 remain part of deployment. The existing head verifier supports an explicit
 three-port expectation, and autonomous generation validation checks token and
 hidden-state fixtures independently of projection partition count.
+
+Full project synthesis completed successfully, and the build-input hash check
+passes. The complete synthesis utilization report is archived alongside the
+core report. Implementation and board performance are still pending.
