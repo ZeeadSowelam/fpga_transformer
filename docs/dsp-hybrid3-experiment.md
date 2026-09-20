@@ -29,3 +29,7 @@ registers, 134 BRAM tiles and 1,197 DSPs. Build-input hashes verified. This
 is 5,397 fewer core LUTs than selective adders, at a cost of 420 DSPs.
 Interconnect overhead and physical placement/routing remain to be checked;
 full project synthesis is still running.
+
+Full project synthesis completes successfully with unchanged source inputs.
+Full-chip implementation is now the fit and timing gate; no physical
+accelerator performance result is claimed yet.
