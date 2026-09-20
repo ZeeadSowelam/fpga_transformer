@@ -9,7 +9,9 @@ import struct
 import numpy as np
 
 from tools.fetch_model import sha256
-from tools.model_spec import ROOT, config, layout, sv_package, layer_sv_package, validate_header
+from tools.model_spec import ROOT, MODEL_ABI, config, layout, sv_package, layer_sv_package, validate_header
+from tools.model_image import image_header
+from tools.radix3 import pack_codes
 
 
 def read_header(path):
@@ -49,7 +51,14 @@ def unpack_hardware(packed):
         packed.shape[0], -1).astype(np.int8) - 1
 
 
-def pack(source, output):
+def repack_radix3(source):
+    """Encode checkpoint row planes as padded five-trit output rows."""
+    if source.ndim != 2 or source.dtype != np.uint8:
+        raise ValueError('Expected a U8 checkpoint matrix')
+    return np.concatenate([pack_codes((source>>(2*plane))&3) for plane in range(4)])
+
+
+def pack(source, output, abi_version=MODEL_ABI):
     cfg = config()
     lock = json.loads((ROOT / 'model/source.lock.json').read_text())
     checkpoint = next(f for f in lock['files'] if f['name'] == 'model.safetensors')
@@ -59,7 +68,7 @@ def pack(source, output):
     payload_size = validate_header(header, cfg)
     if data_start + payload_size != source.stat().st_size:
         raise ValueError('Safetensors payload length mismatch')
-    manifest = layout(cfg)
+    manifest = layout(cfg,abi_version=abi_version)
     manifest['source'] = lock
     manifest['config'] = cfg
     output.mkdir(parents=True, exist_ok=True)
@@ -68,18 +77,16 @@ def pack(source, output):
         with source.open('rb') as src, partial.open('wb') as dst:
             dst.truncate(manifest['model_bytes'])
             # LE header: magic, ABI, tensor count, image bytes, KV offset, KV bytes.
-            dst.write(struct.pack('<8sIIQQQ', b'BITNET1\0', 1, len(manifest['tensors']),
-                                  manifest['model_bytes'], manifest['kv_cache']['offset'],
-                                  manifest['kv_cache']['bytes']))
+            dst.write(image_header(manifest))
             for tensor in manifest['tensors']:
                 entry = header[tensor['name']]
                 src.seek(data_start + entry['data_offsets'][0])
                 dst.seek(tensor['offset'])
                 digest = hashlib.sha256()
-                if tensor['format'] == 'ternary_u2_rowmajor':
-                    data = src.read(tensor['bytes'])
+                if tensor['format'] in ('ternary_u2_rowmajor','ternary_radix3_5_rowmajor'):
+                    data = src.read(entry['data_offsets'][1]-entry['data_offsets'][0])
                     matrix = np.frombuffer(data, dtype=np.uint8).reshape(entry['shape'])
-                    data = repack_ternary(matrix).tobytes()
+                    data = (repack_radix3(matrix) if abi_version==2 else repack_ternary(matrix)).tobytes()
                     dst.write(data)
                     digest.update(data)
                 else:
@@ -107,5 +114,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=ROOT / '.cache/model/model.safetensors')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/model')
+    parser.add_argument('--abi-version',type=int,choices=(1,2),default=MODEL_ABI)
     args = parser.parse_args()
-    pack(args.source, args.output)
+    pack(args.source, args.output,args.abi_version)

@@ -20,7 +20,7 @@ void check_model_file(FILE *file) {
     rewind(file);
     unsigned char page[4096];
     require(fread(page,1,sizeof page,file)==sizeof page,"Truncated model header");
-    require(!memcmp(page,"BITNET1\0",8) && le32(page+8)==BITNET_MODEL_ABI &&
+    require(!memcmp(page,BITNET_MODEL_MAGIC,8) && le32(page+8)==BITNET_MODEL_ABI &&
             le32(page+12)==BITNET_MODEL_TENSOR_COUNT && le64(page+16)==BITNET_MODEL_BYTES &&
             le64(page+24)==BITNET_MODEL_KV_OFFSET && le64(page+32)==BITNET_MODEL_KV_BYTES,
             "Model header differs from compiled contract");

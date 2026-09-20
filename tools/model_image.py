@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 import struct
 try:
-    from .model_spec import ROOT,config,layout
+    from .model_spec import ROOT,MODEL_ABI,config,layout
 except ImportError:  # Board scripts can also be run by absolute filename.
-    from model_spec import ROOT,config,layout
+    from model_spec import ROOT,MODEL_ABI,config,layout
 
 
 def sha256(path):
@@ -30,7 +30,10 @@ def validate_manifest(manifest,expected,source,cfg):
 
 
 def image_header(manifest):
-    return struct.pack('<8sIIQQQ',b'BITNET1\0',manifest['abi_version'],len(manifest['tensors']),
+    abi=manifest['abi_version']
+    if abi not in (1,2): raise ValueError('Unsupported model image ABI')
+    magic=f'BITNET{abi}'.encode()+b'\0'
+    return struct.pack('<8sIIQQQ',magic,abi,len(manifest['tensors']),
                        manifest['model_bytes'],manifest['kv_cache']['offset'],manifest['kv_cache']['bytes']).ljust(4096,b'\0')
 
 
@@ -49,9 +52,9 @@ def check_image(image,manifest):
             if digest.hexdigest()!=tensor['sha256']: raise ValueError(f'Tensor checksum mismatch: {tensor["name"]}')
 
 
-def verify_image(directory):
+def verify_image(directory,abi_version=MODEL_ABI):
     directory=Path(directory)
     manifest=json.loads((directory/'manifest.json').read_text())
-    validate_manifest(manifest,layout(),json.loads((ROOT/'model/source.lock.json').read_text()),config())
+    validate_manifest(manifest,layout(abi_version=abi_version),json.loads((ROOT/'model/source.lock.json').read_text()),config())
     check_image(directory/'model.bin',manifest)
     return manifest

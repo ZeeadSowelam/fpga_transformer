@@ -86,3 +86,10 @@ projection shape. This is a behavioral simulation result, not a board speedup.
 [Implementation, measurements and next integration](matvec-parallel.md).
 ABI-2 production constants, board port ownership, full-design timing and physical
 numerical/throughput validation remain required.
+
+The complete dual DMA now closes standalone 100 MHz timing (+0.085 ns setup,
++0.010 ns hold), using 83 BRAM tiles. The production packer reproduces the
+verified ABI-2 candidate exactly, and the public control RTL now connects both
+matvec ports with tested diagnostic/LM-head exclusion. The default model ABI is
+still 1 while board fixtures and full-layer consumers are migrated.
+[Current integration status and next gates](abi2-integration.md).

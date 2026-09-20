@@ -233,7 +233,7 @@ module bitnet_control_tb;
     task automatic ddr_wait(input [2:0] errors, input [31:0] beat_count);
         logic [31:0] status;
         do read_reg('h104,status); while (!status[1]);
-        if (status !== {27'd0,errors,2'b10} || !irq) $fatal(1,"DDR status/IRQ wrong: %h",status);
+        if (status !== {27'd0,errors,2'b10} || !irq) $fatal(1,"DDR status/IRQ wrong: %h expected errors %h IRQ %b address %h",status,errors,irq,dut.ddr_addr);
         if (mem.rc || mem.wc || mem.bc) $fatal(1,"DDR completed before traffic drained");
         read_reg('h11c,status);
         if (status !== beat_count) $fatal(1,"DDR beat count wrong");
@@ -309,7 +309,10 @@ module bitnet_control_tb;
 
     task automatic mvm_tests;
         logic [31:0] status;
+        localparam integer RADIX3=bitnet_model_pkg::MODEL_ABI==2;
+        localparam integer ROW_BEATS=RADIX3 ? 32 : 40;
         integer sum,code;
+        logic [127:0] result_beat;
         logic [15:0] bf16_expected[0:4]='{16'h3f30,16'hbfa8,16'h3f20,16'h3f30,16'hbfa8};
         logic [15:0] quant_expected[0:4]='{16'hbf00,16'h0000,16'h3f00,16'hbf00,16'h0000};
         for (int mode=0;mode<8;mode++) begin
@@ -320,6 +323,7 @@ module bitnet_control_tb;
             else if (mode&1) mvm_mem.memory[i/8][(i%8)*16 +: 16]=((i%64)-32)*1024;
             else mvm_mem.memory[i/16][(i%16)*8 +: 8]=(i%64)-32;
         end
+        for(integer i=0;i<320;i++) mem.memory[i]=mvm_mem.memory[i];
         write_reg('h240,32'h3f000000);
         write_reg('h240,(mode&1) ? 32'hfffffff3 : 32'hfffffffd,3);
         read_reg('h240,status);
@@ -329,15 +333,22 @@ module bitnet_control_tb;
         read_reg('h23c,status);
         if (status!==32'(mode)) $fatal(1,"MVM mode strobe/readback wrong");
         for (int row=0;row<5;row++) begin
-            for (int col=0;col<2560;col++)
-                mvm_mem.memory[4096+row*40+col/64][(col%64)*2 +: 2]=(col+row)%3;
+            for(integer i=0;i<ROW_BEATS;i++) mvm_mem.memory[4096+row*ROW_BEATS+i]=0;
+            for (int col=0;col<2560;col++) begin
+                if(RADIX3)
+                    mvm_mem.memory[4096+row*ROW_BEATS+col/80][((col/5)%16)*8+:8]+=(col+row)%3*(3**(col%5));
+                else mvm_mem.memory[4096+row*ROW_BEATS+col/64][(col%64)*2 +: 2]=(col+row)%3;
+            end
+            for(integer i=0;i<ROW_BEATS;i++) mem.memory[4096+row*ROW_BEATS+i]=mvm_mem.memory[4096+row*ROW_BEATS+i];
         end
-        mvm_mem.memory[8191]='1; mvm_mem.memory[8194]='1;
+        for(integer i=8191;i<=8194;i++) begin mvm_mem.memory[i]='1;mem.memory[i]='1;end
         write_reg('h208,0); write_reg('h20c,8);
         write_reg('h210,'h10000); write_reg('h214,8);
         write_reg('h218,'h20000); write_reg('h21c,8);
         write_reg('h220,{16'd5,16'd2560});
         write_reg('h200,1);
+        write_reg('h100,1,15,0,2); // HP0 belongs to matvec until both children drain.
+        if(dut.ddr_busy) $fatal(1,"Diagnostic stole matvec port");
         write_reg('h23c,!mode); // active descriptor is already latched
         write_reg('h240,0);
         write_reg('h200,1,15,0,2); // rejected while the existing operation owns its arguments
@@ -351,14 +362,17 @@ module bitnet_control_tb;
             end
             if (mode&2) begin
                 if (mvm_mem.memory[8192][row*16 +:16]!==((mode&4) ? quant_expected[row] : bf16_expected[row])) $fatal(1,"MVM BF16 register result mismatch");
-            end else if (mvm_mem.memory[8192+row/4][(row%4)*32 +:32]!==32'(sum))
-                $fatal(1,"MVM register-path result mismatch");
+            end else begin
+                result_beat=row<4 ? mvm_mem.memory[8192+row/4] : mem.memory[8192+row/4];
+                if(result_beat[(row%4)*32+:32]!==32'(sum)) $fatal(1,"MVM register-path result mismatch");
+            end
         end
-        if (((mode&2) ? mvm_mem.memory[8192][127:80]!==0 : mvm_mem.memory[8193][127:32]!==0) ||
-            mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1)
+        if (((mode&2) ? mvm_mem.memory[8192][127:80]!==0 : mem.memory[8193][127:32]!==0) ||
+            mvm_mem.memory[8191]!=='1 || mvm_mem.memory[8194]!=='1 || mem.memory[8191]!=='1 || mem.memory[8194]!=='1)
             $fatal(1,"MVM padding/canary mismatch");
+        if(mem.memory[8192]!=='1 || (!(mode&2) && mvm_mem.memory[8193]!=='1)) $fatal(1,"MVM crossed output partition");
         read_reg('h228,status);
-        if (status!==32'(360+((mode&5)!=0)*160)) $fatal(1,"MVM read beat count");
+        if (status!==32'(5*ROW_BEATS+((mode&2) ? 1 : 2)*(160+((mode&5)!=0)*160))) $fatal(1,"MVM read beat count");
         read_reg('h22c,status);
         if (status!==32'((mode&2) ? 1 : 2)) $fatal(1,"MVM write beat count");
         write_reg('h238,1,0);
@@ -721,8 +735,11 @@ module bitnet_control_tb;
         end
         memory_fault=0; mvm_memory_fault=0;
         // The diagnostic DMA owns this same port first; the head must wait.
+        // Matvec now also writes this memory, so establish a fresh diagnostic fixture.
+        for(integer i=0;i<2048;i++) mem.memory[8192+i/4][(i%4)*32+:32]=32'(i+1);
         write_reg('h14,4); ddr_setup(40'h800020000,8192,1); write_reg('h100,1);
         write_reg('h700,1,15,0,2); if(dut.hc_busy) $fatal(1,"Head stole active DDR port");
+        write_reg('h200,1,15,0,2); if(dut.mvm_busy) $fatal(1,"Matvec stole active DDR port");
         ddr_wait(0,512);
         // Reset the whole fabric while the head's AXI traffic is active.
         write_reg('h708,X[31:0]); write_reg('h70c,X[39:32]); write_reg('h718,0); write_reg('h71c,3);

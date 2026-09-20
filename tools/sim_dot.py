@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 from tools.dot_vectors import generate
-from tools.model_spec import ROOT
+from tools.model_spec import ROOT, MODEL_ABI
 from tools.fetch_model import sha256
 
 
@@ -30,6 +30,9 @@ def main():
         sources.extend(ROOT / f'rtl/{name}' for name in ['bitnet_float_pkg.sv','bf16_quant_params.sv','bf16_quant_element.sv','bf16_quantizer.sv','bf16_mul.sv','bf16_projection_scale.sv','bitnet_board_pkg.sv', 'bitnet_model_pkg.sv', 'axi_read_stream.sv',
                        'axi_write_stream.sv', 'ddr_test_engine.sv', 'ternary_matvec.sv', 'matvec_dma.sv', 'bitnet_fp32_pkg.sv',
                        'fp32_divide.sv', 'fp32_sqrt.sv', 'fp32_cascade_sum.sv', 'bf16_vector_core.sv', 'bitnet_rope_pkg.sv', 'rope_coefficients.sv', 'bf16_rope_pair.sv', 'rope_head_engine.sv', 'vector_dma.sv', 'fp32_fma.sv', 'fp32_exp_negative.sv', 'bf16_attention_score.sv', 'attention_qk_engine.sv', 'softmax_row_engine.sv', 'attention_probability_engine.sv', 'attention_weighted_v.sv', 'attention_head_engine.sv', 'attention_dma.sv', 'bitnet_layer_pkg.sv', 'kv_cache_controller.sv', 'multihead_attention_controller.sv', 'layer_controller.sv', 'lm_head_round.sv', 'lm_head_dot.sv', 'lm_head_engine.sv', 'lm_head_dma.sv', 'lm_head_partition_controller.sv', 'lm_head_parallel_dma.sv', 'generation_controller.sv', 'bitnet_control.sv'])
+        control_index = sources.index(ROOT / 'rtl/bitnet_control.sv')
+        sources[control_index:control_index] = [ROOT / 'rtl' / name for name in
+                                             ['radix3_decode.sv','radix3_matvec.sv','matvec_partition_controller.sv','matvec_parallel_dma.sv']]
         control_index = sources.index(ROOT / 'rtl/bitnet_control.sv')
         sources[control_index:control_index] = [ROOT / 'rtl' / name for name in
                                              ['embedding_controller.sv', 'decoder_controller.sv', 'decoder_engine.sv']]
@@ -57,8 +60,9 @@ def main():
         raise SystemExit('Sources changed during simulation')
     record = dict(passed=True,**counts,sources=hashes,
                   vectors={name:sha256(work/name) for name in ['dot_beats.hex','dot_expected.hex']},
-                  scope='Public AXI-Lite/IRQ, engine admission, LM-head numerical/fault checks, generation ownership/output with stub children and real decoder fault; no deployment'
+                  scope='Public AXI-Lite/IRQ, dual-matvec numerical results and port exclusion, LM-head numerical/fault checks, generation ownership/output with stub children and real decoder fault; no deployment'
                         if args.control else 'Ternary arithmetic stream simulation; no deployment')
+    if args.control: record['model_abi']=MODEL_ABI
     (work/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 

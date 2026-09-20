@@ -9,6 +9,17 @@ from tools.model_spec import ROOT,layout,config
 
 
 class ModelImageTests(unittest.TestCase):
+    def test_model_abi_magic_and_manifest_rejection(self):
+        one=layout(abi_version=1);two=layout(abi_version=2)
+        self.assertEqual(image_header(one)[:12],b'BITNET1\0\x01\0\0\0')
+        self.assertEqual(image_header(two)[:12],b'BITNET2\0\x02\0\0\0')
+        with self.assertRaises(ValueError): image_header(dict(two,abi_version=3))
+        source=json.loads((ROOT/'model/source.lock.json').read_text())
+        manifest=copy.deepcopy(two);manifest.update(source=source,config=config(),image_sha256='0'*64)
+        for tensor in manifest['tensors']: tensor['sha256']='0'*64
+        validate_manifest(manifest,two,source,config())
+        with self.assertRaisesRegex(ValueError,'contract'): validate_manifest(manifest,one,source,config())
+
     def test_manifest_contract_rejections(self):
         expected=layout(); source=json.loads((ROOT/'model/source.lock.json').read_text()); cfg=config()
         manifest=copy.deepcopy(expected)

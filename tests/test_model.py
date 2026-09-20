@@ -6,10 +6,28 @@ import unittest
 import numpy as np
 
 from tools.model_spec import ROOT, config, layout, validate_header, layer_constants, LAYER_TENSORS
-from tools.pack_model import repack_ternary, unpack_hardware
+from tools.pack_model import repack_ternary, repack_radix3, unpack_hardware
 
 
 class ModelContractTest(unittest.TestCase):
+    def test_radix3_layout_matches_verified_candidate_and_layer_offsets(self):
+        memory=layout(abi_version=2)
+        # This manifest is the already verified image; test without model payload.
+        self.assertEqual(memory['model_bytes'],1076318208)
+        constants=layer_constants(config(),memory)
+        tensors={t['name']:t for t in memory['tensors']}
+        for layer in range(30):
+            for label,suffix in LAYER_TENSORS.items():
+                address=constants['LAYER0_OFFSET']+layer*constants['LAYER_STRIDE_BYTES']+constants[label+'_OFFSET']
+                self.assertEqual(address,tensors[f'model.layers.{layer}.'+suffix]['offset'])
+        for field,value in [('row_stride_bytes',512),('format','ternary_u2_rowmajor'),('bytes',1)]:
+            bad=copy.deepcopy(memory)
+            tensor=next(t for t in bad['tensors'] if t['name']=='model.layers.29.mlp.down_proj.weight')
+            tensor[field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                layer_constants(config(),bad)
+        with self.assertRaises(ValueError): layout(abi_version=3)
+
     def test_layer_addresses_match_every_manifest_tensor(self):
         cfg=config(); memory=layout(); constants=layer_constants(cfg,memory)
         tensors={t['name']:t for t in memory['tensors']}
@@ -71,6 +89,20 @@ class ModelContractTest(unittest.TestCase):
             data[0, 2] = 3 << (2 * plane)
             with self.assertRaisesRegex(ValueError, 'Reserved'):
                 repack_ternary(data)
+            with self.assertRaises(ValueError): repack_radix3(data)
+
+    def test_radix3_source_planes_preserve_row_and_column_order(self):
+        groups=list(itertools.product(range(3),repeat=5))
+        original=np.array(groups*4,np.uint8)
+        quarter=len(original)//4
+        source=np.zeros((quarter,5),np.uint8)
+        for row in range(len(original)):
+            for col in range(5):
+                source[row%quarter,col] |= int(original[row,col]) << (2*(row//quarter))
+        packed=repack_radix3(source)
+        for row,group in enumerate(original):
+            self.assertEqual(int(packed[row,0]),sum(int(v)*3**i for i,v in enumerate(group)))
+        self.assertTrue(np.all(packed[:,1:]==121))
 
 
 if __name__ == '__main__':

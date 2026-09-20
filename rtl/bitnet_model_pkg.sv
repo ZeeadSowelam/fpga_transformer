@@ -9,6 +9,7 @@ package bitnet_model_pkg;
     localparam int VOCAB_SIZE = 128256;
     localparam int MAX_CONTEXT_LEN = 4096;
     localparam int TOKEN_W = 32;
+    localparam int MODEL_ABI = 1;
     localparam int MODEL_BYTES = 1179783168;
     localparam int KV_OFFSET = 1179783168;
     localparam int KV_BYTES = 314572800;

@@ -46,12 +46,16 @@ WHS +0.050 ns. It consumes eight RAMB18 blocks (four BRAM tiles), four LUTs and
 298 registers including 296 fixture registers. These are standalone results,
 not full-accelerator timing or a changed board clock. Four such decoders would
 nominally consume 16 BRAM tiles; shared ready routing and integration still need
-measurement. No compute engine has been widened yet.
+measurement. The [80-term core and dual DMA](matvec-parallel.md) are now implemented
+and verified separately; these decoder numbers describe the original standalone test.
 
 Evidence: [model verification](results/radix3-2026-09-20/model-verification.json),
 [decoder simulation](results/radix3-2026-09-20/simulation-results.json), and
 [standalone routed receipt](results/radix3-2026-09-20/routing-results.json).
 
-Next: integrate 80-term activation banking and exact integer reduction, test
-all projection dimensions/tails, then give two row partitions independent DDR
-streams and measure full-model TTFT/decode against RC1.
+The production packer now supports `--abi-version 2` and reproduces the candidate
+image and manifest exactly. Packing, image headers, layer-address derivation and
+generated loader constants share the versioned model layout. The default remains
+ABI 1 until board fixtures and full-design acceptance are migrated together.
+Next: activate ABI 2 throughout the board pipeline, validate complete layers and
+generation, then measure full-model TTFT/decode against RC1.

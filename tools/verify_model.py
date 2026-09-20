@@ -9,11 +9,16 @@ import struct
 import numpy as np
 
 from tools.fetch_model import sha256
-from tools.model_spec import ROOT, config, layout, validate_header
+from tools.model_spec import ROOT, MODEL_ABI, config, layout, validate_header
 from tools.pack_model import read_header
 
 
-def verify(source, output):
+def verify(source, output, abi_version=MODEL_ABI):
+    if abi_version==2:
+        # The radix-3 oracle derives each source column independently of the packer.
+        from tools.radix3_model import verify as verify_radix3
+        return verify_radix3(source,output)
+    if abi_version!=1: raise ValueError('Unsupported model image ABI')
     lock = json.loads((ROOT / 'model/source.lock.json').read_text())
     entry = next(e for e in lock['files'] if e['name'] == 'model.safetensors')
     if source.stat().st_size != entry['bytes'] or sha256(source) != entry['sha256']:
@@ -21,7 +26,7 @@ def verify(source, output):
     manifest = json.loads((output / 'manifest.json').read_text())
     if manifest['source'] != lock or manifest['config'] != config():
         raise ValueError('Manifest provenance/configuration mismatch')
-    expected = layout()
+    expected = layout(abi_version=1)
     for key in expected:
         actual = manifest[key]
         if key == 'tensors':
@@ -76,5 +81,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=ROOT / '.cache/model/model.safetensors')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/model')
+    parser.add_argument('--abi-version',type=int,choices=(1,2),default=MODEL_ABI)
     args = parser.parse_args()
-    verify(args.source, args.output)
+    verify(args.source, args.output,args.abi_version)

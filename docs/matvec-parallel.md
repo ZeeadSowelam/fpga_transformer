@@ -7,8 +7,12 @@ same activation vector; output rows and their weight ranges are disjoint.
 Completion requires both children to drain, including after one child fails.
 Counters aggregate traffic and stalls; root cycles measure elapsed clock cycles.
 
-The wrapper is not yet connected to the board control fabric. RC1 firmware and
-the chatbot interface remain unchanged.
+The control RTL now connects child 0 to HP1 and child 1 to HP0. Matvec owns both
+until completion; diagnostics cannot start during matvec, and matvec cannot
+start during a diagnostic. LM-head ownership remains mutually exclusive.
+The public-control regression passes with this wiring using the currently
+selected ABI-1 model. RC1 firmware on the board and the chatbot interface remain
+unchanged; the new control design has not been deployed.
 
 Evidence: [dual-DMA receipt](results/matvec-parallel-2026-09-20/dual-results.json),
 [single-DMA receipt](results/matvec-parallel-2026-09-20/single-results.json),
@@ -65,15 +69,22 @@ or TTFT. Physical measurements must account for the shared DDR controller.
 
 ## Remaining integration
 
-Select ABI-2 packing and offsets consistently in the production model tools,
-generated RTL/C constants, loaders and numerical tests. Connect the second
-projection stream to HP0 with explicit ownership alongside the LM head and
-diagnostic engine. Build and route the complete accelerator, deploy the new
+Production model tools and generated RTL/C constants now support ABI 2 from one
+layout specification. The default model ABI remains 1 until the fixture and
+board-validation consumers have been migrated. Select ABI 2, regenerate all
+constants, migrate the full-layer/reference and board tests, then build and route
+the complete accelerator. Deploy the new
 model into an independent directory, force full validation, then compare
 projection/layer/token results and end-to-end performance against RC1.
 
 Standalone dual-DMA timing is checked using registered boundary inputs/outputs;
 it cannot substitute for full-accelerator timing closure.
+
+The optimized module closes standalone 100 MHz routing with **+0.085 ns setup**
+and **+0.010 ns hold** slack at source commit `d040c44`. The complete fixture uses 16,904 LUTs, 7,498 FFs,
+74 RAMB36 + 18 RAMB18 (83 BRAM tiles), and nine DSPs. Vivado attributes 16,013
+LUTs and 6,345 FFs to the DMA wrapper hierarchy; the remainder includes boundary
+registers and logic optimized across hierarchy. [Timing and source receipt](results/matvec-parallel-2026-09-20/timing-results.json).
 
 The initial route missed 100 MHz by 0.046 ns in the command weight-span check.
 The valid DMA column contract allows that calculation to use a narrower divide

@@ -1,42 +1,23 @@
 """Build/verify an ABI-2 candidate image; requires matching radix-3 RTL to deploy."""
 import argparse
-import copy
 import hashlib
 import json
 from pathlib import Path
-import struct
 import numpy as np
 
 from tools.model_spec import ROOT, config, layout, align, validate_header
-from tools.pack_model import read_header
+from tools.pack_model import read_header, repack_radix3
+from tools.model_image import image_header
 from tools.fetch_model import sha256
-from tools.radix3 import pack_codes, row_bytes
 
 
 def candidate_layout():
-    result=copy.deepcopy(layout())
-    result['abi_version']=2
-    offset=4096
-    for tensor in result['tensors']:
-        tensor['offset']=offset
-        if tensor['format']=='ternary_u2_rowmajor':
-            tensor['format']='ternary_radix3_5_rowmajor'
-            tensor['row_stride_bytes']=row_bytes(tensor['shape'][1])
-            tensor['bytes']=tensor['shape'][0]*tensor['row_stride_bytes']
-        offset=align(offset+tensor['bytes'])
-    result['model_bytes']=offset
-    result['kv_cache']['offset']=offset
-    result['scratch']['offset']=align(offset+result['kv_cache']['bytes'])
-    result['used_bytes']=result['scratch']['offset']+result['scratch']['bytes']
-    if result['used_bytes']>result['region_bytes']-4096:
-        raise ValueError('Layout overlaps reserved resident-marker page')
-    return result
+    return layout(abi_version=2)
 
 
 def header_bytes(manifest):
-    return struct.pack('<8sIIQQQ', b'BITNET2\0', 2, len(manifest['tensors']),
-                       manifest['model_bytes'], manifest['kv_cache']['offset'],
-                       manifest['kv_cache']['bytes']).ljust(4096, b'\0')
+    if manifest['abi_version']!=2: raise ValueError('Expected radix-3 ABI')
+    return image_header(manifest)
 
 
 def source_info(source):
@@ -67,9 +48,8 @@ def build(source, output):
                 raw=src.read(entry['data_offsets'][1]-entry['data_offsets'][0])
                 original=np.frombuffer(raw, np.uint8).reshape(entry['shape'])
                 # Checkpoint planes encode consecutive quarters of output rows.
-                for plane in range(4):
-                    data=pack_codes((original >> (plane*2)) & 3).tobytes()
-                    dst.write(data);digest.update(data)
+                data=repack_radix3(original).tobytes()
+                dst.write(data);digest.update(data)
             else:
                 remaining=tensor['bytes']
                 while remaining:
@@ -131,10 +111,10 @@ def verify(source, output):
             padding=align(tensor['offset']+tensor['bytes'])-(tensor['offset']+tensor['bytes'])
             if dst.read(padding)!=bytes(padding): raise ValueError('Nonzero tensor alignment padding')
     record=dict(passed=True, tensors=len(manifest['tensors']), projection_weights=weights,
-                image_bytes=manifest['model_bytes'], baseline_image_bytes=layout()['model_bytes'],
+                image_bytes=manifest['model_bytes'], baseline_image_bytes=layout(abi_version=1)['model_bytes'],
                 image_sha256=manifest['image_sha256'], source_sha256=sha256(source),
                 manifest_sha256=sha256(output/'manifest.json'),
-                tools={name:sha256(ROOT/name) for name in ['tools/radix3.py','tools/radix3_model.py','tools/model_spec.py']},
+                tools={name:sha256(ROOT/name) for name in ['tools/radix3.py','tools/radix3_model.py','tools/model_spec.py','tools/model_image.py','tools/pack_model.py']},
                 scope='Every candidate projection weight and BF16 tensor compared to pinned checkpoint; no hardware deployment')
     (output/'verification.json').write_text(json.dumps(record, indent=2)+'\n')
     print(json.dumps(record, indent=2), flush=True)
