@@ -98,11 +98,13 @@ module bf16_vector_core #(
     // every eight elements.
     logic [127:0] second_word;
     logic second_valid;
-    // Three stage flags: the fourth stage is combinational from stage three, so
+    // Four stage flags: operand selection is registered before arithmetic. The
+    // fifth stage is combinational from stage four, so
     // a result is packed during the same advance that would retire it.
-    logic [2:0] pipe_valid, pipe_last;
+    logic [3:0] pipe_valid, pipe_last;
     fp32_partial_t first_partial_q, second_partial_q;
-    logic [15:0] weight_1, weight_2, carry_1, carry_2, rounded_2, result_3;
+    logic [31:0] operand_a_q,operand_b_q;
+    logic [15:0] weight_0,weight_1, weight_2, carry_0,carry_1, carry_2, rounded_2, result_3;
     logic [2:0] pack_count;
 
     wire [15:0] element=word_q[issued[2:0]*16 +:16];
@@ -150,6 +152,7 @@ module bf16_vector_core #(
             mean<=0; root_input<=0; root_q<=0; epsilon_partial<=fp32_special(32'd0);
             second_word<=0; second_valid<=0; pipe_valid<=0; pipe_last<=0;
             first_partial_q<=fp32_special(32'd0); second_partial_q<=fp32_special(32'd0);
+            operand_a_q<=0; operand_b_q<=0; weight_0<=0; carry_0<=0;
             weight_1<=0; weight_2<=0; carry_1<=0; carry_2<=0;
             rounded_2<=0; result_3<=0; pack_count<=0;
             out_data<=0; out_valid<=0; out_last<=0;
@@ -229,26 +232,30 @@ module bf16_vector_core #(
                     default: ;
                 endcase
                 if (advance) begin
-                    pipe_valid<={pipe_valid[1:0],issue_fire};
-                    pipe_last<={pipe_last[1:0],issue_fire && issue_last};
+                    pipe_valid<={pipe_valid[2:0],issue_fire};
+                    pipe_last<={pipe_last[2:0],issue_fire && issue_last};
                     if (issue_fire) begin
                         issued<=issued+1;
                         if (issued[2:0]==7) second_valid<=0;
+                        operand_a_q<=operand_a; operand_b_q<=operand_b;
+                        weight_0<=partner; carry_0<=element;
+                    end
+                    if (pipe_valid[0]) begin
                         first_partial_q<=operation==OP_ADD
-                            ? fp32_add_partial(operand_a,operand_b)
-                            : fp32_mul_partial(operand_a,operand_b);
-                        weight_1<=partner; carry_1<=element;
+                            ? fp32_add_partial(operand_a_q,operand_b_q)
+                            : fp32_mul_partial(operand_a_q,operand_b_q);
+                        weight_1<=weight_0; carry_1<=carry_0;
                     end
                     rounded_2<=fp32_to_bf16(fp32_round(first_partial_q));
                     weight_2<=weight_1; carry_2<=carry_1;
                     second_partial_q<=fp32_mul_partial(second_a,second_b);
                     result_3<=operation==OP_COPY ? carry_2 : rounded_2;
-                    if (pipe_valid[2]) begin
+                    if (pipe_valid[3]) begin
                         if (final_result[14:7]==255) errors[3]<=1;
                         if (pack_count==0) out_data<={112'd0,final_result};
                         else out_data[pack_count*16 +:16]<=final_result;
-                        if (pack_count==7 || pipe_last[2]) begin
-                            out_valid<=1; out_last<=pipe_last[2]; pack_count<=0;
+                        if (pack_count==7 || pipe_last[3]) begin
+                            out_valid<=1; out_last<=pipe_last[3]; pack_count<=0;
                         end else pack_count<=pack_count+1;
                     end
                 end

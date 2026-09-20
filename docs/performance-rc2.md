@@ -137,3 +137,19 @@ Energy is mean sampled SOM watts times command duration divided by actual
 output count, without idle subtraction. It includes PS/PL/DDR power and is not
 an integrated wall-input measurement. Sensor cadence and phase boundaries limit
 precision. One repeat at context 1024 gives no run-to-run variation estimate.
+
+## Separate eight-lane attention experiment
+
+Branch `performance-attention-eight`, commit `d8127d8`, evaluates four versus
+eight weighted-V dimensions with identical generated fixtures. Both pass 380
+head commands and 48,640 exact output elements. At 4096 tokens, whole-head
+simulation gains are 1.059x at causal position 4095 and 1.073x at position zero.
+This is not physical inference performance.
+
+Eight lanes synthesize to 14,722 LUTs, 1,544 registers, eight BRAM tiles and
+16 DSPs; estimated setup slack is -0.155 ns at 100 MHz. The approximately
+7,257 extra LUTs make this expensive for the modest whole-head gain. Preserve
+the experiment separately while fixing the dual-matvec full-design timing;
+revisit after reducing arithmetic cost or combining grouped-query reuse/wider
+QK. Detailed evidence and reproduction commands are in `docs/weighted-v-eight.md`
+on that branch. It has not been integrated or deployed.

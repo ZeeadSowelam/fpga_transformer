@@ -23,7 +23,7 @@ module attention_weighted_v (
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [3:0] {IDLE,PROBABILITY,LOAD_V,ISSUE,DRAIN,REPLAY_LOAD,
-        MERGE_READ,MERGE_ISSUE,MERGE_WRITE,READ_OUT,PACK,EMIT} state_t;
+        MERGE_READ,MERGE_ISSUE,MERGE_ADD,MERGE_WRITE,READ_OUT,PACK,EMIT} state_t;
     state_t state;
     logic [12:0] tokens,token;
     logic [15:0] probability;
@@ -48,6 +48,7 @@ module attention_weighted_v (
         (* ram_style="block" *) logic [31:0] accumulators[0:31];
         (* ram_style="block" *) logic [31:0] totals[0:31];
         logic [31:0] accumulator_read,total_read,previous,product;
+        logic [31:0] merge_accumulator,merge_total;
         fp32_partial_t product_partial,sum_partial;
         wire [31:0] rounded_product=fp32_round(product_partial);
         wire [31:0] rounded_sum=fp32_round(sum_partial);
@@ -62,7 +63,7 @@ module attention_weighted_v (
             if (resetn && state==MERGE_WRITE) totals[output_group]<=rounded_sum;
         end
         always_ff @(posedge clk) begin
-            if (!resetn) begin previous<=0; product<=0; end
+            if (!resetn) begin previous<=0; product<=0; merge_accumulator<=0; merge_total<=0; end
             else begin
                 if (issue) product_partial<=fp32_mul_partial({probability,16'd0},
                     {word[(word_group*4+b)*16+:16],16'd0});
@@ -71,8 +72,14 @@ module attention_weighted_v (
                     previous<=first ? 32'd0 : accumulator_read;
                 end
                 if (valid[1]) sum_partial<=fp32_add_partial(previous,product);
-                if (state==MERGE_ISSUE)
-                    sum_partial<=fp32_add_partial(token<512 ? 32'd0 : total_read,accumulator_read);
+                // Register the BRAM outputs before the merge aligner/adder.
+                // The block order and FP32 rounding boundary stay unchanged.
+                if (state==MERGE_ISSUE) begin
+                    merge_accumulator<=accumulator_read;
+                    merge_total<=token<512 ? 32'd0 : total_read;
+                end
+                if (state==MERGE_ADD)
+                    sum_partial<=fp32_add_partial(merge_total,merge_accumulator);
             end
         end
     end
@@ -140,7 +147,8 @@ module attention_weighted_v (
                     end else begin token<=token+1; beat<=0; replaying<=0; state<=PROBABILITY; end
                 end
                 MERGE_READ: state<=MERGE_ISSUE;
-                MERGE_ISSUE: begin
+                MERGE_ISSUE: state<=MERGE_ADD;
+                MERGE_ADD: begin
                     state<=MERGE_WRITE;
                 end
                 MERGE_WRITE: begin

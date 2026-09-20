@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // One BF16 activation -> ActQuant int8 level -> exact shared int16 coefficient.
-// Four elastic stages: significand product, FP32 then integer rounding, ROM,
-// sign application. The scale is positive normal FP32 from bf16_quant_params;
+// Five elastic stages: significand product, FP32 rounding, integer rounding,
+// ROM, sign application. The scale is positive normal FP32 from bf16_quant_params;
 // the activation belongs to that vector (so its rounded magnitude is <=127).
 // Bad operands, out-of-range levels/banks, or incoming errors return zero+error.
 module bf16_quant_element (
@@ -21,8 +21,11 @@ module bf16_quant_element (
     import bitnet_float_pkg::*;
     (* rom_style="block" *) logic [14:0] coefficient_rom[0:16511];
     initial $readmemh("quant_coeff.mem",coefficient_rom);
-    logic product_valid, product_ready, level_valid, level_ready, rom_valid, rom_ready;
-    logic [31:0] product_q, rounded_product, level;
+    logic product_valid, product_ready, round_valid, round_ready, level_valid, level_ready, rom_valid, rom_ready;
+    logic [31:0] product_q, rounded_product, rounded_q, level;
+    logic signed [10:0] integer_shift_q;
+    logic round_overflow,round_sign,round_last,round_error;
+    logic [7:0] round_bank;
     logic signed [9:0] power_q;
     logic [7:0] bank_q;
     logic sign_q,last_q,error_q,level_sign,level_last,level_error,rom_sign,rom_last,rom_error;
@@ -35,17 +38,20 @@ module bf16_quant_element (
         for (integer i=0;i<32;i++) if (product_q[i]) leading=i;
         // Preserve the FP32 product rounding before the integer rounding.
         rounded_product=round_shift(product_q,leading-23);
-        if (leading+$signed(power_q)>=7) level=128;
-        else level=round_shift(rounded_product,23-leading-$signed(power_q));
+        if (round_overflow) level=128;
+        else level=round_shift(rounded_q,$signed(integer_shift_q));
     end
     assign rom_ready=!out_valid || out_ready;
     assign level_ready=!rom_valid || rom_ready;
-    assign product_ready=!level_valid || level_ready;
+    assign round_ready=!level_valid || level_ready;
+    assign product_ready=!round_valid || round_ready;
     assign in_ready=resetn && (!product_valid || product_ready);
     always_ff @(posedge clk) if (level_valid && level_ready) coefficient_q<=coefficient_rom[coefficient_address];
     always_ff @(posedge clk) begin
         if (!resetn) begin
             product_valid<=0; product_q<=0; power_q<=0; bank_q<=0; sign_q<=0; last_q<=0; error_q<=0;
+            round_valid<=0; rounded_q<=0; integer_shift_q<=0; round_overflow<=0;
+            round_sign<=0; round_last<=0; round_error<=0; round_bank<=0;
             level_valid<=0; level_q<=0; level_sign<=0; level_last<=0; level_error<=0; coefficient_address<=0;
             rom_valid<=0; rom_sign<=0; rom_last<=0; rom_error<=0; rom_level<=0;
             out_valid<=0; out_coefficient<=0; out_q<=0; out_last<=0; out_error<=0;
@@ -61,11 +67,20 @@ module bf16_quant_element (
                 end
             end
             if (product_ready) begin
-                level_valid<=product_valid;
+                round_valid<=product_valid;
                 if (product_valid) begin
-                    level_q<=level[6:0]; level_sign<=sign_q; level_last<=last_q;
-                    level_error<=error_q || level>127;
-                    coefficient_address<=error_q || level>127 ? 15'd0 : {bank_q,level[6:0]};
+                    rounded_q<=rounded_product;
+                    integer_shift_q<=11'(23-leading-$signed(power_q));
+                    round_overflow<=leading+$signed(power_q)>=7;
+                    round_sign<=sign_q; round_last<=last_q; round_error<=error_q; round_bank<=bank_q;
+                end
+            end
+            if (round_ready) begin
+                level_valid<=round_valid;
+                if (round_valid) begin
+                    level_q<=level[6:0]; level_sign<=round_sign; level_last<=round_last;
+                    level_error<=round_error || level>127;
+                    coefficient_address<=round_error || level>127 ? 15'd0 : {round_bank,level[6:0]};
                 end
             end
             if (level_ready) begin

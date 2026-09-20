@@ -64,13 +64,30 @@ The running board remains RC1. Complete these connected changes next:
 These are integration gates, not completion of PERFORMANCE_GOAL.md. No new
 physical inference throughput is claimed yet.
 
-The full candidate build is running from `.cache/performance-dual-worktree` at
-`19dd991`. The board's FPGA has not yet been changed.
+The full candidate build in `.cache/performance-dual-worktree` at `19dd991`
+finished with a failed timing gate. The board's FPGA has not been changed.
 [Pre-deployment evidence](results/abi2-active-2026-09-20/acceptance.json).
 
 Placement has completed with estimated setup slack +0.221 ns at 100 MHz,
 102,947 LUTs (87.90%), 58,852 registers, 103.5 BRAM tiles and 44 DSPs.
-Routing is still running; placed timing is not sufficient for deployment.
+Routing completed, but the detailed pre-optimization routed report has
+**-0.599 ns setup slack** and +0.010 ns hold slack. Post-route optimization ended
+at **-0.382 ns setup** and +0.006 ns hold; the build exited 1 and must not be
+deployed. The longest reported
+paths include combined FP32/integer activation rounding and vector operand
+selection feeding FP32 arithmetic.
+
+The main worktree now registers those boundaries separately in
+`bf16_quant_element.sv` and `bf16_vector_core.sv`. It therefore differs from
+the frozen `19dd991` build. Component regressions pass 2,319,576 scalar
+quantization cases, 54 quantizer vectors and 396 vector commands. Full-layer
+regression for these two changes passes all 20 commands and 434,560 BF16 values.
+The final routed critical path also runs from weighted-V accumulator BRAM into
+the block-merge FP32 adder. A third change registers those merge operands;
+attention and full-layer regressions for the combined changes are running.
+A new routed build is still required to establish their timing effect.
+The board remains on RC1 throughout.
+[Failed build timing and source evidence](results/dual-matvec-timing-2026-09-20/result.json).
 
 The CPU model reference and both exact LM-head audits were regenerated because
 their provenance included the changed packing/layout tools. Comparison with
