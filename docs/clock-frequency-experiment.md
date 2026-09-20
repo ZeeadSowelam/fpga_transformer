@@ -83,4 +83,8 @@ configuration consistency and eight host clock/build-receipt tests pass.
 Public control passes all 39 synthetic vector packets with two-query grouping,
 standalone single-query compatibility and the read-only 125 MHz register.
 The inherited vendor clock receipts above describe the original experiment;
-fresh combined project/clock checks are being run before full synthesis.
+Fresh combined project generation and block-design validation pass. The generated
+vendor MMCM simulation also passes 512 periods at 125 MHz, including reset and
+relock; receipts are in `results/grouped-125-2026-09-20/`. The complete public
+layer numerical regression with the added FMA stage is running. Full-design
+synthesis, timing closure and physical clock/performance checks remain pending.
