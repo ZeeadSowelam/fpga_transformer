@@ -39,3 +39,7 @@ reduction level from DSPs to LUTs: the earlier hybrid comparison saved about
 would otherwise exceed the current 1,197-DSP core budget. The combined
 estimate is 1,227 DSPs, but LUT fit, timing and performance require fresh
 validation. Keep this as a follow-up experiment, not an accepted design.
+
+Complete public-layer simulation passes with four projection ports, shared
+quantization, 64-beat reads and two-query attention. All source hashes match
+the archived receipt. Full-chip synthesis is still running.
