@@ -1,0 +1,23 @@
+{
+  "source_commit": "6dd836c",
+  "routed_passed": true,
+  "setup_slack_ns": 0.242,
+  "hold_slack_ns": 0.01,
+  "clock_mhz": 100,
+  "luts": 101615,
+  "registers": 59781,
+  "bram_tiles": 103.5,
+  "dsps": 44,
+  "deployed": true,
+  "control_smoke": {
+    "passed": true,
+    "mmio_round_trips": 1024,
+    "observed_clock_mhz": 100.003,
+    "uio": "uio4",
+    "control_abi": 1,
+    "capabilities": "0x00007fff"
+  },
+  "model_load": "in progress: full ABI2 reload/readback",
+  "inference_validated": false,
+  "physical_performance_measured": false
+}

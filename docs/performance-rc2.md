@@ -2,9 +2,12 @@
 
 Active objective: [PERFORMANCE_GOAL.md](../PERFORMANCE_GOAL.md).
 Development branch: `performance-rc2`. Protected correctness/performance baseline:
-`rc1` / `weighted-v-four-lanes` at `eb18650`. The tested board installation remains
-`~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`, and the
-ABI-2 candidate is staged independently in `~/bitnet-performance-abi2`.
+`rc1` / `weighted-v-four-lanes` at `eb18650`. The protected board baseline is
+`~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`. The live
+FPGA now runs the timing-passing `6dd836c` candidate from the independent
+`~/bitnet-performance-abi2` installation. MMIO/IRQ/clock smoke passes; a full
+ABI-2 model reload/readback is in progress. Numerical inference and physical
+throughput acceptance remain pending.
 
 ## First change: fast resident-model startup
 
@@ -190,10 +193,22 @@ workloads, three ports improve cycles by 1.45x and four ports by 1.97–1.99x
 relative to two ports. These independent AXI queues do not model shared DDR
 contention; the results are not complete-vocabulary or chatbot benchmarks.
 
-Standalone three/four-port synthesis is running from `64d26f6`. Full-design
+Standalone three/four-port synthesis completed from `64d26f6`: 58,286 / 76,975
+LUTs respectively, with +4.201 ns estimated setup slack at 100 MHz. Full-design
 synthesis, board ownership and physical performance remain unverified. The
 routed earlier design uses about 19,100 LUTs per head DMA child, so adding an
 unchanged third child likely exceeds available full-design LUTs. Reduce exact
 arithmetic cost and measure complete configurations before integration.
 Reproduction, evidence and next steps are in `docs/head-width-experiment.md`
 on that branch.
+
+## Separate DSP mapping experiment
+
+Branch `performance-head-dsp`, commit `324ede3`, applies DSP mapping attributes
+to the unchanged exact LM-head arithmetic. The standalone dot operator drops
+from 17,917 to 13,772 LUTs, using 57 DSPs instead of zero. Its 564-case exact
+dot regression passes with unchanged 331-cycle no-stall row latency. Estimated
+synthesis slack is +3.050 ns at 100 MHz; complete-head and full-design routed
+timing, power and physical throughput remain unverified. This saving makes
+three head ports more plausible, but does not itself establish that they fit.
+Evidence and next steps are in `docs/head-dsp-experiment.md` on that branch.
