@@ -24,102 +24,90 @@ module ternary_dot #(
     output logic signed [ACC_W-1:0] out_sum,
     output logic out_error
 );
-    // Sign extend before negating the most-negative signed coefficient.
+    // Every binary reduction level is registered. This prevents synthesis from
+    // reassociating a wide DSP sum into a long combinational cascade.
     localparam integer SUM_W = ACT_W + 1 + $clog2(LANES);
-    // Trade spare DSP arithmetic for LUT/routing capacity in wide projections.
-    (* use_dsp="yes" *) logic signed [SUM_W-1:0] tree [1:2*LANES-1];
+    localparam integer LEVELS = $clog2(LANES);
+    logic [LEVELS:0] valid_pipe, last_pipe, error_pipe, ready_pipe;
+    logic signed [SUM_W-1:0] products [0:LANES-1];
     logic [LANES-1:0] bad_code;
+    logic signed [SUM_W-1:0] final_sum;
     logic signed [ACC_W-1:0] accumulator;
     logic packet_error;
-    logic beat_valid, beat_last, beat_error, accumulate_ready;
-    logic signed [SUM_W-1:0] beat_sum;
-    localparam integer GROUPS = LANES >= 16 ? 4 : 1;
-    logic signed [SUM_W-1:0] group_sum [0:GROUPS-1];
-    (* use_dsp="yes" *) logic signed [SUM_W-1:0] upper_tree [1:2*GROUPS-1];
-    logic group_valid, group_last, group_error, beat_ready;
-    for (genvar group_index=0;group_index<GROUPS;group_index++) begin : group_leaves
-        assign upper_tree[GROUPS+group_index]=group_sum[group_index];
-    end
-    for (genvar node=1;node<GROUPS;node++) begin : group_tree
-        assign upper_tree[node]=upper_tree[2*node]+upper_tree[2*node+1];
-    end
+    wire accumulate_ready = !out_valid || out_ready;
 
     initial begin
         if (LANES < 1 || (LANES & (LANES-1)) != 0)
             $fatal(1, "LANES must be a power of two");
-        if (ACT_W != 8 && ACT_W != 16) $fatal(1, "ACT_W must be 8 or 16");
-        if (ACC_W < SUM_W)
-            $fatal(1, "ACC_W too small for one beat");
+        if (ACT_W != 8 && ACT_W != 16)
+            $fatal(1, "ACT_W must be 8 or 16");
+        if (ACC_W < SUM_W) $fatal(1, "ACC_W too small for one beat");
     end
-
-    for (genvar lane = 0; lane < LANES; lane++) begin : products
-        logic signed [SUM_W-1:0] activation;
-        assign activation = {{(SUM_W-ACT_W){in_activations[lane*ACT_W+ACT_W-1]}},
-                             in_activations[lane*ACT_W +: ACT_W]};
+    for (genvar lane=0; lane<LANES; lane++) begin : terms
+        wire signed [SUM_W-1:0] activation =
+            {{(SUM_W-ACT_W){in_activations[lane*ACT_W+ACT_W-1]}},
+             in_activations[lane*ACT_W +: ACT_W]};
         always_comb begin
-            bad_code[lane] = 1'b0;
+            bad_code[lane] = 0;
             case (in_weights[lane*2 +: 2])
-                2'd0: tree[LANES+lane] = -activation;
-                2'd1: tree[LANES+lane] = '0;
-                2'd2: tree[LANES+lane] = activation;
-                default: begin
-                    tree[LANES+lane] = '0;
-                    bad_code[lane] = 1'b1;
-                end
+                0: products[lane] = -activation;
+                1: products[lane] = '0;
+                2: products[lane] = activation;
+                default: begin products[lane]='0; bad_code[lane]=1; end
             endcase
         end
     end
-    for (genvar node = 1; node < LANES; node++) begin : add_tree
-        assign tree[node] = tree[2*node] + tree[2*node+1];
+    assign ready_pipe[LEVELS] = !valid_pipe[LEVELS] || accumulate_ready;
+    assign in_ready = resetn && ready_pipe[0];
+    for (genvar level=0; level<=LEVELS; level++) begin : reduction
+        localparam integer COUNT = LANES >> level;
+        (* use_dsp="yes" *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
+        if (level<LEVELS) assign ready_pipe[level] = !valid_pipe[level] || ready_pipe[level+1];
+        for (genvar node=0; node<COUNT; node++) begin : nodes
+            if (level==0) begin
+                always_ff @(posedge clk) begin
+                    if (ready_pipe[level] && resetn && in_valid)
+                        sums[node] <= products[node];
+                end
+            end else begin
+                always_ff @(posedge clk) begin
+                    if (ready_pipe[level] && resetn && valid_pipe[level-1])
+                        sums[node] <= reduction[level-1].sums[2*node] +
+                                      reduction[level-1].sums[2*node+1];
+                end
+            end
+        end
+        if (level==LEVELS) assign final_sum = sums[0];
+        always_ff @(posedge clk) begin
+            if (!resetn) begin
+                valid_pipe[level]<=0; last_pipe[level]<=0; error_pipe[level]<=0;
+            end else if (ready_pipe[level]) begin
+                if (level==0) begin
+                    valid_pipe[level]<=in_valid;
+                    last_pipe[level]<=in_last;
+                    error_pipe[level]<=|bad_code;
+                end else begin
+                    valid_pipe[level]<=valid_pipe[level-1];
+                    last_pipe[level]<=last_pipe[level-1];
+                    error_pipe[level]<=error_pipe[level-1];
+                end
+            end
+        end
     end
-
-    // Register subtrees separately from the final beat sum and accumulator.
-    // Elastic stages preserve one accepted beat per cycle under backpressure.
-    assign accumulate_ready = !out_valid || out_ready;
-    assign beat_ready = !beat_valid || accumulate_ready;
-    assign in_ready = resetn && (!group_valid || beat_ready);
     always_ff @(posedge clk) begin
         if (!resetn) begin
-            accumulator <= '0;
-            packet_error <= 1'b0;
-            out_valid <= 1'b0;
-            out_sum <= '0;
-            out_error <= 1'b0;
-            beat_valid <= 1'b0;
-            beat_last <= 1'b0;
-            beat_error <= 1'b0;
-            beat_sum <= '0;
-            group_valid <= 0; group_last <= 0; group_error <= 0;
-            for(integer i=0;i<GROUPS;i++) group_sum[i]<='0;
+            accumulator<='0; packet_error<=0;
+            out_valid<=0; out_sum<='0; out_error<=0;
         end else begin
-            if (out_valid && out_ready)
-                out_valid <= 1'b0;
-            if (in_ready) begin
-                group_valid <= in_valid;
-                if (in_valid) begin
-                    for(integer i=0;i<GROUPS;i++) group_sum[i]<=tree[GROUPS+i];
-                    group_last <= in_last;
-                    group_error <= |bad_code;
-                end
-            end
-            if (beat_ready) begin
-                beat_valid <= group_valid;
-                if (group_valid) begin
-                    beat_sum <= upper_tree[1];
-                    beat_last <= group_last;
-                    beat_error <= group_error;
-                end
-            end
-            if (beat_valid && accumulate_ready) begin
-                if (beat_last) begin
-                    out_sum <= accumulator + beat_sum;
-                    out_error <= packet_error || beat_error;
-                    out_valid <= 1'b1;
-                    accumulator <= '0;
-                    packet_error <= 1'b0;
+            if (out_valid && out_ready) out_valid<=0;
+            if (valid_pipe[LEVELS] && accumulate_ready) begin
+                if (last_pipe[LEVELS]) begin
+                    out_sum<=accumulator+final_sum;
+                    out_error<=packet_error || error_pipe[LEVELS];
+                    out_valid<=1; accumulator<='0; packet_error<=0;
                 end else begin
-                    accumulator <= accumulator + beat_sum;
-                    packet_error <= packet_error || beat_error;
+                    accumulator<=accumulator+final_sum;
+                    packet_error<=packet_error || error_pipe[LEVELS];
                 end
             end
         end

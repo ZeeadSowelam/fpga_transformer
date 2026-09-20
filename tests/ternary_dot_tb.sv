@@ -74,7 +74,10 @@ module ternary_dot_tb;
         in_last = 1;
         @(negedge clk);
         in_valid = 0;
-        repeat (2) @(negedge clk);
+        // Completion latency may grow when reduction levels are pipelined.
+        // Bound the wait while retaining the pending-result reset check.
+        for (integer wait_cycles=0; wait_cycles<32 && !out_valid; wait_cycles++)
+            @(negedge clk);
         if (!out_valid) $fatal(1, "Missing result before reset test");
         resetn = 0;
         @(negedge clk);
