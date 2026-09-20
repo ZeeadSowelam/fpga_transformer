@@ -1,7 +1,7 @@
 # Reuse the accepted standalone shared/DSP synthesis checkpoint at 100 MHz.
 set root [file normalize [file join [file dirname [info script]] ..]]
-set output [file join $root build projection-adders-route]
-if {[file exists $output]} {error "Inspect existing projection-adders-route before rerunning"}
+set output [file join $root build projection-hybrid3-route]
+if {[file exists $output]} {error "Inspect existing projection-hybrid3-route before rerunning"}
 file mkdir $output
 set_param general.maxThreads 2
 open_checkpoint [file join $root build matvec-parallel-synth-4-shared matvec_parallel_synth.dcp]
