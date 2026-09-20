@@ -11,12 +11,19 @@ except ImportError:
     from model_image import verify_image, sha256
 
 
-def validate_result(result, fixtures, prompt_length=0):
+def validate_result(result, fixtures, prompt_length=0, head_ports=None):
     records = result.get('records', [])
     capabilities = result.get('capabilities')
     if type(capabilities) is not int or capabilities < 0 or not capabilities & 4096:
         return False
-    expected_reads = 41042560 if capabilities & 16384 else 41042240
+    if head_ports is None:
+        head_ports = 2 if capabilities & 16384 else 1
+    if type(head_ports) is not int or not 1 <= head_ports <= 4:
+        return False
+    if bool(capabilities & 16384) != (head_ports > 1):
+        return False
+    # Full vocabulary rows plus one 2560-BF16 activation load per port.
+    expected_reads = (128256 + head_ports) * 320
     if (not result.get('passed') or result.get('errors') != 0 or
             result.get('compared_logits') != len(fixtures)*128256 or len(records) != 2*len(fixtures)):
         return False
@@ -40,6 +47,7 @@ def main():
     parser.add_argument('fixtures', type=Path)
     parser.add_argument('model', type=Path)
     parser.add_argument('results', type=Path)
+    parser.add_argument('--head-ports', type=int, choices=(1, 2, 3, 4), help='Expected port count from the source-matched firmware; defaults to legacy capability interpretation')
     parser.add_argument('--decoder', action='store_true', help='Use real PL decoder outputs and feed back PL selected tokens')
     parser.add_argument('--benchmark', type=Path, default=Path(__file__).resolve().parents[1] / 'ps/head_bench')
     args = parser.parse_args()
@@ -77,7 +85,7 @@ def main():
         paths.append(path)
     process = subprocess.run([str(args.benchmark), *prompt_options, str(args.results), str(args.model / 'model.bin'), *map(str, paths)])
     result = json.loads(args.results.read_text())
-    complete = (process.returncode == 0 and validate_result(result, fixtures, prompt_length) and
+    complete = (process.returncode == 0 and validate_result(result, fixtures, prompt_length, args.head_ports) and
                 result.get('decoder_chained') == args.decoder and
                 result['model_verified_bytes'] == model['model_bytes'])
     captures = []
@@ -100,6 +108,7 @@ def main():
             complete = complete and match
             captures.append(dict(file=path.name, bytes=len(data), sha256=sha256(path), exact_match=match))
     result.update(passed=bool(complete), captures=captures,
+                  expected_head_ports=args.head_ports if args.head_ports is not None else (2 if result['capabilities'] & 16384 else 1),
                   fixture_manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
                   benchmark_sha256=sha256(args.benchmark), verifier_sha256=sha256(Path(__file__)),
                   model_image_sha256=model['image_sha256'],

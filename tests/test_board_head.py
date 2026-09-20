@@ -33,6 +33,20 @@ class HeadResultTests(unittest.TestCase):
             result['capabilities'] = capabilities
             self.assertFalse(validate_result(result, self.fixtures))
 
+    def test_explicit_wider_head_contract(self):
+        for ports in (3, 4):
+            result = self.result(0x7fff)
+            for record in result['records']:
+                record['read_beats'] = (128256 + ports) * 320
+            self.assertTrue(validate_result(result, self.fixtures, head_ports=ports))
+            self.assertFalse(validate_result(result, self.fixtures))
+            self.assertFalse(validate_result(result, self.fixtures, head_ports=5-ports))
+            result['records'][0]['write_beats'] -= 1
+            self.assertFalse(validate_result(result, self.fixtures, head_ports=ports))
+        for ports in (True, 0, 5, '3'):
+            self.assertFalse(validate_result(self.result(0x7fff), self.fixtures, head_ports=ports))
+        self.assertFalse(validate_result(self.result(0x3fff), self.fixtures, head_ports=3))
+
     def test_fault_selection_and_capture_are_still_checked(self):
         result = self.result(0x7fff)
         for field, value in [('selected_token', 18), ('errors', 2),
