@@ -33,3 +33,10 @@ snapshot is preserved as aborted-build-inputs.json. The build driver now
 sets a source-hashed pre-synthesis hook on every BD child run, limiting both
 general.maxThreads and synth.maxThreads to two. Restart only after confirming
 the old process tree has exited; verify the hook message in actual run logs.
+
+The combined candidate now passes full layer-0 execution through public
+control: 20 commands, 126 stages and 434,560 exact BF16 intermediate
+comparisons. The fixture suite also exercises engine admission, owner
+exclusion, IRQs, in-place output, AXI faults and error recovery. Every tracked
+simulation input hash still matches. Physical synthesis/fit, routing and
+full-model board performance remain unverified for this combination.
