@@ -67,3 +67,9 @@ the image by 103,464,960 bytes. The 80-weight/clock streaming decoder passes
 simulation and standalone routed timing at 200 MHz, using four BRAM tiles and
 four LUTs. [Format, evidence and integration next steps](radix3-packing.md).
 The candidate image and decoder are not yet integrated into board inference.
+
+The 80-term matvec core now passes 74 matrices plus reset recovery, 337 exact
+row results, sustained one-beat/clock issue and standalone 100 MHz routing.
+It uses 4,081 LUTs and 22 BRAM tiles including its activation cache/decoder.
+[Core evidence and dual-port integration plan](radix3-matvec.md). DMA, ABI-2
+model integration and physical throughput validation remain next.
