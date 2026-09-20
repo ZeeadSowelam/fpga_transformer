@@ -38,3 +38,9 @@ is a serious risk. Source inputs verified; remaining IP synthesis is running.
 Full project synthesis completed successfully and build-input verification
 passes. Implementation is now the authoritative full-chip resource/timing
 gate; the 98.5% core LUT usage alone does not prove fit.
+
+Full implementation is rejected before placement by DRC UTLZ-1: 119,824
+logic LUTs required versus 117,120 available (2,704 excess). The driver
+terminated with exit 1; sources match the build manifest. No fit bypass,
+accepted firmware or deployment. Further LUT savings are required while
+preserving the four-port pipeline; isolated timing remains useful evidence.
