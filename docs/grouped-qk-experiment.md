@@ -33,3 +33,27 @@ per query, and process shared V data against the resulting probabilities.
 Then connect grouped descriptors to layer/multihead control and validate whole
 attention, layers, and physical chatbot performance. The grouped K-only stage
 does not meet the full grouped attention goal by itself.
+
+
+## Shared weighted-V stage
+
+`attention_group_v` now accepts token-major probabilities for two/four queries
+and broadcasts one V-cache stream to all query accumulators. It returns
+head-major output vectors with an explicit head tag. Each child retains the
+accepted reversed-adjacent-pair and 512-token-block FP32 accumulation order.
+Probability framing and child errors aggregate at group scope; the V beat
+handshake is atomic, and completion requires every output vector to drain.
+
+Validation passes 35 two-query and 25 four-query commands. It compares all
+128 BF16 output elements per head against the independent Python weighted-V
+contract; checkpoint cases additionally match the captured CPU attention
+output. Cases cover 1..4096 tokens, odd tails and 511/512/513 boundaries,
+nonfinite inputs, malformed markers, invalid commands, active reset,
+randomized backpressure, and ignored competing commands/ACKs. Each command
+consumes exactly 16*tokens V beats, independent of head count. Receipts are
+`results/grouped-qk-2026-09-20/v-{2,4}-heads.json`.
+
+Both grouped arithmetic endpoints now pass isolated RTL verification. They
+still need per-query softmax storage/normalization and a shared probability
+buffer to connect token-major QK scores to the grouped V stage. There is no
+complete grouped attention, AXI DDR, layer, or physical acceptance yet.
