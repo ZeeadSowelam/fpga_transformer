@@ -1,5 +1,7 @@
 `timescale 1ns / 1ps
 module attention_group_head_tb #(parameter integer HEADS=2);
+    integer active_heads=HEADS;
+    logic cmd_single=0;
     logic clk=0,resetn=0,cmd_valid=0,cmd_ready,ack=0,busy,done;
     always #5 clk=~clk;
     logic [12:0] cmd_tokens=0,cmd_position=0;
@@ -36,22 +38,23 @@ module attention_group_head_tb #(parameter integer HEADS=2);
         for(integer c=0;c<cases;c++) begin
             parsed=$fscanf(fd,"%d %d %d %d",n,pos,flags,want_errors);
             if(parsed!=4) $fatal(1,"descriptor fixture");
-            for(integer i=0;i<HEADS*16;i++) parsed=$fscanf(fd,"%h",queries[i]);
+            cmd_single=(flags&8)!=0;active_heads=cmd_single ? 1 : HEADS;flags=flags&7;
+            for(integer i=0;i<active_heads*16;i++) parsed=$fscanf(fd,"%h",queries[i]);
             for(integer i=0;i<n*16;i++) parsed=$fscanf(fd,"%h",keys[i]);
             for(integer i=0;i<n*16;i++) parsed=$fscanf(fd,"%h",values[i]);
-            for(integer i=0;i<n*HEADS;i++) parsed=$fscanf(fd,"%h",probabilities[i]);
-            for(integer i=0;i<HEADS*16;i++) parsed=$fscanf(fd,"%h",expected[i]);
+            for(integer i=0;i<n*active_heads;i++) parsed=$fscanf(fd,"%h",probabilities[i]);
+            for(integer i=0;i<active_heads*16;i++) parsed=$fscanf(fd,"%h",expected[i]);
             cmd_tokens=n;cmd_position=pos;cmd_valid=1;tick();cmd_valid=0;
-            cmd_tokens=0;cmd_position=8191;
+            cmd_tokens=0;cmd_position=8191;cmd_single=!cmd_single;
             qi=0;ki=0;vi=0;pi=0;oi=0;cycles=0;stalled=0;
             while(!done) begin
                 @(negedge clk);
                 rng={rng[30:0],rng[31]^rng[21]^rng[1]^rng[0]};
                 // Commands and ACKs during ownership cannot alter the work.
                 cmd_valid=cycles==10;ack=cycles==20;
-                if(!q_valid || qf) q_valid=qi<HEADS*16 && rng[3:0]<12;
-                q_data=qi<HEADS*16 ? queries[qi] : 0;
-                q_last=qi==HEADS*16-1 || (flags==1 && qi==3);
+                if(!q_valid || qf) q_valid=qi<active_heads*16 && rng[3:0]<12;
+                q_data=qi<active_heads*16 ? queries[qi] : 0;
+                q_last=qi==active_heads*16-1 || (flags==1 && qi==3);
                 if(!k_valid || kf) k_valid=ki<n*16 && rng[7:4]<12;
                 k_data=ki<n*16 ? keys[ki] : 0;
                 k_last=(ki==n*16-1) && flags!=2;
@@ -64,12 +67,12 @@ module attention_group_head_tb #(parameter integer HEADS=2);
                 stalled=out_valid&&!out_ready;held={out_head,out_last,out_data};
                 qf=q_valid&&q_ready;kf=k_valid&&k_ready;vf=v_valid&&v_ready;of=out_valid&&out_ready;
                 if(dut.v_p_valid && dut.v_p_ready) begin
-                    if(pi>=n*HEADS || dut.v_probability!==probabilities[pi] || dut.v_p_last!=(pi==n*HEADS-1))
+                    if(pi>=n*active_heads || dut.v_probability!==probabilities[pi] || dut.v_p_last!=(pi==n*active_heads-1))
                         $fatal(1,"case %0d probability %0d got %h expected %h",c,pi,dut.v_probability,probabilities[pi]);
                     pi++;
                 end
                 if(of) begin
-                    if(oi>=16*HEADS || out_head!=oi/16 || out_last!=(oi%16==15) || out_data!==expected[oi])
+                    if(oi>=16*active_heads || out_head!=oi/16 || out_last!=(oi%16==15) || out_data!==expected[oi])
                         $fatal(1,"case %0d score %0d got %h expected %h head %0d",c,oi,out_data,expected[oi],out_head);
                     oi++;
                 end
@@ -78,7 +81,7 @@ module attention_group_head_tb #(parameter integer HEADS=2);
                 if(cycles>8000000) $fatal(1,"watchdog");
             end
             q_valid=0;k_valid=0;v_valid=0;cmd_valid=0;ack=0;
-            if(errors!=want_errors || qi!=HEADS*16 || ki!=n*16 || oi!=HEADS*16 || vi!=n*16 || pi!=n*HEADS || busy)
+            if(errors!=want_errors || qi!=active_heads*16 || ki!=n*16 || oi!=active_heads*16 || vi!=n*16 || pi!=n*active_heads || busy)
                 $fatal(1,"case %0d errors/counts q=%0d k=%0d out=%0d errors=%0d expected=%0d",c,qi,ki,oi,errors,want_errors);
             $display("PROFILE case=%0d heads=%0d tokens=%0d cycles=%0d q_beats=%0d k_beats=%0d v_beats=%0d probabilities=%0d output_beats=%0d",c,HEADS,n,cycles,qi,ki,vi,pi,oi);
             repeat(3)tick();if(!done) $fatal(1,"completion hold");ack=1;tick();ack=0;

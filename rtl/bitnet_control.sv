@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Bring-up AXI-Lite control + integer arithmetic, ABI 1. This is not the full
 // inference controller. Addresses are relative to a 64 KiB PS aperture.
-module bitnet_control (
+module bitnet_control #(parameter integer GROUP_HEADS=1) (
     input logic clk,
     input logic resetn,
     input logic [15:0] s_axi_awaddr,
@@ -592,6 +592,7 @@ module bitnet_control (
     logic [31:0] attn_cycles,attn_read_beats,attn_write_beats,attn_read_wait;
     wire attn_start=write_execute && awaddr==16'h0400 && wstrb[0] && wdata[0];
     wire attn_ack=write_execute && awaddr==16'h0440 && wstrb[0] && wdata[0];
+    if(GROUP_HEADS==1) begin: single_attention
     attention_dma attention (
         .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy && !gc_owned)),.cmd_ready(attn_ready),
         .cmd_tokens(lc_busy ? lc_attn_tokens : attn_tokens[12:0]),.cmd_position(lc_busy ? lc_attn_position : attn_position[12:0]),
@@ -636,6 +637,53 @@ module bitnet_control (
         .m_axi_bvalid(attn_axi_bvalid),
         .m_axi_bready(attn_axi_bready)
     );
+    end else begin: grouped_attention
+    attention_group_dma #(.HEADS(GROUP_HEADS)) attention (
+        .cmd_single(!lc_busy),
+        .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy && !gc_owned)),.cmd_ready(attn_ready),
+        .cmd_tokens(lc_busy ? lc_attn_tokens : attn_tokens[12:0]),.cmd_position(lc_busy ? lc_attn_position : attn_position[12:0]),
+        .cmd_q_addr(lc_busy ? lc_attn_q_addr : attn_q_addr),.cmd_k_addr(lc_busy ? lc_attn_k_addr : attn_k_addr),.cmd_v_addr(lc_busy ? lc_attn_v_addr : attn_v_addr),.cmd_y_addr(lc_busy ? lc_attn_y_addr : attn_y_addr),
+        .ack(lc_busy ? lc_attn_ack : ((attn_ack && !hc_busy && !gc_owned) || (layer_accept || decoder_accept || head_accept || gc_accept))),.busy(attn_busy),.done(attn_done),.errors(attn_errors),
+        .cycles(attn_cycles),.read_beats(attn_read_beats),.write_beats(attn_write_beats),.read_wait(attn_read_wait),
+        .m_axi_araddr(attn_axi_araddr),
+        .m_axi_arlen(attn_axi_arlen),
+        .m_axi_arsize(attn_axi_arsize),
+        .m_axi_arburst(attn_axi_arburst),
+        .m_axi_arid(attn_axi_arid),
+        .m_axi_arcache(attn_axi_arcache),
+        .m_axi_arprot(attn_axi_arprot),
+        .m_axi_arlock(attn_axi_arlock),
+        .m_axi_arqos(attn_axi_arqos),
+        .m_axi_arvalid(attn_axi_arvalid),
+        .m_axi_arready(attn_axi_arready),
+        .m_axi_rdata(attn_axi_rdata),
+        .m_axi_rresp(attn_axi_rresp),
+        .m_axi_rid(attn_axi_rid),
+        .m_axi_rlast(attn_axi_rlast),
+        .m_axi_rvalid(attn_axi_rvalid),
+        .m_axi_rready(attn_axi_rready),
+        .m_axi_awaddr(attn_axi_awaddr),
+        .m_axi_awlen(attn_axi_awlen),
+        .m_axi_awsize(attn_axi_awsize),
+        .m_axi_awburst(attn_axi_awburst),
+        .m_axi_awid(attn_axi_awid),
+        .m_axi_awcache(attn_axi_awcache),
+        .m_axi_awprot(attn_axi_awprot),
+        .m_axi_awlock(attn_axi_awlock),
+        .m_axi_awqos(attn_axi_awqos),
+        .m_axi_awvalid(attn_axi_awvalid),
+        .m_axi_awready(attn_axi_awready),
+        .m_axi_wdata(attn_axi_wdata),
+        .m_axi_wstrb(attn_axi_wstrb),
+        .m_axi_wlast(attn_axi_wlast),
+        .m_axi_wvalid(attn_axi_wvalid),
+        .m_axi_wready(attn_axi_wready),
+        .m_axi_bresp(attn_axi_bresp),
+        .m_axi_bid(attn_axi_bid),
+        .m_axi_bvalid(attn_axi_bvalid),
+        .m_axi_bready(attn_axi_bready)
+    );
+    end
     logic [39:0] vec_a_addr, vec_b_addr, vec_y_addr;
     logic [31:0] vec_length, vec_epsilon, vec_position;
     logic vec_ready, vec_busy, vec_done;
@@ -726,7 +774,7 @@ module bitnet_control (
         .head_cmd_valid(gc_head_cmd),.head_cmd_ready(hc_ready),.head_ack(gc_head_ack),
         .head_hidden_addr(gc_hidden_addr),.head_done(hc_done),.head_error(|hc_errors),.head_token(hc_token)
     );
-    decoder_engine layer (
+    decoder_engine #(.GROUP_HEADS(GROUP_HEADS)) layer (
         .engines_idle(!ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy),
         .cmd_valid(gc_busy ? gc_dec_cmd : decoder_accept),.cmd_ready(dc_ready),.cmd_clear(gc_busy ? gc_dec_clear : wdata[1]),
         .cmd_token(gc_busy ? gc_dec_token : decoder_token),.cmd_position(gc_busy ? gc_dec_position : decoder_position[12:0]),.ack(gc_busy ? gc_dec_ack : ((decoder_ack && !hc_busy && !gc_owned) || head_accept || gc_accept)),

@@ -4,7 +4,7 @@
 // blocked value traffic cannot prevent the key reads needed by softmax.
 module attention_group_dma #(parameter integer HEADS=2) (
     input logic clk,resetn,
-    input logic cmd_valid,
+    input logic cmd_valid,cmd_single,
     output logic cmd_ready,
     input logic [12:0] cmd_tokens,cmd_position,
     input logic [39:0] cmd_q_addr,cmd_k_addr,cmd_v_addr,cmd_y_addr,
@@ -53,6 +53,9 @@ module attention_group_dma #(parameter integer HEADS=2) (
     initial if(HEADS!=2 && HEADS!=4) $fatal(1,"Grouped DMA supports two or four queries");
     typedef enum logic [3:0] {IDLE,PREPARE,START,Q_READ,K_START,K_READ,V_START,V_READ,DRAIN} state_t;
     state_t state;
+    logic single_mode;
+    wire [31:0] new_query_bytes=cmd_single ? 32'd256 : 32'(QUERY_BYTES);
+    wire [31:0] query_bytes=single_mode ? 32'd256 : 32'(QUERY_BYTES);
     logic [39:0] q_addr,k_addr,v_addr,y_addr;
     logic [12:0] tokens,position;
     logic [31:0] cache_bytes;
@@ -65,10 +68,10 @@ module attention_group_dma #(parameter integer HEADS=2) (
     logic [1:0] core_head;
     logic core_finished,write_finished;
     wire [31:0] new_bytes={11'd0,cmd_tokens,8'd0};
-    wire [40:0] q_end={1'b0,cmd_q_addr}+41'(QUERY_BYTES);
+    wire [40:0] q_end={1'b0,cmd_q_addr}+{9'd0,new_query_bytes};
     wire [40:0] k_end={1'b0,cmd_k_addr}+{9'd0,new_bytes};
     wire [40:0] v_end={1'b0,cmd_v_addr}+{9'd0,new_bytes};
-    wire [40:0] y_end={1'b0,cmd_y_addr}+41'(QUERY_BYTES);
+    wire [40:0] y_end={1'b0,cmd_y_addr}+{9'd0,new_query_bytes};
     wire valid_command=cmd_tokens!=0 && cmd_tokens<=4096 && cmd_position<cmd_tokens &&
         cmd_q_addr[3:0]==0 && cmd_k_addr[3:0]==0 && cmd_v_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
         {1'b0,cmd_q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
@@ -86,7 +89,7 @@ module attention_group_dma #(parameter integer HEADS=2) (
     assign rd_take=state==Q_READ ? core_q_ready : state==K_READ ? core_k_ready :
                    state==V_READ && core_v_ready;
     attention_group_head #(.HEADS(HEADS)) core (
-        .clk(clk),.resetn(resetn),.cmd_valid(start_fire),.cmd_ready(core_ready),
+        .clk(clk),.resetn(resetn),.cmd_single(single_mode),.cmd_valid(start_fire),.cmd_ready(core_ready),
         .cmd_tokens(tokens),.cmd_position(position),.ack(ack || state==PREPARE),
         .busy(),.done(core_done),.errors(core_errors),
         .q_data(rd_data),.k_data(rd_data),.v_data(rd_data),
@@ -98,7 +101,7 @@ module attention_group_dma #(parameter integer HEADS=2) (
     axi_read_stream reader (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire || start_k || start_v),.cmd_ready(rd_ready),
         .cmd_addr(state==START ? q_addr : state==K_START ? k_addr : v_addr),
-        .cmd_bytes(state==START ? 32'(QUERY_BYTES) : cache_bytes),.busy(),.done(rd_done),.error(rd_error),
+        .cmd_bytes(state==START ? query_bytes : cache_bytes),.busy(),.done(rd_done),.error(rd_error),
         .data(rd_data),.data_valid(rd_valid),.data_last(rd_last),.data_ready(rd_take),
         .cycles(),.beats(rd_beats),.address_stalls(),.data_stalls(),.memory_wait(rd_wait),
         .m_axi_araddr(m_axi_araddr),
@@ -121,8 +124,8 @@ module attention_group_dma #(parameter integer HEADS=2) (
     );
     axi_write_stream writer (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire),.cmd_ready(wr_ready),
-        .cmd_addr(y_addr),.cmd_bytes(32'(QUERY_BYTES)),.busy(),.done(wr_done),.error(wr_error),
-        .data(core_data),.data_valid(core_valid),.data_last(core_last && core_head==HEADS-1),.data_ready(wr_take),
+        .cmd_addr(y_addr),.cmd_bytes(query_bytes),.busy(),.done(wr_done),.error(wr_error),
+        .data(core_data),.data_valid(core_valid),.data_last(core_last && core_head==(single_mode ? 0 : HEADS-1)),.data_ready(wr_take),
         .cycles(),.beats(wr_beats),.address_stalls(),.data_stalls(),.response_wait(),
         .m_axi_awaddr(m_axi_awaddr),
         .m_axi_awlen(m_axi_awlen),
@@ -147,12 +150,13 @@ module attention_group_dma #(parameter integer HEADS=2) (
     );
     always_ff @(posedge clk) begin
         if (!resetn) begin
-            state<=IDLE; busy<=0; done<=0; errors<=0;
+            state<=IDLE; single_mode<=0; busy<=0; done<=0; errors<=0;
             q_addr<=0; k_addr<=0; v_addr<=0; y_addr<=0; tokens<=0; position<=0; cache_bytes<=0;
             core_finished<=0; write_finished<=0; cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
         end else begin
             if (ack) done<=0;
             if (cmd_valid && cmd_ready) begin
+                single_mode<=cmd_single;
                 q_addr<=cmd_q_addr; k_addr<=cmd_k_addr; v_addr<=cmd_v_addr; y_addr<=cmd_y_addr;
                 tokens<=cmd_tokens; position<=cmd_position; cache_bytes<=new_bytes;
                 done<=0; errors<=0; core_finished<=0; write_finished<=0;

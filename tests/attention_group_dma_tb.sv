@@ -1,5 +1,7 @@
 `timescale 1ns / 1ps
 module attention_group_dma_tb #(parameter integer HEADS=2);
+    integer active_heads=HEADS;
+    logic cmd_single=0;
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,ack=0,busy,done;
@@ -53,12 +55,12 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
         if (ticks>total_tokens*1024+cases*1024+1000000) $fatal(1,"Attention DMA timeout");
     end
     task automatic defaults;
-        cmd_tokens=length; cmd_position=position;
+        cmd_single=(active_heads==1); cmd_tokens=length; cmd_position=position;
         cmd_q_addr=Q; cmd_k_addr=K; cmd_v_addr=V; cmd_y_addr=Y; destination=Y;
     endtask
     task automatic canaries;
         mem.memory[((destination-16)>>4)&MASK]='1;
-        mem.memory[((destination+HEADS*256)>>4)&MASK]='1;
+        mem.memory[((destination+active_heads*256)>>4)&MASK]='1;
     endtask
     task automatic launch;
         @(negedge clk); #1; if (!cmd_ready) $fatal(1,"Attention DMA not ready");
@@ -72,11 +74,11 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
         if (want_error[0]) begin
             if (cycles || read_beats || write_beats) $fatal(1,"Rejected attention descriptor did work");
         end else begin
-            if (read_beats!=HEADS*16+length*32 || write_beats!=HEADS*16) $fatal(1,"Attention DMA beat counters wrong");
-            if (compare_data) for(integer i=0;i<HEADS*16;i++)
+            if (read_beats!=active_heads*16+length*32 || write_beats!=active_heads*16) $fatal(1,"Attention DMA beat counters wrong");
+            if (compare_data) for(integer i=0;i<active_heads*16;i++)
                 if(mem.memory[((destination+i*16)>>4)&MASK]!==expected[i])
                     $fatal(1,"Attention DMA data mismatch beat %0d got=%h expected=%h",i,mem.memory[((destination+i*16)>>4)&MASK],expected[i]);
-            if(mem.memory[((destination-16)>>4)&MASK]!=='1 || mem.memory[((destination+HEADS*256)>>4)&MASK]!=='1)
+            if(mem.memory[((destination-16)>>4)&MASK]!=='1 || mem.memory[((destination+active_heads*256)>>4)&MASK]!=='1)
                 $fatal(1,"Attention DMA canary damaged");
         end
         repeat(3) @(negedge clk); #1; if(!done) $fatal(1,"Attention DMA done not sticky");
@@ -84,8 +86,8 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
         checked++;
     endtask
     task automatic ones;
-        length=1; position=0; defaults();
-        for(integer i=0;i<HEADS*16;i++) begin
+        active_heads=HEADS; length=1; position=0; defaults();
+        for(integer i=0;i<active_heads*16;i++) begin
             mem.memory[((Q+i*16)>>4)&MASK]={8{16'h3f80}};
             mem.memory[((K+i*16)>>4)&MASK]={8{16'h3f80}};
             mem.memory[((V+i*16)>>4)&MASK]={8{16'h3f80}};
@@ -100,8 +102,8 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
         repeat(3) @(negedge clk); #1; resetn=1;
         for(integer c=0;c<cases;c++) begin
             if($fscanf(fd,"%d %d %d %d",length,position,flags,core_error)!=4) $fatal(1,"Missing descriptor");
-            core_error=core_error&4;
-            for(integer i=0;i<HEADS*16;i++) begin
+            active_heads=(flags&8) ? 1 : HEADS; core_error=core_error&4;
+            for(integer i=0;i<active_heads*16;i++) begin
                 if($fscanf(fd,"%h",beat)!=1) $fatal(1,"Missing Q");
                 mem.memory[((Q+i*16)>>4)&MASK]=beat;
             end
@@ -113,15 +115,15 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
                 if($fscanf(fd,"%h",beat)!=1) $fatal(1,"Missing V");
                 mem.memory[((V+i*16)>>4)&MASK]=beat;
             end
-            for(integer i=0;i<length*HEADS;i++)
+            for(integer i=0;i<length*active_heads;i++)
                 if($fscanf(fd,"%h",ignored_probability)!=1) $fatal(1,"Missing probability");
-            for(integer i=0;i<HEADS*16;i++)
+            for(integer i=0;i<active_heads*16;i++)
                 if($fscanf(fd,"%h",expected[i])!=1) $fatal(1,"Missing Y");
             // DMA generates its own markers, so stream-fault fixture payloads
             // are normal arithmetic cases here.
             defaults(); if(c%2) begin cmd_y_addr=Q; destination=Q; end
             canaries(); launch();
-            cmd_tokens=0; cmd_position=8191; cmd_q_addr=0; cmd_k_addr=0; cmd_v_addr=0; cmd_y_addr=0;
+            cmd_single=!cmd_single; cmd_tokens=0; cmd_position=8191; cmd_q_addr=0; cmd_k_addr=0; cmd_v_addr=0; cmd_y_addr=0;
             finish(6'(core_error<<1),1,c%3!=0);
             $display("PROFILE case=%0d heads=%0d tokens=%0d cycles=%0d read_beats=%0d write_beats=%0d read_wait=%0d",c,HEADS,length,cycles,read_beats,write_beats,read_wait);
         end
@@ -167,8 +169,8 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
             ones();
             begin
                 logic [39:0] edge_addr;
-                edge_addr=40'h880000000-((i==0 || i==3) ? HEADS*256 : 256);
-                for(integer j=0;j<HEADS*16;j++) mem.memory[((edge_addr+j*16)>>4)&MASK]={8{16'h3f80}};
+                edge_addr=40'h880000000-((i==0 || i==3) ? active_heads*256 : 256);
+                for(integer j=0;j<active_heads*16;j++) mem.memory[((edge_addr+j*16)>>4)&MASK]={8{16'h3f80}};
                 case(i)
                     0:cmd_q_addr=edge_addr;
                     1:cmd_k_addr=edge_addr;

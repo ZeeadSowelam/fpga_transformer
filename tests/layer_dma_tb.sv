@@ -312,7 +312,7 @@ module layer_dma_tb #(parameter integer GROUP_HEADS=1);
     );
     end else begin: grouped
     attention_group_dma #(.HEADS(GROUP_HEADS)) attention_engine (
-        .clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%11!=0),.cmd_ready(attn_ready_internal),
+        .cmd_single(1'b0),.clk(clk),.resetn(resetn),.cmd_valid(attn_cmd_valid && ticks%11!=0),.cmd_ready(attn_ready_internal),
         .cmd_q_addr(attn_q_addr),.cmd_k_addr(attn_k_addr),.cmd_v_addr(attn_v_addr),.cmd_y_addr(attn_y_addr),
         .cmd_tokens(attn_tokens),.cmd_position(attn_position),
         .ack(attn_ack),.busy(attn_busy),.done(attn_done),.errors(attn_result_errors),

@@ -19,8 +19,6 @@ def main():
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
-    if args.control and args.group_heads!=1:
-        parser.error('Grouped public-control integration is not implemented yet')
     args.dma = args.dma or args.control
     out = ROOT / ('build/layer_control_dma_sim' if args.control else 'build/layer_dma_sim' if args.dma else 'build/layer_sim')
     if args.group_heads!=1: out=out.with_name(out.name+f'-group{args.group_heads}')
@@ -64,7 +62,7 @@ def main():
         extra_inputs.append('tests/layer_descriptor_oracle.svh')
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
-                    ['xelab', top, *([] if args.control else ['-generic_top',f'GROUP_HEADS={args.group_heads}']), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
+                    ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall']]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

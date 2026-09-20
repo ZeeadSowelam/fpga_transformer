@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
 module attention_group_v_tb #(parameter integer HEADS=2);
+    logic cmd_single=0;
     logic clk=0,resetn=0,cmd_valid=0,cmd_ready,ack=0,busy,done;
     always #5 clk=~clk;
     logic [12:0] cmd_tokens=0;
