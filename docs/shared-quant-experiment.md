@@ -1,0 +1,45 @@
+# Shared projection activation preparation
+
+The compact-ROM four-port projection still consumes 136 BRAM tiles alone.
+Each child repeats activation input buffering and quantization. The next
+experiment will prepare the BF16 activation once, broadcast its exact int16
+coefficients and common binary shift, and retain independent weight streams
+and result writes. Integer-input commands must preserve existing behavior.
+
+`quantized_activation_fanout` is the first implemented component. It holds one
+128-bit coefficient beat and tracks consumption separately for each enabled
+lane. Healthy stalled lanes retain stable data/last; lanes never receive a
+beat twice. Consecutive beats can flow on consecutive cycles once all active
+lanes accept. Cancellation is sticky for a command and explicitly permits
+withdrawing only that failed lane's pending beat. If every lane is canceled,
+the component still consumes upstream through the final beat before done.
+
+The source-bound simulation passes all 256 four-lane enable/cancel mask
+combinations with independent stalls, exact ordered delivery, disabled-lane
+checks, last/ACK checks, held-beat reset and empty-mask recovery. Run:
+
+```bash
+.venv/bin/python -m tools.sim_quantized_fanout
+```
+
+## Integration remaining
+
+- Add an external-quantized-activation mode to `matvec_dma`, eliminating its
+  local BF16 quantizer while retaining exact common-shift scaling. Keep the
+  default mode for the accepted baseline and standalone compatibility.
+- Start shared activation DMA only after whole-command validation. Use one
+  projection port during preparation; return ownership only after its reads
+  and responses fully drain. Hold coefficient output until child commands
+  have been admitted and their cores can accept it.
+- Enable only nonempty row partitions. Cancel a consumer only on a terminal
+  error from that admitted child, never on a stale done flag. Scale-read
+  failures must leave healthy children functional.
+- Gate parent completion on both child drain and shared quantizer/fanout drain,
+  including all-child failure. Propagate shared read/nonfinite/stream errors;
+  count activation traffic once, with weight/scale/output traffic per child.
+- Validate real DMA, mixed int8/int16/BF16 commands, each peer's scale and AXI
+  failures, all-peer failure, reset and retry; then run the complete layer
+  and measure area/timing. No shared-quantizer hardware is integrated yet.
+
+This branch is a preparatory experiment. It establishes stream delivery
+behavior, not a complete shared quantizer, resource saving or board speedup.
