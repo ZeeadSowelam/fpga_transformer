@@ -43,3 +43,19 @@ checks, last/ACK checks, held-beat reset and empty-mask recovery. Run:
 
 This branch is a preparatory experiment. It establishes stream delivery
 behavior, not a complete shared quantizer, resource saving or board speedup.
+
+## Shared numerical preparation now implemented
+
+`bf16_shared_quantizer` connects one exact quantizer to the elastic fanout.
+It rejects invalid dimensions before starting either child and latches the
+quantizer's one-cycle completion pulse until broadcast drain finishes. This
+latch fixes a deadlock found by the initial combined test. The common shift
+remains stable while coefficients are held for downstream lanes.
+
+The combined test passes all 54 independent/reference BF16 vectors with
+four consumers, plus 16 cancellation masks, invalid dimensions, independent
+stalls, and reset during load/output. The existing 256-mask fanout acceptance
+remains separate. Run `tools.sim_shared_quantizer --reference
+build/reference/layer0`. Receipts cover the combined quantizer and fanout,
+not an AXI reader or projection DMA. External-activation DMA mode, ownership,
+shared error/counter accounting and full-layer integration remain pending.
