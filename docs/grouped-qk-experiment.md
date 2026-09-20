@@ -57,3 +57,13 @@ Both grouped arithmetic endpoints now pass isolated RTL verification. They
 still need per-query softmax storage/normalization and a shared probability
 buffer to connect token-major QK scores to the grouped V stage. There is no
 complete grouped attention, AXI DDR, layer, or physical acceptance yet.
+
+
+## Initial resource estimate
+
+The two-query QK stage synthesizes to 10,392 LUTs, 13,073 registers and eight
+DSPs, with +1.836 ns estimated setup slack at 100 MHz. Sources match 6426344.
+This quantifies the cost of duplicated exact arithmetic; it does not establish
+whole-accelerator fit or routed timing. Four-query QK synthesis is still
+running. Grouped V and the required softmax/probability buffers must also be
+accounted for before choosing a complete KV260 configuration.
