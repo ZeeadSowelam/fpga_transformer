@@ -11,3 +11,7 @@ establish the resource savings; neither fit nor timing is assumed.
 
 Four-port DMA validation and isolated synthesis are running. Full-layer tests,
 physical timing, full-chip integration and board performance remain pending.
+
+The four-port shared-quantizer DMA test passes all 190 commands, including
+CPU-reference sums, padding, canaries, bounds, faults and reset. All receipt
+source hashes verified. Synthesis resources and timing remain pending.
