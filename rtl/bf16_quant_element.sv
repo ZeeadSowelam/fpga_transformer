@@ -19,8 +19,16 @@ module bf16_quant_element (
     output logic out_last, out_error
 );
     import bitnet_float_pkg::*;
-    (* rom_style="block" *) logic [14:0] coefficient_rom[0:16511];
-    initial $readmemh("quant_coeff.mem",coefficient_rom);
+    // 128 ordinary banks fit exactly in 16K entries; the 128-entry floor
+    // bank must not double the block-ROM address depth for the entire table.
+    logic [14:0] coefficient_init[0:16511];
+    (* rom_style="block" *) logic [14:0] coefficient_main[0:16383];
+    (* rom_style="distributed" *) logic [14:0] coefficient_floor[0:127];
+    initial begin
+        $readmemh("quant_coeff.mem",coefficient_init);
+        for(integer i=0;i<16384;i++) coefficient_main[i]=coefficient_init[i];
+        for(integer i=0;i<128;i++) coefficient_floor[i]=coefficient_init[16384+i];
+    end
     logic product_valid, product_ready, round_valid, round_ready, level_valid, level_ready, rom_valid, rom_ready;
     logic [31:0] product_q, rounded_product, rounded_q, level;
     logic signed [10:0] integer_shift_q;
@@ -46,7 +54,10 @@ module bf16_quant_element (
     assign round_ready=!level_valid || level_ready;
     assign product_ready=!round_valid || round_ready;
     assign in_ready=resetn && (!product_valid || product_ready);
-    always_ff @(posedge clk) if (level_valid && level_ready) coefficient_q<=coefficient_rom[coefficient_address];
+    always_ff @(posedge clk) if (level_valid && level_ready) begin
+        if(coefficient_address[14]) coefficient_q<=coefficient_floor[coefficient_address[6:0]];
+        else coefficient_q<=coefficient_main[coefficient_address[13:0]];
+    end
     always_ff @(posedge clk) begin
         if (!resetn) begin
             product_valid<=0; product_q<=0; power_q<=0; bank_q<=0; sign_q<=0; last_q<=0; error_q<=0;
