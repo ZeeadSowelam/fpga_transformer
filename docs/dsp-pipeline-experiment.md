@@ -18,3 +18,7 @@ two cycles. Source hashes were verified before archiving the receipt.
 Four-port shared-quantizer DMA validation and isolated synthesis/routing are
 running. Full-layer validation, full-chip timing, deployment and performance
 remain unproven. No board firmware was changed.
+
+The four-port shared-quantizer DMA test now passes all 190 commands,
+including independent CPU-reference sums, padding, canaries, bounds, faults
+and reset. Receipt source hashes verified. Physical routing remains pending.
