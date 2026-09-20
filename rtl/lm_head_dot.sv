@@ -21,8 +21,9 @@ module lm_head_dot (
     logic [2:0] valid;
     (* use_dsp="yes" *) logic [15:0] product [0:7];
     logic [8:0] shift [0:7];
-    logic [7:0] sign0, sign1;
-    logic [314:0] aligned [0:7];
+    logic [7:0] sign0;
+    logic signed [16:0] signed_narrow [0:7];
+    logic [8:0] shift1 [0:7];
     logic signed [314:0] signed_product [0:7];
     // Each beat contributes its 315-bit two's-complement residue. Accumulate
     // ten independent unsigned base-2**32 columns; defer carry propagation.
@@ -48,9 +49,9 @@ module lm_head_dot (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; result<=0;
-            beats<=0; count<=0; valid<=0; sign0<=0; sign1<=0; assembled<=0; column_index<=0; carry<=0;
+            beats<=0; count<=0; valid<=0; sign0<=0; assembled<=0; column_index<=0; carry<=0;
             for (integer i=0;i<8;i=i+1) begin
-                product[i]<=0; shift[i]<=0; aligned[i]<=0;
+                product[i]<=0; shift[i]<=0; signed_narrow[i]<=0; shift1[i]<=0;
                 signed_product[i]<=0;
                 for(integer j=0;j<10;j++) accum[i][j]<=0;
             end
@@ -91,9 +92,13 @@ module lm_head_dot (
                               (ae==0 ? 9'd1 : {1'b0,ae})+{1'b0,be}-9'd98;
                 end
                 if (valid[0]) begin
-                    aligned[i]<=315'(product[i])<<shift[i]; sign1[i]<=sign0[i];
+                    // Negate at 17 bits, then sign-extend before shifting.
+                    // This equals wide negation modulo 2**315 and preserves
+                    // the three-stage valid pipeline, including bubbles.
+                    signed_narrow[i]<=sign0[i] ? -$signed({1'b0,product[i]}) : $signed({1'b0,product[i]});
+                    shift1[i]<=shift[i];
                 end
-                if (valid[1]) signed_product[i]<=sign1[i] ? -aligned[i] : aligned[i];
+                if (valid[1]) signed_product[i]<={{298{signed_narrow[i][16]}},signed_narrow[i]} << shift1[i];
                 if (valid[2]) for(integer j=0;j<10;j++)
                     accum[i][j]<=accum[i][j]+{9'd0,residue[j*32 +:32]};
             end
