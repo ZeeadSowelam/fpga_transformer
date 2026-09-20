@@ -38,3 +38,9 @@ Eight host clock/build tests also pass. This candidate is ready for full
 synthesis, which is starting with one worker while the preceding DSP-only
 core synthesis has completed its main work. Fit, timing, generated-clock
 simulation and board validation remain outstanding.
+
+
+The generated Clocking Wizard model passes 512 periods at 100 MHz, including
+reset/relock behavior. Its source-bound receipt is `clock-results.json`.
+This verifies the generated clock model, not full-design timing or physical
+clock frequency. Full combined synthesis remains active.
