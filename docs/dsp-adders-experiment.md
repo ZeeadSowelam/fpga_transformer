@@ -29,3 +29,8 @@ Isolated routing closes 100 MHz with setup +0.891 ns and hold +0.011 ns.
 Both synthesis and route input manifests verified. Full-chip synthesis is
 the next resource gate; this result does not establish complete accelerator
 fit, timing, or physical chatbot performance.
+
+Full accelerator core synthesis uses 115,362 LUTs (98.50%), 64,127 fabric
+registers, 134 BRAM tiles and 777 DSPs. These numbers exclude interconnect
+and top-level overhead; full-chip fit is not established and LUT capacity
+is a serious risk. Source inputs verified; remaining IP synthesis is running.
