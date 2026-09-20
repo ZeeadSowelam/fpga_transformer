@@ -23,13 +23,38 @@
     "tensors_verified": 542,
     "seconds": 319.27084381500026
   },
-  "inference_validated": false,
-  "physical_performance_measured": false,
+  "inference_validated": true,
+  "physical_performance_measured": true,
   "projection_validation": {
     "passed": true,
     "fixtures": 128,
     "output_rows": 364616,
     "weight_storage": "scratch",
     "scope": "Physical dual-port projection fixtures, not complete model inference"
+  },
+  "layer_validation": {
+    "passed": true,
+    "tokens": 5,
+    "bf16_comparisons": 294400,
+    "scope": "Resident layer 0 only"
+  },
+  "generation_validation": {
+    "passed": true,
+    "scenarios": 5,
+    "hidden_errors": 0,
+    "scope": "Fixed full-model token fixtures, pause/resume and second prompt; not arbitrary tokenizer/chat input"
+  },
+  "performance_validation": {
+    "passed": true,
+    "contexts": [
+      8,
+      32,
+      128
+    ],
+    "repeats": 2,
+    "matched_baseline_histories": true,
+    "independent_context_cpu_audit": "running",
+    "long_context_profiles": "running",
+    "scope": "Physical matched context workloads; performance goal remains incomplete"
   }
 }

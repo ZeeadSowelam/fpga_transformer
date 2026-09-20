@@ -220,3 +220,32 @@ Vivado leaves the wide feedback accumulators in LUTs and warns that mapped
 reduction DSP cascades are not fully pipelined. Full-design routed timing and
 physical validation are required before combining this with the deployed
 two-port projection candidate.
+
+## First accepted physical RC2 performance
+
+The 100 MHz arithmetic candidate at 6dd836c passes full model readback, all
+128 projection fixtures, five sequential layer-0 tokens (294,400 BF16 values),
+and all five autonomous full-model generation scenarios with zero hidden-state
+errors. Context profiles match RC1 prompts, generated token IDs, and stop
+reasons across both repeats at contexts 8, 32, and 128.
+
+| Context | Decode tok/s | Decode speedup | TTFT seconds | TTFT speedup |
+| --- | ---: | ---: | ---: | ---: |
+| 8 | 2.359 | 1.475x | 1.703 | 1.949x |
+| 32 | 2.152 | 1.429x | 6.786 | 1.948x |
+| 128 | 1.592 | 1.304x | 36.905 | 1.683x |
+
+Measured SOM energy/token improves by 1.314x, 1.334x, and 1.166x respectively.
+These are sampled estimates, not wall-input power measurements. Receipts,
+raw power samples, token histories, and the matched comparison are archived in
+`results/arithmetic-routing-2026-09-20/`. The independent CPU audit of these
+histories and physical 512/1024 profiles are running; this is not completion
+of PERFORMANCE_GOAL.md.
+
+The unchanged two-port LM head still takes approximately 0.2257 seconds per
+invocation, making wider head processing worthwhile. Separate branch
+`performance-head-three`, source ffd201b, integrates the DSP-mapped three-port
+head with temporary HP2 ownership and passes public control/ownership/fault
+simulation. Full 100 MHz implementation is running. DSP primitive netlist
+validation runs separately on `performance-head-dsp`. Neither experiment is
+deployed; the board continues using accepted candidate 6dd836c.
