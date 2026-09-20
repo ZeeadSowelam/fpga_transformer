@@ -3,7 +3,8 @@
 Active objective: [PERFORMANCE_GOAL.md](../PERFORMANCE_GOAL.md).
 Development branch: `performance-rc2`. Protected correctness/performance baseline:
 `rc1` / `weighted-v-four-lanes` at `eb18650`. The tested board installation remains
-`~/bitnet-v1-rc1`; experiments run in `~/bitnet-performance`.
+`~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`, and the
+ABI-2 candidate is staged independently in `~/bitnet-performance-abi2`.
 
 ## First change: fast resident-model startup
 
@@ -66,13 +67,13 @@ Five-trit candidate packing now verifies every checkpoint tensor and reduces
 the image by 103,464,960 bytes. The 80-weight/clock streaming decoder passes
 simulation and standalone routed timing at 200 MHz, using four BRAM tiles and
 four LUTs. [Format, evidence and integration next steps](radix3-packing.md).
-The candidate image and decoder are not yet integrated into board inference.
+The candidate image and decoder are not yet validated in board inference.
 
 The 80-term matvec core now passes 74 matrices plus reset recovery, 337 exact
 row results, sustained one-beat/clock issue and standalone 100 MHz routing.
 It uses 4,081 LUTs and 22 BRAM tiles including its activation cache/decoder.
-[Core evidence and dual-port integration plan](radix3-matvec.md). DMA, ABI-2
-model integration and physical throughput validation remain next.
+[Core evidence and dual-port integration plan](radix3-matvec.md). DMA and ABI-2
+integration have since passed simulation; physical validation remains next.
 
 Radix-3 projection DMA now passes the same 113-command numerical, scaling and
 AXI-fault regression as the baseline. A two-port row partition controller passes
@@ -95,3 +96,9 @@ passes 126 stages and 434,560 exact BF16 intermediate values with a shared
 four-port memory model. The full candidate build is running in an isolated
 checkout; the model and native clients are staged separately on Kria.
 [Current integration status and next gates](abi2-integration.md).
+
+[ABI-2 traffic bounds](performance-traffic.md) now separate packed weight bytes,
+AXI interface limits, hypothetical DDR rates and context-dependent KV reuse.
+These analytical bounds are not physical performance measurements. Fresh CPU
+and exact-head audits reproduce the saved reference arrays and generated tokens
+without changes; generation fixtures are ready for the board candidate.

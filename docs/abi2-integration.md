@@ -67,3 +67,18 @@ physical inference throughput is claimed yet.
 The full candidate build is running from `.cache/performance-dual-worktree` at
 `19dd991`. The board's FPGA has not yet been changed.
 [Pre-deployment evidence](results/abi2-active-2026-09-20/acceptance.json).
+
+Placement has completed with estimated setup slack +0.221 ns at 100 MHz,
+102,947 LUTs (87.90%), 58,852 registers, 103.5 BRAM tiles and 44 DSPs.
+Routing is still running; placed timing is not sufficient for deployment.
+
+The CPU model reference and both exact LM-head audits were regenerated because
+their provenance included the changed packing/layout tools. Comparison with
+saved baseline arrays found zero differences: 2,280,965 model-reference values,
+641,280 full-head logits and 2,072,576 autoregressive hidden/logit values.
+All eight greedy output tokens remain unchanged. The generation and head
+fixtures now identify the ABI-2 image and have been staged on Kria alongside
+the projection and layer fixtures. Their fixture-file ABI remains 1 because
+the token/hidden/logit payload format did not change; the model-image ABI is 2.
+[Reference comparison](results/abi2-active-2026-09-20/reference-comparison.json),
+[generation fixture receipt](results/abi2-active-2026-09-20/generation-fixtures.json).
