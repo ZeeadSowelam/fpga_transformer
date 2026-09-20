@@ -27,3 +27,15 @@ four-port DMA and full-layer validation are running before full synthesis.
 All 190 shared-quantizer four-port projection DMA commands pass with
 64-beat reads: CPU-reference sums, padding, canaries, bounds, errors and
 reset. Source hashes verified. The complete layer simulation is running.
+
+Isolated signed-column routing passes at 100 MHz: setup +1.569 ns,
+hold +0.055 ns. Synthesis-input hashes still match. Full combined synthesis
+is running with four projection ports, shared quantization, 64-beat reads,
+two-query attention and three signed-column head engines.
+
+A subsequent four-head candidate may fit by moving the second projection
+reduction level from DSPs to LUTs: the earlier hybrid comparison saved about
+128 DSPs at a cost of 2,966 standalone LUTs. Adding a fourth 158-DSP head
+would otherwise exceed the current 1,197-DSP core budget. The combined
+estimate is 1,227 DSPs, but LUT fit, timing and performance require fresh
+validation. Keep this as a follow-up experiment, not an accepted design.
