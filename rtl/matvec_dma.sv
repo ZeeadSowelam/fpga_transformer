@@ -87,7 +87,10 @@ module matvec_dma #(parameter integer RADIX3=0) (
     wire selected_valid=bf16_output ? scaled_valid : result_valid;
     wire selected_last=bf16_output ? scaled_last : result_last;
     logic core_finished, write_finished;
-    wire [31:0] new_weight_bytes = RADIX3 ? (((32'(cmd_cols)+79)/80)*16)*32'(cmd_rows) :
+    // Valid DMA widths are multiples of 64: ceil(cols/80)=ceil(4*(cols/64)/5).
+    // Narrow the divider and exclude low bits already rejected by validation.
+    wire [12:0] radix3_groups = ({1'b0,cmd_cols[15:6],2'b00}+13'd4)/13'd5;
+    wire [31:0] new_weight_bytes = RADIX3 ? (32'(radix3_groups)<<4)*32'(cmd_rows) :
                                                          (32'(cmd_cols)*32'(cmd_rows)) >> 2;
     wire [31:0] new_result_bytes = ((32'(cmd_rows)+(cmd_bf16_output ? 7 : 3)) >> (cmd_bf16_output ? 3 : 2)) << 4;
     wire [31:0] new_activation_bytes = {16'd0,cmd_cols} << (cmd_int16 || cmd_bf16_input);

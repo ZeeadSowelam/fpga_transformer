@@ -37,8 +37,8 @@ elapsed wall time. Reset clears pending ownership and requires fabric quiescence
 The controller passes 83 cases with synthetic children: row counts 1–33 and
 640/2560/6912, BF16/int32 output, delayed acceptance/completion, stale done flags,
 combined faults, counter aggregation, descriptor/scale rejection, pending reset
-and recovery. Connecting two real DMA children and concurrent AXI verification
-remains the next step.
+and recovery. Two real DMA children are now connected and pass concurrent AXI
+verification; see [dual-DMA results and remaining integration](matvec-parallel.md).
 
 Evidence: [radix-3 DMA](results/radix3-dma-2026-09-20/dma-results.json),
 [baseline DMA](results/radix3-dma-2026-09-20/baseline-dma.log),

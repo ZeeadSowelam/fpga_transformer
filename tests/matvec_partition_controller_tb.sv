@@ -17,7 +17,7 @@ module matvec_partition_controller_tb;
     wire child_int16,child_bf16_output,child_bf16_input,child_scale_from_ddr;
     wire signed [8:0] child_shift;
     matvec_partition_controller dut(.*);
-    integer waits[2],launches[2],expected_rows,expected_left,checks=0;
+    integer waits[2],launches[2],expected_rows,expected_left,expected_cols,checks=0;
     logic mode;
     always @(posedge clk) begin
         if(!resetn) begin
@@ -30,9 +30,9 @@ module matvec_partition_controller_tb;
                 if(child_cmd_valid[i] && child_cmd_ready[i]) begin
                     launches[i]++;
                     if(child_rows[i]!=(i==0 ? expected_left : expected_rows-expected_left)) $fatal(1,"Wrong split rows");
-                    if(child_weight_addr[i]!==40'h800100000+(i==0 ? 0 : expected_left*512)) $fatal(1,"Wrong weight offset");
+                    if(child_weight_addr[i]!==40'h800100000+(i==0 ? 0 : expected_left*((expected_cols+79)/80)*16)) $fatal(1,"Wrong weight offset");
                     if(child_result_addr[i]!==40'h801000000+(i==0 ? 0 : expected_left*(mode ? 2 : 4))) $fatal(1,"Wrong output offset");
-                    if(child_cols!=2560 || child_activation_addr!=40'h800010000 || child_weight_scale!=16'h3f00 ||
+                    if(child_cols!=expected_cols || child_activation_addr!=40'h800010000 || child_weight_scale!=16'h3f00 ||
                        child_shift!=-14 || !child_int16 || !child_bf16_input || child_bf16_output!=mode)
                         $fatal(1,"Descriptor not latched");
                     child_done[i]<=0;waits[i]=i==0 ? 5 : 13;
@@ -50,12 +50,12 @@ module matvec_partition_controller_tb;
         @(negedge clk);cmd_valid=1;
         @(negedge clk);cmd_valid=0;
     endtask
-    task check_case(input integer rows, input logic bf16, input logic faults);
+    task check_case(input integer rows, input logic bf16, input logic faults, input integer columns=2560);
         integer before0,before1;
         before0=launches[0];before1=launches[1];
-        expected_rows=rows;mode=bf16;
+        expected_rows=rows;expected_cols=columns;mode=bf16;
         expected_left=rows>(bf16 ? 8 : 4) ? ((rows/2+(bf16 ? 7 : 3))/(bf16 ? 8 : 4))*(bf16 ? 8 : 4) : rows;
-        cmd_rows=rows;cmd_cols=2560;cmd_bf16_output=bf16;
+        cmd_rows=rows;cmd_cols=columns;cmd_bf16_output=bf16;
         child_errors[0]=faults ? 9'h002 : 0;child_errors[1]=faults ? 9'h104 : 0;
         child_cmd_ready=1;
         launch();cmd_rows=0;cmd_cols=0;cmd_bf16_output=!bf16;
@@ -76,8 +76,13 @@ module matvec_partition_controller_tb;
             for(integer rows=1;rows<=33;rows++) check_case(rows,format!=0,rows%3==0);
             check_case(640,format!=0,0);check_case(2560,format!=0,0);check_case(6912,format!=0,1);
         end
+        // All admitted widths exercise radix-3 tail padding and stride arithmetic.
+        for(integer columns=64;columns<=6912;columns+=64) begin
+            check_case(17,0,0,columns);
+            check_case(128,1,0,columns);
+        end
         // Full-span validation must reject before either peer issues work.
-        for(integer fault=0;fault<10;fault++) begin
+        for(integer fault=0;fault<13;fault++) begin
             integer before0,before1;
             before0=launches[0];before1=launches[1];
             cmd_cols=2560;cmd_rows=9;cmd_bf16_output=1;cmd_result_addr=40'h801000000;cmd_weight_addr=40'h800100000;
@@ -93,6 +98,9 @@ module matvec_partition_controller_tb;
                 7: begin cmd_scale_from_ddr=1;cmd_scale_addr=40'h87ffffff0;end
                 8: begin cmd_scale_from_ddr=1;cmd_scale_addr=cmd_result_addr;end
                 9: cmd_rows=6913;
+                10: cmd_cols=0;
+                11: cmd_cols=6976;
+                12: cmd_cols=65535;
             endcase
             launch();
             if(!done || busy || errors!=1 || child_cmd_valid || cycles) $fatal(1,"Invalid global descriptor issued work");

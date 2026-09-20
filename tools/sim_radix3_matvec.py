@@ -57,11 +57,63 @@ def vectors(work,checkpoint,extra=True):
     return metadata
 
 
+def add_parallel_vectors(work, metadata):
+    """Repeat independently referenced rows across both partitions, including BF16.
+
+    Repeating a source row preserves its independently calculated answer. Use 17
+    rows for uneven splits, then 128 rows to amortize activation preparation.
+    """
+    files = ['matvec_activations.hex', 'matvec_core_activations.hex',
+             'matvec_weights.hex', 'matvec_results.hex', 'matvec_scaled.hex']
+    data = {name: (work/name).read_text().splitlines() for name in files}
+    positions = dict.fromkeys(files, 0)
+    headers = (work/'matvec_cases.txt').read_text().splitlines()
+    extra = {name: [] for name in files}
+    extra_headers = []
+    for case, header in zip(list(metadata['matrices']), headers, strict=True):
+        rows, cols = case['rows'], case['cols']
+        counts = [cols*(2 if case['int16'] or case['bf16_input'] else 1)//16,
+                  cols*(2 if case['int16'] or case['bf16_input'] else 1)//16,
+                  rows*((cols+79)//80), rows, rows]
+        chunks = {}
+        for name, count in zip(files, counts, strict=True):
+            start = positions[name]
+            chunks[name] = data[name][start:start+count]
+            positions[name] += count
+        checkpoint = case['name'].startswith('model.layers.')
+        if not checkpoint and case['name'] != 'bf16_input_final':
+            continue
+        for count in ((17,128) if checkpoint else (17,)):
+            fields = header.split(); fields[1] = str(count)
+            extra_headers.append(' '.join(fields))
+            for name in files[:2]:
+                extra[name].extend(chunks[name])
+            for row in range(count):
+                index = row % rows
+                stride = (cols+79)//80
+                extra[files[2]].extend(chunks[files[2]][index*stride:(index+1)*stride])
+                for name in files[3:]:
+                    extra[name].append(chunks[name][index])
+            metadata['matrices'].append(dict(case, name=case['name']+f'_two_ports_{count}', rows=count))
+            metadata['cases'] += 1; metadata['rows'] += count
+            if checkpoint: metadata['checkpoint_rows'] += count
+    for name in files:
+        if positions[name] != len(data[name]):
+            raise ValueError(f'Unconsumed parallel fixture: {name}')
+        with (work/name).open('a') as output:
+            output.write('\n'.join(extra[name])+'\n')
+    with (work/'matvec_cases.txt').open('a') as output:
+        output.write('\n'.join(extra_headers)+'\n')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dma',action='store_true')
+    parser.add_argument('--parallel-dma',action='store_true',help='Exercise two real DMA children on independent AXI memory models')
+    parser.add_argument('--partition-vectors',action='store_true',help='Use the same expanded fixtures for a single-DMA comparison')
     args=parser.parse_args()
-    work=ROOT/('build/radix3-dma-sim' if args.dma else 'build/radix3-matvec-sim');work.mkdir(parents=True,exist_ok=True)
+    args.dma = args.dma or args.parallel_dma or args.partition_vectors
+    work=ROOT/('build/radix3-parallel-dma-sim' if args.parallel_dma else 'build/radix3-single-partition-sim' if args.partition_vectors else 'build/radix3-dma-sim' if args.dma else 'build/radix3-matvec-sim');work.mkdir(parents=True,exist_ok=True)
     receipt=work/'results.json';receipt.unlink(missing_ok=True)
     checkpoint=ROOT/'.cache/model/model.safetensors'
     lock=json.loads((ROOT/'model/source.lock.json').read_text())
@@ -74,6 +126,9 @@ def main():
                   'axi_read_stream.sv','axi_write_stream.sv','matvec_dma.sv']]
         names += ['tests/axi_test_memory.sv']
     top='matvec_dma_tb' if args.dma else 'ternary_matvec_tb'
+    if args.parallel_dma:
+        names += ['rtl/matvec_partition_controller.sv','rtl/matvec_parallel_dma.sv']
+        top='matvec_parallel_dma_tb'
     names += [f'tests/{top}.sv']
     sources=list(names)
     names += ['tools/sim_radix3_matvec.py','tools/matvec_vectors.py','tools/radix3.py']
@@ -83,6 +138,7 @@ def main():
             names.append('rtl/'+name)
     hashes={name:sha256(ROOT/name) for name in names}
     metadata=vectors(work,checkpoint,extra=not args.dma)
+    if args.parallel_dma or args.partition_vectors: add_parallel_vectors(work,metadata)
     vivado=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin'))
     log=''
     for command in [['xvlog','--sv',*[str(ROOT/name) for name in sources]],
@@ -97,8 +153,9 @@ def main():
     if any(sha256(ROOT/name)!=value for name,value in hashes.items()): raise RuntimeError('Sources changed')
     receipt.write_text(json.dumps(dict(passed=True,**metadata,sources=hashes,checkpoint_sha256=source_hash,
                                       log_sha256=sha256(work/'simulation.log'),
-                                      vectors={name:sha256(work/name) for name in ['matvec_cases.txt','matvec_core_activations.hex','matvec_weights.hex','matvec_results.hex']},
-                                      scope=('Radix-3 projection DMA, BF16 quantization/scaling, DDR model faults/bounds/canaries; no board integration' if args.dma else
+                                      vectors={name:sha256(work/name) for name in ['matvec_cases.txt','matvec_activations.hex','matvec_core_activations.hex','matvec_weights.hex','matvec_results.hex','matvec_scaled.hex']},
+                                      scope=('Two real radix-3 projection DMAs, independent AXI memory models, BF16 quantization/scaling and partition ownership; no board integration' if args.parallel_dma else
+                                             'Radix-3 projection DMA, BF16 quantization/scaling, DDR model faults/bounds/canaries; no board integration' if args.dma else
                                              '80-term integer matvec core with radix-3 weights, signed int8/int16 and checkpoint-derived inputs; no DMA/scaling or board integration')),indent=2)+'\n')
 
 

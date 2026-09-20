@@ -29,7 +29,9 @@ module matvec_partition_controller #(parameter integer RADIX3=1) (
     typedef enum logic [1:0] {IDLE,RUN,FINISH} state_t;
     state_t state;
     logic [1:0] enabled,pending,launched,finished;
-    wire [31:0] stride=RADIX3 ? ((32'(cmd_cols)+79)/80)*16 : 32'(cmd_cols)>>2;
+    // The command contract admits only multiples of 64 columns.
+    wire [12:0] radix3_groups=({1'b0,cmd_cols[15:6],2'b00}+13'd4)/13'd5;
+    wire [31:0] stride=RADIX3 ? 32'(radix3_groups)<<4 : 32'(cmd_cols)>>2;
     wire [31:0] weight_bytes=stride*32'(cmd_rows);
     wire [31:0] activation_bytes=32'(cmd_cols)<<(cmd_int16 || cmd_bf16_input);
     wire [31:0] lanes=cmd_bf16_output ? 8 : 4;

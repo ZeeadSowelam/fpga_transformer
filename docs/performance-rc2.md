@@ -77,5 +77,12 @@ model integration and physical throughput validation remain next.
 Radix-3 projection DMA now passes the same 113-command numerical, scaling and
 AXI-fault regression as the baseline. A two-port row partition controller passes
 83 scheduling/bounds/error cases with synthetic children. [DMA evidence and
-remaining integration](radix3-dma.md). Two real concurrent DMA children, ABI-2
-production constants and physical throughput still need integration/validation.
+remaining integration](radix3-dma.md).
+
+Two real concurrent DMA children now pass 180 commands, including one-sided
+failures and exact partition output checks. On identical 128-row BF16 fixtures,
+the dual engine shows a 1.45–1.49× cycle speedup over the single engine, depending on
+projection shape. This is a behavioral simulation result, not a board speedup.
+[Implementation, measurements and next integration](matvec-parallel.md).
+ABI-2 production constants, board port ownership, full-design timing and physical
+numerical/throughput validation remain required.

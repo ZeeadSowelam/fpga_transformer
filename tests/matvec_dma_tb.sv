@@ -55,9 +55,9 @@ module matvec_dma_tb #(parameter RADIX3=0);
         return row_count*(RADIX3 ? (columns+79)/80 : columns/64);
     endfunction
     axi_test_memory mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
-    localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800020ff0;
-    localparam logic [39:0] SCALE=40'h800030ff0;
-    logic [31:0] expected[0:31];
+    localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800060ff0;
+    localparam logic [39:0] SCALE=40'h800070ff0;
+    logic [31:0] expected[0:127];
     integer cf,af,wf,rf,sf,cases,cols,rows,core_errors,activation_fault,weight_fault,checked=0,mode=0,bf16_mode=0,shift,scale,output_error,bf16_input;
     logic [31:0] integer_expected,scaled_expected;
     integer tick=0;
@@ -96,6 +96,7 @@ module matvec_dma_tb #(parameter RADIX3=0);
         if (!done) $fatal(1,"DMA done not sticky");
         ack=1; @(negedge clk); #1; ack=0;
         if (done) $fatal(1,"DMA ack failed");
+        $display("PROFILE command=%0d rows=%0d cols=%0d cycles=%0d reads=%0d writes=%0d errors=%0h",checked,rows,cols,cycles,read_beats,write_beats,errors);
         checked++;
     endtask
     task automatic defaults;
