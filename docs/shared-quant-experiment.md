@@ -142,3 +142,11 @@ two-query attention and three-port column head. Board configuration generation
 checks pass. Full-design synthesis is the next resource gate after the active
 125 MHz implementation finishes; no candidate firmware has been built or
 deployed from this branch.
+
+
+Full public-layer validation passes: 20 commands, 126 checked stages,
+434,560 exact BF16 intermediates, with real shared quantization, four-port
+projections, two-query attention, public ownership rejection, IRQs, faults
+and recovery. The source-bound receipt is `layer-results.json`. Full-design
+synthesis is starting with one worker; this numerical gate does not establish
+fit, timing, or board speed.
