@@ -73,3 +73,9 @@ row results, sustained one-beat/clock issue and standalone 100 MHz routing.
 It uses 4,081 LUTs and 22 BRAM tiles including its activation cache/decoder.
 [Core evidence and dual-port integration plan](radix3-matvec.md). DMA, ABI-2
 model integration and physical throughput validation remain next.
+
+Radix-3 projection DMA now passes the same 113-command numerical, scaling and
+AXI-fault regression as the baseline. A two-port row partition controller passes
+83 scheduling/bounds/error cases with synthetic children. [DMA evidence and
+remaining integration](radix3-dma.md). Two real concurrent DMA children, ABI-2
+production constants and physical throughput still need integration/validation.

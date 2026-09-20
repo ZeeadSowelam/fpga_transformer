@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module matvec_dma_tb;
+module matvec_dma_tb #(parameter RADIX3=0);
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,busy,done,ack=0;
@@ -50,7 +50,10 @@ module matvec_dma_tb;
     logic m_axi_bvalid;
     logic m_axi_bready;
     logic [1:0] fault=0;
-    matvec_dma dut(.*);
+    matvec_dma #(.RADIX3(RADIX3)) dut(.*);
+    function integer weight_beats(input integer columns,row_count);
+        return row_count*(RADIX3 ? (columns+79)/80 : columns/64);
+    endfunction
     axi_test_memory mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
     localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800020ff0;
     localparam logic [39:0] SCALE=40'h800030ff0;
@@ -74,7 +77,7 @@ module matvec_dma_tb;
         if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
         if (!expected_error[0]) begin
-            if (read_beats!=(cols*((mode||bf16_input)+1)/16)+cols*rows/64+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
+            if (read_beats!=(cols*((mode||bf16_input)+1)/16)+weight_beats(cols,rows)+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
             for (int row=0;row<rows;row++) begin
                 if (bf16_mode) begin
@@ -119,7 +122,7 @@ module matvec_dma_tb;
                 if ($fscanf(af,"%h",beat)!=1) $fatal(1,"Missing vector");
                 mem.memory[((ACT+i*16)>>4)&32767]=beat;
             end
-            for (int i=0;i<cols*rows/64;i++) begin
+            for (int i=0;i<weight_beats(cols,rows);i++) begin
                 if ($fscanf(wf,"%h",beat)!=1) $fatal(1,"Missing matrix");
                 mem.memory[((WEIGHT+i*16)>>4)&32767]=beat;
             end

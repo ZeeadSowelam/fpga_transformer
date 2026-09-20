@@ -3,7 +3,7 @@
 // vector, compute int32 row sums, and write them back. The final 128-bit output
 // beat is zero-padded. Completion waits for computation and every AXI response.
 // Response errors drain normally; reset requires fabric reset/quiescence.
-module matvec_dma (
+module matvec_dma #(parameter integer RADIX3=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -87,7 +87,8 @@ module matvec_dma (
     wire selected_valid=bf16_output ? scaled_valid : result_valid;
     wire selected_last=bf16_output ? scaled_last : result_last;
     logic core_finished, write_finished;
-    wire [31:0] new_weight_bytes = (32'(cmd_cols)*32'(cmd_rows)) >> 2;
+    wire [31:0] new_weight_bytes = RADIX3 ? (((32'(cmd_cols)+79)/80)*16)*32'(cmd_rows) :
+                                                         (32'(cmd_cols)*32'(cmd_rows)) >> 2;
     wire [31:0] new_result_bytes = ((32'(cmd_rows)+(cmd_bf16_output ? 7 : 3)) >> (cmd_bf16_output ? 3 : 2)) << 4;
     wire [31:0] new_activation_bytes = {16'd0,cmd_cols} << (cmd_int16 || cmd_bf16_input);
     wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {9'd0,new_activation_bytes};
@@ -129,6 +130,17 @@ module matvec_dma (
         .out_last(quant_last),.out_shift(quant_shift)
     );
 
+    if (RADIX3) begin : radix3_path
+    radix3_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
+        .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
+        .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
+        .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
+        .activation_last(bf16_input ? quant_last : rd_last), .activation_ready(activation_ready),
+        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
+        .weight_last(rd_last), .weight_ready(weight_ready),
+        .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
+    );
+    end else begin : baseline_path
     ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
@@ -138,6 +150,7 @@ module matvec_dma (
         .weight_last(rd_last), .weight_ready(weight_ready),
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
+    end
     axi_read_stream reader (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire || weight_start || scale_start), .cmd_ready(rd_ready),
         .cmd_addr(state == SCALE_START ? scale_addr : state == START ? activation_addr : weight_addr),
