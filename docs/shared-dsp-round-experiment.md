@@ -50,3 +50,11 @@ Combined control-core synthesis measures 109,441 LUTs, 134 BRAM tiles and
 1,043 DSPs: 2,912 fewer LUTs than the DSP-only core. Source-input verification
 passes and the core report is archived. Full project synthesis is still
 finishing; these counts exclude interconnect/top and do not prove route/timing.
+
+
+`make -C ps` completes successfully for all native host clients using
+`-Wall -Wextra -Werror` and the regenerated 100 MHz board header. This is host
+compilation evidence only; native Kria rebuild and physical client acceptance
+remain part of deployment. The existing head verifier supports an explicit
+three-port expectation, and autonomous generation validation checks token and
+hidden-state fixtures independently of projection partition count.
