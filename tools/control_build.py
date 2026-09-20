@@ -20,7 +20,7 @@ def sources(root):
     paths += list((root / 'boards/kv260').glob('*.tcl'))
     paths += list((root / 'boards/kv260').glob('*.xdc'))
     paths += [root / name for name in (
-        'scripts/build_control.tcl', 'scripts/create_control_project.tcl',
+        'scripts/build_control.tcl', 'scripts/create_control_project.tcl', 'scripts/synth_limits.tcl',
         'tools/control_build.py', 'boards/kv260/memory.json',
         'model/layout.json', 'model/quant_tables.json')]
     return {str(p.relative_to(root)): digest(p) for p in sorted(paths)}

@@ -35,6 +35,12 @@ class ControlBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inputs(self.root)
 
+    def test_synthesis_hook_drift_invalidates_inputs(self):
+        hook = self.root / 'scripts/synth_limits.tcl'
+        hook.write_text(hook.read_text() + '\nset_param synth.maxThreads 8\n')
+        with self.assertRaises(ValueError):
+            inputs(self.root)
+
     def test_changed_sources_during_and_after_build(self):
         source = self.root / 'rtl/vector_dma.sv'
         original = source.read_text()

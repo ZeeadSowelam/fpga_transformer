@@ -18,6 +18,12 @@ if {$phase eq "implement"} {
 } else {
 exec env -u PYTHONHOME -u LD_LIBRARY_PATH [file join $build_root .venv bin python] [file join $build_root tools control_build.py] begin
 source [file join [file dirname [info script]] create_control_project.tcl]
+# Materialize all BD child runs before assigning hooks. Each child executes
+# in a separate Vivado process and must receive its own internal thread cap.
+create_ip_run [get_files system.bd]
+foreach run [get_runs -filter {IS_SYNTHESIS == 1}] {
+    set_property STEPS.SYNTH_DESIGN.TCL.PRE [file join $root scripts synth_limits.tcl] $run
+}
 # Each out-of-context module synthesis peaks near 4 GB, and the design now has
 # five SmartConnects. Running more than two at once exhausts memory on a 16 GB
 # host, which wedges a worker thread pool instead of failing.

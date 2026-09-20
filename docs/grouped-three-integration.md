@@ -24,3 +24,12 @@ source-hash verification. Do not rebuild/reset an active run. Firmware is
 accepted only after complete routing, setup/hold closure and source-bound
 packaging. Preserve the live three-port DSP image and four-port experiment
 until this combination proves its end-to-end performance.
+
+The first synthesis attempt was intentionally terminated (exit 143) because
+Vivado spawned eight internal synthesis workers despite launch_runs jobs=1.
+RAM and swap were nearly exhausted while the four-port design was routing.
+This is a host resource interruption, not a logic/fit failure. Its source
+snapshot is preserved as aborted-build-inputs.json. The build driver now
+sets a source-hashed pre-synthesis hook on every BD child run, limiting both
+general.maxThreads and synth.maxThreads to two. Restart only after confirming
+the old process tree has exited; verify the hook message in actual run logs.
