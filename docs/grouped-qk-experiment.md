@@ -67,3 +67,13 @@ This quantifies the cost of duplicated exact arithmetic; it does not establish
 whole-accelerator fit or routed timing. Four-query QK synthesis is still
 running. Grouped V and the required softmax/probability buffers must also be
 accounted for before choosing a complete KV260 configuration.
+
+
+Four-query QK synthesis completes at 20,746 LUTs, 26,094 registers and 16
+DSPs, with +1.836 ns estimated setup slack at 100 MHz. Sources still match
+6426344. The four-query implementation nearly doubles the two-query area;
+this favors evaluating two-query grouping first on KV260 while retaining
+four-query grouping as a larger-device or further-area-optimization option.
+This is an engineering inference from standalone area, not a full-design fit
+failure. Grouped V synthesis at both widths is now running to complete the
+arithmetic resource comparison.
