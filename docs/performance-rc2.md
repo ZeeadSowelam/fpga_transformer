@@ -173,3 +173,19 @@ chatbot speed measurement has occurred. Complete routed timing at 100 MHz
 first, then evaluate a source-matched 125 MHz build and physical correctness
 plus matched-context throughput/TTFT and energy. Detailed reproduction and
 evidence are in `docs/clock-frequency-experiment.md` on that branch.
+
+## Separate LM-head width preparation
+
+Branch `performance-head-width`, commit `8596229`, parameterizes the existing
+LM-head controller and DMA wrapper for two to four ports. Its scheduling tests
+pass 199/200/201 commands for two/three/four ports, including contiguous aligned
+partitions, capture overlap, delayed peers, argmax ties and faults. The existing
+two-port controller regression passes 94 commands; the two actual DMA engines
+pass 53 synthetic numerical/AXI tests.
+
+Three/four-port arithmetic, synthesis, board ownership and performance remain
+unverified. The routed earlier design uses about 19,100 LUTs per head DMA
+child, so adding an unchanged third child likely exceeds available full-design
+LUTs. Reduce exact arithmetic cost and measure complete configurations before
+integration. Reproduction, evidence and next steps are in
+`docs/head-width-experiment.md` on that branch.
