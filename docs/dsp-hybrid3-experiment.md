@@ -14,3 +14,8 @@ Source-verified isolated synthesis: 25,827 LUTs, 16,704 fabric registers,
 and adds 408 DSPs. Substitution into the earlier full design suggests LUT
 and DSP fit, but only a fresh full-chip build can establish it. Isolated
 routing and full-layer validation are the next gates.
+
+Full public-layer validation passes: 20 commands, 126 stages, 434,560 exact
+BF16 intermediate values. Source hashes verified. All per-command cycles,
+DDR read/write counts, errors and stages match the selective-adder baseline
+exactly on identical fixtures. Physical routing is still running.
