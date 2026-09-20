@@ -83,7 +83,8 @@ def main():
         if path.stat().st_size != fixture['bytes'] or sha256(path) != fixture['sha256']:
             raise ValueError(f'Head fixture hash mismatch: {name}')
         paths.append(path)
-    process = subprocess.run([str(args.benchmark), *prompt_options, str(args.results), str(args.model / 'model.bin'), *map(str, paths)])
+    port_options = ['--head-ports', str(args.head_ports)] if args.head_ports is not None else []
+    process = subprocess.run([str(args.benchmark), *port_options, *prompt_options, str(args.results), str(args.model / 'model.bin'), *map(str, paths)])
     result = json.loads(args.results.read_text())
     complete = (process.returncode == 0 and validate_result(result, fixtures, prompt_length, args.head_ports) and
                 result.get('decoder_chained') == args.decoder and

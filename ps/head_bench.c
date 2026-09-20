@@ -57,6 +57,14 @@ static void run(unsigned capture) {
     require(rd(0x18)==256,"Head completion IRQ source");
 }
 int main(int argc,char **argv) {
+    unsigned head_ports=0;
+    if(argc>1 && !strcmp(argv[1],"--head-ports")) {
+        if(argc<3 || strlen(argv[2])!=1 || argv[2][0]<'1' || argv[2][0]>'4') {
+            fprintf(stderr,"--head-ports requires an integer from 1 to 4\n");
+            return EXIT_FAILURE;
+        }
+        head_ports=(unsigned)(argv[2][0]-'0'); argv+=2; argc-=2;
+    }
     if(argc>2 && !strcmp(argv[1],"--prompt")) {
         FILE *f=fopen(argv[2],"rb"); if(!f) fail("open prompt tokens");
         unsigned char h[12],word[4];
@@ -69,10 +77,12 @@ int main(int argc,char **argv) {
         require(fgetc(f)==EOF && !ferror(f),"Trailing prompt bytes"); fclose(f);
         input_offset=0x44000; argv+=2; argc-=2;
     }
-    if(argc<4) { fprintf(stderr,"Usage: %s results.json model.bin fixture.bin ...\n",argv[0]); return EXIT_FAILURE; }
+    if(argc<4) { fprintf(stderr,"Usage: head_bench [--head-ports 1..4] [--prompt tokens.bin] results.json model.bin fixture.bin ...\n"); return EXIT_FAILURE; }
     FILE *model=fopen(argv[2],"rb"); if(!model) fail("open model image");
     check_model_file(model); open_control();
     require(rd(0)==0x424e5431 && (rd(8)&8191)==8191,"Full decoder/head firmware missing");
+    if(!head_ports) head_ports=(rd(8)&16384) ? 2 : 1;
+    require(!!(rd(8)&16384)==(head_ports>1),"Head port count disagrees with parallel-head capability");
     idle();
     if(prompt_count) {
         require(prompt_count+(unsigned)(argc-4)<=4096,"Generation exceeds context");
@@ -107,7 +117,7 @@ int main(int argc,char **argv) {
             barrier(); double start=now(); run(capture); double elapsed=now()-start;
             unsigned local=0;
             if(rd(STATUS)!=2 || rd(0x738) || rd(0x724)!=selected || rd(0x728)!=selected_logit ||
-               rd(0x734)!=VOCAB || rd(0x72c)!=(VOCAB+((rd(8)&16384) ? 2 : 1))*320 || rd(0x730)!=(capture ? VOCAB/8 : 0)) local++;
+               rd(0x734)!=VOCAB || rd(0x72c)!=(VOCAB+head_ports)*320 || rd(0x730)!=(capture ? VOCAB/8 : 0)) local++;
             for(unsigned i=0;i<VOCAB/2;i++) {
                 actual[i]=scratch[OUTPUT/4+i];
                 uint32_t want=capture ? expected[i] : 0xa55a1234;
