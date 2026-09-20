@@ -251,3 +251,29 @@ head with temporary HP2 ownership and passes public control/ownership/fault
 simulation. Full 100 MHz implementation is running. DSP primitive netlist
 validation runs separately on `performance-head-dsp`. Neither experiment is
 deployed; the board continues using accepted candidate 6dd836c.
+
+
+### Measured gap to the current weight interface
+
+`tools.decode_bandwidth_bound` derives stream sizes from the ABI2 layout and
+combines them with physical context timings. At two 128-bit ports and 100 MHz,
+417,546,240 projection bytes plus 656,670,720 head bytes require at least
+0.335693 seconds per token, or 2.979 tok/s. This is an optimistic **weight-only
+interface** ceiling: KV traffic, norms, scales, embeddings, intermediate writes,
+DDR arbitration and compute are excluded. It is not a measured sustainable-DDR
+ceiling and must not replace the fuller goal measurement.
+
+Physical decode reaches 79.2%, 72.2%, and 53.5% of that ceiling at contexts
+8/32/128. The representative head invocation consumes 53.2%, 48.6%, and 35.9%
+of decode time. Its weight payload rate is about 2.909 GB/s. This application
+rate includes head stalls; it does not establish a pure DDR maximum. The
+remaining non-head time also includes attention and other DDR traffic, so it
+cannot all be labeled compute overhead. The receipt is
+`results/arithmetic-routing-2026-09-20/decode-bound.json`.
+
+These measurements support wider head bandwidth for short contexts and grouped
+attention reuse for long contexts. The three-port experiment is still awaiting
+routed timing. Separate branch `performance-head-limbs` tests ten independent
+32-bit accumulator columns mapped to native-width DSP additions, with exact
+carry reconstruction before unchanged BF16 rounding. This targets enough LUT
+savings for four ports; resource savings and physical benefit remain unproven.
