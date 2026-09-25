@@ -164,3 +164,27 @@ exact-head and PL token were checked. Receipt:
 `results/rc3-timing-board-2026-09-25/reference-reuse.json`. This reuses existing
 independent CPU evidence; no new CPU execution or full-model hidden/logit
 bit equality is claimed.
+
+## Selection for release (2026-09-25)
+
+Select the repaired three-head RC3, hardware `6ded974`, at 100 MHz. It is
+timing-clean and improves measured decode throughput at every tested context.
+The four-head trial (`performance-rc3-head4`, `cf20af1`) and QK widening
+(`performance-rc3-qk2`, `aea1a94`) were each stopped after their 90-minute
+build budget while still unrouted. Neither produced accepted firmware or a
+board speed measurement; these are routing-budget decisions, not numerical
+failures. The final QK attempt still reported 1,269 routing overlaps.
+
+Stop architecture trials for this release. Projection traffic already sustains
+about 5.7 GB/s of the 6.4 GB/s raw port ceiling, while additional head/attention
+width exhausts practical routing margin. Prior 125 MHz work also failed timing.
+Further gains need area reduction or arithmetic sharing before more width,
+or a separately budgeted tiled-prefill design; they are future work, not
+release promises. This is the best verified practical candidate from this
+round, not a proof of globally optimal throughput.
+
+Release acceptance now includes 374 physical attention fixtures (4096-token
+boundary included), invalid-descriptor rejection, exact autonomous-generation
+tokens/hidden states, pause/resume, second prompts and model-memory integrity.
+All 94 host tests pass with no skips. The full-model capacity/recovery run is
+in progress; offline clean-install acceptance and final handoff remain pending.
