@@ -91,9 +91,8 @@ The first full-chip synthesis completed successfully from the frozen RTL snapsho
 `vivado -mode batch -source scripts/build_control.tcl -tclargs synth`; its log is
 `build/rc4-full-synth.log`. Its 4 ns core synthesis diagnostic reports -4.468 ns
 setup slack, led by RoPE coefficient rounding (8.267 ns path), divide/sqrt
-rounding and projection descriptor validation. These paths are being pipelined
-in an isolated checkout before the next synthesis; the first snapshot will
-not enter a costly full route. Final acceptance still requires full-chip
+rounding and projection descriptor validation. The second repair pipelines these paths; the first snapshot did
+not enter a full route. Final acceptance still requires full-chip
 implementation and routed setup/hold analysis. Repair the resulting
 critical path families until setup and hold both pass at 4 ns. Then run the
 board acceptance flow with prompts capped at 32 input tokens and compare
@@ -110,8 +109,13 @@ Checks passed: 2,048 RoPE coefficients at positions 0–31, 3,920 FP32 arithmeti
 cases, 302 partition cases each for two/four ports, and 39 DMA commands each
 for ordinary/RADIX3 weights. Rejected descriptors still issue no AXI traffic.
 
-Core-only resynthesis is running with the unchanged 250 MHz block design and
+Core-only resynthesis completed with the unchanged 250 MHz block design and
 AXI IP reused (`build/rc4-resynth-core.tcl`, log `build/rc4-resynth-core.log`).
+Core area: 86,103 LUTs, 63,760 registers, 134 BRAM tiles and 1,194 DSPs.
+Unplaced 4 ns setup slack improved from -4.468 to **-2.181 ns**; this is
+a synthesis diagnostic, not a measured clock rate or board speedup.
+The remaining longest paths were projection integer conversion, BF16 multiply,
+softmax rounding, vector/reduction alignment and quantizer lookup setup.
 The original core checkpoint/input receipt are saved in
 `build/rc4-initial-synthesis/`. No RC4 bitstream has been deployed.
 
@@ -123,3 +127,21 @@ PYTHONPATH=. .venv/bin/python tools/sim_fp32.py --scale 4
 PYTHONPATH=. .venv/bin/python tools/sim_matvec_partition.py --ports 4
 PYTHONPATH=. .venv/bin/python tools/sim_radix3_matvec.py --dma --quick
 ```
+
+## Third repair snapshot
+
+`6a9b789` splits projection integer conversion, BF16 multiplication and
+quantization into bounded elastic stages. Vector, reduction, RoPE-pair and
+softmax arithmetic now separate alignment, addition, rounding shifts and packing.
+Softmax registers BRAM operands before multiplication; RADIX3 stages column setup.
+
+Short component checks pass: vector 33 commands/7,248 output beats; reduction
+14 cases; QK/softmax 20 commands (maximum 32 tokens); RoPE 28,000 arithmetic
+pairs; quantizer 3,200 cases; RADIX3 39 DMA commands and 10 direct matrices.
+Projection/multiply checks cover 7,667/10,529 cases, including stalls and reset.
+These are small arithmetic fixtures, not long model-context simulations.
+
+Combined core resynthesis is running (`build/rc4-resynth-core-v3.log`).
+Next: inspect the combined critical paths, run full-chip placement/routing,
+then compare exact short output and throughput on the board. RC3 stays deployed
+until routed timing passes. No RC4 tok/s improvement has been measured yet.

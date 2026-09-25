@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
 module bf16_scale_tb #(parameter integer MULTIPLY=0);
+    localparam integer RESET_SETTLE_CYCLES=MULTIPLY ? 8 : 16;
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,in_valid=0,in_ready,out_valid,out_ready=0;
@@ -61,13 +62,13 @@ module bf16_scale_tb #(parameter integer MULTIPLY=0);
         active=0; out_ready=0; in_valid=1;
         in_sum=MULTIPLY ? 32'h3f80 : 1; in_shift=0; in_weight_scale=16'h3f80; in_last=1; in_error=0;
         // Fill every stage while the output is blocked, then discard all work.
-        repeat(6) @(negedge clk); #1; in_valid=0;
+        repeat(RESET_SETTLE_CYCLES) @(negedge clk); #1; in_valid=0;
         if (!out_valid || in_ready || out_value!=16'h3f80 || !out_last || out_error) $fatal(1,"Reset setup failed");
         resetn=0; repeat(3) @(negedge clk); #1;
         if (out_valid || in_ready) $fatal(1,"Pipeline reset failed");
         resetn=1; in_valid=1; in_error=1;
         @(negedge clk); #1; in_valid=0;
-        repeat(6) @(negedge clk); #1;
+        repeat(RESET_SETTLE_CYCLES) @(negedge clk); #1;
         if (!out_valid || out_value!=16'h3f80 || !out_last || !out_error) $fatal(1,"Reset recovery failed");
         $display("PASS: %0d BF16 arithmetic cases, multiply=%0d, backpressure and reset",count,MULTIPLY);
         $finish;
