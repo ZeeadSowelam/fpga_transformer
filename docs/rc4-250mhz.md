@@ -247,3 +247,15 @@ Bounded arithmetic, DMA, LM-head and attention checks passed; source-hashed
 receipts are staged in `docs/results/rc4-pipeline-2026-09-25/v5-*.json`.
 No RC4 throughput improvement is claimed until routed timing and short board
 checks pass. All attention contexts and board prompts stay at 32 tokens or less.
+
+The FIFO and pipeline repairs are now combined on `rc4` at `9b23a33`.
+Both single-DMA quick suites passed 39 commands; a bounded four-port shared
+quantization check passed 58 commands with exact outputs and randomized AXI
+stalls/faults/reset. Its copied testbench relaxed only an obsolete exact-cycle
+assertion for invalid descriptors; zero AXI traffic and error checks remain.
+
+V4 post-route optimization was stopped deliberately after the failed routed
+checkpoint was saved; it remained below -2 ns. The frozen implementation and
+input hashes are at `build/rc4-v4-implementation/`. V5 reuses unchanged BD/IP
+synthesis, rebuilding the modified RTL and top level before another 4 ns route.
+No long-context tests, deployment, or measured RC4 speedup yet.
