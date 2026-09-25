@@ -87,10 +87,10 @@ def generate(output: Path, checkpoint: Path | None = None, quick: bool = False):
         add('bf16_input_'+name,np.full((5,64),2,dtype=np.uint8),np.tile(np.array(pattern,dtype='<u2'),16),
             bf16_input=True,bf16_output=True)
     add('bf16_input_integer_debug',rng.integers(0,3,size=(5,2560),dtype=np.uint8),bf16_input=True)
-    add('bf16_input_final',rng.integers(0,3,size=(5,2560),dtype=np.uint8),bf16_input=True,bf16_output=True)
+    add('bf16_input_final',rng.integers(0,3,size=(25 if quick else 5,2560),dtype=np.uint8),bf16_input=True,bf16_output=True)
     if quick:
         selected={'random_1x64','random_9x64','int16_random_9x64',
-                  'bf16_input_tiny','bf16_output_overflow','bf16_output_invalid_trit'}
+                  'bf16_input_tiny','bf16_output_overflow','bf16_output_invalid_trit','bf16_input_final'}
         cases=[case for case in cases if case[0] in selected]
     output.mkdir(parents=True,exist_ok=True)
     names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex','matvec_scaled.hex','matvec_core_activations.hex']

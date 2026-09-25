@@ -116,7 +116,7 @@ def main():
     parser.add_argument('--parallel-dma',action='store_true',help='Exercise parallel real DMA children on independent AXI memory models')
     parser.add_argument('--partition-vectors',action='store_true',help='Use the same expanded fixtures for a single-DMA comparison')
     args=parser.parse_args()
-    if args.quick and not args.dma:
+    if args.quick and not (args.dma or args.parallel_dma or args.partition_vectors or args.external_quant):
         parser.error('--quick requires --dma')
     if args.shared_quant and not args.parallel_dma: parser.error('--shared-quant requires --parallel-dma')
     if args.external_quant and args.parallel_dma: parser.error('Use --shared-quant for integrated parallel quantization')
@@ -153,7 +153,7 @@ def main():
             names.append('rtl/'+name)
     hashes={name:sha256(ROOT/name) for name in names}
     metadata=vectors(work,checkpoint,extra=not args.dma,quick=args.quick)
-    if args.parallel_dma or args.partition_vectors: add_parallel_vectors(work,metadata)
+    if (args.parallel_dma or args.partition_vectors) and not args.quick: add_parallel_vectors(work,metadata)
     vivado=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin'))
     log=''
     for command in [['xvlog','--sv',*[str(ROOT/name) for name in sources]],

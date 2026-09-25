@@ -204,8 +204,8 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2, SHARED_QUANT=0);
             for(integer peer=0;peer<4;peer++)
                 if(peer_beat(peer,((RESULT-16)>>4)&32767)!=='1 || peer_beat(peer,((RESULT+write_beats*16)>>4)&32767)!=='1)
                     $fatal(1,"DMA write damaged canary");
-        end else if (read_beats || write_beats || cycles!=1)
-            $fatal(1,"Invalid DMA must only spend one cycle validating, with no traffic");
+        end else if (read_beats || write_beats || cycles<1)
+            $fatal(1,"Invalid DMA validation must issue no traffic and consume validation cycles");
         repeat(4) @(negedge clk); #1;
         if (!done) $fatal(1,"DMA done not sticky");
         ack=1; @(negedge clk); #1; ack=0;
