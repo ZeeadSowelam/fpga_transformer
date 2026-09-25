@@ -141,7 +141,11 @@ pairs; quantizer 3,200 cases; RADIX3 39 DMA commands and 10 direct matrices.
 Projection/multiply checks cover 7,667/10,529 cases, including stalls and reset.
 These are small arithmetic fixtures, not long model-context simulations.
 
-Combined core resynthesis is running (`build/rc4-resynth-core-v3.log`).
-Next: inspect the combined critical paths, run full-chip placement/routing,
-then compare exact short output and throughput on the board. RC3 stays deployed
+Combined core resynthesis passed (`build/rc4-resynth-core-v3.log`): 85,267 LUTs,
+65,900 registers, 127 BRAM tiles and 1,194 DSPs. Estimated 4 ns setup slack
+improved again to **-1.737 ns**, led by the RoPE ROM-to-multiply path.
+Full-chip implementation is running (`build/rc4-implementation-v3.log`);
+a focused RoPE operand-register repair is being checked separately.
+Next: inspect physical timing, apply needed repairs, then compare exact short
+output and throughput on the board. RC3 stays deployed
 until routed timing passes. No RC4 tok/s improvement has been measured yet.
