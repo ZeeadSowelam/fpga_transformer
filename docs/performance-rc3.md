@@ -130,8 +130,18 @@ Evidence: `results/rc3-timing-board-2026-09-25/`, including firmware manifest,
 build receipt, final timing, chat tokens and matched comparison. This is a
 working performance candidate, not final release acceptance.
 
-Context-512 profiling is running (SSH session 8410). The next full build is
+Context-512 profiling completed (SSH session 8410). The next full build is
 `performance-rc3-head4` at `9fddf4c` (session 33515): four head ports and
 64-beat reads with the same timing fixes. Its log is
 `.cache/performance-rc3-head4-worktree/build/rc3-head4-console.log` from the root.
 QK widening remains a separate follow-on. No combined-width fit is assumed.
+
+Context 512 also preserves all RC2 token IDs: 1.1434 versus 1.1066 tok/s
+(+3.33%), TTFT 210.233 versus 236.291 seconds. Four-token sampled decode
+projection time fell from 0.5864 to 0.2912 seconds, while attention rose from
+2.3003 to 2.4804 seconds (70.82% of candidate decode). These are occupancy
+estimates, not internal hardware counters. Compared with RC2, `fp32_fma`
+adds a NORMALIZE cycle and weighted-V adds rounding stages; these are plausible
+latency contributors, not an isolated causal measurement. The two-lane QK
+experiment remains important after the four-port head trial. Evidence:
+`results/rc3-timing-board-2026-09-25/profile-512.json`.
