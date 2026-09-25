@@ -82,6 +82,7 @@ changed by less than 0.02% in either case (single repeat, not an overhead bound)
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 8 | 44.88% | 41.67% | 4.70% | 8.46% | 0.25% |
 | 128 | 32.43% | 30.26% | 31.33% | 5.68% | 0.27% |
+| 512 | 17.21% | 16.20% | 63.55% | 2.97% | 0.06% |
 
 These are sampled occupancy estimates; small idle fractions are omitted. Head
 occupancy agrees closely with its existing cycle counter. This supports testing
@@ -89,3 +90,15 @@ four head ports after the three-head candidate's physical gate. Prepare the
 already functionally checked four-head/DSP-balanced variant plus 64-beat head
 reads, then measure the combined change. Attention is the next long-context
 target; do not infer its internal stalls from this sampler.
+
+The additional context-512 run passed with 1.1066 decode tok/s and 236.291 s
+TTFT (four decode tokens, one repeat). Receipt:
+`results/rc3-2026-09-25/rc2-stage-512.json`. This is a matched baseline for a
+later candidate, not an improvement. At this context head-only work can affect
+at most about 17% of the observed decode time; prioritize attention next.
+
+The first RC3 candidate completed placement at 103,954 LUTs, 134 BRAM tiles
+and 1,197 DSPs. Pre-route physical optimization reached +0.012 ns estimated
+setup slack. Routing is active; no final timing or deployable result yet.
+The prepared follow-on is `performance-rc3-head4` at `0740ff7` in its own
+worktree; its build must wait for the current candidate's physical gate.
