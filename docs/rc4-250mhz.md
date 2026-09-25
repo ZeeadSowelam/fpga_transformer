@@ -144,8 +144,8 @@ These are small arithmetic fixtures, not long model-context simulations.
 Combined core resynthesis passed (`build/rc4-resynth-core-v3.log`): 85,267 LUTs,
 65,900 registers, 127 BRAM tiles and 1,194 DSPs. Estimated 4 ns setup slack
 improved again to **-1.737 ns**, led by the RoPE ROM-to-multiply path.
-Full-chip implementation is running (`build/rc4-implementation-v3.log`);
-a focused RoPE operand-register repair is being checked separately.
+Full-chip placement completed (`build/rc4-implementation-v3.log`);
+routing was deliberately stopped after the physical diagnostic below.
 Next: inspect physical timing, apply needed repairs, then compare exact short
 output and throughput on the board. RC3 stays deployed
 until routed timing passes. No RC4 tok/s improvement has been measured yet.
@@ -180,7 +180,8 @@ prefill and decode token IDs when RC4 is ready to deploy.
 
 ## First full-chip placement
 
-V3 placed setup slack is **-2.442 ns** at 4 ns; routing is still running.
+V3 placed setup slack is **-2.442 ns** at 4 ns. Routing was deliberately
+stopped once the next candidate was validated; no routed acceptance is claimed.
 Worst families: RoPE coefficient ROM→multiply (6.116 ns); cross-channel AXI
 backpressure (about 5.9 ns); radix-3 decoder ROM→dot DSP (5.433 ns); weighted-V
 round preparation (5.867 ns); RoPE pair input selection→multiply (5.802 ns).
@@ -193,3 +194,22 @@ master ports, plus staged RoPE/FMA operands and a radix-3 operand register.
 `f3c788b` (radix-3) passed 39 DMA commands and 10 multi-chunk/tail matrices.
 The AXI slices must validate in the block design before the next full build.
 Do not reuse the old BD-only synthesis shortcut after changing AXI topology.
+
+## Current combined candidate
+
+Branch `rc4` at `db55a40` includes all staged repairs above: RoPE generator/FMA
+inputs, RoPE pair inputs, radix-3 decoded operands, and four DDR AXI slices.
+Each slice registers both directions: W/R use Full mode 1 (one beat/clock),
+AW/AR/B use supported Light mode 7 (one transaction/two clocks). Address and
+response throughput is per burst; data throughput remains one beat/clock.
+Vivado block-design validation passed with all four 128-bit interfaces, DDR
+mappings, shared reset and 250 MHz clock preserved. Nine host clock/build/memory
+checks passed using `python -m unittest`.
+
+The old placed design is retained at `build/rc4-v3-control/`. Its route was
+stopped intentionally at 13:55 PDT; it is neither a deployment nor a timing
+pass. A fresh canonical full synthesis is running from the combined source:
+`vivado -mode batch -source scripts/build_control.tcl -tclargs synth`, log
+`build/rc4-full-synth-v4.log`. Next: check area/inference, implement at 4 ns,
+then run the prepared short board checks after routed setup and hold pass.
+RC3 remains deployed. No RC4 board throughput result exists yet.
