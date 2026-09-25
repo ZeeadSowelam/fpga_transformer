@@ -1,8 +1,8 @@
 # BitNet on Kria KV260
 
-**Development branch `rc4`: targeting 250 MHz.** Timing closure and board
+**Development branch `rc4`: targeting 200 MHz or higher.** Timing closure and board
 acceptance are pending; the released product remains RC3. See the
-[RC4 goal](RC4_GOAL.md) and [development checkpoint](docs/rc4-250mhz.md).
+[RC4 goal](RC4_GOAL.md) and [development checkpoint](docs/rc4-timing.md).
 This round uses short tests and board prompts of at most 32 input tokens.
 
 The RC3 product runs `microsoft/bitnet-b1.58-2B-4T` with the

@@ -3,7 +3,7 @@
 **Updated:** 2026-09-25 · **Released product:** repaired three-head RC3
 
 RC4 development is active on branch `rc4`, starting from RC3 `e879c4d`, with
-a 250 MHz target. See [RC4 progress](docs/rc4-250mhz.md) and
+a target of at least 200 MHz. See [RC4 progress](docs/rc4-timing.md) and
 [the current goal](RC4_GOAL.md). RC4 is not yet timing-closed or deployed.
 Validation this round is capped at 32 input tokens; no long-context reruns.
 

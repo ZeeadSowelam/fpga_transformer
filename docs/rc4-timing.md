@@ -1,17 +1,19 @@
-# RC4 250 MHz timing work
+# RC4 timing work: 200 MHz or higher
 
-**Latest:** branch `rc4`, tested candidate `0387038`, unchanged BD `db55a40`.
-V5 synthesis passed (83,962 LUTs, 68,530 registers, 134 BRAMs, 1,194 DSPs),
-but estimated 4 ns core setup remains -1.043 ns. Its checkpoint/input hashes
-are at `build/rc4-v5-synthesis/`. The remaining top paths combine FP32 leading-bit
-detection and exponent/shift selection; the tested split is being applied to
-those measured callers before another synthesis/route. RC3 remains deployed;
-contexts are capped at 32 tokens. No RC4 timing closure or speedup is claimed.
+**Latest:** user retargeted RC4 to **at least 200 MHz**, starting with 5 ns.
+Branch `rc4` includes tested pipeline repairs through `aa18074`. Board clock
+metadata is now 200 MHz; the Clocking Wizard and AXI infrastructure must be
+rebuilt before implementation. RC3 remains deployed. Contexts stay <=32 tokens.
 
-RC4 targets a 4 ns PL clock. `boards/kv260/board_config.tcl` now requests
-250 MHz, but this is a configuration target only: no current full-chip RC4
-result, full-chip route, bitstream, or board result establishes 250 MHz closure. RC3
-remains the deployed fallback.
+The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
+margin may be accepted after correct short board operation, per user direction.
+Record the exact violation and test conditions; do not call that timing-closed
+or claim all-temperature reliability. Timing corners remain unchanged.
+
+The historical 4 ns diagnostics below describe earlier candidates, not the
+new 200 MHz implementation. V5 core synthesis passed at 83,962 LUTs / 68,530
+registers / 134 BRAMs / 1,194 DSPs; its estimated 4 ns setup was -1.043 ns.
+Subsequent measured-path repairs pass bounded QK/vector/softmax/FMA/RoPE checks.
 
 ## Baseline evidence
 

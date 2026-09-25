@@ -1,16 +1,20 @@
-# RC4: 250 MHz transformer
+# RC4: 200 MHz or faster transformer
 
 Branch `rc4` starts at verified RC3 `e879c4d`. Target: the complete transformer
-RTL at 250 MHz (4 ns), with correct chatbot output and matching clock metadata.
-RC3 remains the deployed rollback until RC4 passes routed setup/hold and board checks.
+at **at least 200 MHz**, correct chatbot output, and matching clock metadata.
+Start at 200 MHz (5 ns) to finish quickly; retain useful pipeline improvements.
+RC3 remains the deployed rollback until the candidate is validated.
 
-- Measure critical path families; simplify wide muxes, shifts and arithmetic.
-- Pipeline long paths, preserve numerical order, and overlap independent work.
-- Use bounded parallel implementation tasks; avoid resource-heavy width increases.
-- Run short arithmetic checks, then route and debug on FPGA.
-- **Board prompts: at most 32 input tokens. No long-context tests this round.**
-- Compare matched short-context output tokens, tok/s and TTFT against RC3.
-- Finish with matching Vivado project, launch script and evidence in documentation.
+- Simplify and pipeline measured critical paths; overlap independent work.
+- Preserve exact arithmetic unless an approximation has demonstrated benefit.
+- Keep development lean; use bounded parallel tasks and short checks.
+- **At most 32 input tokens; no long-context tests this round.**
+- Aim for routed setup/hold closure. The user accepts a tiny negative setup
+  margin if the board works: report the exact margin and tested conditions,
+  and label it board-validated rather than timing-closed. Do not hide violations
+  or change timing corners. Short testing cannot prove all-temperature operation.
+- Compare exact short-context token output, tok/s and TTFT against RC3.
+- Finish with matching Vivado project, chatbot launcher and documented evidence.
 
-250 MHz in configuration is a target, not evidence of timing closure. Do not
-weaken timing constraints or claim success from isolated module timing.
+The 200 MHz minimum supersedes the earlier 250 MHz target. Configuration and
+isolated timing estimates alone do not establish a working hardware release.
