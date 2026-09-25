@@ -75,4 +75,4 @@ order; see [attention head](attention-head.md) and [weighted V](weighted-v.md).
 
 Full transformer arithmetic is implemented in PL. The remaining work is
 numerical acceptance, physical deployment and measured performance, as tracked
-in [NEW_GOAL.md](../NEW_GOAL.md).
+in the [current finish plan](../PERF_GOALPLANsep25.md).

@@ -102,7 +102,7 @@ Require the new physical history to match the unchanged CPU/exact-head oracle,
 including continuation through and beyond position 133. Do not reuse the old
 failing profile as evidence for new firmware. If it passes, extend context and
 continuation coverage and collect the remaining bandwidth/utilization/stall
-measurements in `GOAL.md`. Valid capacity, EOS, restart and reset coverage remains
+measurements against the then-current project goals. Valid capacity, EOS, restart and reset coverage remained
 open; deliberate rejected raw MMIO writes stay in simulation.
 
 These are the next execution steps, not a completed end-to-end acceptance claim.

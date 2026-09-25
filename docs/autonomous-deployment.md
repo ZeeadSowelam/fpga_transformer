@@ -56,4 +56,4 @@ build receipt, installed manifest and saved chat token/metric records are in
 Next compare formatted chat traces against the pinned CPU oracle, expand
 prompt/context and physical queue/fault coverage, address the weighted-V
 long-context reduction discrepancy, profile the real bottlenecks, and complete
-the reproducibility/requirements audit in `GOAL.md`.
+the reproducibility and release checks in the [current finish plan](../PERF_GOALPLANsep25.md).

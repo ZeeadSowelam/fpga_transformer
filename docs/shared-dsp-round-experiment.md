@@ -28,7 +28,7 @@ Next gates:
    independent CPU token-choice audits and sampled energy measurements.
 5. Compare complete-chatbot performance before selecting the best combination.
    Continue clock, prefill reuse and practical DDR-ceiling work required by
-   PERFORMANCE_GOAL.md; this candidate alone does not complete that objective.
+   the former performance objective; this candidate alone did not complete it.
 
 
 Combined full-layer validation passes: 20 commands, 126 checked stages and

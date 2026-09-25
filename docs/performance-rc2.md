@@ -1,6 +1,6 @@
 # Performance development after RC1
 
-Active objective: [PERFORMANCE_GOAL.md](../PERFORMANCE_GOAL.md).
+Historical RC2 objectives; current finish status is in the [RC3 plan](../PERF_GOALPLANsep25.md).
 Development branch: `performance-rc2`. Protected correctness/performance baseline:
 `rc1` / `weighted-v-four-lanes` at `eb18650`. The protected board baseline is
 `~/bitnet-v1-rc1`; startup experiments run in `~/bitnet-performance`. The live
@@ -66,7 +66,7 @@ followed by seven focused cache tests including an additional file-identity case
 
 No throughput improvement is claimed from the startup change: it reduces the
 development loop outside inference. Full goal completion requires the measured
-hardware improvements and acceptance gates in PERFORMANCE_GOAL.md.
+hardware improvements and acceptance gates for that historical objective.
 
 Five-trit candidate packing now verifies every checkpoint tensor and reduces
 the image by 103,464,960 bytes. The 80-weight/clock streaming decoder passes
@@ -244,7 +244,7 @@ raw power samples, token histories, and the matched comparison are archived in
 27 output choices across these contexts, including continuation. This compares
 CPU and exact-head token choices against physical histories, not captured PL
 hidden states or every PL logit. Physical 512/1024 profiles are running; this
-is not completion of PERFORMANCE_GOAL.md.
+did not complete that historical objective.
 
 The unchanged two-port LM head still takes approximately 0.2257 seconds per
 invocation, making wider head processing worthwhile. Separate branch

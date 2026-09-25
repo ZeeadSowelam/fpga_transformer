@@ -124,4 +124,4 @@ run measured 0.440689 decode tokens/s and 1237.205 s first-token latency.
 [Acceptance](results/weighted-v-four-lanes-2026-09-12/context-1024-acceptance.json).
 The fresh packaged launcher also passes FPGA initialization through text chat
 with statistics; see [release handoff](release.md). Current optimization work
-is stopped at the user's requested deadline; broader GOAL.md gates stay open.
+is stopped at the user's requested deadline; broader release gates remain open.

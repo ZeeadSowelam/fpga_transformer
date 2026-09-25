@@ -1,46 +1,43 @@
 # BitNet on Kria KV260
 
-A chatbot runs the pinned `microsoft/bitnet-b1.58-2B-4T` model on the physical
-KV260. FPGA programmable logic performs the complete transformer and token
-scheduling; PS handles tokenization, chat I/O, loading and transport.
+The selected product candidate runs `microsoft/bitnet-b1.58-2B-4T` with the
+transformer and token scheduling in FPGA programmable logic. RC3 is the
+repaired three-head design; it closes routed 100 MHz timing and preserves the
+RC2 token IDs in matched physical profiles. The final offline archive and
+release acceptance are still pending; no final-release pass is claimed.
 
-The deployed interleaved-QK/four-lane attention firmware passes 100 MHz routed
-timing and physical attention, all-layer, autonomous-generation and FIFO tests.
-Independent CPU audits pass the measured 8/32/128/512/1024-token histories. Decode
-rates are 1.599/1.506/1.221/0.694/0.441 tokens/s respectively; the 512-token improvement
-is 48.8% over the previous SLEEF baseline. These are measured workloads, not a
-claim of theoretical DDR saturation. The historical position-133 divergence
-has been corrected and passes the current audits.
+RC3 measured decode rates are 3.658, 2.398, and 1.143 tokens/s at contexts
+8, 128, and 512. The short Hello response measured 3.682 tokens/s. These
+workloads and source/build receipts are recorded in
+[the RC3 results](docs/performance-rc3.md) and
+[the timing-repair report](docs/rc3-timing-repair.md). Physical full-context
+boundary/reset acceptance is in progress; ordinary pause/resume, second-prompt,
+and clear checks have passed. The fresh offline RC3 archive/demo remain pending.
+See [the release status](docs/release.md),
+[the handoff](progress.md), and [the current finish plan](PERF_GOALPLANsep25.md).
 
-The fresh offline release launcher passed on Kria, including FPGA initialization,
-full model readback and a text response with performance statistics. Broader
-4096-token, recovery and performance-instrumentation requirements remain open.
-See [current implementation and evidence](docs/weighted-v-four-lanes.md),
-[release plan](NEW_GOAL.md), and [handoff/access instructions](progress.md).
-The complete requirements remain in [GOAL.md](GOAL.md).
+## Run the planned RC3 product on Kria
 
-## Run the packaged chatbot on Kria
-
-The verified release is installed on Kria:
+The selected final installation path is planned as `~/bitnet-v1-rc3` and is not
+yet an accepted release. Once packaging and acceptance complete, the one-command
+startup will be:
 
 ```bash
-cd ~/bitnet-v1-rc1
+cd ~/bitnet-v1-rc3
 ./chat.sh
 ```
 
-The launcher initializes the FPGA, loads/verifies the model, and opens chat.
-Every response shows first-token latency, decode tokens/s, generation time,
-token count and context use. Use `/reset` for a new conversation and `/quit`
-to exit. See [release setup and packaging](docs/release.md). The physical demo returned “Hello! How can I assist you today?” at 1.597
-decode tokens/s with 3.318 s first-token latency. Cold initialization takes
-several minutes and is excluded from these timings.
+The launcher initializes the FPGA, loads and verifies the model, and opens
+chat. Each response reports first-token latency, decode tokens/s, generation
+time, token count, and context use. Use `/reset` for a new conversation and
+`/quit` to exit. The preceding RC1 archive passed a physical demo; that result
+does not stand in for RC3 release acceptance.
 
 ## Open the deployed Vivado project
 
 Run `scripts/open_control_project.sh` on the host. It opens the verified,
 completed project matching the board firmware. See [Vivado handoff](docs/vivado-handoff.md)
 for the exact XPR, architecture, timing, provenance and rebuild instructions.
-Development is paused at the user’s request; remaining goal gates stay documented.
 
 ## Reproduce the current checkpoint
 

@@ -1,46 +1,50 @@
 # Fast FPGA chatbot performance plan
 
-Deliver a reliable chatbot with the transformer running entirely in FPGA
-hardware and the highest practical end-to-end tok/s. Optimize **FMAX, measured
-DDR bandwidth, compute width, buffering and area together** to hide latency and
-minimize starvation and backpressure.
+**Goal:** a reliable chatbot with its transformer entirely in FPGA hardware,
+maximizing measured end-to-end tok/s. Balance **FMAX, real DDR bandwidth, compute
+width and area**; size buffers and pipelines to hide latency and minimize
+backpressure and starvation.
 
-## Architecture experiments
+## Architecture to try
 
-- **Use all four HP ports** for the active stage; tune bursts and outstanding reads.
-- **Match compute to bandwidth:** size matvec, attention and LM-head lanes,
-  unpacking, activation banks and buffers to sustain the real feed rate.
-- **Hide latency:** prefetch, double-buffer, pipeline and overlap independent work;
-  remove unnecessary transfers and idle cycles.
-- **Accelerate attention/KV:** widen or overlap the measured long-context bottleneck;
-  try tiled prefill if TTFT dominates.
-- **Balance FMAX against width:** keep clock or lane changes only when board tok/s improves.
-- **Improve packing/layout** when saved DDR traffic outweighs decode and routing costs.
+- Use all four HP ports for the active stage; tune bursts and outstanding reads.
+- Size matvec, LM-head and attention lanes to sustain measured DDR bandwidth.
+- Prefetch, double-buffer and overlap independent work; eliminate idle cycles.
+- Accelerate attention/KV bottlenecks; try tiled prefill if TTFT dominates.
+- Trade clock speed against width and routing cost; judge by board tok/s.
+- Improve packing/layout where reduced traffic outweighs decoding costs.
 
-These are options, not a checklist: prioritize measured bottlenecks and reject
-changes with poor payoff.
+Prioritize measured bottlenecks; these are options, not mandatory tasks.
 
-## Fast, lean execution
+## Work fast and lean
 
-- Reuse the existing `performance-rc3` branch/worktree, based on
-  `performance-head-signed-columns` (`617bb25`); preserve `release-rc2` (`2079716`).
-- **Time crunch: short experiments, no rabbit holes.** Allow one implementation
-  attempt and one focused repair per idea; then keep, park or reject it.
-- Build, check timing, run on FPGA, measure, decide. Avoid long simulations;
-  use brief targeted checks when needed. Commit useful milestones.
-- Compare matched prompts/contexts: tok/s, TTFT, useful DDR bandwidth and stalls.
-  Record source/build identity, result and next decision. Probe rates alone are not wins.
-- Use subagents sparingly: **Astra medium** root for architecture, bottleneck
-  analysis and long-running lean supervision; **Sol high** only for heavy
-  implementation after architecture is chosen; **Luna high** for scripting and
-  verification. Keep assignments bounded; use heavy workers only when needed.
+- Continue from the best verified candidate; preserve RC2 rollback.
+- **Time crunch: no rabbit holes.** One implementation attempt and one focused
+  repair per idea, then keep, park or reject. Move on when payoff is poor.
+- Use brief targeted checks, then build and debug on FPGA. Avoid long simulations.
+- Compare matched contexts: tok/s, TTFT, bandwidth and stalls. Record build
+  identity and decisions; keep only timing-clean, correct board gains.
+- Use subagents only as needed:
+  - **Astra medium:** root architecture decisions, bottleneck analysis and lean supervision.
+  - **Sol high:** heavy implementation only after architecture is chosen.
+  - **Luna high:** scripting and verification.
+  Keep assignments bounded and heavy workers limited.
 
 ## Finish
 
-Keep only timing-clean, correct board gains. Run broader correctness, recovery
-and 4096-context checks on the winner. Package one-command FPGA initialization
-and chat with per-interaction statistics; update the matching Vivado project,
-documentation and future-work notes, then pause.
+Verify winner correctness, recovery and 4096-context behavior. Package one-command
+FPGA initialization and chat with per-interaction statistics, matching Vivado
+project, concise documentation and future plans; then pause.
 
-See [progress](progress.md), [RC2 baseline](docs/rc2-pause.md) and
-[experiment history](docs/performance-rc2.md).
+See [progress](progress.md) for current candidates and results.
+
+## Current status — 2026-09-25
+
+Selected candidate: repaired three-head RC3, with routed 100 MHz timing and
+matched RC2 token IDs at contexts 8, 128 and 512. QK2 (`aea1a94`) and head4
+(`cf20af1`) are parked; no more architecture trials are planned for this
+release. The 4096-context boundary/reset acceptance is still running. Fresh
+offline archive extraction/install and product-launcher acceptance are pending.
+Planned archive: `build/releases/bitnet-kv260-v1-rc3.tar`; planned
+board installation: `~/bitnet-v1-rc3`. Do not call the release complete until
+those physical and package gates pass.

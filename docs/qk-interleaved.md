@@ -54,7 +54,7 @@ Require full setup/hold closure and package verification before deployment.
 Repeat physical attention/layer tests, autonomous/FIFO checks, context profiles,
 independent CPU choices and model readbacks on the new package. Compare physical
 latencies only on matching workloads; retain the longer-context, utilization,
-capacity/fault and reproducibility requirements in `GOAL.md`.
+the then-current capacity/fault and reproducibility requirements.
 
 ## Physical validation preparation
 

@@ -61,7 +61,7 @@ The running board remains RC1. Complete these connected changes next:
    with the pinned reference and RC1, then measure TTFT/decode on matched
    contexts 8/32/128/512/1024. Continue the remaining performance experiments.
 
-These are integration gates, not completion of PERFORMANCE_GOAL.md. No new
+These were integration gates, not completion of the historical performance objective. No new
 physical inference throughput is claimed yet.
 
 The full candidate build in `.cache/performance-dual-worktree` at `19dd991`

@@ -667,7 +667,7 @@ explain the accepted generation warnings.
 
 The full-context head takes 19.13 ms; this is a component measurement, not a
 decoder token rate. Next implement PL cache lifecycle and complete-layer
-sequencing, then full-model prefill/decode. NEW_GOAL.md now focuses on those
+sequencing, then full-model prefill/decode. The former NEW_GOAL.md focused on those
 unfinished gates. The separate five weighted-V CPU differences at context 4096
 remain open; the project is not yet a complete transformer or chatbot.
 
@@ -689,7 +689,7 @@ against an active attention engine. See [attention DMA](attention-dma.md) for th
 commands and [integration evidence](results/attention-control-2026-09-11.json).
 No complete layer, KV management or chatbot is claimed.
 
-The full GOAL.md objective remains active. See [`progress.md`](../progress.md)
+At that historical checkpoint the broader GOAL.md objective remained active. See [`progress.md`](../progress.md)
 for the engineering handoff and ordered path to a working chatbot.
 
 The product end state is a fully working chatbot on the physical KV260. The
@@ -955,7 +955,7 @@ present yet. Deploy firmware before reloading the resident model.
   their resolution as project hygiene work before using this design as the
   stable integration baseline.
 
-See [`NEW_GOAL.md`](../NEW_GOAL.md) for the prioritized execution plan and
+See the [current RC3 plan](../PERF_GOALPLANsep25.md) and
 [`progress.md`](../progress.md) for the concise handoff.
 
 ## 2026-09-10: resident model loading and physical projections
@@ -1266,10 +1266,10 @@ Current implementation boundaries:
    chatbot, and benchmark mode. Verify inference numerics on physical hardware.
 6. Close full-design timing, report resources and measured DDR/compute stalls,
    prefill/decode rates, TTFT, context scaling, and power where practical.
-7. Audit every GOAL.md deliverable from a fresh checkout, including build,
+7. Audit the then-current goal deliverables from a fresh checkout, including build,
    deployment, model reconstruction, numerical verification, demo, and benchmark.
 
-The old initial worktree changes were `GOAL.txt` deleted, `GOAL.md` untracked, and
+Historical initial-worktree note: the old changes included `GOAL.txt` deleted, `GOAL.md` untracked, and
 the local SSH skill untracked. The implementation does not rewrite the user's
 goal text or the nested WIP repository.
 

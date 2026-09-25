@@ -77,7 +77,7 @@ verified firmware, reload the volatile model and verify all DDR data. Repeat
 physical attention, isolated layers, autonomous/FIFO tests, context profiling
 and independent CPU comparisons through and beyond position 133. The remaining
 performance, capacity/fault and reproducibility gates remain in
-[NEW_GOAL.md](../NEW_GOAL.md).
+[current finish plan](../PERF_GOALPLANsep25.md).
 
 Reproduction commands and current algorithm details are in [softmax.md](softmax.md).
 

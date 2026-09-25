@@ -151,4 +151,4 @@ After physical numerical acceptance:
 The [context/power profiler](context-performance.md) already provides wall-time
 TTFT, prefill-plus-overhead and continuation rates, with sampled SOM power. It
 does not satisfy the remaining stage, compute-utilization or stall attribution
-gates in `GOAL.md`.
+gates in the then-current project plan.

@@ -86,4 +86,4 @@ slack at 100 MHz. All 50 host tests pass. Source-bound evidence is archived in
 4. Deploy the verified build and repeat physical attention, isolated layers,
    autonomous/FIFO tests, context profiling and independent CPU comparisons
    through and beyond position 133. Then continue the remaining performance,
-   capacity/fault and reproducibility gates in `NEW_GOAL.md`.
+   capacity/fault and reproducibility gates; see the [current finish plan](../PERF_GOALPLANsep25.md).

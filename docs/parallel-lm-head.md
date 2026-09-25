@@ -123,7 +123,7 @@ Only hash-verified checkpoint/tokenizer inputs were reused from cache.
 Broader prompt/context/backpressure/fault coverage, the long-context weighted-V
 numerical discrepancy, performance versus context, practical power measurements
 and the final requirement-by-requirement build/deploy/demo audit remain open.
-Follow `NEW_GOAL.md`; this milestone does not complete all of `GOAL.md`.
+This historical milestone did not complete the then-current project goals; see the [current finish plan](../PERF_GOALPLANsep25.md).
 
 The [post-chat full model readback](results/parallel-head-2026-09-12/post-chat-model-verify.json)
 also passes. `/quit` cleared context and released UIO; no build or physical
