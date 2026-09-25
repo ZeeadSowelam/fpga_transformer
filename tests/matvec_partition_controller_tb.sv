@@ -127,7 +127,8 @@ module matvec_partition_controller_tb #(parameter integer PORTS=2);
             // Rejection follows the descriptor capture/validation boundary.
             if(child_cmd_valid) $fatal(1,"Child launched before validation");
             wait(done); @(negedge clk);
-            if(!done || busy || errors!=1 || child_cmd_valid || cycles!=1) $fatal(1,"Invalid global descriptor issued work");
+            if(!done || busy || errors!=1 || child_cmd_valid || cycles==0 || cycles>8)
+                $fatal(1,"Invalid global descriptor issued work or exceeded validation bound (%0d cycles)",cycles);
             repeat(3) @(negedge clk);
             for(integer i=0;i<PORTS;i++) if(launches[i]!=before_count[i]) $fatal(1,"Rejected descriptor launched child");
             checks++;
@@ -136,7 +137,8 @@ module matvec_partition_controller_tb #(parameter integer PORTS=2);
         cmd_scale_from_ddr=0;
         // Reset pending ownership before either child can start, then recover.
         cmd_cols=2560;cmd_rows=17;child_cmd_ready=0;
-        launch();repeat(3) @(negedge clk);
+        launch();
+        for(integer wait_cycles=0;wait_cycles<8 && child_cmd_valid==0;wait_cycles++) @(negedge clk);
         if(!busy || !child_cmd_valid) $fatal(1,"Missing pending command for reset test");
         resetn=0;repeat(3) @(negedge clk);
         if(busy || done || child_cmd_valid || errors) $fatal(1,"Reset retained ownership");

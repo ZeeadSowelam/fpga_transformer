@@ -13,13 +13,16 @@ module fp32_divide (
 );
     import bitnet_fp32_pkg::*;
     localparam integer STEPS=26;
-    typedef enum logic [1:0] {IDLE,ITERATE,ROUND} state_t;
+    typedef enum logic [2:0] {IDLE,INITIALIZE,ITERATE,ROUND_PREPARE,
+                              ROUND_SHIFT,ROUND_PACK} state_t;
     state_t state;
-    logic [23:0] divisor, remainder;
+    logic [23:0] numerator, divisor, remainder;
     logic [26:0] quotient;
     logic [4:0] step;
     logic signed [11:0] exponent;
     logic sign;
+    fp32_round_input_t round_input;
+    fp32_shift_round_t round_shifted;
     wire [24:0] shifted={remainder,1'b0};
     wire subtract=shifted>={1'b0,divisor};
     // Both significands lie in [2**23, 2**24), so the quotient lies in (0.5, 2)
@@ -27,7 +30,7 @@ module fp32_divide (
     // divisor before the restoring recurrence becomes valid.
     wire [23:0] first_significand=fp32_normal_significand(in_a);
     wire [23:0] second_significand=fp32_normal_significand(in_b);
-    wire first_subtract=first_significand>=second_significand;
+    wire first_subtract=numerator>=divisor;
     // Twenty-six quotient bits plus a sticky bit sit below the retained
     // significand, so the shared rounding stage sees an exact tie or a
     // decided comparison.
@@ -38,7 +41,8 @@ module fp32_divide (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; out_valid<=0; out_value<=0;
-            divisor<=0; remainder<=0; quotient<=0; step<=0; exponent<=0; sign<=0;
+            numerator<=0; divisor<=0; remainder<=0; quotient<=0;
+            step<=0; exponent<=0; sign<=0; round_input<='0; round_shifted<='0;
         end else begin
             out_valid<=0;
             case (state)
@@ -53,23 +57,36 @@ module fp32_divide (
                     end else if (fp32_is_inf(in_b) || in_a[30:0]==0) begin
                         out_value<={in_a[31]^in_b[31],31'd0}; out_valid<=1;
                     end else begin
+                        numerator<=first_significand;
                         divisor<=second_significand;
-                        remainder<=first_subtract ? first_significand-second_significand
-                                                  : first_significand;
-                        quotient<={26'd0,first_subtract};
-                        step<=0; state<=ITERATE;
                         exponent<=start_exponent;
+                        state<=INITIALIZE;
                     end
+                end
+                INITIALIZE: begin
+                    remainder<=first_subtract ? numerator-divisor : numerator;
+                    quotient<={26'd0,first_subtract};
+                    step<=0;
+                    state<=ITERATE;
                 end
                 ITERATE: begin
                     remainder<=subtract ? 24'(shifted-{1'b0,divisor}) : 24'(shifted);
                     quotient<={quotient[25:0],subtract};
                     step<=step+1;
-                    if (step==STEPS-1) state<=ROUND;
+                    if (step==STEPS-1) state<=ROUND_PREPARE;
                 end
-                ROUND: begin
-                    out_value<=fp32_round('{special:1'b0,value:32'd0,sign:sign,exponent:exponent,
-                                            significand:{24'd0,quotient,remainder!=0}});
+                ROUND_PREPARE: begin
+                    round_input<=fp32_prepare_round('{special:1'b0,value:32'd0,
+                        sign:sign,exponent:exponent,
+                        significand:{24'd0,quotient,remainder!=0}});
+                    state<=ROUND_SHIFT;
+                end
+                ROUND_SHIFT: begin
+                    round_shifted<=fp32_shift_round(round_input);
+                    state<=ROUND_PACK;
+                end
+                ROUND_PACK: begin
+                    out_value<=fp32_pack_round(round_shifted);
                     out_valid<=1; state<=IDLE;
                 end
                 default: state<=IDLE;

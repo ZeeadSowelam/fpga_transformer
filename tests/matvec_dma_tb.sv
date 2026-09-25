@@ -102,7 +102,13 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
                     $fatal(1,"DMA final beat not zero padded");
             if (mem.memory[((RESULT-16)>>4)&32767]!=='1 || mem.memory[((RESULT+write_beats*16)>>4)&32767]!=='1)
                 $fatal(1,"DMA write damaged canary");
-        end else if (read_beats || write_beats || cycles) $fatal(1,"Invalid DMA generated work");
+        // Descriptor validation is intentionally staged before dispatch, so
+        // validation cycles are counted even when an invalid command issues
+        // no memory traffic. The invalid-descriptor batches below also check
+        // the memory model's accepted AR/AW totals remain unchanged.
+        end else if (read_beats || write_beats || cycles==0 || cycles>8)
+            $fatal(1,"Invalid DMA AXI/validation bound: reads=%0d writes=%0d cycles=%0d",
+                   read_beats,write_beats,cycles);
         repeat(4) @(negedge clk); #1;
         if (!done) $fatal(1,"DMA done not sticky");
         ack=1; @(negedge clk); #1; ack=0;

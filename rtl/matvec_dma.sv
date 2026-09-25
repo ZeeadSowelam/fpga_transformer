@@ -63,12 +63,13 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::*;
-    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN} state_t;
+    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN, PREPARE, SPANS, ENDS, VALIDATE} state_t;
     state_t state;
     logic [39:0] activation_addr, weight_addr, result_addr, scale_addr;
     logic [15:0] columns, rows;
     logic int16_mode;
-    logic bf16_output;
+    logic bf16_output,scale_from_ddr;
+    logic [31:0] weight_stride;
     logic bf16_input;
     logic signed [8:0] shift;
     logic [15:0] weight_scale;
@@ -94,26 +95,22 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic core_finished, write_finished;
     // Valid DMA widths are multiples of 64: ceil(cols/80)=ceil(4*(cols/64)/5).
     // Narrow the divider and exclude low bits already rejected by validation.
-    wire [12:0] radix3_groups = ({1'b0,cmd_cols[15:6],2'b00}+13'd4)/13'd5;
-    wire [31:0] new_weight_bytes = RADIX3 ? (32'(radix3_groups)<<4)*32'(cmd_rows) :
-                                                         (32'(cmd_cols)*32'(cmd_rows)) >> 2;
-    wire [31:0] new_result_bytes = ((32'(cmd_rows)+(cmd_bf16_output ? 7 : 3)) >> (cmd_bf16_output ? 3 : 2)) << 4;
-    wire [31:0] new_activation_bytes = {16'd0,cmd_cols} << (cmd_int16 || cmd_bf16_input);
-    wire [40:0] activation_end = {1'b0,cmd_activation_addr} + {9'd0,new_activation_bytes};
-    wire [40:0] weight_end = {1'b0,cmd_weight_addr} + {9'd0,new_weight_bytes};
-    wire [40:0] result_end = {1'b0,cmd_result_addr} + {9'd0,new_result_bytes};
-    wire [40:0] scale_end = {1'b0,cmd_scale_addr}+41'd16;
-    wire valid_scale = !cmd_scale_from_ddr || (cmd_bf16_output && cmd_scale_addr[3:0]==0 &&
-                       {1'b0,cmd_scale_addr}>=DDR_BASE && scale_end<=DDR_BASE+MODEL_BYTES &&
-                       (result_end<={1'b0,cmd_scale_addr} || {1'b0,cmd_result_addr}>=scale_end));
-    wire valid_command = cmd_cols != 0 && cmd_cols <= FFN_DIM && cmd_cols[5:0] == 0 &&
-                         cmd_rows != 0 && cmd_rows <= FFN_DIM &&
-                         cmd_activation_addr[3:0] == 0 && cmd_weight_addr[3:0] == 0 && cmd_result_addr[3:0] == 0 &&
-                         {1'b0,cmd_activation_addr} >= DDR_BASE && activation_end <= DDR_LIMIT &&
-                         {1'b0,cmd_weight_addr} >= DDR_BASE && weight_end <= DDR_LIMIT &&
-                         {1'b0,cmd_result_addr} >= DDR_BASE && result_end <= DDR_LIMIT &&
-                         (result_end <= {1'b0,cmd_activation_addr} || {1'b0,cmd_result_addr} >= activation_end) &&
-                         (result_end <= {1'b0,cmd_weight_addr} || {1'b0,cmd_result_addr} >= weight_end) && valid_scale;
+    wire [12:0] radix3_groups = ({1'b0,columns[15:6],2'b00}+13'd4)/13'd5;
+    wire [31:0] new_stride = RADIX3 ? (32'(radix3_groups)<<4) : (32'(columns)>>2);
+    wire [31:0] new_result_bytes = (bf16_output ? ((32'(rows)+7)>>3) : ((32'(rows)+3)>>2)) << 4;
+    wire [31:0] new_activation_bytes = {16'd0,columns} << (int16_mode || bf16_input);
+    logic [40:0] activation_end,weight_end,result_end,scale_end;
+    wire valid_scale = !scale_from_ddr || (bf16_output && scale_addr[3:0]==0 &&
+                       {1'b0,scale_addr}>=DDR_BASE && scale_end<=DDR_BASE+MODEL_BYTES &&
+                       (result_end<={1'b0,scale_addr} || {1'b0,result_addr}>=scale_end));
+    wire valid_command = columns != 0 && columns <= FFN_DIM && columns[5:0] == 0 &&
+                         rows != 0 && rows <= FFN_DIM &&
+                         activation_addr[3:0] == 0 && weight_addr[3:0] == 0 && result_addr[3:0] == 0 &&
+                         {1'b0,activation_addr} >= DDR_BASE && activation_end <= DDR_LIMIT &&
+                         {1'b0,weight_addr} >= DDR_BASE && weight_end <= DDR_LIMIT &&
+                         {1'b0,result_addr} >= DDR_BASE && result_end <= DDR_LIMIT &&
+                         (result_end <= {1'b0,activation_addr} || {1'b0,result_addr} >= activation_end) &&
+                         (result_end <= {1'b0,weight_addr} || {1'b0,result_addr} >= weight_end) && valid_scale;
     wire start_fire = state == START && rd_ready && wr_ready && core_ready && (!bf16_input || quant_ready);
     wire weight_start = state == WEIGHT_START && rd_ready;
     wire scale_start = state == SCALE_START && rd_ready;
@@ -239,14 +236,13 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
             if (cmd_valid && cmd_ready) begin
                 activation_addr <= cmd_activation_addr; weight_addr <= cmd_weight_addr; result_addr <= cmd_result_addr;
                 scale_addr<=cmd_scale_addr;
-                columns <= cmd_cols; rows <= cmd_rows; weight_bytes <= new_weight_bytes; result_bytes <= new_result_bytes;
-                activation_bytes <= new_activation_bytes; int16_mode <= cmd_int16;
+                columns <= cmd_cols; rows <= cmd_rows; int16_mode <= cmd_int16;
+                scale_from_ddr<=cmd_scale_from_ddr;
                 bf16_output <= cmd_bf16_output; shift <= cmd_shift; weight_scale <= cmd_weight_scale;
                 bf16_input <= cmd_bf16_input; quant_finished <= 0;
                 done <= 0; errors <= 0; core_finished <= 0; write_finished <= 0;
                 cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
-                if (valid_command) begin state <= cmd_scale_from_ddr ? SCALE_START : START; busy <= 1; end
-                else begin done <= 1; errors <= 1; end
+                state<=PREPARE; busy<=1;
             end
             if (packed_valid && wr_take) packed_valid <= 0;
             if (selected_valid && pack_ready) begin
@@ -269,6 +265,22 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                 if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
                 if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
                 case (state)
+                    PREPARE: begin
+                        weight_stride<=new_stride; result_bytes<=new_result_bytes;
+                        activation_bytes<=new_activation_bytes; state<=SPANS;
+                    end
+                    SPANS: begin weight_bytes<=weight_stride*32'(rows); state<=ENDS; end
+                    ENDS: begin
+                        activation_end<={1'b0,activation_addr}+41'(activation_bytes);
+                        weight_end<={1'b0,weight_addr}+41'(weight_bytes);
+                        result_end<={1'b0,result_addr}+41'(result_bytes);
+                        scale_end<={1'b0,scale_addr}+41'd16;
+                        state<=VALIDATE;
+                    end
+                    VALIDATE: begin
+                        if(valid_command) state<=scale_from_ddr ? SCALE_START : START;
+                        else begin done<=1; errors<=1; busy<=0; state<=IDLE; end
+                    end
                     SCALE_START: if(scale_start) state<=SCALE_READ;
                     SCALE_READ: begin
                         if(rd_valid && rd_take) weight_scale<=rd_data[15:0];

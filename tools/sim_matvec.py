@@ -14,10 +14,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkpoint',type=Path)
     parser.add_argument('--dma',action='store_true',help='Verify DDR reads, matrix computation and result writes together')
+    parser.add_argument('--quick',action='store_true',help='Use six bounded synthetic DMA fixtures (no checkpoint matrices)')
     parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
+    if args.quick and not args.dma:
+        parser.error('--quick is intended for --dma')
+    if args.quick and args.checkpoint is not None:
+        parser.error('--quick cannot include checkpoint matrices')
     work = ROOT/('build/matvec_dma_sim' if args.dma else 'build/matvec_sim')
-    metadata = generate(work,args.checkpoint)
+    metadata = generate(work,args.checkpoint,quick=args.quick)
     for name in ['quant_scale.mem','quant_coeff.mem']: shutil.copyfile(ROOT/'rtl'/name,work/name)
     top = 'matvec_dma_tb' if args.dma else 'ternary_matvec_tb'
     sources = ['rtl/ternary_dot.sv','rtl/ternary_matvec.sv']

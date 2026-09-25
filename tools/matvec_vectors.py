@@ -6,7 +6,9 @@ from tools.pack_model import read_header
 from tools.numerical import bf16,bf16_bits,bf16_float,activation_quant
 
 
-def generate(output: Path, checkpoint: Path | None = None):
+def generate(output: Path, checkpoint: Path | None = None, quick: bool = False):
+    if quick and checkpoint is not None:
+        raise ValueError('Quick matrix-vector fixtures cannot include checkpoint matrices')
     rng = np.random.default_rng(26064)
     cases = []
 
@@ -86,6 +88,10 @@ def generate(output: Path, checkpoint: Path | None = None):
             bf16_input=True,bf16_output=True)
     add('bf16_input_integer_debug',rng.integers(0,3,size=(5,2560),dtype=np.uint8),bf16_input=True)
     add('bf16_input_final',rng.integers(0,3,size=(5,2560),dtype=np.uint8),bf16_input=True,bf16_output=True)
+    if quick:
+        selected={'random_1x64','random_9x64','int16_random_9x64',
+                  'bf16_input_tiny','bf16_output_overflow','bf16_output_invalid_trit'}
+        cases=[case for case in cases if case[0] in selected]
     output.mkdir(parents=True,exist_ok=True)
     names = ['matvec_cases.txt','matvec_activations.hex','matvec_weights.hex','matvec_results.hex','matvec_scaled.hex','matvec_core_activations.hex']
     files = [open(output/name,'w') for name in names]

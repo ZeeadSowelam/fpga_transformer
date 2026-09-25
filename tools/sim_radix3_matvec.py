@@ -12,8 +12,8 @@ from tools.matvec_vectors import generate
 from tools.radix3 import pack_codes
 
 
-def vectors(work,checkpoint,extra=True):
-    metadata=generate(work,checkpoint)
+def vectors(work,checkpoint,extra=True,quick=False):
+    metadata=generate(work,checkpoint,quick=quick)
     words=(work/'matvec_weights.hex').read_text().splitlines()
     cursor=0;packed_lines=[]
     for case in metadata['matrices']:
@@ -112,22 +112,28 @@ def main():
     parser.add_argument('--shared-quant',action='store_true',help='Read and quantize BF16 activations once for all parallel lanes')
     parser.add_argument('--ports',type=int,choices=(2,4),default=2)
     parser.add_argument('--dma',action='store_true')
+    parser.add_argument('--quick',action='store_true',help='Use bounded synthetic fixtures with at most 29 rows')
     parser.add_argument('--parallel-dma',action='store_true',help='Exercise parallel real DMA children on independent AXI memory models')
     parser.add_argument('--partition-vectors',action='store_true',help='Use the same expanded fixtures for a single-DMA comparison')
     args=parser.parse_args()
+    if args.quick and not args.dma:
+        parser.error('--quick requires --dma')
     if args.shared_quant and not args.parallel_dma: parser.error('--shared-quant requires --parallel-dma')
     if args.external_quant and args.parallel_dma: parser.error('Use --shared-quant for integrated parallel quantization')
     args.dma = args.dma or args.parallel_dma or args.partition_vectors or args.external_quant
     work=ROOT/('build/radix3-parallel-dma-sim' if args.parallel_dma else 'build/radix3-single-partition-sim' if args.partition_vectors else 'build/radix3-dma-sim' if args.dma else 'build/radix3-matvec-sim');
+    if args.quick: work=work.with_name(work.name+'-quick')
     if args.parallel_dma: work=work.with_name(work.name+f'-{args.ports}')
     if args.shared_quant: work=work.with_name(work.name+'-shared')
     if args.external_quant: work=work.with_name(work.name+'-external')
     work.mkdir(parents=True,exist_ok=True)
     receipt=work/'results.json';receipt.unlink(missing_ok=True)
-    checkpoint=ROOT/'.cache/model/model.safetensors'
-    lock=json.loads((ROOT/'model/source.lock.json').read_text())
-    source_hash=next(x['sha256'] for x in lock['files'] if x['name']=='model.safetensors')
-    if sha256(checkpoint)!=source_hash: raise ValueError('Checkpoint hash mismatch')
+    checkpoint=None if args.quick else ROOT/'.cache/model/model.safetensors'
+    source_hash=None
+    if checkpoint is not None:
+        lock=json.loads((ROOT/'model/source.lock.json').read_text())
+        source_hash=next(x['sha256'] for x in lock['files'] if x['name']=='model.safetensors')
+        if sha256(checkpoint)!=source_hash: raise ValueError('Checkpoint hash mismatch')
     names=['rtl/ternary_dot.sv','rtl/ternary_matvec.sv','rtl/radix3_decode.sv','rtl/radix3_matvec.sv']
     if args.dma:
         names += ['rtl/'+name for name in ['bitnet_float_pkg.sv','bf16_quant_params.sv','bf16_quant_element.sv',
@@ -146,7 +152,7 @@ def main():
             shutil.copyfile(ROOT/'rtl'/name,work/name)
             names.append('rtl/'+name)
     hashes={name:sha256(ROOT/name) for name in names}
-    metadata=vectors(work,checkpoint,extra=not args.dma)
+    metadata=vectors(work,checkpoint,extra=not args.dma,quick=args.quick)
     if args.parallel_dma or args.partition_vectors: add_parallel_vectors(work,metadata)
     vivado=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin'))
     log=''
