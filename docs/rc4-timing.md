@@ -2,8 +2,8 @@
 
 **Latest:** user retargeted RC4 to **at least 200 MHz**, starting with 5 ns.
 Branch `rc4` includes tested pipeline repairs through `aa18074`. Board clock
-metadata is now 200 MHz; the Clocking Wizard and AXI infrastructure must be
-rebuilt before implementation. RC3 remains deployed. Contexts stay <=32 tokens.
+metadata is now 200 MHz; a fresh canonical synthesis rebuilds the Clocking
+Wizard and AXI infrastructure (`build/rc4-full-synth-v6-200mhz.log`). RC3 remains deployed. Contexts stay <=32 tokens.
 
 The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
 margin may be accepted after correct short board operation, per user direction.
@@ -272,3 +272,17 @@ are staged only for the measured same-family paths; preserve exact accumulation
 order, pipeline tags and stall behavior. The four-port shared-quant quick test
 is now reproducible directly with `python -m tools.sim_radix3_matvec
 --parallel-dma --ports 4 --shared-quant --quick` (58 commands).
+
+## 200 MHz candidate
+
+The assembled RTL at `aa18074` passed 20 combined QK/softmax commands and
+125 probabilities, plus 47 quick vector DMA commands. User retarget commit
+`85f4e3b` sets the shared hardware/PS clock metadata to 200 MHz. Rebuild from
+`scripts/build_control.tcl -tclargs synth`; do not reuse the prior 250 MHz BD.
+The prior project is preserved at `build/rc4-v5-control/`.
+
+A small scratch audit found that module-reference OOC synthesis has no explicit
+clock constraint. Post-synthesis 4 ns diagnostic reports remain estimates, and
+top-level implementation applies the real generated clock. No unproven hook
+change was included; a future build-flow improvement can add a tested OOC
+constraint without creating a second clock in the stitched implementation.
