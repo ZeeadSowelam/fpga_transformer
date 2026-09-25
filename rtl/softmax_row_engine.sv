@@ -19,7 +19,7 @@ module softmax_row_engine (
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,
-        SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,PACK_RESULT,FINISH_ADD,SHIFT_ROUND,MUL_OPERANDS} state_t;
+        SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,FINISH_PREPARE_ROUND,PACK_RESULT,FINISH_ADD,SHIFT_ROUND,MUL_OPERANDS} state_t;
     state_t state,round_state;
     (* ram_style="block" *) logic [15:0] scores[0:4095];
     logic [15:0] score_q,maximum;
@@ -30,6 +30,7 @@ module softmax_row_engine (
     logic [3:0] tree_index,half;
     logic poison;
     fp32_partial_t partial;
+    fp32_round_leading_t classified;
     fp32_round_input_t prepared;
     fp32_add_input_t aligned;
     fp32_shift_round_t shifted_round;
@@ -137,7 +138,8 @@ module softmax_row_engine (
                 end
                 ADD_PART: begin aligned<=fp32_prepare_add(sum_a,sum_b); state<=FINISH_ADD; end
                 FINISH_ADD: begin partial<=fp32_finish_add(aligned); state<=PREPARE_ROUND; end
-                PREPARE_ROUND: begin prepared<=fp32_prepare_round(partial); state<=SHIFT_ROUND; end
+                PREPARE_ROUND: begin classified<=fp32_classify_round(partial); state<=FINISH_PREPARE_ROUND; end
+                FINISH_PREPARE_ROUND: begin prepared<=fp32_finish_prepare_round(classified); state<=SHIFT_ROUND; end
                 SHIFT_ROUND: begin shifted_round<=fp32_shift_round(prepared); state<=round_state; end
                 MUL_ROUND: begin
                     probability_fp32<=rounded;

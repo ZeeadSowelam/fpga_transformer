@@ -22,7 +22,8 @@ module attention_qk_engine (
     // Two independent K rows share a six-cycle accumulator pipeline.
     // Four bubbles per pair preserve each row's exact accumulation dependency.
     // Each row retains the CPU's reversed-adjacent-pair accumulation order.
-    typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
+    typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,PREPARE_SCORE,
+                              FINISH_PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
     state_t state;
     logic [2047:0] query, key0, key1;
     logic [12:0] tokens, position, token;
@@ -37,7 +38,7 @@ module attention_qk_engine (
     logic [10:0] lane;
     logic [2:0] issue_bubble;
     logic [15:0] selected_query,selected_key;
-    fp32_round_leading_t product_leading;
+    fp32_round_leading_t product_leading,scale_leading;
     fp32_round_input_t product_round,sum_round,scale_round;
     fp32_shift_round_t product_shifted,sum_shifted,scale_shifted;
     fp32_add_ordered_t sum_ordered;
@@ -137,7 +138,10 @@ module attention_qk_engine (
                     state<=PREPARE_SCORE;
                 end
                 PREPARE_SCORE: begin
-                    scale_round<=fp32_prepare_round(scale_partial); state<=SHIFT_SCORE;
+                    scale_leading<=fp32_classify_round(scale_partial); state<=FINISH_PREPARE_SCORE;
+                end
+                FINISH_PREPARE_SCORE: begin
+                    scale_round<=fp32_finish_prepare_round(scale_leading); state<=SHIFT_SCORE;
                 end
                 SHIFT_SCORE: begin scale_shifted<=fp32_shift_round(scale_round); state<=ROUND_SCORE; end
                 ROUND_SCORE: begin

@@ -13,10 +13,11 @@ module fp32_fma (
     import bitnet_fp32_pkg::*;
     typedef enum logic [3:0] {
         IDLE, MULTIPLY, NORMALIZE_DETECT, NORMALIZE_SHIFT, ALIGN_ORDER, ALIGN_SHIFT,
-        ADD, ROUND_PREPARE, ROUND_FINISH, EMIT
+        ADD, ROUND_PREPARE, ROUND_EXPONENT, ROUND_FINISH, EMIT
     } state_t;
     state_t state;
     fp32_partial_t product, sum;
+    fp32_round_leading_t classified;
     fp32_round_input_t prepared;
     logic [31:0] operand_a, operand_b, addend;
 
@@ -196,7 +197,8 @@ module fp32_fma (
                                       exponent:aligned.weight,significand:total});
                 state<=ROUND_PREPARE;
             end
-            ROUND_PREPARE: begin prepared<=fp32_prepare_round(sum); state<=ROUND_FINISH; end
+            ROUND_PREPARE: begin classified<=fp32_classify_round(sum); state<=ROUND_EXPONENT; end
+            ROUND_EXPONENT: begin prepared<=fp32_finish_prepare_round(classified); state<=ROUND_FINISH; end
             ROUND_FINISH: begin out_value<=fp32_finish_round(prepared); state<=EMIT; end
             EMIT: if (out_ready) state<=IDLE;
             default: state<=IDLE;
