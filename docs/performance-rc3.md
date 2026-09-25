@@ -115,7 +115,7 @@ full-chip utilization establishes enough routing headroom.
 The focused repair passed final timing (setup +0.268 ns, hold +0.012 ns),
 completed source-bound packaging and is now loaded on Kria in
 `~/bitnet-performance-rc3`. RC2 remains the preserved rollback installation.
-The cold-start smoke command reused the validated resident model, passed
+The product startup smoke command reused the validated resident model, passed
 control checks and produced exactly the RC2 Hello output at 3.682 tok/s.
 
 Matched sampled profiles (one repeat, eight decode tokens) preserved all
