@@ -101,3 +101,25 @@ matched short-context output against RC3. Keep RC3 deployed until those full
 chip and board checks pass.
 
 Clock/build/memory host checks: 9 tests passed, including the 250 MHz clock receipt.
+
+## Second repair snapshot
+
+`c1c1ad8` splits RoPE coefficient rounding/CORDIC work, divide/sqrt input setup
+and final rounding, and projection descriptor stride/span/address validation.
+Checks passed: 2,048 RoPE coefficients at positions 0–31, 3,920 FP32 arithmetic
+cases, 302 partition cases each for two/four ports, and 39 DMA commands each
+for ordinary/RADIX3 weights. Rejected descriptors still issue no AXI traffic.
+
+Core-only resynthesis is running with the unchanged 250 MHz block design and
+AXI IP reused (`build/rc4-resynth-core.tcl`, log `build/rc4-resynth-core.log`).
+The original core checkpoint/input receipt are saved in
+`build/rc4-initial-synthesis/`. No RC4 bitstream has been deployed.
+
+Additional short checks:
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/sim_rope_coefficients.py --max-position 31
+PYTHONPATH=. .venv/bin/python tools/sim_fp32.py --scale 4
+PYTHONPATH=. .venv/bin/python tools/sim_matvec_partition.py --ports 4
+PYTHONPATH=. .venv/bin/python tools/sim_radix3_matvec.py --dma --quick
+```
