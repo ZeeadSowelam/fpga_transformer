@@ -286,3 +286,17 @@ clock constraint. Post-synthesis 4 ns diagnostic reports remain estimates, and
 top-level implementation applies the real generated clock. No unproven hook
 change was included; a future build-flow improvement can add a tested OOC
 constraint without creating a second clock in the stitched implementation.
+
+## Short board acceptance
+
+SSH to `ubuntu@kria.local` was reverified with the shared socket; FPGA state
+is `operating` and the RC3 installation/model files remain present. After
+routed timing review, package and deploy the candidate with the existing
+`package_control` / `kria_control` flow, then run the clock/control smoke test
+and five-input-token autonomous reference fixture. Use `generation_profile
+--contexts 8 --decode-tokens 8 --repeats 2` for repeatability and matched RC3
+comparison: prefill ID 9906; decode IDs `[0,2650,649,358,7945,499,3432,30]`.
+The RC3 decode baseline is 3.657783 tok/s and TTFT 1.027067 s. Confirm the
+reported/measured hardware clock is 200 MHz. Archive exact output, host wall
+time, power and timing evidence before building/verifying the offline release.
+All input prompts stay below the 32-token cap. No RC4 board pass is claimed yet.
