@@ -23,16 +23,34 @@ process and log before restarting anything. Initial tool session: `92526`.
 ## Board baseline
 
 SSH works; the board rebooted before this session. RC2 loaded successfully and
-its control smoke check measured 99.996 MHz. A cold model validation and short
-chat are running in SSH session `28002`:
+its control smoke check measured 99.996 MHz. Cold validation and short chat
+completed successfully in SSH session `28002`:
 
 ```sh
 cd ~/bitnet-v1-rc2
 ./chat.sh --prompt Hello --max-new-tokens 8 --results build/rc3-baseline-chat.json
 ```
 
-Wait for full model readback and chat completion before profiling or deploying.
-Preserve the output token IDs for a matched candidate comparison.
+All 542 tensor hashes and the 1,076,318,208-byte DDR readback passed. Cold model
+startup took 250.844 s; the eight-token reply was "Hello! How can I assist you
+today", at 2.915 decode tok/s and 1.419 s to first token. Token IDs and timings
+are in `results/rc3-2026-09-25/rc2-chat.json`; full-load evidence is in
+`results/rc3-2026-09-25/rc2-cold-model.json`.
+
+A matched baseline profile completed in session `80729`: contexts 8 and 128,
+eight decode tokens, one repeat, using `tools.generation_profile`. Receipt:
+`results/rc3-2026-09-25/rc2-profile.json`.
+
+| Context | Decode tok/s | TTFT seconds | Head seconds |
+| --- | ---: | ---: | ---: |
+| 8 | 2.9006 | 1.6033 | 0.15477 |
+| 128 | 2.0917 | 31.8534 | 0.15477 |
+
+The model is resident. `~/bitnet-performance-rc3` now contains the candidate's
+runtime sources and compiled board utilities; its model/tokenizer/environment
+links reuse the RC2 assets. Model layout, source lock and quantization tables
+match RC2. Firmware is not yet installed there; deploy only after timing and
+source receipt checks pass.
 
 ## Decisions for the next measurement
 
