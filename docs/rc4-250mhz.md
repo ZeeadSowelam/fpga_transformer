@@ -77,13 +77,24 @@ check above was a separate 11-command run over 79 tokens; the existing general
 weighted-V script has no `--max-tokens` option, so it is not listed as a quick
 command here.
 
+## Full-core synthesis
+
+The transformer core synthesized successfully: 85,396 LUTs, 61,922 registers,
+134 BRAM tiles and 1,197 DSPs. The same RC3 synthesis used 95,167 LUTs and
+54,651 registers: RC4 trades 7,271 additional registers for 9,771 fewer LUTs
+(10.3% reduction), without increasing DSP/BRAM use. Whole-chip placement and
+routing are still required.
+
 ## Acceptance still required
 
-Full-chip synthesis is running from the frozen RTL snapshot, using
+The first full-chip synthesis completed successfully from the frozen RTL snapshot, using
 `vivado -mode batch -source scripts/build_control.tcl -tclargs synth`; its log is
-`build/rc4-full-synth.log`. After it completes, run the same command with
-`-tclargs implement` to proceed through
-full-chip implementation and routed setup/hold analysis. Repair the resulting
+`build/rc4-full-synth.log`. Its 4 ns core synthesis diagnostic reports -4.468 ns
+setup slack, led by RoPE coefficient rounding (8.267 ns path), divide/sqrt
+rounding and projection descriptor validation. These paths are being pipelined
+in an isolated checkout before the next synthesis; the first snapshot will
+not enter a costly full route. Final acceptance still requires full-chip
+implementation and routed setup/hold analysis. Repair the resulting
 critical path families until setup and hold both pass at 4 ns. Then run the
 board acceptance flow with prompts capped at 32 input tokens and compare
 matched short-context output against RC3. Keep RC3 deployed until those full
