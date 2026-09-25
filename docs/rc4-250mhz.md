@@ -232,3 +232,18 @@ implementation flow is now running with source-hash verification and the
 4 ns setup/hold gate. The new combined QK/softmax integration check passed
 20 commands and 125 probabilities, including stalls/reset and at most 32
 context tokens (`v4-attention_probability_sim.json`).
+
+## V4 physical result and next repair
+
+V4 routed setup slack before post-route optimization is **-2.271 ns**, hold
+**+0.011 ns**. This fails the 4 ns target; RC3 remains deployed. The worst
+path crosses matvec write readiness, result packing/scaling, dot pipeline
+backpressure and read readiness (6.117 ns, 71% routing). A small two-entry
+output FIFO is being checked to break that combinational feedback chain.
+
+Staged repair `7832c94` pipelines quantizer maxima, weighted-V add ordering
+and output conversion, vector descriptor validation, and LM-head operands.
+Bounded arithmetic, DMA, LM-head and attention checks passed; source-hashed
+receipts are staged in `docs/results/rc4-pipeline-2026-09-25/v5-*.json`.
+No RC4 throughput improvement is claimed until routed timing and short board
+checks pass. All attention contexts and board prompts stay at 32 tokens or less.
