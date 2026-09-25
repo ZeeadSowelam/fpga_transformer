@@ -213,3 +213,10 @@ pass. A fresh canonical full synthesis is running from the combined source:
 `build/rc4-full-synth-v4.log`. Next: check area/inference, implement at 4 ns,
 then run the prepared short board checks after routed setup and hold pass.
 RC3 remains deployed. No RC4 board throughput result exists yet.
+
+V4 core synthesis passed: **82,650 LUTs, 66,739 registers, 134 BRAM tiles,
+1,194 DSPs**. The quantizer coefficient ROM is again implemented in BRAM.
+Estimated 4 ns setup slack is **-1.062 ns**, improved from -1.737 ns in v3.
+Leading remaining paths are vector descriptor validation and FP32 rounding
+preparation; delay is mostly estimated routing. Full synthesis is finishing
+the rebuilt AXI infrastructure; physical timing remains unverified.
