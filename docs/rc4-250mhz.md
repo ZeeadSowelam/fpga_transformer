@@ -55,7 +55,8 @@ pipeline supersedes that RTL and its short functional regression passes. Its
 second isolated route is -0.005 ns setup, +0.055 ns hold: still a timing failure. The
 current six-stage LM-head rounding repair reports +0.228 ns setup and +0.055 ns
 hold in isolation, after an earlier -0.444 ns setup result. Neither isolated
-timing result is a full-chip result. These checks make no performance claim.
+timing result is a full-chip result. FMA also passes isolated 4 ns routing:
++0.083 ns setup and +0.055 ns hold. These checks make no performance claim.
 
 The vector and cascade quick checks and the short QK/softmax check can be run
 from the RC4 worktree with:
