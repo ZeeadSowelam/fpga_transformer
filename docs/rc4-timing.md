@@ -312,3 +312,10 @@ Canonical V6 full synthesis passed at 15:15 PDT on 2026-09-25, including
 the rebuilt 200 MHz clock and AXI infrastructure. The source-verified
 implementation launched immediately afterward. No routed or board acceptance
 result exists yet; keep the source frozen until this candidate is assessed.
+
+Placed V6 audit confirms the physical clock tree targets **5.000 ns / 200 MHz**
+from the 10 ns PS input, with no unconstrained endpoints. Placed WNS is
+**-0.085 ns**, TNS -0.335 ns, four failing endpoints, all on a control/descriptor
+path from sequence control to grouped attention. The subsequent early routing
+estimate has positive setup (+0.095 ns) but pending hold repair; neither report
+is final timing acceptance. Continue the live route without RTL changes.
