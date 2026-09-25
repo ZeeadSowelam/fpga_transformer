@@ -66,3 +66,26 @@ source receipt checks pass.
 
 Follow [the active plan](../PERF_GOALPLANsep25.md): one implementation attempt
 and one focused repair per idea, then keep or park it based on physical results.
+
+## Stage sampling on RC2
+
+`tools.generation_profile --stage-sampling` now optionally observes read-only
+UIO status registers at approximately 1 ms intervals. It does not write control
+registers, consume interrupts or claim hardware stall/DDR counters. Three
+focused tests passed; inconsistent snapshots are classified as unknown.
+
+Physical receipt: `results/rc3-2026-09-25/rc2-stage-profile.json`. No sampling
+errors occurred; output tokens matched the unsampled baseline and throughput
+changed by less than 0.02% in either case (single repeat, not an overhead bound).
+
+| Decode context | Head | Projection | Attention | Other layer work | Unknown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | 44.88% | 41.67% | 4.70% | 8.46% | 0.25% |
+| 128 | 32.43% | 30.26% | 31.33% | 5.68% | 0.27% |
+
+These are sampled occupancy estimates; small idle fractions are omitted. Head
+occupancy agrees closely with its existing cycle counter. This supports testing
+four head ports after the three-head candidate's physical gate. Prepare the
+already functionally checked four-head/DSP-balanced variant plus 64-beat head
+reads, then measure the combined change. Attention is the next long-context
+target; do not infer its internal stalls from this sampler.

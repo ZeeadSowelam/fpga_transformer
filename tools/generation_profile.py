@@ -62,6 +62,8 @@ def main():
     parser.add_argument('--contexts', nargs='+', type=int, default=[8, 32, 128])
     parser.add_argument('--decode-tokens', type=int, default=8)
     parser.add_argument('--repeats', type=int, default=2)
+    parser.add_argument('--stage-sampling', action='store_true',
+                        help='Approximate layer/head occupancy from read-only UIO MMIO samples')
     parser.add_argument('--results', type=Path, required=True)
     parser.add_argument('--transport', type=Path, default=ROOT / 'ps/token_transport')
     args = parser.parse_args()
@@ -76,6 +78,11 @@ def main():
     if len(sensors) != 1:
         raise RuntimeError('Expected exactly one ina260_u14 SOM power monitor')
     sampler = PowerSampler(sensors[0], 0.1)
+    if args.stage_sampling:
+        from tools.stage_sampling import StageSampler
+        stage_sampler = StageSampler()
+    else:
+        stage_sampler = None
     record = dict(passed=False, scope='Synthetic token prompts; PL inference; no CPU equivalence claim',
                   timing='Host command wall time; prefill subtracts one hardware head duration, retaining overhead',
                   power_scope='INA260 VCC_SOM: combined SOM PS/PL/DDR, not isolated PL or wall power',
@@ -87,6 +94,8 @@ def main():
 
     def save():
         record.update(power=sampler.summary(), power_samples=sampler.samples.copy(), power_errors=sampler.errors.copy())
+        if stage_sampler:
+            record['stage_sampling'] = stage_sampler.report()
         partial = args.results.with_suffix('.partial.json')
         partial.write_text(json.dumps(record, indent=2) + '\n')
         partial.replace(args.results)
@@ -95,8 +104,15 @@ def main():
         events = list(transport.generate(tokens, limit))
         return dict(output_ids=[e['id'] for e in events if e['event'] == 'token'], completion=events[-1])
 
-    transport = Transport(args.transport)
+    try:
+        transport = Transport(args.transport)
+    except BaseException:
+        if stage_sampler:
+            stage_sampler.close()
+        raise
     sampler.thread.start()
+    if stage_sampler:
+        stage_sampler.start()
     expected = {}
     try:
         transport.clear()
@@ -106,11 +122,17 @@ def main():
                 transport.clear()
                 case = dict(context=length, repeat=repeat, prompt_ids=prompt_ids(length))
                 sampler.phase = f'{length}/{repeat}/prefill'
+                if stage_sampler:
+                    stage_sampler.phase = sampler.phase
                 case['prefill'] = generate(transport, case['prompt_ids'], 1)
                 sampler.phase = f'{length}/{repeat}/decode'
+                if stage_sampler:
+                    stage_sampler.phase = sampler.phase
                 case['decode'] = (generate(transport, [], args.decode_tokens)
                                   if case['prefill']['completion']['reason'] != 1 else None)
                 sampler.phase = 'between_cases'
+                if stage_sampler:
+                    stage_sampler.phase = sampler.phase
                 case['metrics'] = metrics(case['prefill']['completion'],
                     case['decode']['completion'] if case['decode'] else None, length)
                 outputs = case['prefill']['output_ids'] + (case['decode']['output_ids'] if case['decode'] else [])
@@ -125,7 +147,13 @@ def main():
         transport.close()
         sampler.stop.set()
         sampler.thread.join()
-        save()
+        if stage_sampler:
+            stage_sampler.stop()
+        try:
+            save()
+        finally:
+            if stage_sampler:
+                stage_sampler.close()
     if not record['passed']:
         raise RuntimeError('Power sampling failed; inspect result errors')
 
