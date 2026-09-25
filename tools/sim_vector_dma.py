@@ -15,7 +15,7 @@ from tools.fetch_model import sha256
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def cases(reference, manifest, image, rng):
+def cases(reference, manifest, image, rng, quick=False):
     """One command per row: operation, operands and the expected result."""
     entries=[]
 
@@ -26,7 +26,8 @@ def cases(reference, manifest, image, rng):
 
     # Moderate magnitudes: this test covers the AXI plumbing, and the core test
     # already pins overflow, subnormal and NaN behaviour.
-    for length in [8,24,40,128,520,640,2560,6912]:
+    lengths=[8,128,6912] if quick else [8,24,40,128,520,640,2560,6912]
+    for length in lengths:
         a=bf16_bits(rng.uniform(-4,4,length).astype(np.float32))
         b=bf16_bits(rng.uniform(-4,4,length).astype(np.float32))
         for operation in [OP_COPY,OP_ADD,OP_MUL,OP_RELU2]:
@@ -71,7 +72,9 @@ def cases(reference, manifest, image, rng):
         y,_=ns['apply_rotary_pos_emb'](x,x,cos,sin)
         add(5,bits.reshape(-1),None,bf16_bits(y.float().numpy()).reshape(-1),
             in_place=in_place,position=position)
-    for position,heads in [(0,1),(1,20),(1,5),(4095,25),(4095,1),(2048,5)]:
+    rope_cases=[(0,1),(1,5),(31,20)] if quick else [
+        (0,1),(1,20),(1,5),(4095,25),(4095,1),(2048,5)]
+    for position,heads in rope_cases:
         bits=bf16_bits(rng.uniform(-4,4,(heads,128)).astype(np.float32))
         rope_case(position,bits,in_place=False)
         rope_case(position,bits,in_place=True)
@@ -83,9 +86,9 @@ def cases(reference, manifest, image, rng):
     return entries
 
 
-def generate(output, reference, manifest, image):
+def generate(output, reference, manifest, image, quick=False):
     rng=np.random.default_rng(3141)
-    entries=cases(reference,manifest,image,rng)
+    entries=cases(reference,manifest,image,rng,quick=quick)
     output.mkdir(parents=True,exist_ok=True)
     lines=[]
     payload={'a':[],'b':[],'y':[]}
@@ -98,22 +101,30 @@ def generate(output, reference, manifest, image):
     for name in payload:
         (output/f'vector_dma_{name}.hex').write_text('\n'.join(payload[name])+'\n')
     metadata=dict(cases=len(entries),elements=sum(entry[1] for entry in entries),
-                  in_place=sum(1 for entry in entries if entry[3]))
+                  in_place=sum(1 for entry in entries if entry[3]),quick=quick)
     (output/'cases.json').write_text(json.dumps(metadata,indent=2)+'\n')
     return metadata
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--reference',type=Path,default=ROOT/'build/reference/layer0_norm')
+    parser.add_argument('--quick',action='store_true',help='Run synthetic 8/128/6912-length and short-position RoPE cases only')
+    parser.add_argument('--reference',type=Path,help='Layer reference trace (default in full mode)')
     parser.add_argument('--manifest',type=Path,default=ROOT/'build/model/manifest.json')
     parser.add_argument('--image',type=Path,default=ROOT/'build/model/model.bin')
     parser.add_argument('--no-reference',action='store_true')
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
+    if args.quick and args.reference:
+        parser.error('--reference is not supported with --quick; quick mode uses synthetic cases only')
     output=ROOT/'build/vector_dma_sim'
-    metadata=generate(output,None if args.no_reference else args.reference,args.manifest,args.image)
+    reference=args.reference
+    if reference is None and not args.quick and not args.no_reference:
+        reference=ROOT/'build/reference/layer0_norm'
+    if args.no_reference:
+        reference=None
+    metadata=generate(output,reference,args.manifest,args.image,args.quick)
     print(json.dumps(metadata),flush=True)
     # bitnet_float_pkg carries the timescale directive the other packages inherit.
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_board_pkg.sv','rtl/bitnet_fp32_pkg.sv',

@@ -197,32 +197,42 @@ package bitnet_fp32_pkg;
         logic [26:0] major_significand, minor_significand;
     } fp32_add_input_t;
 
+    // Ordering and exponent distance are registered before the alignment
+    // barrel shifter in the weighted-V datapath.
+    typedef struct packed {
+        logic special;
+        logic [31:0] value;
+        logic major_sign, same_sign, zero_sign;
+        logic signed [11:0] exponent;
+        logic [26:0] major_significand, minor_significand;
+        logic [4:0] distance;
+    } fp32_add_ordered_t;
+
     // Guard, round and sticky bits below the aligned significands. Massive
     // cancellation only happens when the exponents differ by at most one, and
     // that case discards nothing, so three extra bits round correctly.
-    function automatic fp32_add_input_t fp32_prepare_add(input logic [31:0] a, b);
+    function automatic fp32_add_ordered_t fp32_order_add(input logic [31:0] a, b);
         logic [31:0] major, minor;
         logic [8:0] major_exponent, minor_exponent;
         logic [8:0] exponent_delta;
-        logic [4:0] distance;
         begin
-            fp32_prepare_add='0;
+            fp32_order_add='0;
             if (fp32_is_nan(a) || fp32_is_nan(b)) begin
-                fp32_prepare_add.special=1;
-                fp32_prepare_add.value=FP32_QNAN;
+                fp32_order_add.special=1;
+                fp32_order_add.value=FP32_QNAN;
             end
             else if (fp32_is_inf(a) && fp32_is_inf(b))
                 begin
-                    fp32_prepare_add.special=1;
-                    fp32_prepare_add.value=a[31]==b[31] ? a : FP32_QNAN;
+                    fp32_order_add.special=1;
+                    fp32_order_add.value=a[31]==b[31] ? a : FP32_QNAN;
                 end
             else if (fp32_is_inf(a)) begin
-                fp32_prepare_add.special=1;
-                fp32_prepare_add.value=a;
+                fp32_order_add.special=1;
+                fp32_order_add.value=a;
             end
             else if (fp32_is_inf(b)) begin
-                fp32_prepare_add.special=1;
-                fp32_prepare_add.value=b;
+                fp32_order_add.special=1;
+                fp32_order_add.value=b;
             end
             else begin
                 major=b[30:0]>a[30:0] ? b : a;
@@ -230,16 +240,33 @@ package bitnet_fp32_pkg;
                 major_exponent=major[30:23]==0 ? 9'd1 : {1'b0,major[30:23]};
                 minor_exponent=minor[30:23]==0 ? 9'd1 : {1'b0,minor[30:23]};
                 exponent_delta=major_exponent-minor_exponent;
-                distance=exponent_delta>9'd31 ? 5'd31 : exponent_delta[4:0];
-                fp32_prepare_add.major_sign=major[31];
-                fp32_prepare_add.same_sign=major[31]==minor[31];
-                fp32_prepare_add.zero_sign=a[31] && b[31];
-                fp32_prepare_add.exponent=$signed({3'd0,major_exponent})-12'sd3;
-                fp32_prepare_add.major_significand={major[30:23]!=0,major[22:0],3'd0};
-                fp32_prepare_add.minor_significand=fp32_shift_right_jam27(
-                    {minor[30:23]!=0,minor[22:0],3'd0},distance);
+                fp32_order_add.distance=exponent_delta>9'd31 ? 5'd31 : exponent_delta[4:0];
+                fp32_order_add.major_sign=major[31];
+                fp32_order_add.same_sign=major[31]==minor[31];
+                fp32_order_add.zero_sign=a[31] && b[31];
+                fp32_order_add.exponent=$signed({3'd0,major_exponent})-12'sd3;
+                fp32_order_add.major_significand={major[30:23]!=0,major[22:0],3'd0};
+                fp32_order_add.minor_significand={minor[30:23]!=0,minor[22:0],3'd0};
             end
         end
+    endfunction
+
+    function automatic fp32_add_input_t fp32_align_add(input fp32_add_ordered_t ordered);
+        begin
+            fp32_align_add.special=ordered.special;
+            fp32_align_add.value=ordered.value;
+            fp32_align_add.major_sign=ordered.major_sign;
+            fp32_align_add.same_sign=ordered.same_sign;
+            fp32_align_add.zero_sign=ordered.zero_sign;
+            fp32_align_add.exponent=ordered.exponent;
+            fp32_align_add.major_significand=ordered.major_significand;
+            fp32_align_add.minor_significand=fp32_shift_right_jam27(
+                ordered.minor_significand,ordered.distance);
+        end
+    endfunction
+
+    function automatic fp32_add_input_t fp32_prepare_add(input logic [31:0] a, b);
+        fp32_prepare_add=fp32_align_add(fp32_order_add(a,b));
     endfunction
 
     function automatic fp32_partial_t fp32_finish_add(input fp32_add_input_t prepared);

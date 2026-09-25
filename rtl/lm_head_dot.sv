@@ -18,7 +18,8 @@ module lm_head_dot (
     typedef enum logic [3:0] {IDLE,LOAD,DRAIN,TREE1,TREE2,FOLD,ROUND,WAIT_RESULT} state_t;
     state_t state;
     logic [8:0] beats, count;
-    logic [2:0] valid;
+    logic [3:0] valid;
+    logic [127:0] hidden_operand,weight_operand;
     (* use_dsp="yes" *) logic [15:0] product [0:7];
     logic [8:0] shift [0:7];
     logic [7:0] sign0, sign1, sign2;
@@ -66,8 +67,9 @@ module lm_head_dot (
                 done<=1; errors<=1; result<=16'h7fc0;
             end else begin busy<=1; state<=LOAD; end
         end else if (busy) begin
-            valid<={valid[1:0],fire};
+            valid<={valid[2:0],fire};
             if (fire) begin
+                hidden_operand<=in_hidden; weight_operand<=in_weight;
                 count<=count+1;
                 if (in_last!=(count==beats-1)) errors[1]<=1;
                 if (count==beats-1) state<=DRAIN;
@@ -78,11 +80,11 @@ module lm_head_dot (
                 logic bad;
                 logic [319:0] residue;
                 residue={5'd0,magnitude[i]};
-                a=in_hidden[i*16 +:16]; b=in_weight[i*16 +:16];
+                a=hidden_operand[i*16 +:16]; b=weight_operand[i*16 +:16];
                 ae=a[14:7]; be=b[14:7];
                 am={ae!=0,a[6:0]}; bm={be!=0,b[6:0]};
                 bad=ae==255 || (b[14:0]!=0 && (be<97 || be>130));
-                if (fire) begin
+                if (valid[0]) begin
                     sign0[i]<=a[15]^b[15];
                     if (bad) errors[2]<=1;
                     product[i]<=bad ? 16'd0 : 16'(am)*16'(bm);
@@ -91,15 +93,15 @@ module lm_head_dot (
                     shift[i]<=bad || am==0 || bm==0 ? 9'd0 :
                               (ae==0 ? 9'd1 : {1'b0,ae})+{1'b0,be}-9'd98;
                 end
-                if (valid[0]) begin
+                if (valid[1]) begin
                     product1[i]<=product[i]; shift1[i]<=shift[i];
                     sign1[i]<=sign0[i];
                 end
-                if (valid[1]) begin
+                if (valid[2]) begin
                     magnitude[i]<=315'(product1[i]) << shift1[i];
                     sign2[i]<=sign1[i];
                 end
-                if (valid[2]) for(integer j=0;j<10;j++) begin
+                if (valid[3]) for(integer j=0;j<10;j++) begin
                     if(sign2[i]) accum[i][j]<=accum[i][j]-$signed({10'd0,residue[j*32 +:32]});
                     else accum[i][j]<=accum[i][j]+$signed({10'd0,residue[j*32 +:32]});
                 end

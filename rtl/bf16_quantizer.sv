@@ -20,12 +20,15 @@ module bf16_quantizer #(
     input logic out_ready,
     output logic signed [8:0] out_shift
 );
-    typedef enum logic [2:0] {IDLE,LOAD,PARAM_SEND,PARAM_WAIT,PRIME,PREFILL,RUN,DRAIN} state_t;
+    typedef enum logic [3:0] {IDLE,LOAD,LOAD_DRAIN,PARAM_SEND,PARAM_WAIT,PRIME,PREFILL,RUN,DRAIN} state_t;
     state_t state;
     (* ram_style="block" *) logic [127:0] memory[0:(MAX_COLS+7)/8-1];
     logic [127:0] read_q,word_q;
     logic [15:0] columns,load_beat,issued;
-    logic [14:0] maximum,maximum_tree[1:15];
+    logic [14:0] maximum,element_maximum[0:7];
+    logic [14:0] pair_maximum[0:3],quad_maximum[0:1],beat_maximum;
+    logic pair_valid,quad_valid,beat_valid;
+    logic pair_last,quad_last,beat_last;
     logic [7:0] bad_elements;
     logic param_ready,param_valid,param_error;
     logic [31:0] param_scale,scale_q;
@@ -43,10 +46,34 @@ module bf16_quantizer #(
     wire [MEMORY_ADDR_W-1:0] read_address=state==PRIME ? MEMORY_ADDR_W'(0) : MEMORY_ADDR_W'((issued>>3)+1);
     for (genvar lane=0;lane<8;lane++) begin : max_values
         assign bad_elements[lane]=in_data[lane*16+7 +:8]==255;
-        assign maximum_tree[8+lane]=bad_elements[lane] ? 15'd0 : in_data[lane*16 +:15];
+        assign element_maximum[lane]=bad_elements[lane] ? 15'd0 : in_data[lane*16 +:15];
     end
-    for (genvar node=1;node<8;node++) begin : max_reduce
-        assign maximum_tree[node]=maximum_tree[2*node]>maximum_tree[2*node+1] ? maximum_tree[2*node] : maximum_tree[2*node+1];
+    for (genvar pair=0;pair<4;pair++) begin : max_pair
+        always_ff @(posedge clk)
+            if (load_fire)
+                pair_maximum[pair]<=element_maximum[2*pair]>element_maximum[2*pair+1]
+                    ? element_maximum[2*pair] : element_maximum[2*pair+1];
+    end
+    for (genvar quad=0;quad<2;quad++) begin : max_quad
+        always_ff @(posedge clk)
+            if (pair_valid)
+                quad_maximum[quad]<=pair_maximum[2*quad]>pair_maximum[2*quad+1]
+                    ? pair_maximum[2*quad] : pair_maximum[2*quad+1];
+    end
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            pair_valid<=0; quad_valid<=0; beat_valid<=0;
+        end else begin
+            pair_valid<=load_fire;
+            quad_valid<=pair_valid;
+            beat_valid<=quad_valid;
+            if (load_fire) pair_last<=load_end;
+            if (pair_valid) quad_last<=pair_last;
+            if (quad_valid) begin
+                beat_maximum<=quad_maximum[0]>quad_maximum[1] ? quad_maximum[0] : quad_maximum[1];
+                beat_last<=quad_last;
+            end
+        end
     end
     assign cmd_ready=resetn && !busy;
     assign in_ready=resetn && state==LOAD;
@@ -83,10 +110,13 @@ module bf16_quantizer #(
             end
             if (load_fire) begin
                 load_beat<=load_beat+1;
-                if (maximum_tree[1]>maximum) maximum<=maximum_tree[1];
                 if (|bad_elements) errors[2]<=1;
                 if (in_last!=load_end) errors[1]<=1;
-                if (load_end) state<=PARAM_SEND;
+                if (load_end) state<=LOAD_DRAIN;
+            end
+            if (beat_valid) begin
+                if (beat_maximum>maximum) maximum<=beat_maximum;
+                if (beat_last) state<=PARAM_SEND;
             end
             if (out_valid && out_ready) begin
                 out_valid<=0;

@@ -59,7 +59,7 @@ module vector_dma #(
     output logic m_axi_bready
 );
     import bitnet_board_pkg::*;
-    typedef enum logic [2:0] {IDLE,START,FIRST,SECOND_START,SECOND,DRAIN} state_t;
+    typedef enum logic [2:0] {IDLE,CALCULATE_ENDS,VALIDATE,START,FIRST,SECOND_START,SECOND,DRAIN} state_t;
     state_t state;
     logic [39:0] a_addr, b_addr, y_addr;
     logic [31:0] vector_bytes, epsilon;
@@ -79,23 +79,15 @@ module vector_dma #(
 
     wire [31:0] new_bytes={15'd0,cmd_length,1'b0};
     wire new_binary=cmd_op==3'd1 || cmd_op==3'd2 || cmd_op==3'd4;
-    wire new_rope=cmd_op==3'd5;
     wire rope=operation==3'd5;
-    wire [40:0] a_end={1'b0,cmd_a_addr}+{9'd0,new_bytes};
-    wire [40:0] b_end={1'b0,cmd_b_addr}+{9'd0,new_bytes};
-    wire [40:0] y_end={1'b0,cmd_y_addr}+{9'd0,new_bytes};
-    wire valid_command=cmd_length!=0 && cmd_length<=MAX_LEN && cmd_length[2:0]==0 && cmd_op<=3'd5 &&
-                       (!new_rope || (cmd_length[6:0]==0 && cmd_length<=3200 && cmd_position<4096)) &&
-                       cmd_a_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
-                       (!new_binary || cmd_b_addr[3:0]==0) &&
-                       {1'b0,cmd_a_addr}>=DDR_BASE && a_end<=DDR_LIMIT &&
-                       {1'b0,cmd_y_addr}>=DDR_BASE && y_end<=DDR_LIMIT &&
-                       (!new_binary || ({1'b0,cmd_b_addr}>=DDR_BASE && b_end<=DDR_LIMIT)) &&
-                       (!new_binary || y_end<={1'b0,cmd_b_addr} || {1'b0,cmd_y_addr}>=b_end) &&
-                       // RoPE buffers one head, so partial overlap can corrupt
-                       // a later head. Exact in-place or disjoint is legal.
-                       (!new_rope || cmd_y_addr==cmd_a_addr || y_end<={1'b0,cmd_a_addr} ||
-                        {1'b0,cmd_y_addr}>=a_end);
+    logic [40:0] a_end,b_end,y_end;
+    logic descriptor_valid;
+    wire valid_command=descriptor_valid && a_end<=DDR_LIMIT && y_end<=DDR_LIMIT &&
+                       (!binary || b_end<=DDR_LIMIT) &&
+                       (!binary || y_end<={1'b0,b_addr} || {1'b0,y_addr}>=b_end) &&
+                       // RoPE permits exact in-place or disjoint output only.
+                       (!rope || y_addr==a_addr || y_end<={1'b0,a_addr} ||
+                        {1'b0,y_addr}>=a_end);
     wire start_fire=state==START && rd_ready && wr_ready && core_ready;
     wire second_start=state==SECOND_START && rd_ready;
 
@@ -189,6 +181,7 @@ module vector_dma #(
             operation<=0; length<=0; epsilon<=0; position<=0;
             cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
             core_finished<=0; write_finished<=0;
+            a_end<=0; b_end<=0; y_end<=0; descriptor_valid<=0;
         end else begin
             if (ack) done<=0;
             if (cmd_valid && cmd_ready) begin
@@ -197,10 +190,25 @@ module vector_dma #(
                 operation<=cmd_op; length<=cmd_length; epsilon<=cmd_epsilon; position<=cmd_position;
                 done<=0; errors<=0; core_finished<=0; write_finished<=0;
                 cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
-                if (valid_command) begin state<=START; busy<=1; end
-                else begin done<=1; errors<=1; end
+                state<=CALCULATE_ENDS; busy<=1;
             end
-            if (busy) begin
+            if (state==CALCULATE_ENDS) begin
+                a_end<={1'b0,a_addr}+{9'd0,vector_bytes};
+                b_end<={1'b0,b_addr}+{9'd0,vector_bytes};
+                y_end<={1'b0,y_addr}+{9'd0,vector_bytes};
+                descriptor_valid<=length!=0 && length<=MAX_LEN && length[2:0]==0 && operation<=3'd5 &&
+                    (!rope || (length[6:0]==0 && length<=3200 && position<4096)) &&
+                    a_addr[3:0]==0 && y_addr[3:0]==0 && (!binary || b_addr[3:0]==0) &&
+                    {1'b0,a_addr}>=DDR_BASE && {1'b0,y_addr}>=DDR_BASE &&
+                    (!binary || {1'b0,b_addr}>=DDR_BASE);
+                state<=VALIDATE;
+            end
+            if (state==VALIDATE) begin
+                if (valid_command) state<=START;
+                else begin busy<=0; done<=1; errors<=1; state<=IDLE; end
+            end
+            // Rejected descriptors retain zero work counters and issue no AXI.
+            if (busy && state!=CALCULATE_ENDS && state!=VALIDATE) begin
                 cycles<=cycles+1;
                 if (core_done) begin core_finished<=1; errors[4:1]<=core_errors; end
                 if (wr_done) begin write_finished<=1; errors[6]<=wr_error; write_beats<=wr_beats; end
