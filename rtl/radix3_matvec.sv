@@ -41,8 +41,13 @@ module radix3_matvec #(
     wire row_end=column_chunk==chunks-1;
     wire matrix_end=row_end && weight_row==rows-1;
     wire decoder_ready,decoded_valid,decoded_last,decoded_error,dot_ready,dot_error;
+    wire stage_ready;
     wire [159:0] decoded_codes;
     wire [79:0] padding_error;
+    logic stage_valid,stage_last;
+    logic [159:0] stage_codes;
+    logic [1279:0] stage_activations;
+    assign stage_ready=resetn && (!stage_valid || dot_ready);
     assign cmd_ready=resetn && !busy;
     assign activation_ready=resetn && busy && !setup_pending && !loaded;
     assign weight_ready=resetn && busy && loaded && !weights_complete && decoder_ready;
@@ -68,17 +73,28 @@ module radix3_matvec #(
         .clk(clk),.resetn(resetn),.in_data(weight_data),
         .in_valid(weight_valid && busy && loaded && !weights_complete),
         .in_last(row_end),.in_ready(decoder_ready),.out_codes(decoded_codes),
-        .out_valid(decoded_valid),.out_last(decoded_last),.out_error(decoded_error),.out_ready(dot_ready)
+        .out_valid(decoded_valid),.out_last(decoded_last),.out_error(decoded_error),.out_ready(stage_ready)
     );
+    always_ff @(posedge clk) begin
+        if (!resetn) stage_valid<=0;
+        else if (stage_ready) begin
+            stage_valid<=decoded_valid;
+            if (decoded_valid) begin
+                stage_codes<=decoded_codes;
+                stage_activations<=cached_activations;
+                stage_last<=decoded_last;
+            end
+        end
+    end
     for(genvar lane=0;lane<80;lane++) begin : check_padding
         assign padding_error[lane]=decoded_last && final_terms!=0 && lane>=final_terms && decoded_codes[lane*2+:2]!=1;
     end
     // Unused upper lanes are constants and synthesize away; preserve the proven
     // power-of-two reduction topology without reassociating floating operations.
     ternary_dot #(.LANES(128),.ACT_W(16)) dot(
-        .clk(clk),.resetn(resetn),.in_valid(decoded_valid),.in_ready(dot_ready),
-        .in_activations({768'd0,cached_activations}),.in_weights({{48{2'd1}},decoded_codes}),
-        .in_last(decoded_last),.out_valid(result_valid),.out_ready(result_ready),
+        .clk(clk),.resetn(resetn),.in_valid(stage_valid),.in_ready(dot_ready),
+        .in_activations({768'd0,stage_activations}),.in_weights({{48{2'd1}},stage_codes}),
+        .in_last(stage_last),.out_valid(result_valid),.out_ready(result_ready),
         .out_sum(result_data),.out_error(dot_error)
     );
     always_ff @(posedge clk) begin
@@ -119,7 +135,7 @@ module radix3_matvec #(
                 else column_chunk<=column_chunk+1;
                 if(matrix_end) weights_complete<=1;
             end
-            if(decoded_valid && dot_ready && (decoded_error || (|padding_error))) errors[3]<=1;
+            if(decoded_valid && stage_ready && (decoded_error || (|padding_error))) errors[3]<=1;
             if(result_valid) begin
                 if(dot_error) errors[3]<=1;
                 if(result_ready) begin
