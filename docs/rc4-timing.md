@@ -2,8 +2,8 @@
 
 **Latest:** user retargeted RC4 to **at least 200 MHz**, starting with 5 ns.
 Branch `rc4` includes tested pipeline repairs through `aa18074`. Board clock
-metadata is now 200 MHz; a fresh canonical synthesis rebuilds the Clocking
-Wizard and AXI infrastructure (`build/rc4-full-synth-v6-200mhz.log`). The V6 core estimate at 5 ns is +0.461 ns setup with zero violations; physical
+metadata is now 200 MHz; canonical full synthesis passed at 15:15 PDT.
+Full implementation is running (`build/rc4-implementation-v6-200mhz.log`). The V6 core estimate at 5 ns is +0.461 ns setup with zero violations; physical
 timing remains unverified. RC3 remains deployed. Contexts stay <=32 tokens.
 
 The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
@@ -307,3 +307,8 @@ V6 200 MHz core synthesis passed: **83,892 LUTs, 69,739 registers, 134 BRAMs,
 setup violations. This is OOC estimated timing with no physical clock-tree
 skew; it does not establish routed closure. The remaining AXI/IP synthesis
 is finishing before the canonical full implementation.
+
+Canonical V6 full synthesis passed at 15:15 PDT on 2026-09-25, including
+the rebuilt 200 MHz clock and AXI infrastructure. The source-verified
+implementation launched immediately afterward. No routed or board acceptance
+result exists yet; keep the source frozen until this candidate is assessed.
