@@ -72,3 +72,11 @@ The rebuilt ARM64 transport and updated chat frontend passed a physical
 8-output Hello check with identical tokens, 0.914 s first-token latency and
 3.682 tok/s decode. [Result](results/rc3-timing-board-2026-09-25/timeout-chat.json).
 This short check validates the changed host path, not the long timeout duration.
+
+Full-model context acceptance passed on 2026-09-25: 4,094-token synthetic
+prefill completed in 10,462.44 seconds, continuation stopped at append capacity
+4,096, further prompt append was rejected, and clear restored the identical
+short-prompt output. Transport exited successfully. This validates physical
+capacity/recovery, not CPU numerical equivalence at full context. Receipt:
+[full-context acceptance](results/rc3-release-2026-09-25/full-context-acceptance.json).
+The receipt's hardware and runtime source hashes match this checkout.
