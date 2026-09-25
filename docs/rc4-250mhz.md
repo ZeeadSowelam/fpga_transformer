@@ -164,3 +164,16 @@ inference; confirm the next synthesis rather than assuming it.
 
 Keep the running RC4 source frozen. Inspect placed/routed critical paths, then
 cherry-pick the staged repair and any evidence-driven changes for the next build.
+
+Reusable bounded scale checks (6,043 scale / 4,625 multiply cases, both pass):
+
+```sh
+.venv/bin/python -m tools.sim_scale --quick
+.venv/bin/python -m tools.sim_scale --multiply --quick
+```
+
+Board comparison fixtures are prepared locally from the existing audited
+five-input/eight-output reference; no new model simulation was run. The matched
+RC3 profile at eight prompt tokens is 3.6578 decode tok/s, TTFT 1.0271 s
+(`docs/results/rc3-timing-board-2026-09-25/profile.json`). Compare exact prompt,
+prefill and decode token IDs when RC4 is ready to deploy.
