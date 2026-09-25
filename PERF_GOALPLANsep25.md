@@ -1,42 +1,44 @@
 # Fast FPGA chatbot performance plan
 
-**Goal:** a reliable chatbot with its transformer entirely in FPGA hardware,
-maximizing measured end-to-end tok/s. Balance **FMAX, real DDR bandwidth, compute
-width and area**; size buffers and pipelines to hide latency and minimize
-backpressure and starvation.
+**Goal:** a working chatbot with its transformer fully in FPGA hardware and the
+highest practical tok/s. Balance **FMAX, real DDR bandwidth, width, buffering and
+routing** together: hide latency and minimize backpressure.
 
 ## Architecture to try
 
-- Use all four HP ports for the active stage; tune bursts and outstanding reads.
-- Size matvec, LM-head and attention lanes to sustain measured DDR bandwidth.
-- Prefetch, double-buffer and overlap independent work; eliminate idle cycles.
-- Accelerate attention/KV bottlenecks; try tiled prefill if TTFT dominates.
-- Trade clock speed against width and routing cost; judge by board tok/s.
-- Improve packing/layout where reduced traffic outweighs decoding costs.
+- Share all four HP ports across active stages; tune bursts/outstanding reads.
+- Size matvec, LM-head and attention lanes for sustainable DDR throughput.
+- Prefetch, double-buffer and overlap work to prevent starvation.
+- Improve attention/KV access; try tiled prefill to reduce TTFT.
+- Trade higher clocks against wider datapaths, area and routing.
+- Improve packing/layout when bandwidth savings outweigh decoding costs.
 
-Prioritize measured bottlenecks; these are options, not mandatory tasks.
+Prioritize measured bottlenecks and payoff; these are experiments, not requirements.
 
-## Work fast and lean
+## Fast and lean
 
-- Continue from the best verified candidate; preserve RC2 rollback.
-- **Time crunch: no rabbit holes.** One implementation attempt and one focused
-  repair per idea, then keep, park or reject. Move on when payoff is poor.
-- Use brief targeted checks, then build and debug on FPGA. Avoid long simulations.
-- Compare matched contexts: tok/s, TTFT, bandwidth and stalls. Record build
-  identity and decisions; keep only timing-clean, correct board gains.
-- Use subagents only as needed:
-  - **Astra medium:** root architecture decisions, bottleneck analysis and lean supervision.
-  - **Sol high:** heavy implementation only after architecture is chosen.
-  - **Luna high:** scripting and verification.
-  Keep assignments bounded and heavy workers limited.
+- Branch from the best verified state; preserve RC2 rollback.
+- **Time crunch: no rabbit holes.** Time-box each idea: one attempt, one focused
+  repair, then keep, park or reject. Try the next promising architecture promptly.
+- Brief checks, then FPGA debugging; no long simulations.
+- Compare matched-context tok/s, TTFT, bandwidth and stalls. Keep correct,
+  timing-clean gains; record build identity/results.
+
+## Subagents — use only as needed
+
+- **Astra medium:** root architecture decisions, bottleneck analysis and long-running lean supervision.
+- **Sol high:** heavy implementation only after architecture is chosen.
+- **Luna high:** scripting and verification.
+
+Keep assignments bounded; activate heavy workers only when needed.
 
 ## Finish
 
-Verify winner correctness, recovery and 4096-context behavior. Package one-command
-FPGA initialization and chat with per-interaction statistics, matching Vivado
-project, concise documentation and future plans; then pause.
+Verify correctness, recovery and 4096-context behavior. Deliver one Kria command
+for FPGA initialization and chat with per-interaction statistics, matching Vivado
+project and concise documentation; then pause.
 
-See [progress](progress.md) for current candidates and results.
+Current results: [progress.md](progress.md).
 
 ## Current status — 2026-09-25
 
