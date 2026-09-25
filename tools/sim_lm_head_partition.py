@@ -30,9 +30,9 @@ def main():
             raise SystemExit('Partition simulation failed')
         if command[0] == 'xsim':
             match = re.search(r'PASS: (\d+) partition controller commands', p.stdout)
-    if not match or int(match[1]) != 94 or before != hashes():
+    if not match or int(match[1]) != 96 or before != hashes():
         raise SystemExit('Incomplete run or source drift')
-    receipt.write_text(json.dumps(dict(passed=True, commands=94, sources=before,
+    receipt.write_text(json.dumps(dict(passed=True, commands=96, sources=before,
         scope='Controller with mocked children: partition bounds and captures, delayed admission, '
               'both completion orders, numeric ties/signed zeros, fault OR/drain, invalid descriptors, '
               'busy writes and joint reset. Arithmetic/AXI verified separately.'), indent=2)+'\n')

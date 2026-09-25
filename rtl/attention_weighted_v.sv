@@ -48,7 +48,6 @@ module attention_weighted_v (
         (* ram_style="block" *) logic [31:0] accumulators[0:31];
         (* ram_style="block" *) logic [31:0] totals[0:31];
         logic [31:0] accumulator_read,total_read,previous,previous_delayed,product;
-        logic [31:0] merge_accumulator,merge_total;
         fp32_partial_t product_partial,sum_partial;
         fp32_round_input_t product_round,sum_round;
         wire [31:0] rounded_product=fp32_finish_round(product_round);
@@ -64,7 +63,7 @@ module attention_weighted_v (
             if (resetn && state==MERGE_WRITE) totals[output_group]<=rounded_sum;
         end
         always_ff @(posedge clk) begin
-            if (!resetn) begin previous<=0; previous_delayed<=0; product<=0; merge_accumulator<=0; merge_total<=0; end
+            if (!resetn) begin previous<=0; previous_delayed<=0; product<=0; end
             else begin
                 if (issue) product_partial<=fp32_mul_partial({probability,16'd0},
                     {word[(word_group*4+b)*16+:16],16'd0});
@@ -73,16 +72,15 @@ module attention_weighted_v (
                     previous<=first ? 32'd0 : accumulator_read;
                 end
                 if (valid[1]) begin product<=rounded_product; previous_delayed<=previous; end
-                if (valid[2]) sum_partial<=fp32_add_partial(previous_delayed,product);
-                if (valid[3] || state==MERGE_NORMALIZE) sum_round<=fp32_prepare_round(sum_partial);
-                // Register the BRAM outputs before the merge aligner/adder.
-                // The block order and FP32 rounding boundary stay unchanged.
+                // The normal pipeline has drained before MERGE_ISSUE. Reuse
+                // its registered operands and the same FP32 add/round path.
                 if (state==MERGE_ISSUE) begin
-                    merge_accumulator<=accumulator_read;
-                    merge_total<=token<512 ? 32'd0 : total_read;
+                    product<=accumulator_read;
+                    previous_delayed<=token<512 ? 32'd0 : total_read;
                 end
-                if (state==MERGE_ADD)
-                    sum_partial<=fp32_add_partial(merge_total,merge_accumulator);
+                if (valid[2] || state==MERGE_ADD)
+                    sum_partial<=fp32_add_partial(previous_delayed,product);
+                if (valid[3] || state==MERGE_NORMALIZE) sum_round<=fp32_prepare_round(sum_partial);
             end
         end
     end

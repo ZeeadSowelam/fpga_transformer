@@ -115,7 +115,7 @@ module lm_head_partition_controller_tb;
         inject[0]=8; inject[1]=8; run_case(19,1,0,0);
         inject[0]=0; inject[1]=0; run_case(19,1,0,0);
         // Whole-command bounds must reject before either child starts.
-        for(integer i=0;i<7;i++) begin
+        for(integer i=0;i<9;i++) begin
             cmd_first_row=0; cmd_rows=32; cmd_capture=1;
             cmd_hidden_addr=40'(SCRATCH_BASE+4096); cmd_logits_addr=40'(SCRATCH_BASE+16384);
             case(i)
@@ -126,6 +126,8 @@ module lm_head_partition_controller_tb;
                 4: cmd_hidden_addr=40'(SCRATCH_BASE+SCRATCH_BYTES-16);
                 5: cmd_logits_addr=40'(SCRATCH_BASE+SCRATCH_BYTES-16);
                 6: cmd_logits_addr=40'(SCRATCH_BASE-16);
+                7: cmd_rows=32'h10000000;
+                8: cmd_first_row=32'h10000000;
             endcase
             start0=accepts[0]; start1=accepts[1]; launch(); finish();
             if(errors!==1 || selected_token!==32'hffffffff || accepts[0]!=start0 || accepts[1]!=start1)

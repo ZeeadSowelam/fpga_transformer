@@ -26,11 +26,16 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::VOCAB_SIZE;
-    typedef enum logic [1:0] {IDLE,RUN,FINISH} state_t;
+    typedef enum logic [2:0] {IDLE,PREPARE,PARTITION,RUN,FINISH} state_t;
     state_t state;
     logic [PORTS-1:0] enabled, pending, launched, finished;
     logic [31:0] tokens [PORTS], counts [PORTS];
     logic [15:0] logits [PORTS];
+    localparam integer ROW_W=$clog2(VOCAB_SIZE+1);
+    logic [ROW_W-1:0] saved_rows,saved_first_row,split_chunk,split_quotient;
+    logic [2:0] split_remainder;
+    logic saved_split;
+    logic [39:0] saved_logits_addr;
     wire [32:0] row_end={1'b0,cmd_first_row}+{1'b0,cmd_rows};
     wire [33:0] capture_bytes=(({2'b0,cmd_rows}+34'd7)>>3)<<4;
     wire [40:0] hidden_end={1'b0,cmd_hidden_addr}+41'd5120;
@@ -42,10 +47,8 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                           logits_end<=SCRATCH_BASE+SCRATCH_BYTES));
     wire overlap=cmd_capture && {1'b0,cmd_logits_addr}<hidden_end &&
                                {1'b0,cmd_hidden_addr}<logits_end;
-    wire split=cmd_rows>8 && !overlap;
-    wire [31:0] chunk_rows=split ? ((cmd_rows/PORTS)+32'd7)&32'hfffffff8 : cmd_rows;
-    logic [31:0] offsets[PORTS], partitions[PORTS];
-    logic [31:0] partition_cursor,quota;
+    logic [ROW_W-1:0] offsets[PORTS], partitions[PORTS];
+    logic [ROW_W-1:0] partition_cursor,quota;
     logic [PORTS-1:0] active;
     logic [31:0] sum_reads,sum_writes,sum_counts,winner_token;
     logic [15:0] winner_logit;
@@ -58,16 +61,16 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
         for(integer i=0;i<PORTS;i++) begin
             if(PORTS==2) begin
                 // Preserve the accepted two-port split exactly.
-                offsets[i]=32'(i)*chunk_rows;
+                offsets[i]=ROW_W'(i)*split_chunk;
                 partitions[i]=0;
-                if(offsets[i]<cmd_rows)
-                    partitions[i]=(i==PORTS-1 || cmd_rows-offsets[i]<chunk_rows) ?
-                        cmd_rows-offsets[i] : chunk_rows;
+                if(offsets[i]<saved_rows)
+                    partitions[i]=(i==PORTS-1 || saved_rows-offsets[i]<split_chunk) ?
+                        saved_rows-offsets[i] : split_chunk;
             end else begin
                 offsets[i]=partition_cursor;
-                quota=(((cmd_rows>>3)/PORTS)+32'(i<((cmd_rows>>3)%PORTS)))<<3;
-                if(!split) partitions[i]=i==0 ? cmd_rows : 0;
-                else partitions[i]=i==PORTS-1 ? cmd_rows-partition_cursor : quota;
+                quota=(split_quotient+ROW_W'(i<split_remainder))<<3;
+                if(!saved_split) partitions[i]=i==0 ? saved_rows : 0;
+                else partitions[i]=i==PORTS-1 ? saved_rows-partition_cursor : quota;
                 partition_cursor+=partitions[i];
             end
             active[i]=partitions[i]!=0;
@@ -101,6 +104,8 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
             selected_token<=32'hffffffff; selected_logit<=0; completed_rows<=0;
             cycles<=0; read_beats<=0; write_beats<=0;
             enabled<=0; pending<=0; launched<=0; finished<=0;
+            saved_rows<=0; saved_first_row<=0; split_chunk<=0; split_quotient<=0;
+            split_remainder<=0; saved_split<=0; saved_logits_addr<=0;
             child_hidden_addr<=0; child_capture<=0;
             for (int i=0;i<PORTS;i++) begin
                 child_logits_addr[i]<=0; child_first_row[i]<=0; child_rows[i]<=0;
@@ -110,19 +115,34 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
             done<=0; errors<=0; engine_errors<=0;
             selected_token<=32'hffffffff; selected_logit<=0; completed_rows<=0;
             cycles<=0; read_beats<=0; write_beats<=0;
-            enabled<=active;pending<=active; launched<=0; finished<=0;
+            enabled<=0;pending<=0; launched<=0; finished<=0;
             child_hidden_addr<=cmd_hidden_addr; child_capture<=cmd_capture;
-            for(integer i=0;i<PORTS;i++) begin
-                child_logits_addr[i]<=cmd_logits_addr+40'(offsets[i]*2);
-                child_first_row[i]<=cmd_first_row+offsets[i];child_rows[i]<=partitions[i];
-            end
             for (int i=0;i<PORTS;i++) begin tokens[i]<=32'hffffffff; counts[i]<=0; logits[i]<=0; end
             if (!descriptor_ok) begin done<=1; errors<=1; pending<=0; end
-            else begin state<=RUN; busy<=1; end
+            else begin
+                // Validate every original descriptor bit before narrowing rows.
+                saved_rows<=ROW_W'(cmd_rows); saved_first_row<=ROW_W'(cmd_first_row);
+                saved_logits_addr<=cmd_logits_addr;
+                saved_split<=cmd_rows>8 && !overlap;
+                state<=PREPARE; busy<=1;
+            end
         end else if (busy) begin
             cycles<=cycles+1;
             read_beats<=sum_reads;write_beats<=sum_writes;
-            if (state==RUN) begin
+            if (state==PREPARE) begin
+                split_chunk<=saved_split ? ((saved_rows/ROW_W'(PORTS))+ROW_W'(7)) & ~ROW_W'(7) : saved_rows;
+                split_quotient<=(saved_rows>>3)/ROW_W'(PORTS);
+                split_remainder<=3'((saved_rows>>3)%ROW_W'(PORTS));
+                state<=PARTITION;
+            end else if (state==PARTITION) begin
+                enabled<=active; pending<=active;
+                for(integer i=0;i<PORTS;i++) begin
+                    child_logits_addr[i]<=saved_logits_addr+(40'(offsets[i])<<1);
+                    child_first_row[i]<=32'(saved_first_row)+32'(offsets[i]);
+                    child_rows[i]<=32'(partitions[i]);
+                end
+                state<=RUN;
+            end else if (state==RUN) begin
                 for (int i=0;i<PORTS;i++) begin
                     if (pending[i] && child_cmd_ready[i]) begin pending[i]<=0; launched[i]<=1; end
                     if (launched[i] && child_done[i]) begin

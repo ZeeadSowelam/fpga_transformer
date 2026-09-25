@@ -98,9 +98,11 @@ module weighted_v_tb;
         command(1); ones(4); reset_core();
         // Reset at every delay through bank pipeline drain, block merge,
         // output packing and the blocked first beat, then verify recovery.
-        for (integer delay_cycles=0;delay_cycles<256;delay_cycles++) begin
+        for (integer reset_case=0;reset_case<($test$plusargs("QUICK") ? 4 : 256);reset_case++) begin
             command(1); ones(16);
-            repeat(delay_cycles) @(negedge clk);
+            repeat($test$plusargs("QUICK") ?
+                   (reset_case==0 ? 0 : reset_case==1 ? 50 : reset_case==2 ? 140 : 220) : reset_case)
+                @(negedge clk);
             reset_core();
         end
         command(1); ones(16); wait(out_valid); repeat(12) @(negedge clk); #1;
