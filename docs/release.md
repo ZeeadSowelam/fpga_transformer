@@ -1,4 +1,4 @@
-# RC3 offline release status
+# RC3 offline release
 
 The selected release candidate is repaired three-head RC3. Routed timing passes
 at 100 MHz (+0.268 ns setup, +0.012 ns hold). Matched physical profiles preserve
@@ -11,7 +11,7 @@ Host release prerequisites and provenance checks passed: 94 tests, zero skips,
 plus firmware/build-source validation ([receipt](results/rc3-release-2026-09-25/host-tests.json),
 [log](results/rc3-release-2026-09-25/host-tests.log)). Fresh offline validation-package
 extraction/install passed. The packaged launcher passed full model reload/readback and exact eight-token
-chat at 3.666 decode tok/s. Final archive installation remains pending.
+chat at 3.666 decode tok/s. Final archive installation and interactive reset/quit checks passed.
 
 The validation archive (source `003f46d`) contains 1,392 verified files. Kria
 verified the archive, extracted it into `~/bitnet-rc3-validation`, installed all
@@ -19,18 +19,23 @@ verified the archive, extracted it into `~/bitnet-rc3-validation`, installed all
 [Archive receipt](results/rc3-release-2026-09-25/validation-archive.json),
 [offline installation receipt](results/rc3-release-2026-09-25/offline-install.json).
 
-The planned archive is `build/releases/bitnet-kv260-v1-rc3.tar`. It will bundle
-committed source, source-matched firmware, the packed model, pinned tokenizer
-assets, ARM64 Python wheels and a per-file checksum manifest for the configured
-KV260 Ubuntu 22.04 / Python 3.10 image. The planned installation is
-`~/bitnet-v1-rc3`. Build and verify the archive from a clean committed checkout:
+The final archive is `build/releases/bitnet-kv260-v1-rc3.tar`, source
+`1cf48d75915de033afa8562a1b60b7181bfd0a91`, installed at `~/bitnet-v1-rc3`.
+SHA256: `6a8580179f141b99a45f6c75f61eaf629abdd575acdefcf843f96cbb123ad4a6`.
+It includes source, firmware, model, tokenizer and offline ARM64 dependencies
+for the configured KV260 Ubuntu 22.04 / Python 3.10 image. Final acceptance is
+recorded [separately](results/rc3-release-2026-09-25/README.md); bundled status
+pages reflect the archive's earlier packaging checkpoint.
+
+To reproduce an archive, choose a new output filename (the builder refuses
+to overwrite the accepted archive):
 
 ```bash
 .venv/bin/python -m tools.release_bundle build \
   --firmware-build . \
-  --output build/releases/bitnet-kv260-v1-rc3.tar
+  --output build/releases/bitnet-kv260-rc3-rebuild.tar
 .venv/bin/python -m tools.release_bundle verify \
-  --output build/releases/bitnet-kv260-v1-rc3.tar
+  --output build/releases/bitnet-kv260-rc3-rebuild.tar
 ```
 
 The builder verifies firmware source/artifact receipts, model contents and
@@ -52,3 +57,18 @@ RC3 physical acceptance: [full context/recovery](results/rc3-release-2026-09-25/
 The 4,094-token synthetic prefill took 10,462 seconds; continuation stopped at
 capacity 4,096 and clear restored the short control output. This is a physical
 capacity/recovery test, not a full-context CPU-equivalence claim.
+
+To install on another equivalently configured Kria, transfer the archive, verify
+it with `python3 -m tools.release_bundle verify --output /path/to/archive.tar`
+from an existing project checkout, then extract into a new empty directory.
+Run `./chat.sh` there; its first launch installs the bundled dependencies offline.
+The configured reserved-memory/device-tree setup is required; this archive is
+not an SD-card operating-system image. On the delivered board:
+
+```bash
+cd ~/bitnet-v1-rc3
+./chat.sh
+```
+
+Use `/reset` and `/quit`; `./chat.sh --full-validation` forces full model readback.
+Final acceptance is also supplied as `RELEASE_ACCEPTANCE.md` beside `chat.sh`.

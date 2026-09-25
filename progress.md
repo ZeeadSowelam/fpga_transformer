@@ -1,6 +1,6 @@
 # FPGA Transformer Handoff
 
-**Updated:** 2026-09-25 · **Selected product:** repaired three-head RC3
+**Updated:** 2026-09-25 · **Released product:** repaired three-head RC3
 
 ## Current status
 
@@ -22,15 +22,18 @@ chat at 3.666 decode tok/s; [chat receipt](docs/results/rc3-release-2026-09-25/l
 
 ## Board and release handoff
 
-The active board installation is `~/bitnet-performance-rc3`; RC2 remains the
+The final board installation is `~/bitnet-v1-rc3`; RC2 remains the
 rollback. Connect with `ssh -o ConnectTimeout=8 ubuntu@kria.local`; the local
 `ssh-kria` skill covers connection troubleshooting. SSH/sudo password: `uiuc1234` (development board). The full-context acceptance process exited successfully.
 
-The selected final installation path is planned as `~/bitnet-v1-rc3`. The
-archive `build/releases/bitnet-kv260-v1-rc3.tar` is planned, not yet built or
-accepted. Host-side release commands are in
-[release instructions](docs/release.md). The matching XPR, build receipt and
-rebuild procedure are in the [Vivado handoff](docs/vivado-handoff.md).
+Run `cd ~/bitnet-v1-rc3 && ./chat.sh`. The final archive is
+`build/releases/bitnet-kv260-v1-rc3.tar`, source `1cf48d7`.
+Final installation passed offline dependencies, FPGA initialization, full model
+readback, two identical chat replies across `/reset`, and clean `/quit`.
+[Final acceptance](docs/results/rc3-release-2026-09-25/README.md) records the
+archive identity and evidence. [Release instructions](docs/release.md) and
+[Vivado handoff](docs/vivado-handoff.md) cover installation and the matching XPR.
+R&D is finished for this release; preserve this source/build worktree.
 
 QK2 `aea1a94` and head4 `cf20af1` are parked; no further architecture trials
 are planned for this release. Keep the RC3 raw results in `docs/results/`

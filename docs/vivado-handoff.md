@@ -1,10 +1,10 @@
 # RC3 Vivado handoff
 
 This checkout contains the working three-head RC3 candidate, hardware source
-`6ded974`. It is deployed in `~/bitnet-performance-rc3` on Kria. The separate
+`6ded974`. It is deployed in `~/bitnet-v1-rc3` on Kria. The separate
 QK2 and head4 experiments are parked after their bounded routing attempts.
-Full-context acceptance and the fresh offline launcher passed. Final archive
-installation remains to be completed.
+Full-context acceptance, final offline installation and interactive launcher
+checks passed. See [final acceptance](results/rc3-release-2026-09-25/README.md).
 
 ## Inspect the matching project
 
@@ -51,7 +51,7 @@ remaining release work.
 
 ## Run or rebuild
 
-On Kria: `cd ~/bitnet-performance-rc3 && ./chat.sh`.
+On Kria: `cd ~/bitnet-v1-rc3 && ./chat.sh`.
 Connect with `ssh -o ConnectTimeout=8 ubuntu@kria.local`;
 SSH/sudo password: `uiuc1234`. RC2 remains in `~/bitnet-v1-rc2` for rollback.
 

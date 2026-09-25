@@ -45,4 +45,6 @@ Current results: [progress.md](progress.md).
 Selected: repaired three-head RC3, 100 MHz; matched tokens at contexts 8/128/512.
 QK2 and head4 are parked; no further architecture trials this release.
 Full-context capacity/reset, fresh offline installation and launcher chat passed.
-Remaining: final archive, final installation and handoff audit; then finish.
+Final archive and installed interactive chatbot passed; this R&D round is finished.
+Future work, only when resumed: attention/KV latency first, then revisit width
+and clock tradeoffs within the same bounded experiment rules.

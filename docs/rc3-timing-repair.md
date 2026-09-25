@@ -56,7 +56,7 @@ All 11 focused chat/statistics/transport/capacity-validator tests passed with
 the pinned tokenizer assets and no skips. Hardware source/build inputs are
 unchanged.
 
-After loading the selected firmware, run the physical capacity acceptance:
+For an optional rerun after loading the selected firmware:
 
 ```bash
 sudo .chat-venv/bin/python -m tools.full_context_acceptance \
@@ -65,8 +65,7 @@ sudo .chat-venv/bin/python -m tools.full_context_acceptance \
 
 It processes a 4094-token prompt, checks the 4096-capacity stop, then clears
 and repeats a short control prompt. Partial progress is saved every 30 seconds.
-Expect hours of hardware prefill; no full-context pass is claimed until the
-physical result completes.
+Expect hours of hardware prefill. The completed release result is below.
 
 The rebuilt ARM64 transport and updated chat frontend passed a physical
 8-output Hello check with identical tokens, 0.914 s first-token latency and

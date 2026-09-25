@@ -186,5 +186,6 @@ round, not a proof of globally optimal throughput.
 Release acceptance now includes 374 physical attention fixtures (4096-token
 boundary included), invalid-descriptor rejection, exact autonomous-generation
 tokens/hidden states, pause/resume, second prompts and model-memory integrity.
-All 94 host tests pass with no skips. The full-model capacity/recovery run is
-in progress; offline clean-install acceptance and final handoff remain pending.
+All 94 host tests pass with no skips. Full-model capacity/recovery and final
+offline installation/interactive reset/quit acceptance passed. See
+[final release evidence](results/rc3-release-2026-09-25/README.md).
