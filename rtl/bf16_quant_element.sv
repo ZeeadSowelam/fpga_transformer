@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // One BF16 activation -> ActQuant int8 level -> exact shared int16 coefficient.
-// Five elastic stages: significand product, FP32 rounding, integer rounding,
-// ROM, sign application. The scale is positive normal FP32 from bf16_quant_params;
+// Six elastic stages: significand product, leading-bit selection, FP32 rounding,
+// integer rounding, ROM, sign application. The scale is positive normal FP32 from bf16_quant_params;
 // the activation belongs to that vector (so its rounded magnitude is <=127).
 // Bad operands, out-of-range levels/banks, or incoming errors return zero+error.
 module bf16_quant_element (
@@ -29,30 +29,79 @@ module bf16_quant_element (
         for(integer i=0;i<16384;i++) coefficient_main[i]=coefficient_init[i];
         for(integer i=0;i<128;i++) coefficient_floor[i]=coefficient_init[16384+i];
     end
-    logic product_valid, product_ready, round_valid, round_ready, level_valid, level_ready, rom_valid, rom_ready;
-    logic [31:0] product_q, rounded_product, rounded_q, level;
-    logic signed [10:0] integer_shift_q;
+    function automatic logic [4:0] leading32(input logic [31:0] value);
+        logic [15:0] block16;
+        logic [7:0] block8;
+        logic [3:0] block4;
+        logic [1:0] block2;
+        logic [4:0] index;
+        begin
+            index[4]=|value[31:16];
+            block16=index[4] ? value[31:16] : value[15:0];
+            index[3]=|block16[15:8];
+            block8=index[3] ? block16[15:8] : block16[7:0];
+            index[2]=|block8[7:4];
+            block4=index[2] ? block8[7:4] : block8[3:0];
+            index[1]=|block4[3:2];
+            block2=index[1] ? block4[3:2] : block4[1:0];
+            index[0]=block2[1];
+            leading32=index;
+        end
+    endfunction
+
+    // Match round_shift for this module's bounded signed shift inputs without
+    // its variable mask, subtract, and remainder comparison.
+    function automatic logic [31:0] round_jam32(input logic [31:0] value,
+                                                  input logic signed [10:0] shift);
+        logic [33:0] jammed;
+        logic [4:0] distance;
+        begin
+            distance=shift[4:0];
+            if (shift<=0) round_jam32=value << -shift;
+            else if (shift>11'sd32) round_jam32=0;
+            else if (shift==11'sd32) round_jam32=value>32'h80000000 ? 32'd1 : 32'd0;
+            else begin
+                jammed={value,2'b00};
+                if (distance[4]) jammed=(jammed>>16) | {33'd0,(|jammed[15:0])};
+                if (distance[3]) jammed=(jammed>>8) | {33'd0,(|jammed[7:0])};
+                if (distance[2]) jammed=(jammed>>4) | {33'd0,(|jammed[3:0])};
+                if (distance[1]) jammed=(jammed>>2) | {33'd0,(|jammed[1:0])};
+                if (distance[0]) jammed=(jammed>>1) | {33'd0,jammed[0]};
+                round_jam32=jammed[33:2]
+                    + {31'd0,(jammed[1] && (jammed[0] || jammed[2]))};
+            end
+        end
+    endfunction
+
+    logic product_valid, product_ready, detect_valid, detect_ready;
+    logic round_valid, round_ready, level_valid, level_ready, rom_valid, rom_ready;
+    logic [31:0] product_q, detect_product_q, rounded_product, rounded_q, level;
+    logic signed [5:0] product_shift_q;
+    logic signed [10:0] detect_integer_shift_q, integer_shift_q;
     logic round_overflow,round_sign,round_last,round_error;
     logic [7:0] round_bank;
     logic signed [9:0] power_q;
     logic [7:0] bank_q;
-    logic sign_q,last_q,error_q,level_sign,level_last,level_error,rom_sign,rom_last,rom_error;
+    logic sign_q,last_q,error_q,detect_overflow,detect_sign,detect_last,detect_error;
+    logic [7:0] detect_bank;
+    logic level_sign,level_last,level_error,rom_sign,rom_last,rom_error;
+    logic [7:0] level_bank;
     logic [6:0] level_q,rom_level;
-    logic [14:0] coefficient_address,coefficient_q;
-    integer leading;
+    logic [14:0] coefficient_q;
+    wire [14:0] coefficient_address=level_error ? 15'd0 : {level_bank,level_q};
+    wire [4:0] product_leading=leading32(product_q);
     wire [7:0] mantissa={in_value[14:7]!=0,in_value[6:0]};
     always_comb begin
-        leading=0;
-        for (integer i=0;i<32;i++) if (product_q[i]) leading=i;
         // Preserve the FP32 product rounding before the integer rounding.
-        rounded_product=round_shift(product_q,leading-23);
+        rounded_product=round_jam32(detect_product_q,11'($signed(product_shift_q)));
         if (round_overflow) level=128;
-        else level=round_shift(rounded_q,$signed(integer_shift_q));
+        else level=round_jam32(rounded_q,integer_shift_q);
     end
     assign rom_ready=!out_valid || out_ready;
     assign level_ready=!rom_valid || rom_ready;
     assign round_ready=!level_valid || level_ready;
-    assign product_ready=!round_valid || round_ready;
+    assign detect_ready=!round_valid || round_ready;
+    assign product_ready=!detect_valid || detect_ready;
     assign in_ready=resetn && (!product_valid || product_ready);
     always_ff @(posedge clk) if (level_valid && level_ready) begin
         if(coefficient_address[14]) coefficient_q<=coefficient_floor[coefficient_address[6:0]];
@@ -61,9 +110,13 @@ module bf16_quant_element (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             product_valid<=0; product_q<=0; power_q<=0; bank_q<=0; sign_q<=0; last_q<=0; error_q<=0;
+            detect_valid<=0; detect_product_q<=0; product_shift_q<=0;
+            detect_integer_shift_q<=0; detect_overflow<=0; detect_sign<=0;
+            detect_last<=0; detect_error<=0; detect_bank<=0;
             round_valid<=0; rounded_q<=0; integer_shift_q<=0; round_overflow<=0;
             round_sign<=0; round_last<=0; round_error<=0; round_bank<=0;
-            level_valid<=0; level_q<=0; level_sign<=0; level_last<=0; level_error<=0; coefficient_address<=0;
+            level_valid<=0; level_q<=0; level_bank<=0;
+            level_sign<=0; level_last<=0; level_error<=0;
             rom_valid<=0; rom_sign<=0; rom_last<=0; rom_error<=0; rom_level<=0;
             out_valid<=0; out_coefficient<=0; out_q<=0; out_last<=0; out_error<=0;
         end else begin
@@ -78,20 +131,32 @@ module bf16_quant_element (
                 end
             end
             if (product_ready) begin
-                round_valid<=product_valid;
+                detect_valid<=product_valid;
                 if (product_valid) begin
+                    detect_product_q<=product_q;
+                    product_shift_q<=6'($signed({1'b0,product_leading})-6'sd23);
+                    detect_integer_shift_q<=11'(23-$signed({1'b0,product_leading})-$signed(power_q));
+                    detect_overflow<=$signed({1'b0,product_leading})+$signed(power_q)>=7;
+                    detect_sign<=sign_q; detect_last<=last_q;
+                    detect_error<=error_q; detect_bank<=bank_q;
+                end
+            end
+            if (detect_ready) begin
+                round_valid<=detect_valid;
+                if (detect_valid) begin
                     rounded_q<=rounded_product;
-                    integer_shift_q<=11'(23-leading-$signed(power_q));
-                    round_overflow<=leading+$signed(power_q)>=7;
-                    round_sign<=sign_q; round_last<=last_q; round_error<=error_q; round_bank<=bank_q;
+                    integer_shift_q<=detect_integer_shift_q;
+                    round_overflow<=detect_overflow;
+                    round_sign<=detect_sign; round_last<=detect_last;
+                    round_error<=detect_error; round_bank<=detect_bank;
                 end
             end
             if (round_ready) begin
                 level_valid<=round_valid;
                 if (round_valid) begin
-                    level_q<=level[6:0]; level_sign<=round_sign; level_last<=round_last;
+                    level_q<=level[6:0]; level_bank<=round_bank;
+                    level_sign<=round_sign; level_last<=round_last;
                     level_error<=round_error || level>127;
-                    coefficient_address<=round_error || level>127 ? 15'd0 : {round_bank,level[6:0]};
                 end
             end
             if (level_ready) begin

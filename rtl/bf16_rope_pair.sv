@@ -20,18 +20,20 @@ module bf16_rope_pair (
     logic [15:0] rounded[0:3];
     fp32_round_input_t product_prepared[0:3],sum_prepared[0:1];
     logic [31:0] product_fp32[0:3],sum_fp32[0:1];
-    logic [7:0] valid, last;
-    wire advance=!valid[7] || out_ready;
+    fp32_shift_round_t product_shifted[0:3],sum_shifted[0:1];
+    fp32_add_input_t sum_aligned[0:1];
+    logic [10:0] valid, last;
+    wire advance=!valid[10] || out_ready;
     assign in_ready=resetn && advance;
-    assign out_valid=resetn && valid[7];
-    assign out_last=last[7];
+    assign out_valid=resetn && valid[10];
+    assign out_last=last[10];
     assign out_error=out_low[14:7]==255 || out_high[14:7]==255;
     always_ff @(posedge clk) begin
         if (!resetn) begin
             valid<=0; last<=0; out_low<=0; out_high<=0;
         end else if (advance) begin
-            valid<={valid[6:0],in_valid};
-            last<={last[6:0],in_last};
+            valid<={valid[9:0],in_valid};
+            last<={last[9:0],in_last};
             if (in_valid) begin
                 products[0]<=fp32_mul_partial({in_low,16'd0},{in_cos,16'd0});
                 products[1]<=fp32_mul_partial({~in_high[15],in_high[14:0],16'd0},{in_sin,16'd0});
@@ -39,15 +41,18 @@ module bf16_rope_pair (
                 products[3]<=fp32_mul_partial({in_low,16'd0},{in_sin,16'd0});
             end
             if (valid[0]) for (integer i=0;i<4;i++) product_prepared[i]<=fp32_prepare_round(products[i]);
-            if (valid[1]) for (integer i=0;i<4;i++) product_fp32[i]<=fp32_finish_round(product_prepared[i]);
-            if (valid[2]) for (integer i=0;i<4;i++) rounded[i]<=fp32_to_bf16(product_fp32[i]);
-            if (valid[3]) begin
-                sums[0]<=fp32_add_partial({rounded[0],16'd0},{rounded[1],16'd0});
-                sums[1]<=fp32_add_partial({rounded[2],16'd0},{rounded[3],16'd0});
+            if (valid[1]) for (integer i=0;i<4;i++) product_shifted[i]<=fp32_shift_round(product_prepared[i]);
+            if (valid[2]) for (integer i=0;i<4;i++) product_fp32[i]<=fp32_pack_round(product_shifted[i]);
+            if (valid[3]) for (integer i=0;i<4;i++) rounded[i]<=fp32_to_bf16(product_fp32[i]);
+            if (valid[4]) begin
+                sum_aligned[0]<=fp32_prepare_add({rounded[0],16'd0},{rounded[1],16'd0});
+                sum_aligned[1]<=fp32_prepare_add({rounded[2],16'd0},{rounded[3],16'd0});
             end
-            if (valid[4]) for (integer i=0;i<2;i++) sum_prepared[i]<=fp32_prepare_round(sums[i]);
-            if (valid[5]) for (integer i=0;i<2;i++) sum_fp32[i]<=fp32_finish_round(sum_prepared[i]);
-            if (valid[6]) begin
+            if (valid[5]) for (integer i=0;i<2;i++) sums[i]<=fp32_finish_add(sum_aligned[i]);
+            if (valid[6]) for (integer i=0;i<2;i++) sum_prepared[i]<=fp32_prepare_round(sums[i]);
+            if (valid[7]) for (integer i=0;i<2;i++) sum_shifted[i]<=fp32_shift_round(sum_prepared[i]);
+            if (valid[8]) for (integer i=0;i<2;i++) sum_fp32[i]<=fp32_pack_round(sum_shifted[i]);
+            if (valid[9]) begin
                 out_low<=fp32_to_bf16(sum_fp32[0]);
                 out_high<=fp32_to_bf16(sum_fp32[1]);
             end

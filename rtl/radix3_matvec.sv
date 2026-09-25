@@ -28,8 +28,9 @@ module radix3_matvec #(
     logic [1279:0] activation_parts,cached_activations;
     wire [1279:0] assembled;
     wire [255:0] expanded_int8;
-    logic int16_mode,loaded,weights_complete;
+    logic int16_mode,loaded,weights_complete,setup_pending;
     logic [15:0] rows,load_beats,load_beat,weight_row,result_row,chunks;
+    logic [11:0] column_groups;
     logic [INDEX_W-1:0] load_chunk,column_chunk;
     logic [3:0] load_part;
     logic [6:0] final_terms;
@@ -43,7 +44,7 @@ module radix3_matvec #(
     wire [159:0] decoded_codes;
     wire [79:0] padding_error;
     assign cmd_ready=resetn && !busy;
-    assign activation_ready=resetn && busy && !loaded;
+    assign activation_ready=resetn && busy && !setup_pending && !loaded;
     assign weight_ready=resetn && busy && loaded && !weights_complete && decoder_ready;
     assign result_last=result_row==rows-1;
     for(genvar lane=0;lane<16;lane++) begin : expand
@@ -83,6 +84,7 @@ module radix3_matvec #(
     always_ff @(posedge clk) begin
         if(!resetn) begin
             busy<=0;done<=0;errors<=0;int16_mode<=0;loaded<=0;weights_complete<=0;
+            setup_pending<=0;column_groups<=0;
             rows<=0;load_beats<=0;load_beat<=0;weight_row<=0;result_row<=0;chunks<=0;
             load_chunk<=0;column_chunk<=0;load_part<=0;final_terms<=0;
         end else begin
@@ -90,12 +92,19 @@ module radix3_matvec #(
             if(cmd_valid && cmd_ready) begin
                 rows<=cmd_rows;int16_mode<=cmd_int16;
                 load_beats<=cmd_int16 ? cmd_cols>>3 : cmd_cols>>4;
-                chunks<=(cmd_cols+16'd79)/80;final_terms<=7'(cmd_cols%80);
+                // Valid commands have columns divisible by 16. Register this
+                // smaller quotient before the constant divide by five.
+                column_groups<=cmd_cols[15:4];
                 errors<=0;loaded<=0;weights_complete<=0;load_beat<=0;
                 weight_row<=0;result_row<=0;load_chunk<=0;column_chunk<=0;load_part<=0;
                 if(cmd_cols==0 || cmd_cols>MAX_COLS || cmd_cols[3:0]!=0 || cmd_rows==0 || cmd_rows>MAX_ROWS) begin
                     errors<=1;done<=1;
-                end else busy<=1;
+                end else begin busy<=1;setup_pending<=1;end
+            end
+            if(setup_pending) begin
+                chunks<=16'(({1'b0,column_groups}+13'd4)/13'd5);
+                final_terms<=7'((column_groups%12'd5)<<4);
+                setup_pending<=0;
             end
             if(load_fire) begin
                 load_beat<=load_beat+1;

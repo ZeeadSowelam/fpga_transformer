@@ -19,7 +19,7 @@ module softmax_row_engine (
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,
-        SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,PACK_RESULT} state_t;
+        SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,PACK_RESULT,FINISH_ADD,SHIFT_ROUND,MUL_OPERANDS} state_t;
     state_t state,round_state;
     (* ram_style="block" *) logic [15:0] scores[0:4095];
     logic [15:0] score_q,maximum;
@@ -31,8 +31,11 @@ module softmax_row_engine (
     logic poison;
     fp32_partial_t partial;
     fp32_round_input_t prepared;
+    fp32_add_input_t aligned;
+    fp32_shift_round_t shifted_round;
+    logic [31:0] multiply_a;
     logic [31:0] probability_fp32;
-    wire [31:0] rounded=fp32_finish_round(prepared);
+    wire [31:0] rounded=fp32_pack_round(shifted_round);
     logic exp_ready,exp_valid,exp_error,divide_ready,divide_valid;
     logic [31:0] exp_value,divide_value;
     fp32_exp_negative exponential (
@@ -98,7 +101,7 @@ module softmax_row_engine (
                     sum_a<=lanes[index[3:0]]; sum_b<=exp_value;
                     state<=SUM_PART;
                 end
-                SUM_PART: begin partial<=fp32_add_partial(sum_a,sum_b); round_state<=SUM_ROUND; state<=PREPARE_ROUND; end
+                SUM_PART: begin aligned<=fp32_prepare_add(sum_a,sum_b); round_state<=SUM_ROUND; state<=FINISH_ADD; end
                 SUM_ROUND: begin
                     lanes[index[3:0]]<=rounded;
                     if (index==length-1) begin tree_index<=0; half<=8; state<=TREE_PART; end
@@ -108,7 +111,7 @@ module softmax_row_engine (
                     sum_a<=lanes[tree_index]; sum_b<=lanes[tree_index+half];
                     state<=TREE_ADD;
                 end
-                TREE_ADD: begin partial<=fp32_add_partial(sum_a,sum_b); round_state<=TREE_ROUND; state<=PREPARE_ROUND; end
+                TREE_ADD: begin aligned<=fp32_prepare_add(sum_a,sum_b); round_state<=TREE_ROUND; state<=FINISH_ADD; end
                 TREE_ROUND: begin
                     lanes[tree_index]<=rounded;
                     if (half==1) begin
@@ -126,13 +129,16 @@ module softmax_row_engine (
                     if (divide_value[30:23]==255) errors[2]<=1;
                     state<=MUL_READ;
                 end
-                MUL_READ: state<=MUL_PART;
+                MUL_READ: state<=MUL_OPERANDS;
+                MUL_OPERANDS: begin multiply_a<=exp_q; state<=MUL_PART; end
                 MUL_PART: begin
-                    partial<=fp32_mul_partial(exp_q,reciprocal);
+                    partial<=fp32_mul_partial(multiply_a,reciprocal);
                     round_state<=MUL_ROUND; state<=PREPARE_ROUND;
                 end
-                ADD_PART: begin partial<=fp32_add_partial(sum_a,sum_b); state<=PREPARE_ROUND; end
-                PREPARE_ROUND: begin prepared<=fp32_prepare_round(partial); state<=round_state; end
+                ADD_PART: begin aligned<=fp32_prepare_add(sum_a,sum_b); state<=FINISH_ADD; end
+                FINISH_ADD: begin partial<=fp32_finish_add(aligned); state<=PREPARE_ROUND; end
+                PREPARE_ROUND: begin prepared<=fp32_prepare_round(partial); state<=SHIFT_ROUND; end
+                SHIFT_ROUND: begin shifted_round<=fp32_shift_round(prepared); state<=round_state; end
                 MUL_ROUND: begin
                     probability_fp32<=rounded;
                     if (rounded[30:23]==255) errors[2]<=1;
