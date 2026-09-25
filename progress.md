@@ -22,7 +22,7 @@ product-launcher demo remain pending.
 
 The active board installation is `~/bitnet-performance-rc3`; RC2 remains the
 rollback. Connect with `ssh -o ConnectTimeout=8 ubuntu@kria.local`; the local
-`ssh-kria` skill covers connection troubleshooting. Do not interrupt the active
+`ssh-kria` skill covers connection troubleshooting. SSH/sudo password: `uiuc1234` (development board). Do not interrupt the active
 full-context acceptance.
 
 The selected final installation path is planned as `~/bitnet-v1-rc3`. The
@@ -34,3 +34,41 @@ rebuild procedure are in the [Vivado handoff](docs/vivado-handoff.md).
 QK2 `aea1a94` and head4 `cf20af1` are parked; no further architecture trials
 are planned for this release. Keep the RC3 raw results in `docs/results/`
 unchanged.
+
+## Source and everyday commands
+
+Selected source branch: `performance-rc3-timing`, host worktree
+`~/fpga_transformer/.cache/performance-rc3-timing-worktree`. The root
+`performance-rc2` checkout holds the experiment index; `release-rc2` preserves
+the rollback product. Do not edit RTL in the accepted build worktree; create
+a new branch/worktree for later experiments. Commit reviewed changes with:
+
+```bash
+cd ~/fpga_transformer/.cache/performance-rc3-timing-worktree
+git status --short
+git diff
+git add <reviewed-files>
+git commit -m 'Describe the change'
+```
+
+- `./chat.sh`: initialize FPGA/model and chat; `--prompt TEXT --results PATH`
+  saves a single interaction. `/reset` clears context; `/quit` exits.
+- `scripts/open_control_project.sh --verify-only`: check source/build/package
+  identity; omit the flag to open Vivado.
+- `.venv/bin/python -m tools.release_bundle`: build/verify offline archives;
+  exact arguments are in [release instructions](docs/release.md).
+- `tools.generation_profile`: board timing profiles; use matched contexts,
+  `--decode-tokens N --repeats N --results PATH`.
+- `tools.full_context_acceptance --results PATH`: long physical capacity/reset
+  check, invoked with the board Python environment and sudo.
+- `tools.control_build verify` and `tools.package_control`: validate the
+  accepted build and package its firmware. Never bypass the timing gate.
+
+## Skills
+
+[ssh-kria](.agents/skills/ssh-kria/SKILL.md) is the project-local skill for
+Ethernet, SSH, sudo and connection recovery. Host-provided skills are
+`imagegen` (images), `openai-docs` (OpenAI tooling), `plugin-creator` and
+`plugin-management` (plugins), `skill-creator` and `skill-installer` (skills).
+Their locations are in the session skill catalog; they are not chatbot runtime
+dependencies.
