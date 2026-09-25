@@ -1,5 +1,11 @@
 # RC4 250 MHz timing work
 
+**Latest:** branch `rc4`, RTL/BD `db55a40`; full synthesis passed.
+V4 implementation is running (`build/rc4-implementation-v4.log`). Core:
+82,650 LUTs / 66,739 registers / 134 BRAM / 1,194 DSP; estimated core
+setup slack -1.062 ns at 4 ns. Routed closure and board performance are
+unverified. RC3 remains deployed; board prompts are capped at 32 inputs.
+
 RC4 targets a 4 ns PL clock. `boards/kv260/board_config.tcl` now requests
 250 MHz, but this is a configuration target only: no current full-chip RC4
 result, full-chip route, bitstream, or board result establishes 250 MHz closure. RC3
@@ -220,3 +226,9 @@ Estimated 4 ns setup slack is **-1.062 ns**, improved from -1.737 ns in v3.
 Leading remaining paths are vector descriptor validation and FP32 rounding
 preparation; delay is mostly estimated routing. Full synthesis is finishing
 the rebuilt AXI infrastructure; physical timing remains unverified.
+
+Full V4 synthesis completed successfully at 14:09 PDT. The unchanged canonical
+implementation flow is now running with source-hash verification and the
+4 ns setup/hold gate. The new combined QK/softmax integration check passed
+20 commands and 125 probabilities, including stalls/reset and at most 32
+context tokens (`v4-attention_probability_sim.json`).
