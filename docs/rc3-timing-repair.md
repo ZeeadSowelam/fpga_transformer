@@ -20,3 +20,9 @@ placement, routing and board performance remain unverified. Build with
 `vivado -mode batch -source scripts/build_control.tcl`; deploy only after its
 setup/hold acceptance gate passes. Compare matched RC2 chat outputs and speed.
 If this repair fails, park the candidate instead of extending the repair loop.
+
+Placement passed at 100,110 LUTs (85.48%), 134 BRAM tiles and 1,197 DSPs.
+This leaves 17,010 LUTs; the isolated two-engine QK estimate adds 9,736,
+so QK widening is plausible as a separate trial, not a proven fit. Routing
+and setup/hold acceptance remain pending. Placed utilization is archived
+beside the synthesis evidence.
