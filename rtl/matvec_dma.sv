@@ -78,6 +78,12 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
     logic [127:0] rd_data, packed_results;
     logic rd_valid, rd_take, rd_last, packed_valid, packed_last, wr_take;
+    logic [128:0] result_fifo[0:1];
+    logic [1:0] result_fifo_count;
+    logic result_fifo_read, result_fifo_write, writer_take;
+    logic [127:0] writer_data;
+    logic writer_valid, writer_last;
+    logic fifo_push, fifo_pop;
     logic [31:0] rd_beats, rd_wait, wr_beats;
     logic core_ready, core_done, core_busy, activation_ready, weight_ready;
     logic [3:0] core_errors;
@@ -117,8 +123,33 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     assign cmd_ready = resetn && !busy;
     assign rd_take = state == SCALE_READ || (state == ACTIVATIONS ?
                     (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_ready);
+    // The packer's ready path ends at registered FIFO occupancy, regardless of
+    // AXI write readiness. The second slot absorbs a stalled writer.
+    assign wr_take = resetn && result_fifo_count != 2;
+    assign writer_valid = result_fifo_count != 0;
+    assign {writer_last,writer_data} = result_fifo[result_fifo_read];
+    assign fifo_push = packed_valid && wr_take;
+    assign fifo_pop = writer_valid && writer_take;
     assign pack_ready = !packed_valid || wr_take;
     assign result_ready = bf16_output ? scale_ready : pack_ready;
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            result_fifo_count <= 0;
+            result_fifo_read <= 0;
+            result_fifo_write <= 0;
+        end else begin
+            if (fifo_push) begin
+                result_fifo[result_fifo_write] <= {packed_last,packed_results};
+                result_fifo_write <= !result_fifo_write;
+            end
+            if (fifo_pop) result_fifo_read <= !result_fifo_read;
+            case ({fifo_push,fifo_pop})
+                2'b10: result_fifo_count <= result_fifo_count + 1'b1;
+                2'b01: result_fifo_count <= result_fifo_count - 1'b1;
+                default: ;
+            endcase
+        end
+    end
 
     bf16_projection_scale scaler (
         .clk(clk),.resetn(resetn),.in_valid(result_valid && bf16_output),.in_ready(scale_ready),
@@ -198,7 +229,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     axi_write_stream writer (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(wr_ready),
         .cmd_addr(result_addr), .cmd_bytes(result_bytes), .busy(), .done(wr_done), .error(wr_error),
-        .data(packed_results), .data_valid(packed_valid), .data_ready(wr_take), .data_last(packed_last),
+        .data(writer_data), .data_valid(writer_valid), .data_ready(writer_take), .data_last(writer_last),
         .cycles(), .beats(wr_beats), .address_stalls(), .data_stalls(), .response_wait(),
         .m_axi_awaddr(m_axi_awaddr),
         .m_axi_awlen(m_axi_awlen),
