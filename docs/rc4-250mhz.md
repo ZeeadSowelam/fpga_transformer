@@ -1,11 +1,12 @@
 # RC4 250 MHz timing work
 
-**Latest:** branch `rc4`, RTL `9b23a33`, unchanged BD `db55a40`.
-V5 core/top synthesis is running (`build/rc4-core-synth-v5.log`), reusing
-unchanged AXI IP. V4 routed setup failed at -2.271 ns (hold +0.011 ns);
-its checkpoint is preserved in `build/rc4-v4-implementation/`. V5 adds tested
-pipeline stages and a two-entry matvec output FIFO. Routed closure and board
-performance remain unverified. RC3 is deployed; contexts are capped at 32 tokens.
+**Latest:** branch `rc4`, tested candidate `0387038`, unchanged BD `db55a40`.
+V5 synthesis passed (83,962 LUTs, 68,530 registers, 134 BRAMs, 1,194 DSPs),
+but estimated 4 ns core setup remains -1.043 ns. Its checkpoint/input hashes
+are at `build/rc4-v5-synthesis/`. The remaining top paths combine FP32 leading-bit
+detection and exponent/shift selection; the tested split is being applied to
+those measured callers before another synthesis/route. RC3 remains deployed;
+contexts are capped at 32 tokens. No RC4 timing closure or speedup is claimed.
 
 RC4 targets a 4 ns PL clock. `boards/kv260/board_config.tcl` now requests
 250 MHz, but this is a configuration target only: no current full-chip RC4
@@ -260,3 +261,12 @@ checkpoint was saved; it remained below -2 ns. The frozen implementation and
 input hashes are at `build/rc4-v4-implementation/`. V5 reuses unchanged BD/IP
 synthesis, rebuilding the modified RTL and top level before another 4 ns route.
 No long-context tests, deployment, or measured RC4 speedup yet.
+
+V5 synthesis completed at 14:51 PDT. No V5 route was launched: core timing
+identifies remaining QK scaling, vector normalization, softmax, FMA and RoPE
+round-preparation paths. The initial QK/vector follow-up (`0387038`) passed
+20 QK commands/125 scores and 47 quick vector DMA commands. Additional splits
+are staged only for the measured same-family paths; preserve exact accumulation
+order, pipeline tags and stall behavior. The four-port shared-quant quick test
+is now reproducible directly with `python -m tools.sim_radix3_matvec
+--parallel-dma --ports 4 --shared-quant --quick` (58 commands).
