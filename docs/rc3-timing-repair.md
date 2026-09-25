@@ -16,13 +16,25 @@ partition commands across 2/3/4 ports and nine weighted-V commands (1,560 tokens
 
 Core synthesis completed at 95,167 LUTs, 54,651 registers, 134 BRAM tiles
 and 1,197 DSPs: 3,966 fewer LUTs than the initial candidate. Full-chip
-placement, routing and board performance remain unverified. Build with
+acceptance and board results are recorded below. Build with
 `vivado -mode batch -source scripts/build_control.tcl`; deploy only after its
 setup/hold acceptance gate passes. Compare matched RC2 chat outputs and speed.
 If this repair fails, park the candidate instead of extending the repair loop.
 
 Placement passed at 100,110 LUTs (85.48%), 134 BRAM tiles and 1,197 DSPs.
 This leaves 17,010 LUTs; the isolated two-engine QK estimate adds 9,736,
-so QK widening is plausible as a separate trial, not a proven fit. Routing
-and setup/hold acceptance remain pending. Placed utilization is archived
+so QK widening is plausible as a separate trial, not a proven fit. Final setup/hold acceptance passed (+0.268 ns / +0.012 ns). Placed utilization is archived
 beside the synthesis evidence.
+
+## Board acceptance
+
+The accepted firmware passed chat and matched RC2 output tokens at contexts
+8/128/512, improving decode throughput by 26.1%/14.7%/3.3%. See
+[the experiment journal](performance-rc3.md) for timings and build identity.
+
+Physical attention also passed all 374 reference fixtures and rejected 14
+invalid descriptors. This includes 4096 tokens at positions 4095 and 0,
+in-place output, nonfinite input handling and output canaries.
+[Results](results/rc3-timing-board-2026-09-25/attention-results.json) bind the
+fixture manifest and verified board firmware/source hashes. This establishes
+single-head attention coverage, not full-model 4096-token chat acceptance.
