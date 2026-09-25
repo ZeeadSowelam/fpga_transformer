@@ -1,73 +1,46 @@
-# Fast performance plan
+# Fast FPGA chatbot performance plan
 
-## Goal
+Deliver a reliable chatbot with the transformer running entirely in FPGA
+hardware and the highest practical end-to-end tok/s. Optimize **FMAX, measured
+DDR bandwidth, compute width, buffering and area together** to hide latency and
+minimize starvation and backpressure.
 
-Get the highest reliable end-to-end chatbot tok/s possible on Kria. Tune FMAX,
-measured DDR bandwidth, traffic, compute width, area and timing together. The
-design should hide memory and pipeline latency, feed its compute engines, and
-avoid backpressure. RC2 stays the working rollback until a faster build passes
-on-board chat.
+## Architecture experiments
 
-## Try these architecture changes - up to implimenter to accept or reject or do something different than changes suggested below. 
+- **Use all four HP ports** for the active stage; tune bursts and outstanding reads.
+- **Match compute to bandwidth:** size matvec, attention and LM-head lanes,
+  unpacking, activation banks and buffers to sustain the real feed rate.
+- **Hide latency:** prefetch, double-buffer, pipeline and overlap independent work;
+  remove unnecessary transfers and idle cycles.
+- **Accelerate attention/KV:** widen or overlap the measured long-context bottleneck;
+  try tiled prefill if TTFT dominates.
+- **Balance FMAX against width:** keep clock or lane changes only when board tok/s improves.
+- **Improve packing/layout** when saved DDR traffic outweighs decode and routing costs.
 
-- **Widen the active memory path:** use all 4 available HP ports for the stage running;
-  improve burst length and outstanding reads; measure useful DDR bandwidth on
-  the chatbot, not only in probes.
-- **Size compute to the feed rate:** balance AXI, radix-3 decode, buffering,
-  activation banking, matvec/attention/LM-head lanes and writes. Remove the
-  bottleneck that causes starvation or backpressure.
-- **Hide latency:** pipeline stages, prefetch and double-buffer tiles; overlap
-  independent work; simplify redundant handshakes, copies and idle cycles.
-- **Tune long-context work:** measure attention/KV stage time, then overlap or
-  widen the measured bottleneck. Try tiled multi-token prefill when TTFT is the
-  limiter.
-- **Tune FMAX with width:** test a higher clock only with matching timing and
-  board DDR measurements. Keep it only when end-to-end tok/s improves.
-- **Change packing or memory layout only with evidence:** calculate bytes/token
-  and include decode, placement and routing costs; preserve output correctness.
+These are options, not a checklist: prioritize measured bottlenecks and reject
+changes with poor payoff.
 
-## Fast, lean development rules
+## Fast, lean execution
 
-- Start from `performance-head-signed-columns` (`617bb25`) on a new
-  `performance-rc3` branch/worktree. Its combined-width candidate is the best
-  next experiment, but placement, routed timing and Kria speed still need proof.
-  Create it with:
+- Reuse the existing `performance-rc3` branch/worktree, based on
+  `performance-head-signed-columns` (`617bb25`); preserve `release-rc2` (`2079716`).
+- **Time crunch: short experiments, no rabbit holes.** Allow one implementation
+  attempt and one focused repair per idea; then keep, park or reject it.
+- Build, check timing, run on FPGA, measure, decide. Avoid long simulations;
+  use brief targeted checks when needed. Commit useful milestones.
+- Compare matched prompts/contexts: tok/s, TTFT, useful DDR bandwidth and stalls.
+  Record source/build identity, result and next decision. Probe rates alone are not wins.
+- Use subagents sparingly: **Astra medium** root for architecture, bottleneck
+  analysis and long-running lean supervision; **Sol high** only for heavy
+  implementation after architecture is chosen; **Luna high** for scripting and
+  verification. Keep assignments bounded; use heavy workers only when needed.
 
-  ```sh
-  git worktree add .cache/performance-rc3-worktree -b performance-rc3 performance-head-signed-columns
-  ```
+## Finish
 
-  Preserve `release-rc2` (`2079716`) as rollback.
-- Work in short loops: build the chosen change, deploy to Kria, measure stage
-  stalls/bandwidth and chat tok/s, then decide. Skip long simulations; use a
-  brief targeted simulation only when hardware cannot isolate a specific bug. Feel free to commit when milestones are reached. 
-- Time-box each idea to one implementation pass and one focused repair. If it
-  does not fit, close timing or show a real board gain, record the result and
-  move on. No rabbit holes or endless polishing of probes.
-- Keep a short log of the change, source/build identity, board result and next
-  decision. Compare against RC2 with matched prompts and contexts.
-- Use subagents selectively: **Astra medium** is the root agent for architecture
-  decisions, bottleneck analysis and lean supervision. After architecture is
-  chosen, use **Sol high** for substantial implementation only. Use **Luna high**
-  for scripting or verification. Delegate independent, bounded tasks; avoid
-  heavy workers unless their work is needed.
+Keep only timing-clean, correct board gains. Run broader correctness, recovery
+and 4096-context checks on the winner. Package one-command FPGA initialization
+and chat with per-interaction statistics; update the matching Vivado project,
+documentation and future-work notes, then pause.
 
-## Starting point and release check
-
-The selected candidate combines four projection ports, long bursts, grouped
-attention and a compact three-port vocabulary head. Its 99,133-LUT synthesis
-result is promising; full placement, timing and board speed remain unproven.
-Measure real chatbot DDR bandwidth, tok/s and stalls; theoretical or probe rates
-are not wins by themselves.
-
-Release only after timing closes and Kria chat works. Compare tok/s, TTFT,
-bandwidth and stalls at matched contexts. Track interface and practical DDR-only
-ceilings separately, recalculate bytes/token when traffic changes, and explain
-the gap. Run broad correctness, recovery and 4096-context checks only for a
-strong candidate.
-
-## References
-
-- [RC2 and candidate evidence](docs/rc2-pause.md)
-- [Performance experiment journal](docs/performance-rc2.md) for branch details
-- [Product commands and status](progress.md)
+See [progress](progress.md), [RC2 baseline](docs/rc2-pause.md) and
+[experiment history](docs/performance-rc2.md).

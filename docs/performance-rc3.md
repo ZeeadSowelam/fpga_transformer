@@ -6,19 +6,21 @@ Branch `performance-rc3` starts at `617bb25` (compact signed-column head,
 four projection ports). All 74 recorded build inputs match the preserved
 candidate synthesis receipt. `release-rc2` at `2079716` remains rollback.
 
-A fresh full Vivado build is running in this worktree, preserving the original
-stopped project and avoiding relocated project paths. Command:
+The initial full build failed final setup timing (WNS -0.067 ns; hold
++0.010 ns) and was not deployed. This worktree now builds focused repair
+`6ded974`: registered head partition setup and shared weighted-V merge adder.
+Its targeted checks passed. Command:
 
 ```sh
 /tools/Xilinx/2025.2/Vivado/bin/vivado -mode batch \
   -source scripts/build_control.tcl \
-  -log build/rc3-initial.log -journal build/rc3-initial.jou \
-  > build/rc3-initial-console.log 2>&1
+  -log build/rc3-timing.log -journal build/rc3-timing.jou \
+  > build/rc3-timing-console.log 2>&1
 ```
 
 The first gate is full-chip fit and routed setup/hold closure at 100 MHz.
 There is no accepted RC3 bitstream or measured speedup yet. Inspect the live
-process and log before restarting anything. Initial tool session: `92526`.
+process and log before restarting anything. Repair tool session: `87731`.
 
 ## Board baseline
 
@@ -99,6 +101,11 @@ at most about 17% of the observed decode time; prioritize attention next.
 
 The first RC3 candidate completed placement at 103,954 LUTs, 134 BRAM tiles
 and 1,197 DSPs. Pre-route physical optimization reached +0.012 ns estimated
-setup slack. Routing is active; no final timing or deployable result yet.
-The prepared follow-on is `performance-rc3-head4` at `0740ff7` in its own
+setup slack, but final routing failed as recorded above. The focused repair
+is now synthesizing; its fit, timing and board speed remain unproven.
+The prepared follow-on is `performance-rc3-head4` at `9fddf4c` in its own
 worktree; its build must wait for the current candidate's physical gate.
+
+Both follow-on branches now include the same focused repair. The two-lane QK
+branch is `5c4d94f`. Do not combine both width experiments until the repaired
+full-chip utilization establishes enough routing headroom.
