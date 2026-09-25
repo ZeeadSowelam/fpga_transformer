@@ -38,3 +38,13 @@ in-place output, nonfinite input handling and output canaries.
 [Results](results/rc3-timing-board-2026-09-25/attention-results.json) bind the
 fixture manifest and verified board firmware/source hashes. This establishes
 single-head attention coverage, not full-model 4096-token chat acceptance.
+
+Autonomous generation acceptance also passed: five segments across three
+scenarios cover uninterrupted output, pause/resume, a second prompt and clear
+between scenarios. Output tokens and all three final hidden-state captures
+match the audited reference exactly; the complete model image matched before
+and after execution.
+[Receipt](results/rc3-timing-board-2026-09-25/rc3-timing-generation-results.json).
+The fixture generator refreshed old model-layout metadata from the validated
+CPU references before this run. Active-reset fault injection and full-model
+4096-token completion remain separate checks.
