@@ -67,3 +67,8 @@ It processes a 4094-token prompt, checks the 4096-capacity stop, then clears
 and repeats a short control prompt. Partial progress is saved every 30 seconds.
 Expect hours of hardware prefill; no full-context pass is claimed until the
 physical result completes.
+
+The rebuilt ARM64 transport and updated chat frontend passed a physical
+8-output Hello check with identical tokens, 0.914 s first-token latency and
+3.682 tok/s decode. [Result](results/rc3-timing-board-2026-09-25/timeout-chat.json).
+This short check validates the changed host path, not the long timeout duration.
