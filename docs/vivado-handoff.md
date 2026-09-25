@@ -3,7 +3,8 @@
 This checkout contains the working three-head RC3 candidate, hardware source
 `6ded974`. It is deployed in `~/bitnet-performance-rc3` on Kria. The separate
 QK2 and head4 experiments are parked after their bounded routing attempts.
-Final release packaging and full-context acceptance remain open.
+Full-context acceptance and the fresh offline launcher passed. Final archive
+installation remains to be completed.
 
 ## Inspect the matching project
 

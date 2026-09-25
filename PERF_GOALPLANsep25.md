@@ -42,11 +42,7 @@ Current results: [progress.md](progress.md).
 
 ## Current status — 2026-09-25
 
-Selected candidate: repaired three-head RC3, with routed 100 MHz timing and
-matched RC2 token IDs at contexts 8, 128 and 512. QK2 (`aea1a94`) and head4
-(`cf20af1`) are parked; no more architecture trials are planned for this
-release. The 4096-context boundary/reset acceptance is still running. The validation archive passed fresh offline
-extraction/install; product-launcher acceptance and the final archive remain pending.
-Planned archive: `build/releases/bitnet-kv260-v1-rc3.tar`; planned
-board installation: `~/bitnet-v1-rc3`. Do not call the release complete until
-those physical and package gates pass.
+Selected: repaired three-head RC3, 100 MHz; matched tokens at contexts 8/128/512.
+QK2 and head4 are parked; no further architecture trials this release.
+Full-context capacity/reset, fresh offline installation and launcher chat passed.
+Remaining: final archive, final installation and handoff audit; then finish.

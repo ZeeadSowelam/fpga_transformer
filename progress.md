@@ -14,21 +14,21 @@ Host release checks passed: 94 tests, zero skips, plus firmware/build provenance
 ([receipt](docs/results/rc3-release-2026-09-25/host-tests.json),
 [log](docs/results/rc3-release-2026-09-25/host-tests.log)). Physical attention,
 autonomous pause/resume, second-prompt, clear-between-scenarios and ordinary
-short-profile checks have passed. The full-context 4096 boundary/reset run is
-still active and has not passed. Fresh offline validation-package extraction/install passed, including all
-15 pinned packages and tokenizer checks. The product-launcher demo remains
-pending; [installation receipt](docs/results/rc3-release-2026-09-25/offline-install.json).
+short-profile checks have passed. The full-context 4096 boundary/reset run passed;
+[receipt](docs/results/rc3-release-2026-09-25/full-context-acceptance.json). Fresh offline validation-package extraction/install passed, including all
+15 pinned packages and tokenizer checks. The offline product launcher passed full model readback and exact eight-token
+chat at 3.666 decode tok/s; [chat receipt](docs/results/rc3-release-2026-09-25/launcher-chat.json),
+[model readback](docs/results/rc3-release-2026-09-25/launcher-model-load.json); [installation receipt](docs/results/rc3-release-2026-09-25/offline-install.json).
 
 ## Board and release handoff
 
 The active board installation is `~/bitnet-performance-rc3`; RC2 remains the
 rollback. Connect with `ssh -o ConnectTimeout=8 ubuntu@kria.local`; the local
-`ssh-kria` skill covers connection troubleshooting. SSH/sudo password: `uiuc1234` (development board). Do not interrupt the active
-full-context acceptance.
+`ssh-kria` skill covers connection troubleshooting. SSH/sudo password: `uiuc1234` (development board). The full-context acceptance process exited successfully.
 
 The selected final installation path is planned as `~/bitnet-v1-rc3`. The
 archive `build/releases/bitnet-kv260-v1-rc3.tar` is planned, not yet built or
-accepted. After the pending physical checks, host-side release commands are in
+accepted. Host-side release commands are in
 [release instructions](docs/release.md). The matching XPR, build receipt and
 rebuild procedure are in the [Vivado handoff](docs/vivado-handoff.md).
 

@@ -1,27 +1,26 @@
 # BitNet on Kria KV260
 
-The selected product candidate runs `microsoft/bitnet-b1.58-2B-4T` with the
+The RC3 product runs `microsoft/bitnet-b1.58-2B-4T` with the
 transformer and token scheduling in FPGA programmable logic. RC3 is the
 repaired three-head design; it closes routed 100 MHz timing and preserves the
-RC2 token IDs in matched physical profiles. The final offline archive and
-release acceptance are still pending; no final-release pass is claimed.
+RC2 token IDs in matched physical profiles. Physical full-context capacity and
+recovery acceptance and the fresh offline package launcher have passed.
 
 RC3 measured decode rates are 3.658, 2.398, and 1.143 tokens/s at contexts
 8, 128, and 512. The short Hello response measured 3.682 tokens/s. These
 workloads and source/build receipts are recorded in
 [the RC3 results](docs/performance-rc3.md) and
 [the timing-repair report](docs/rc3-timing-repair.md). Physical full-context
-boundary/reset acceptance is in progress; ordinary pause/resume, second-prompt,
-and clear checks have passed. Fresh offline validation-package installation passed; the launcher demo and
-final archive remain pending.
+boundary/reset acceptance passed, as did pause/resume, second-prompt and clear
+checks. The offline launcher passed full model readback and an eight-token
+chat at 3.666 decode tokens/s. Full-context synthetic prefill took 2 h 54 min;
+capacity acceptance does not claim CPU numerical equivalence at full context.
 See [the release status](docs/release.md),
 [the handoff](progress.md), and [the current finish plan](PERF_GOALPLANsep25.md).
 
-## Run the planned RC3 product on Kria
+## Run RC3 on Kria
 
-The selected final installation path is planned as `~/bitnet-v1-rc3` and is not
-yet an accepted release. Once packaging and acceptance complete, the one-command
-startup will be:
+After installing the offline bundle in `~/bitnet-v1-rc3`, run:
 
 ```bash
 cd ~/bitnet-v1-rc3
@@ -31,8 +30,7 @@ cd ~/bitnet-v1-rc3
 The launcher initializes the FPGA, loads and verifies the model, and opens
 chat. Each response reports first-token latency, decode tokens/s, generation
 time, token count, and context use. Use `/reset` for a new conversation and
-`/quit` to exit. The preceding RC1 archive passed a physical demo; that result
-does not stand in for RC3 release acceptance.
+`/quit` to exit. The 4,096-token capacity includes the conversation and output.
 
 ## Open the deployed Vivado project
 
