@@ -155,3 +155,12 @@ have a 6.4 GB/s raw interface ceiling; the three active head ports have 4.8.
 This supports the fourth head port before more projection width. The ideal
 weight-only four-port ceiling is 5.958 tok/s, excluding KV, activations, compute
 and latency; the board's nominal 19 GB/s DDR rate is not this interface's limit.
+
+The 23 measured token choices at contexts 8/128/512 also match the preserved
+independent CPU/exact-head results in `release-rc2:docs/results/grouped-three-2026-09-20/`.
+Reference source hashes, original profile/result receipt hashes, reconstructed
+audited input hashes, identical prompt histories and every corresponding CPU,
+exact-head and PL token were checked. Receipt:
+`results/rc3-timing-board-2026-09-25/reference-reuse.json`. This reuses existing
+independent CPU evidence; no new CPU execution or full-model hidden/logit
+bit equality is claimed.
