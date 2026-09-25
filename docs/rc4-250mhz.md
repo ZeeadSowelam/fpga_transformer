@@ -177,3 +177,19 @@ five-input/eight-output reference; no new model simulation was run. The matched
 RC3 profile at eight prompt tokens is 3.6578 decode tok/s, TTFT 1.0271 s
 (`docs/results/rc3-timing-board-2026-09-25/profile.json`). Compare exact prompt,
 prefill and decode token IDs when RC4 is ready to deploy.
+
+## First full-chip placement
+
+V3 placed setup slack is **-2.442 ns** at 4 ns; routing is still running.
+Worst families: RoPE coefficient ROM→multiply (6.116 ns); cross-channel AXI
+backpressure (about 5.9 ns); radix-3 decoder ROM→dot DSP (5.433 ns); weighted-V
+round preparation (5.867 ns); RoPE pair input selection→multiply (5.802 ns).
+Most AXI/weighted-V delay is interconnect. These are placed estimates, not final
+routed results.
+
+The next isolated candidate adds full AXI register slices on all four DDR
+master ports, plus staged RoPE/FMA operands and a radix-3 operand register.
+`8f91f2c` (RoPE pairs) passed 28,000 arithmetic pairs using a five-token trace;
+`f3c788b` (radix-3) passed 39 DMA commands and 10 multi-chunk/tail matrices.
+The AXI slices must validate in the block design before the next full build.
+Do not reuse the old BD-only synthesis shortcut after changing AXI topology.

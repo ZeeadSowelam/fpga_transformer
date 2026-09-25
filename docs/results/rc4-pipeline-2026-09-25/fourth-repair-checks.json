@@ -22,6 +22,13 @@
       ],
       "log_sha256": "138141e07d5ec27671a4044e7a442891ad60ecb5d77219ed1b33813b44d8eb01",
       "source_log": "/home/kyle/fpga_transformer/.cache/rc4-next-worktree/build/exp_negative_input_reg_short/xsim.log"
+    },
+    "quantizer": {
+      "pass_lines": [
+        "PASS: 3200 quantizer cases, params=0, backpressure, tags and full-pipeline reset"
+      ],
+      "source_log": "/tmp/rc4_quant_quick/xsim.log",
+      "log_sha256": "992892e819b6cd86e91cb55a77ef65b151f4cd90b6e343aed6b153a715259ad6"
     }
   },
   "sources": {
