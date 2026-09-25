@@ -12,7 +12,8 @@ workloads and source/build receipts are recorded in
 [the RC3 results](docs/performance-rc3.md) and
 [the timing-repair report](docs/rc3-timing-repair.md). Physical full-context
 boundary/reset acceptance is in progress; ordinary pause/resume, second-prompt,
-and clear checks have passed. The fresh offline RC3 archive/demo remain pending.
+and clear checks have passed. Fresh offline validation-package installation passed; the launcher demo and
+final archive remain pending.
 See [the release status](docs/release.md),
 [the handoff](progress.md), and [the current finish plan](PERF_GOALPLANsep25.md).
 

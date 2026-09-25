@@ -15,8 +15,9 @@ Host release checks passed: 94 tests, zero skips, plus firmware/build provenance
 [log](docs/results/rc3-release-2026-09-25/host-tests.log)). Physical attention,
 autonomous pause/resume, second-prompt, clear-between-scenarios and ordinary
 short-profile checks have passed. The full-context 4096 boundary/reset run is
-still active and has not passed. Fresh offline RC3 extraction/install and the
-product-launcher demo remain pending.
+still active and has not passed. Fresh offline validation-package extraction/install passed, including all
+15 pinned packages and tokenizer checks. The product-launcher demo remains
+pending; [installation receipt](docs/results/rc3-release-2026-09-25/offline-install.json).
 
 ## Board and release handoff
 

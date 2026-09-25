@@ -9,9 +9,15 @@ pause/resume/second-prompt/clear checks have passed.
 
 Host release prerequisites and provenance checks passed: 94 tests, zero skips,
 plus firmware/build-source validation ([receipt](results/rc3-release-2026-09-25/host-tests.json),
-[log](results/rc3-release-2026-09-25/host-tests.log)). Fresh offline RC3
-extraction/install and the product-launcher demo remain pending; this is not a
-final release pass.
+[log](results/rc3-release-2026-09-25/host-tests.log)). Fresh offline validation-package
+extraction/install passed. The product-launcher demo remains pending; this is
+not a final release pass.
+
+The validation archive (source `003f46d`) contains 1,392 verified files. Kria
+verified the archive, extracted it into `~/bitnet-rc3-validation`, installed all
+15 pinned packages without network access, and passed tokenizer checks.
+[Archive receipt](results/rc3-release-2026-09-25/validation-archive.json),
+[offline installation receipt](results/rc3-release-2026-09-25/offline-install.json).
 
 The planned archive is `build/releases/bitnet-kv260-v1-rc3.tar`. It will bundle
 committed source, source-matched firmware, the packed model, pinned tokenizer
