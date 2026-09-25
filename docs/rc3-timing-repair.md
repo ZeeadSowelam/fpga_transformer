@@ -14,7 +14,9 @@ partition commands across 2/3/4 ports and nine weighted-V commands (1,560 tokens
 1,152 outputs). Coverage includes descriptor bounds, overlap, setup resets,
 511/512/513-token block boundaries, stalls and error handling.
 
-Full synthesis, routing and board performance remain unverified. Build with
+Core synthesis completed at 95,167 LUTs, 54,651 registers, 134 BRAM tiles
+and 1,197 DSPs: 3,966 fewer LUTs than the initial candidate. Full-chip
+placement, routing and board performance remain unverified. Build with
 `vivado -mode batch -source scripts/build_control.tcl`; deploy only after its
 setup/hold acceptance gate passes. Compare matched RC2 chat outputs and speed.
 If this repair fails, park the candidate instead of extending the repair loop.
