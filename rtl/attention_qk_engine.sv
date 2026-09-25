@@ -19,8 +19,8 @@ module attention_qk_engine (
 );
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
-    // Two independent K rows share a five-cycle accumulator pipeline.
-    // Three bubbles per pair preserve each row's exact accumulation dependency.
+    // Two independent K rows share a six-cycle accumulator pipeline.
+    // Four bubbles per pair preserve each row's exact accumulation dependency.
     // Each row retains the CPU's reversed-adjacent-pair accumulation order.
     typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
     state_t state;
@@ -33,12 +33,14 @@ module attention_qk_engine (
     wire [15:0] query_element=query[operand_element*16+:16];
     // An odd tail uses a dummy second dot, but never reads or emits a second K.
     wire [15:0] key_element=issue_lane && !has_second ? 16'd0 : (issue_lane ? key1[operand_element*16+:16] : key0[operand_element*16+:16]);
-    logic [8:0] valid;
-    logic [8:0] lane;
-    logic [1:0] issue_bubble;
+    logic [10:0] valid;
+    logic [10:0] lane;
+    logic [2:0] issue_bubble;
     logic [15:0] selected_query,selected_key;
+    fp32_round_leading_t product_leading;
     fp32_round_input_t product_round,sum_round,scale_round;
     fp32_shift_round_t product_shifted,sum_shifted,scale_shifted;
+    fp32_add_ordered_t sum_ordered;
     fp32_add_input_t sum_prepared;
     logic [15:0] dot_bf16;
     logic [31:0] score_fp32;
@@ -62,26 +64,28 @@ module attention_qk_engine (
             total[0]<=0; total[1]<=0;
         end else begin
             if (ack) done<=0;
-            valid<={valid[7:0],state==ISSUE && !issue_bubble};
-            lane<={lane[7:0],issue_lane};
+            valid<={valid[9:0],state==ISSUE && !issue_bubble};
+            lane<={lane[9:0],issue_lane};
             if (state==ISSUE && !issue_bubble) begin
                 selected_query<=query_element; selected_key<=key_element;
                 if (query_element[14:7]==255 || key_element[14:7]==255) errors[2]<=1;
             end
             if (valid[0])
                 product_partial<=fp32_mul_partial({selected_query,16'd0},{selected_key,16'd0});
-            if (valid[1]) product_round<=fp32_prepare_round(product_partial);
-            if (valid[2]) product_shifted<=fp32_shift_round(product_round);
-            if (valid[3]) begin
+            if (valid[1]) product_leading<=fp32_classify_round(product_partial);
+            if (valid[2]) product_round<=fp32_finish_prepare_round(product_leading);
+            if (valid[3]) product_shifted<=fp32_shift_round(product_round);
+            if (valid[4]) begin
                 product<=rounded_product;
                 if (rounded_product[30:23]==255) errors[2]<=1;
             end
-            if (valid[4]) sum_prepared<=fp32_prepare_add(total[lane[4]],product);
-            if (valid[5]) sum_partial<=fp32_finish_add(sum_prepared);
-            if (valid[6]) sum_round<=fp32_prepare_round(sum_partial);
-            if (valid[7]) sum_shifted<=fp32_shift_round(sum_round);
-            if (valid[8]) begin
-                total[lane[8]]<=rounded_sum;
+            if (valid[5]) sum_ordered<=fp32_order_add(total[lane[5]],product);
+            if (valid[6]) sum_prepared<=fp32_align_add(sum_ordered);
+            if (valid[7]) sum_partial<=fp32_finish_add(sum_prepared);
+            if (valid[8]) sum_round<=fp32_prepare_round(sum_partial);
+            if (valid[9]) sum_shifted<=fp32_shift_round(sum_round);
+            if (valid[10]) begin
+                total[lane[10]]<=rounded_sum;
                 if (rounded_sum[30:23]==255) errors[2]<=1;
             end
             case (state)
@@ -119,7 +123,7 @@ module attention_qk_engine (
                     else begin
                         issue_lane<=!issue_lane;
                         if (issue_lane) begin
-                            issue_bubble<=3;
+                            issue_bubble<=4;
                             element<=element+1;
                             if (element==127) state<=DRAIN;
                         end

@@ -119,6 +119,14 @@ package bitnet_fp32_pkg;
         logic [51:0] significand;
     } fp32_round_input_t;
 
+    // Register this classification before exponent selection and shifting.
+    // The original partial retains the literal special value and signed zero.
+    typedef struct packed {
+        fp32_partial_t partial;
+        logic [5:0] leading;
+        logic zero;
+    } fp32_round_leading_t;
+
     typedef struct packed {
         logic special;
         logic [31:0] value;
@@ -128,24 +136,37 @@ package bitnet_fp32_pkg;
         logic increment;
     } fp32_shift_round_t;
 
-    function automatic fp32_round_input_t fp32_prepare_round(input fp32_partial_t partial);
+    function automatic fp32_round_leading_t fp32_classify_round(input fp32_partial_t partial);
+        begin
+            fp32_classify_round.partial=partial;
+            fp32_classify_round.leading=fp32_leading52(partial.significand);
+            fp32_classify_round.zero=partial.significand==0;
+        end
+    endfunction
+
+    function automatic fp32_round_input_t fp32_finish_prepare_round(input fp32_round_leading_t classified);
         logic signed [12:0] leading, weight, exponent;
         begin
-            fp32_prepare_round='0;
-            fp32_prepare_round.sign=partial.sign;
-            fp32_prepare_round.significand=partial.significand;
-            if (partial.special || partial.significand==0) begin
-                fp32_prepare_round.special=1;
-                fp32_prepare_round.value=partial.special ? partial.value : {partial.sign,31'd0};
+            fp32_finish_prepare_round='0;
+            fp32_finish_prepare_round.sign=classified.partial.sign;
+            fp32_finish_prepare_round.significand=classified.partial.significand;
+            if (classified.partial.special || classified.zero) begin
+                fp32_finish_prepare_round.special=1;
+                fp32_finish_prepare_round.value=classified.partial.special
+                    ? classified.partial.value : {classified.partial.sign,31'd0};
             end else begin
-                leading=13'(fp32_leading52(partial.significand));
-                weight=13'($signed(partial.exponent));
+                leading=13'(classified.leading);
+                weight=13'($signed(classified.partial.exponent));
                 exponent=weight+leading-13'sd23;
-                fp32_prepare_round.exponent=exponent;
-                fp32_prepare_round.subnormal=exponent<=0;
-                fp32_prepare_round.shift=exponent<=0 ? 13'sd1-weight : leading-13'sd23;
+                fp32_finish_prepare_round.exponent=exponent;
+                fp32_finish_prepare_round.subnormal=exponent<=0;
+                fp32_finish_prepare_round.shift=exponent<=0 ? 13'sd1-weight : leading-13'sd23;
             end
         end
+    endfunction
+
+    function automatic fp32_round_input_t fp32_prepare_round(input fp32_partial_t partial);
+        fp32_prepare_round=fp32_finish_prepare_round(fp32_classify_round(partial));
     endfunction
 
     function automatic fp32_shift_round_t fp32_shift_round(input fp32_round_input_t prepared);
