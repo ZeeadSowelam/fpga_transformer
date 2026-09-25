@@ -32,27 +32,80 @@ package bitnet_fp32_pkg;
                   : (value[15] && value[14:0]!=0) ? 16'd0 : value;
     endfunction
 
-    // Round to nearest, ties to even. Callers keep at most 52 significant bits,
-    // so any shift wide enough to overflow the halfway constant yields zero.
-    function automatic logic [63:0] fp32_round_shift(input logic [63:0] value,
-                                                   input logic signed [12:0] shift);
+    typedef struct packed {
         logic [63:0] retained;
-        logic guard_bit, sticky;
+        logic increment;
+    } fp32_shift_bits_t;
+
+    // Each fixed shift jams discarded bits into bit zero. With two extra low
+    // bits, the result carries retained bits, guard, and sticky together.
+    // Callers keep at most 52 significant bits, so a shift of 64 rounds to 0.
+    function automatic fp32_shift_bits_t fp32_shift_bits(input logic [63:0] value,
+                                                          input logic signed [12:0] shift);
+        logic [65:0] jammed;
         logic [5:0] distance;
         begin
+            fp32_shift_bits='0;
             distance=6'(shift);
-            guard_bit=0; sticky=0; retained=0;
-            if (shift<=0) fp32_round_shift=value << -shift;
-            else if (shift>=64) fp32_round_shift=0;
-            else begin
-                retained=value >> distance;
-                guard_bit=value[distance-6'd1];
-                // Constant bit tests avoid a shifted mask followed by a
-                // 64-bit subtract and magnitude comparison on the round path.
-                for (integer bit_index=0;bit_index<63;bit_index++)
-                    if (7'(bit_index)+7'd1 < {1'b0,distance}) sticky=sticky | value[bit_index];
-                fp32_round_shift=retained + {63'd0,(guard_bit && (sticky || retained[0]))};
+            if (shift<=0) fp32_shift_bits.retained=value << -shift;
+            else if (shift<64) begin
+                jammed={value,2'b00};
+                if (distance[5]) jammed=(jammed>>32) | {65'd0,(|jammed[31:0])};
+                if (distance[4]) jammed=(jammed>>16) | {65'd0,(|jammed[15:0])};
+                if (distance[3]) jammed=(jammed>>8) | {65'd0,(|jammed[7:0])};
+                if (distance[2]) jammed=(jammed>>4) | {65'd0,(|jammed[3:0])};
+                if (distance[1]) jammed=(jammed>>2) | {65'd0,(|jammed[1:0])};
+                if (distance[0]) jammed=(jammed>>1) | {65'd0,jammed[0]};
+                fp32_shift_bits.retained=jammed[65:2];
+                fp32_shift_bits.increment=jammed[1] && (jammed[0] || jammed[2]);
             end
+        end
+    endfunction
+
+    function automatic logic [63:0] fp32_round_shift(input logic [63:0] value,
+                                                   input logic signed [12:0] shift);
+        fp32_shift_bits_t shifted;
+        begin
+            shifted=fp32_shift_bits(value,shift);
+            fp32_round_shift=shifted.retained+{63'd0,shifted.increment};
+        end
+    endfunction
+
+    // Select the highest set bit in six balanced groups. Zero maps to zero.
+    function automatic logic [5:0] fp32_leading52(input logic [51:0] value);
+        logic [31:0] block32;
+        logic [15:0] block16;
+        logic [7:0] block8;
+        logic [3:0] block4;
+        logic [1:0] block2;
+        logic [5:0] index;
+        begin
+            index[5]=|value[51:32];
+            block32=index[5] ? {12'd0,value[51:32]} : value[31:0];
+            index[4]=|block32[31:16];
+            block16=index[4] ? block32[31:16] : block32[15:0];
+            index[3]=|block16[15:8];
+            block8=index[3] ? block16[15:8] : block16[7:0];
+            index[2]=|block8[7:4];
+            block4=index[2] ? block8[7:4] : block8[3:0];
+            index[1]=|block4[3:2];
+            block2=index[1] ? block4[3:2] : block4[1:0];
+            index[0]=block2[1];
+            fp32_leading52=index;
+        end
+    endfunction
+
+    function automatic logic [26:0] fp32_shift_right_jam27(input logic [26:0] value,
+                                                              input logic [4:0] distance);
+        logic [26:0] shifted;
+        begin
+            shifted=value;
+            if (distance[4]) shifted=(shifted>>16) | {26'd0,(|shifted[15:0])};
+            if (distance[3]) shifted=(shifted>>8) | {26'd0,(|shifted[7:0])};
+            if (distance[2]) shifted=(shifted>>4) | {26'd0,(|shifted[3:0])};
+            if (distance[1]) shifted=(shifted>>2) | {26'd0,(|shifted[1:0])};
+            if (distance[0]) shifted=(shifted>>1) | {26'd0,shifted[0]};
+            fp32_shift_right_jam27=shifted;
         end
     endfunction
 
@@ -66,6 +119,15 @@ package bitnet_fp32_pkg;
         logic [51:0] significand;
     } fp32_round_input_t;
 
+    typedef struct packed {
+        logic special;
+        logic [31:0] value;
+        logic sign, subnormal;
+        logic signed [12:0] exponent;
+        logic [24:0] retained;
+        logic increment;
+    } fp32_shift_round_t;
+
     function automatic fp32_round_input_t fp32_prepare_round(input fp32_partial_t partial);
         logic signed [12:0] leading, weight, exponent;
         begin
@@ -76,8 +138,7 @@ package bitnet_fp32_pkg;
                 fp32_prepare_round.special=1;
                 fp32_prepare_round.value=partial.special ? partial.value : {partial.sign,31'd0};
             end else begin
-                leading=0;
-                for(integer i=0;i<52;i++) if(partial.significand[i]) leading=13'(i);
+                leading=13'(fp32_leading52(partial.significand));
                 weight=13'($signed(partial.exponent));
                 exponent=weight+leading-13'sd23;
                 fp32_prepare_round.exponent=exponent;
@@ -87,47 +148,39 @@ package bitnet_fp32_pkg;
         end
     endfunction
 
-    function automatic logic [31:0] fp32_finish_round(input fp32_round_input_t prepared);
-        logic [63:0] rounded;
+    function automatic fp32_shift_round_t fp32_shift_round(input fp32_round_input_t prepared);
+        fp32_shift_bits_t bits;
+        begin
+            bits=fp32_shift_bits({12'd0,prepared.significand},$signed(prepared.shift));
+            fp32_shift_round='{special:prepared.special,value:prepared.value,
+                sign:prepared.sign,subnormal:prepared.subnormal,exponent:prepared.exponent,
+                retained:bits.retained[24:0],increment:bits.increment};
+        end
+    endfunction
+
+    function automatic logic [31:0] fp32_pack_round(input fp32_shift_round_t shifted);
+        logic [24:0] rounded;
         logic signed [12:0] exponent;
         begin
-            rounded=fp32_round_shift({12'd0,prepared.significand},$signed(prepared.shift));
-            exponent=$signed(prepared.exponent);
-            if(prepared.special) fp32_finish_round=prepared.value;
-            else if(prepared.subnormal) fp32_finish_round={prepared.sign,7'd0,rounded[23:0]};
+            rounded=shifted.retained+{24'd0,shifted.increment};
+            exponent=$signed(shifted.exponent);
+            if(shifted.special) fp32_pack_round=shifted.value;
+            else if(shifted.subnormal) fp32_pack_round={shifted.sign,7'd0,rounded[23:0]};
             else begin
                 if(rounded[24]) begin rounded=rounded>>1;exponent=exponent+13'sd1;end
-                fp32_finish_round=exponent>=255 ? {prepared.sign,8'hff,23'd0}
-                    : {prepared.sign,8'(exponent),rounded[22:0]};
+                fp32_pack_round=exponent>=255 ? {shifted.sign,8'hff,23'd0}
+                    : {shifted.sign,8'(exponent),rounded[22:0]};
             end
         end
     endfunction
 
+    function automatic logic [31:0] fp32_finish_round(input fp32_round_input_t prepared);
+        fp32_finish_round=fp32_pack_round(fp32_shift_round(prepared));
+    endfunction
+
     function automatic logic [31:0] fp32_round(input fp32_partial_t partial);
-        logic signed [12:0] leading, exponent, weight;
-        logic [63:0] rounded;
         begin
-            // Reinterpret explicitly: packed struct members are not reliably
-            // treated as signed by every tool.
-            weight=13'($signed(partial.exponent));
-            if (partial.special) fp32_round=partial.value;
-            else if (partial.significand==0) fp32_round={partial.sign,31'd0};
-            else begin
-                leading=0;
-                for (integer index=0;index<52;index++) if (partial.significand[index]) leading=13'(index);
-                exponent=weight+leading-13'sd23;
-                if (exponent<=0) begin
-                    // Subnormal encoding; a rounding carry promotes the value to
-                    // the smallest normal, which this bit pattern already is.
-                    rounded=fp32_round_shift({12'd0,partial.significand},13'sd1-weight);
-                    fp32_round={partial.sign,7'd0,rounded[23:0]};
-                end else begin
-                    rounded=fp32_round_shift({12'd0,partial.significand},leading-13'sd23);
-                    if (rounded[24]) begin rounded=rounded >> 1; exponent=exponent+13'sd1; end
-                    fp32_round=exponent>=255 ? {partial.sign,8'hff,23'd0}
-                                             : {partial.sign,8'(exponent),rounded[22:0]};
-                end
-            end
+            fp32_round=fp32_finish_round(fp32_prepare_round(partial));
         end
     endfunction
 
@@ -135,44 +188,79 @@ package bitnet_fp32_pkg;
         fp32_special='{special:1'b1,value:value,sign:1'b0,exponent:12'sd0,significand:52'd0};
     endfunction
 
+    // Register this value between alignment and the signed significand sum.
+    typedef struct packed {
+        logic special;
+        logic [31:0] value;
+        logic major_sign, same_sign, zero_sign;
+        logic signed [11:0] exponent;
+        logic [26:0] major_significand, minor_significand;
+    } fp32_add_input_t;
+
     // Guard, round and sticky bits below the aligned significands. Massive
     // cancellation only happens when the exponents differ by at most one, and
     // that case discards nothing, so three extra bits round correctly.
-    function automatic fp32_partial_t fp32_add_partial(input logic [31:0] a, b);
+    function automatic fp32_add_input_t fp32_prepare_add(input logic [31:0] a, b);
         logic [31:0] major, minor;
         logic [8:0] major_exponent, minor_exponent;
-        logic [26:0] aligned;
-        logic [51:0] extended;
-        logic [27:0] sum;
-        integer shift;
-        logic sticky, sign;
+        logic [8:0] exponent_delta;
+        logic [4:0] distance;
         begin
-            if (fp32_is_nan(a) || fp32_is_nan(b)) fp32_add_partial=fp32_special(FP32_QNAN);
+            fp32_prepare_add='0;
+            if (fp32_is_nan(a) || fp32_is_nan(b)) begin
+                fp32_prepare_add.special=1;
+                fp32_prepare_add.value=FP32_QNAN;
+            end
             else if (fp32_is_inf(a) && fp32_is_inf(b))
-                fp32_add_partial=fp32_special(a[31]==b[31] ? a : FP32_QNAN);
-            else if (fp32_is_inf(a)) fp32_add_partial=fp32_special(a);
-            else if (fp32_is_inf(b)) fp32_add_partial=fp32_special(b);
+                begin
+                    fp32_prepare_add.special=1;
+                    fp32_prepare_add.value=a[31]==b[31] ? a : FP32_QNAN;
+                end
+            else if (fp32_is_inf(a)) begin
+                fp32_prepare_add.special=1;
+                fp32_prepare_add.value=a;
+            end
+            else if (fp32_is_inf(b)) begin
+                fp32_prepare_add.special=1;
+                fp32_prepare_add.value=b;
+            end
             else begin
                 major=b[30:0]>a[30:0] ? b : a;
                 minor=b[30:0]>a[30:0] ? a : b;
                 major_exponent=major[30:23]==0 ? 9'd1 : {1'b0,major[30:23]};
                 minor_exponent=minor[30:23]==0 ? 9'd1 : {1'b0,minor[30:23]};
-                shift=integer'(major_exponent)-integer'(minor_exponent);
-                if (shift>31) shift=31;
-                aligned={major[30:23]!=0,major[22:0],3'd0};
-                extended={25'd0,minor[30:23]!=0,minor[22:0],3'd0};
-                sticky=(extended & ((52'd1 << shift)-1))!=0;
-                extended=(extended >> shift) | {51'd0,sticky};
-                sum=major[31]==minor[31] ? {1'b0,aligned}+{1'b0,extended[26:0]}
-                                         : {1'b0,aligned}-{1'b0,extended[26:0]};
-                // An exact cancellation is +0 under round to nearest; two zero
-                // operands keep a negative sign only when both are negative.
-                sign=sum==0 ? (a[31] && b[31]) : major[31];
-                fp32_add_partial='{special:1'b0,value:32'd0,sign:sign,
-                                   exponent:$signed({3'd0,major_exponent})-12'sd3,
-                                   significand:{24'd0,sum}};
+                exponent_delta=major_exponent-minor_exponent;
+                distance=exponent_delta>9'd31 ? 5'd31 : exponent_delta[4:0];
+                fp32_prepare_add.major_sign=major[31];
+                fp32_prepare_add.same_sign=major[31]==minor[31];
+                fp32_prepare_add.zero_sign=a[31] && b[31];
+                fp32_prepare_add.exponent=$signed({3'd0,major_exponent})-12'sd3;
+                fp32_prepare_add.major_significand={major[30:23]!=0,major[22:0],3'd0};
+                fp32_prepare_add.minor_significand=fp32_shift_right_jam27(
+                    {minor[30:23]!=0,minor[22:0],3'd0},distance);
             end
         end
+    endfunction
+
+    function automatic fp32_partial_t fp32_finish_add(input fp32_add_input_t prepared);
+        logic [27:0] sum;
+        logic sign;
+        begin
+            if (prepared.special) fp32_finish_add=fp32_special(prepared.value);
+            else begin
+                sum=prepared.same_sign
+                    ? {1'b0,prepared.major_significand}+{1'b0,prepared.minor_significand}
+                    : {1'b0,prepared.major_significand}-{1'b0,prepared.minor_significand};
+                // Exact cancellation is +0, except for two negative zeros.
+                sign=sum==0 ? prepared.zero_sign : prepared.major_sign;
+                fp32_finish_add='{special:1'b0,value:32'd0,sign:sign,
+                                  exponent:prepared.exponent,significand:{24'd0,sum}};
+            end
+        end
+    endfunction
+
+    function automatic fp32_partial_t fp32_add_partial(input logic [31:0] a, b);
+        fp32_add_partial=fp32_finish_add(fp32_prepare_add(a,b));
     endfunction
 
     function automatic fp32_partial_t fp32_mul_partial(input logic [31:0] a, b);

@@ -120,13 +120,46 @@ def synthetic(corpus, rng):
                    None,length=length)
 
 
-def from_reference(corpus, trace, weights, layer=0):
+def synthetic_quick(corpus, rng):
+    """Bounded smoke corpus: small stalled cases and one pass over wide rows."""
+    patterns=[np.zeros(24,dtype=np.uint16),
+              np.full(24,0x3f80,dtype=np.uint16),
+              rng.integers(0,0x7f80,24,dtype=np.uint16)]
+    for index,a in enumerate(patterns):
+        b=np.roll(a,1)
+        for operation in [OP_COPY,OP_ADD,OP_MUL,OP_RELU2]:
+            corpus.add(operation,a,b if operation in (OP_ADD,OP_MUL) else None,
+                       elementwise(operation,a,b),delay_mode=index%2)
+        corpus.add(OP_RMSNORM,a,np.full(24,0x3f80,dtype=np.uint16),
+                   rms_norm(a,np.full(24,0x3f80,dtype=np.uint16)),delay_mode=index%2)
+    # Exercise the two regular model widths and the intermediate 2048 width
+    # once per operation. This keeps quick mode independent of sequence length.
+    for length in [2048,2560,6912]:
+        a=rng.integers(0,0x7f80,length,dtype=np.uint16)
+        b=rng.integers(0,0x7f80,length,dtype=np.uint16)
+        weight=np.full(length,0x3f80,dtype=np.uint16)
+        for operation in [OP_COPY,OP_ADD,OP_MUL,OP_RELU2]:
+            corpus.add(operation,a,b if operation in (OP_ADD,OP_MUL) else None,
+                       elementwise(operation,a,b),delay_mode=0)
+        corpus.add(OP_RMSNORM,a,weight,rms_norm(a,weight),delay_mode=1)
+    # Verify last-marker errors, rejected descriptors, and active reset handling.
+    a=patterns[-1]
+    corpus.add(OP_ADD,a,a,elementwise(OP_ADD,a,a),corrupt_a_last=True,
+               corrupt_b_last=True,delay_mode=1)
+    for length,operation in [(0,OP_ADD),(32,5)]:
+        corpus.add(operation,np.zeros(8,dtype=np.uint16),np.zeros(8,dtype=np.uint16),
+                   None,length=length)
+
+
+def from_reference(corpus, trace, weights, layer=0, max_contexts=None):
     """Every captured normalization, activation, gating and residual vector."""
     counts={}
     for site in NORMALIZATION_SITES:
         rows=trace[site+'.input']
         rows=rows.reshape(-1,rows.shape[-1])
         want=trace[site+'.output'].reshape(rows.shape)
+        if max_contexts is not None:
+            rows=rows[:max_contexts]; want=want[:max_contexts]
         weight=weights[f'model.layers.{layer}.'+site+'.weight']
         for index,(row,expected) in enumerate(zip(rows,want)):
             corpus.add(OP_RMSNORM,row,weight,expected,delay_mode=index%2)
@@ -135,6 +168,9 @@ def from_reference(corpus, trace, weights, layer=0):
     activated=trace['mlp.act_fn.output'].reshape(-1,6912)
     up=trace['mlp.up_proj.output'].reshape(-1,6912)
     gated=trace['mlp.ffn_sub_norm.input'].reshape(-1,6912)
+    if max_contexts is not None:
+        gate=gate[:max_contexts]; activated=activated[:max_contexts]
+        up=up[:max_contexts]; gated=gated[:max_contexts]
     for index in range(len(gate)):
         corpus.add(OP_RELU2,gate[index],None,activated[index],delay_mode=index%2)
         corpus.add(OP_MUL,activated[index],up[index],gated[index],delay_mode=index%2)
@@ -146,6 +182,8 @@ def from_reference(corpus, trace, weights, layer=0):
                 trace['layer_output'])]
     for name,left,right,want in residuals:
         left=left.reshape(-1,2560); right=right.reshape(-1,2560); want=want.reshape(-1,2560)
+        if max_contexts is not None:
+            left=left[:max_contexts]; right=right[:max_contexts]; want=want[:max_contexts]
         for index in range(len(left)):
             corpus.add(OP_ADD,left[index],right[index],want[index],delay_mode=index%2)
             counts['residual.'+name]=counts.get('residual.'+name,0)+2560
@@ -167,17 +205,18 @@ def load_weights(manifest, image, layer=0):
     return wanted
 
 
-def generate(output, reference, manifest, image, layer=0):
+def generate(output, reference, manifest, image, layer=0, quick=False):
     rng=np.random.default_rng(69120)
     corpus=Corpus()
-    synthetic(corpus,rng)
+    (synthetic_quick if quick else synthetic)(corpus,rng)
     counts={}
     if reference is not None:
         record=json.loads((reference/'results.json').read_text())
         if not record['passed'] or sha256(reference/'layer_vectors.npz')!=record['vectors_sha256']:
             raise ValueError('Reference trace provenance mismatch')
         with np.load(reference/'layer_vectors.npz') as trace:
-            counts=from_reference(corpus,trace,load_weights(manifest,image,layer),layer)
+            counts=from_reference(corpus,trace,load_weights(manifest,image,layer),layer,
+                                  max_contexts=32 if quick else None)
     output.mkdir(parents=True,exist_ok=True)
     (output/'descriptors.hex').write_text(
         ''.join(f'{word:032x}\n' for word in corpus.descriptor_words()))
@@ -196,17 +235,21 @@ def generate(output, reference, manifest, image, layer=0):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--reference',type=Path,default=ROOT/'build/reference/layer0_norm')
+    parser.add_argument('--reference',type=Path)
     parser.add_argument('--manifest',type=Path,default=ROOT/'build/model/manifest.json')
     parser.add_argument('--image',type=Path,default=ROOT/'build/model/model.bin')
     parser.add_argument('--no-reference',action='store_true')
+    parser.add_argument('--quick',action='store_true',
+                        help='Use bounded synthetic vectors and at most 32 reference contexts')
     parser.add_argument('--layer',type=int,default=0,choices=range(30))
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
     output=ROOT/'build/vector_sim'
     (output/'results.json').unlink(missing_ok=True)
-    metadata=generate(output,None if args.no_reference else args.reference,args.manifest,args.image,args.layer)
+    reference=None if args.no_reference or (args.quick and args.reference is None) else (
+        args.reference or ROOT/'build/reference/layer0_norm')
+    metadata=generate(output,reference,args.manifest,args.image,args.layer,quick=args.quick)
     print(json.dumps(metadata,indent=2),flush=True)
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv',
              'rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv','tests/bf16_vector_tb.sv']
@@ -226,7 +269,7 @@ def main():
     if any(sha256(ROOT/p)!=h for p,h in hashes.items()):
         raise SystemExit('Sources changed during simulation')
     record=dict(passed=True,**metadata,sources=hashes,layer=args.layer,
-                reference_sha256=None if args.no_reference else sha256(args.reference/'layer_vectors.npz'),
+                reference_sha256=None if reference is None else sha256(reference/'layer_vectors.npz'),
                 scope='Vector core arithmetic and stream protocol; synthetic cases and independent CPU layer vectors. No DMA or deployment.')
     (output/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 

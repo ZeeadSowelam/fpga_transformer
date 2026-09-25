@@ -1,0 +1,91 @@
+# RC4 250 MHz timing work
+
+RC4 targets a 4 ns PL clock. `boards/kv260/board_config.tcl` now requests
+250 MHz, but this is a configuration target only: no current full-chip RC4
+result, full-chip route, bitstream, or board result establishes 250 MHz closure. RC3
+remains the deployed fallback.
+
+## Baseline evidence
+
+The fastest useful baseline was a report-only read of RC3's routed, post-route
+physical-optimization checkpoint:
+
+`../../performance-rc3-timing-worktree/build/control/project/bitnet_control.runs/impl_1/system_wrapper_postroute_physopt.dcp`
+
+Vivado 2025.2 reopened the placed and routed checkpoint and generated the
+reports in `build/rc4-baseline/`. At its original 10 ns clock,
+the report shows WNS +0.268 ns and WHS +0.012 ns. The first setup path is in
+grouped attention QK: `scale_partial_reg[significand][7]` to `errors_reg[2]`,
+with a 9.452 ns data path, 29 logic levels, and 5.821 ns of route delay. The
+top 100 paths also cluster in MVM scaling, attention softmax and weighted-V,
+vector arithmetic, and LM-head rounding. See [the full top-100 path report](../build/rc4-baseline/critical-100-10ns.rpt)
+and [the timing summary](../build/rc4-baseline/timing-10ns.rpt).
+
+These numbers describe the RC3 100 MHz implementation. They identify long
+path families for repair; they do not predict RC4's 250 MHz timing. Vivado
+marks the checkpoint's generated-clock `PERIOD` property read-only, so changing
+that property is not a valid retiming method. Use the actual RC4 clock
+configuration for full-chip synthesis and routing before making a closure
+claim.
+
+## RC4 changes and focused checks
+
+RC4 pipelines shared FP32 round/add operations in `bitnet_fp32_pkg`, vector
+arithmetic and cascade accumulation, QK products/sums and score scaling,
+softmax and weighted-V arithmetic, RoPE pairs, projection scaling, LM-head
+rounding, and FMA. The QK issue schedule now spaces dependent row updates to
+preserve accumulation order. The tested circuits use the shared package APIs;
+the component runs below check functionality, not 250 MHz timing.
+
+Bounded regression results reported for this candidate:
+
+| Check | Result |
+| --- | ---: |
+| QK plus softmax, contexts up to 32 | 20 commands, 125 outputs passed |
+| Weighted-V, contexts up to 32 | 11 commands, 79 tokens passed |
+| Vector core quick corpus | 33 commands, 7,248 output beats passed |
+| Cascade-sum quick corpus | 14 reductions passed |
+| RoPE | 28,000 pairs passed |
+| FP32 FMA | 7,824 cases passed |
+| Projection scaling | 5,400 cases passed |
+| LM-head rounding | 14,407 cases passed |
+
+The first QK timing attempt reported -1.192 ns setup slack; the current QK
+pipeline supersedes that RTL and its short functional regression passes. Its
+second isolated route is -0.005 ns setup, +0.055 ns hold: still a timing failure. The
+current six-stage LM-head rounding repair reports +0.228 ns setup and +0.055 ns
+hold in isolation, after an earlier -0.444 ns setup result. Neither isolated
+timing result is a full-chip result. These checks make no performance claim.
+
+The vector and cascade quick checks and the short QK/softmax check can be run
+from the RC4 worktree with:
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/sim_vector.py --quick
+PYTHONPATH=. .venv/bin/python tools/sim_cascade_sum.py --quick
+PYTHONPATH=. .venv/bin/python tools/sim_attention_qk.py --softmax --max-tokens 32 --reference /home/kyle/fpga_transformer/build/reference/layer0_norm
+```
+
+The vector quick corpus exercises all five operations on small rows and once
+at widths 2048, 2560, and 6912, with delayed streams, invalid descriptors,
+marker corruption, and reset coverage. The cascade quick corpus samples
+aligned widths through 6912, includes zero and constant rows, and checks
+stalls, busy-command rejection, and active reset. Optional vector and cascade
+reference inputs are bounded to 32 contexts by the quick modes. The weighted-V
+check above was a separate 11-command run over 79 tokens; the existing general
+weighted-V script has no `--max-tokens` option, so it is not listed as a quick
+command here.
+
+## Acceptance still required
+
+Full-chip synthesis is running from the frozen RTL snapshot, using
+`vivado -mode batch -source scripts/build_control.tcl -tclargs synth`; its log is
+`build/rc4-full-synth.log`. After it completes, run the same command with
+`-tclargs implement` to proceed through
+full-chip implementation and routed setup/hold analysis. Repair the resulting
+critical path families until setup and hold both pass at 4 ns. Then run the
+board acceptance flow with prompts capped at 32 input tokens and compare
+matched short-context output against RC3. Keep RC3 deployed until those full
+chip and board checks pass.
+
+Clock/build/memory host checks: 9 tests passed, including the 250 MHz clock receipt.

@@ -17,17 +17,20 @@ from tools.model_spec import ROOT
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--max-tokens',type=int,default=4096,help='Largest fixture context (1..4096)')
     parser.add_argument('--softmax',action='store_true',help='Test the combined QK/probability engine')
     parser.add_argument('--reference',type=Path,default=ROOT/'build/reference/layer0_norm')
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
+    if not 1 <= args.max_tokens <= 4096: parser.error('--max-tokens must be 1..4096')
     torch.set_num_threads(1)
     rng=np.random.default_rng(4096128)
     cases=[]
     for length,position,flags in [(1,0,0),(5,0,0),(17,8,0),(128,127,0),
                                   (4096,4095,0),(4096,0,0),
-                                  (5,4,1),(5,4,2),(5,4,4),(5,4,8)]:
+                                  (5,4,1),(5,4,2),(5,4,4),(5,4,8),(32,31,0)]:
+        if length>args.max_tokens: continue
         q=bf16_bits(rng.normal(size=128).astype(np.float32))
         k=bf16_bits(rng.normal(size=(length,128)).astype(np.float32))
         cases.append((q,k,position,flags,False))
@@ -51,9 +54,11 @@ def main():
     # Paired rows, odd tails and the weighted-V block boundary must preserve
     # score ordering even when the QK implementation interleaves independent dots.
     for length in (2,3,4,7,511,512,513):
+        if length>args.max_tokens: continue
         query=bf16_bits(rng.normal(size=128).astype(np.float32))
         keys=bf16_bits(rng.normal(size=(length,128)).astype(np.float32))
         cases.append((query,keys,length-1,0,False))
+    cases=[case for case in cases if len(case[1])<=args.max_tokens]
     out=ROOT/('build/attention_probability_sim' if args.softmax else 'build/attention_qk_sim')
     out.mkdir(parents=True,exist_ok=True)
     commands=[]; q_beats=[]; k_beats=[]; scores=[]; metadata=[]

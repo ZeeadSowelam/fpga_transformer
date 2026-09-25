@@ -1,5 +1,10 @@
 # BitNet on Kria KV260
 
+**Development branch `rc4`: targeting 250 MHz.** Timing closure and board
+acceptance are pending; the released product remains RC3. See the
+[RC4 goal](RC4_GOAL.md) and [development checkpoint](docs/rc4-250mhz.md).
+This round uses short tests and board prompts of at most 32 input tokens.
+
 The RC3 product runs `microsoft/bitnet-b1.58-2B-4T` with the
 transformer and token scheduling in FPGA programmable logic. RC3 is the
 repaired three-head design; it closes routed 100 MHz timing and preserves the

@@ -49,14 +49,14 @@ module bf16_rope_tb;
         if (source_index!=count || out_valid) $fatal(1,"Undrained pipeline");
         active=0; out_ready=0; in_valid=1;
         in_low=16'h3f80; in_high=16'h4000; in_cos=16'h3f80; in_sin=0; in_last=1;
-        repeat(6) @(negedge clk); #1; in_valid=0;
+        wait(out_valid); @(negedge clk); #1; in_valid=0;
         if (!out_valid || in_ready || out_low!=16'h3f80 || out_high!=16'h4000 || !out_last || out_error)
             $fatal(1,"RoPE reset setup failed");
         resetn=0; repeat(3) @(negedge clk); #1;
         if (out_valid || in_ready) $fatal(1,"RoPE reset failed");
         resetn=1; in_valid=1;
         @(negedge clk); #1; in_valid=0;
-        repeat(6) @(negedge clk); #1;
+        wait(out_valid); @(negedge clk); #1;
         if (!out_valid || out_low!=16'h3f80 || out_high!=16'h4000 || !out_last || out_error)
             $fatal(1,"RoPE reset recovery failed");
         $display("PASS: %0d RoPE pairs, stalls, last markers and reset",count);

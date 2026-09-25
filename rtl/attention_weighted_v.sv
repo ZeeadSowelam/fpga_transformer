@@ -23,7 +23,8 @@ module attention_weighted_v (
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [3:0] {IDLE,PROBABILITY,LOAD_V,ISSUE,DRAIN,REPLAY_LOAD,
-        MERGE_READ,MERGE_ISSUE,MERGE_ADD,MERGE_NORMALIZE,MERGE_WRITE,READ_OUT,PACK,EMIT} state_t;
+        MERGE_READ,MERGE_ISSUE,MERGE_ADD,MERGE_FINISH_ADD,MERGE_NORMALIZE,
+        MERGE_SHIFT,MERGE_WRITE,READ_OUT,PACK,EMIT} state_t;
     state_t state;
     logic [12:0] tokens,token;
     logic [15:0] probability;
@@ -37,8 +38,8 @@ module attention_weighted_v (
     logic [4:0] output_group;
     wire [4:0] element={beat,word_group};
     wire issue=state==ISSUE;
-    logic [4:0] valid;
-    logic [4:0] address0,address1,address2,address3,address4;
+    logic [7:0] valid;
+    logic [4:0] address0,address1,address2,address3,address4,address5,address6,address7;
     logic first;
     wire [3:0] arithmetic_bad;
     wire [15:0] rounded_output[0:3];
@@ -47,23 +48,27 @@ module attention_weighted_v (
     for (genvar b=0;b<4;b++) begin: bank
         (* ram_style="block" *) logic [31:0] accumulators[0:31];
         (* ram_style="block" *) logic [31:0] totals[0:31];
-        logic [31:0] accumulator_read,total_read,previous,previous_delayed,product;
+        logic [31:0] accumulator_read,total_read,previous,previous_delayed,previous_for_add,product;
         fp32_partial_t product_partial,sum_partial;
+        fp32_add_input_t sum_aligned;
         fp32_round_input_t product_round,sum_round;
-        wire [31:0] rounded_product=fp32_finish_round(product_round);
-        wire [31:0] rounded_sum=fp32_finish_round(sum_round);
+        fp32_shift_round_t product_shift,sum_shift;
+        wire [31:0] rounded_product=fp32_pack_round(product_shift);
+        wire [31:0] rounded_sum=fp32_pack_round(sum_shift);
         assign rounded_output[b]=fp32_to_bf16(total_read);
-        assign arithmetic_bad[b]=(valid[1] && rounded_product[30:23]==255) ||
-            ((valid[4] || state==MERGE_WRITE) && rounded_sum[30:23]==255) ||
+        assign arithmetic_bad[b]=(valid[3] && product[30:23]==255) ||
+            ((valid[7] || state==MERGE_WRITE) && rounded_sum[30:23]==255) ||
             (state==PACK && rounded_output[b][14:7]==255);
         always_ff @(posedge clk) begin
             accumulator_read<=accumulators[state==MERGE_READ ? output_group : element];
             total_read<=totals[output_group];
-            if (resetn && valid[4]) accumulators[address4]<=rounded_sum;
+            if (resetn && valid[7]) accumulators[address7]<=rounded_sum;
             if (resetn && state==MERGE_WRITE) totals[output_group]<=rounded_sum;
         end
         always_ff @(posedge clk) begin
-            if (!resetn) begin previous<=0; previous_delayed<=0; product<=0; end
+            if (!resetn) begin
+                previous<=0; previous_delayed<=0; previous_for_add<=0; product<=0;
+            end
             else begin
                 if (issue) product_partial<=fp32_mul_partial({probability,16'd0},
                     {word[(word_group*4+b)*16+:16],16'd0});
@@ -71,16 +76,25 @@ module attention_weighted_v (
                     product_round<=fp32_prepare_round(product_partial);
                     previous<=first ? 32'd0 : accumulator_read;
                 end
-                if (valid[1]) begin product<=rounded_product; previous_delayed<=previous; end
+                if (valid[1]) begin
+                    product_shift<=fp32_shift_round(product_round);
+                    previous_delayed<=previous;
+                end
+                if (valid[2]) begin product<=rounded_product; previous_for_add<=previous_delayed; end
                 // The normal pipeline has drained before MERGE_ISSUE. Reuse
                 // its registered operands and the same FP32 add/round path.
                 if (state==MERGE_ISSUE) begin
                     product<=accumulator_read;
-                    previous_delayed<=token<512 ? 32'd0 : total_read;
+                    previous_for_add<=token<512 ? 32'd0 : total_read;
                 end
-                if (valid[2] || state==MERGE_ADD)
-                    sum_partial<=fp32_add_partial(previous_delayed,product);
-                if (valid[3] || state==MERGE_NORMALIZE) sum_round<=fp32_prepare_round(sum_partial);
+                if (valid[3] || state==MERGE_ADD)
+                    sum_aligned<=fp32_prepare_add(previous_for_add,product);
+                if (valid[4] || state==MERGE_FINISH_ADD)
+                    sum_partial<=fp32_finish_add(sum_aligned);
+                if (valid[5] || state==MERGE_NORMALIZE)
+                    sum_round<=fp32_prepare_round(sum_partial);
+                if (valid[6] || state==MERGE_SHIFT)
+                    sum_shift<=fp32_shift_round(sum_round);
             end
         end
     end
@@ -98,11 +112,12 @@ module attention_weighted_v (
             state<=IDLE; busy<=0; done<=0; errors<=0; tokens<=0; token<=0;
             probability<=0; word<=0; beat<=0; word_group<=0; output_group<=0;
             saved_probability<=0; replaying<=0;
-            valid<=0; address0<=0; address1<=0; address2<=0; address3<=0; address4<=0; first<=0;
+            valid<=0; address0<=0; address1<=0; address2<=0; address3<=0;
+            address4<=0; address5<=0; address6<=0; address7<=0; first<=0;
             out_data<=0;
         end else begin
             if (ack) done<=0;
-            valid<={valid[3:0],issue};
+            valid<={valid[6:0],issue};
             if (issue) begin
                 address0<=element;
                 first<=!replaying && (token[8:0]==0 || token[8:0]==1);
@@ -111,6 +126,9 @@ module attention_weighted_v (
             if (valid[1]) address2<=address1;
             if (valid[2]) address3<=address2;
             if (valid[3]) address4<=address3;
+            if (valid[4]) address5<=address4;
+            if (valid[5]) address6<=address5;
+            if (valid[6]) address7<=address6;
             if (|arithmetic_bad) errors[2]<=1;
             case(state)
                 IDLE: if (cmd_valid) begin
@@ -151,10 +169,10 @@ module attention_weighted_v (
                 end
                 MERGE_READ: state<=MERGE_ISSUE;
                 MERGE_ISSUE: state<=MERGE_ADD;
-                MERGE_ADD: begin
-                    state<=MERGE_NORMALIZE;
-                end
-                MERGE_NORMALIZE: state<=MERGE_WRITE;
+                MERGE_ADD: state<=MERGE_FINISH_ADD;
+                MERGE_FINISH_ADD: state<=MERGE_NORMALIZE;
+                MERGE_NORMALIZE: state<=MERGE_SHIFT;
+                MERGE_SHIFT: state<=MERGE_WRITE;
                 MERGE_WRITE: begin
                     if (output_group==31) begin
                         output_group<=0;

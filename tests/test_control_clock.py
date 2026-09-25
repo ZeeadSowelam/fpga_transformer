@@ -6,7 +6,7 @@ from tools.control_clock import check_input_clock, validate_clock
 
 class ControlClockTest(unittest.TestCase):
     def test_clock_units_and_report_precision(self):
-        for hz,period in [(100000000,10),(125000000,8),(150000000,6.667),(200000000,5)]:
+        for hz,period in [(100000000,10),(125000000,8),(150000000,6.667),(200000000,5),(250000000,4)]:
             record=dict(nominal_hz=hz,input_period_ns=10,output_period_ns=period,
                         output_clock='clk_out1_system_clkgen_0')
             self.assertEqual(validate_clock(record,hz),record)
