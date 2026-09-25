@@ -149,3 +149,18 @@ a focused RoPE operand-register repair is being checked separately.
 Next: inspect physical timing, apply needed repairs, then compare exact short
 output and throughput on the board. RC3 stays deployed
 until routed timing passes. No RC4 tok/s improvement has been measured yet.
+
+## Staged follow-up (not in the running implementation)
+
+Detached staging commit `2b4b71e` registers RoPE ROM/FMA inputs before their
+products and removes an unnecessary quantizer ROM address error mux. Checks
+passed: 2,048 RoPE coefficients (positions 0–31), 48,859 FMA cases, 109 short
+exponential cases and 3,200 quantizer cases. Timing remains unmeasured.
+
+V3's seven-BRAM reduction came from the quantizer coefficient ROM mapping to
+LUT logic. Its data loaded and arithmetic checks passed; this is not an intended
+BRAM optimization. The staged direct registered address may restore block ROM
+inference; confirm the next synthesis rather than assuming it.
+
+Keep the running RC4 source frozen. Inspect placed/routed critical paths, then
+cherry-pick the staged repair and any evidence-driven changes for the next build.
