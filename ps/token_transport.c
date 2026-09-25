@@ -8,7 +8,10 @@
 #include "uio_control.h"
 enum { CMD=0x800,STATUS=0x804,APPEND=0x808,OUTPUT=0x80c,LIMIT=0x810,
        APPOS=0x814,PROCESS=0x818,COUNT=0x820,CYCLES=0x824,STOP=0x828,ACK=0x82c,PREFIX=0x830 };
+#define DEFAULT_IRQ_TIMEOUT_MS 21600000U
+#define MAX_IRQ_TIMEOUT_MS 86400000U
 static volatile sig_atomic_t stopping;
+static unsigned irq_timeout_ms=DEFAULT_IRQ_TIMEOUT_MS;
 static void stop(int signal_number) { (void)signal_number; stopping=1; }
 static void error(const char *message) { printf("{\"event\":\"error\",\"message\":\"%s\"}\n",message); }
 static int number(char **cursor,unsigned *value) {
@@ -43,7 +46,7 @@ static void generate(char *cursor) {
     wr(0x14,512);wr(LIMIT,limit);wr(ACK,1);enable_irq();
     double start=now(),first=0;unsigned received=0;wr(CMD,1);
     for(;;) {
-        (void)wait_irq_timeout(3600000);
+        (void)wait_irq_timeout((int)irq_timeout_ms);
         status=rd(STATUS);
         while(status&8) {
             unsigned token=rd(OUTPUT);received++;
@@ -60,8 +63,18 @@ static void generate(char *cursor) {
            status,rd(STOP),received,rd(COUNT),rd(APPOS),rd(PROCESS),rd(PREFIX),rd(CYCLES),rd(12),rd(0x720),now()-start,first,stopping ? "true" : "false");
     wr(ACK,1);
 }
-int main(void) {
+static int parse_timeout(const char *text, unsigned *value) {
+    if(!*text) return 0;
+    for(const char *p=text;*p;p++) if(*p<'0' || *p>'9') return 0;
+    errno=0;char *end;unsigned long parsed=strtoul(text,&end,10);
+    if(errno || *end || parsed<1000 || parsed>MAX_IRQ_TIMEOUT_MS) return 0;
+    *value=(unsigned)parsed;return 1;
+}
+int main(int argc,char **argv) {
     setvbuf(stdout,NULL,_IOLBF,0);
+    if(argc==3 && !strcmp(argv[1],"--irq-timeout-ms"))
+        require(parse_timeout(argv[2],&irq_timeout_ms),"IRQ timeout must be decimal milliseconds in 1000..86400000");
+    else require(argc==1,"Usage: token_transport [--irq-timeout-ms 1000..86400000]");
     struct sigaction action={0};action.sa_handler=stop;sigemptyset(&action.sa_mask);
     sigaction(SIGINT,&action,NULL);sigaction(SIGTERM,&action,NULL);
     // A disconnected frontend must not terminate this process before it drains

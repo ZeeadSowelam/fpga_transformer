@@ -9,6 +9,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TokenTransportTest(unittest.TestCase):
+    def test_irq_timeout_override_is_finite_and_strict(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'transport'
+            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-o', str(binary),
+                            str(ROOT/'ps/token_transport.c'), str(ROOT/'tests/token_transport_mock.c')], check=True)
+            import os
+            environment = dict(os.environ, MOCK_IRQ_TIMEOUT_MS='28800000')
+            result = subprocess.run([str(binary), '--irq-timeout-ms', '28800000'],
+                                    input='generate 1 1 10\nquit\n', env=environment,
+                                    text=True, capture_output=True, timeout=5, check=True)
+            self.assertEqual(json.loads(result.stdout.splitlines()[0])['event'], 'ready')
+            for value in ('0', '999', '+1000', '1000x', '86400001'):
+                rejected = subprocess.run([str(binary), '--irq-timeout-ms', value], input='',
+                                          text=True, capture_output=True, timeout=5)
+                self.assertNotEqual(rejected.returncode, 0, value)
+
     def test_protocol_and_rejected_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / 'transport'

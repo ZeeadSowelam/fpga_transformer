@@ -10,7 +10,13 @@ void open_generation_control(void) {}
 void close_control(void) { require(!appended,"Exit did not clear retained context"); }
 void enable_irq(void) {}
 double now(void) { static double ticks;return ticks+=0.1; }
-uint32_t wait_irq_timeout(int timeout_ms) { require(timeout_ms>0 && done,"Wait without a mock completion");return 1; }
+uint32_t wait_irq_timeout(int timeout_ms) {
+    const char *expected=getenv("MOCK_IRQ_TIMEOUT_MS");
+    require(timeout_ms>0 && done,"Wait without a mock completion");
+    if(expected && timeout_ms>10000)
+        require(timeout_ms==atoi(expected),"Configured IRQ timeout was not passed to the generation wait");
+    return 1;
+}
 uint32_t rd(unsigned offset) {
     switch(offset) {
         case 0:return 0x424e5431;

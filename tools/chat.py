@@ -5,15 +5,27 @@ from pathlib import Path
 import subprocess
 import sys
 
-try:
-    from .chat_tokenizer import ChatTokenizer, ROOT
-except ImportError:
-    from chat_tokenizer import ChatTokenizer, ROOT
+ROOT = Path(__file__).resolve().parents[1]
+
+DEFAULT_IRQ_TIMEOUT_MS = 21600000
+MAX_IRQ_TIMEOUT_MS = 86400000
+
+
+def parse_irq_timeout_ms(text):
+    if not text or any(character < '0' or character > '9' for character in text):
+        raise ValueError('IRQ timeout must contain decimal digits only')
+    value = int(text)
+    if not 1000 <= value <= MAX_IRQ_TIMEOUT_MS:
+        raise ValueError(f'IRQ timeout must be in 1000..{MAX_IRQ_TIMEOUT_MS} ms')
+    return value
 
 
 class Transport:
-    def __init__(self, executable):
-        self.process = subprocess.Popen([str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    def __init__(self, executable, irq_timeout_ms=DEFAULT_IRQ_TIMEOUT_MS):
+        if type(irq_timeout_ms) is not int or not 1000 <= irq_timeout_ms <= MAX_IRQ_TIMEOUT_MS:
+            raise ValueError(f'IRQ timeout must be an integer in 1000..{MAX_IRQ_TIMEOUT_MS} ms')
+        command = [str(executable), '--irq-timeout-ms', str(irq_timeout_ms)]
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         text=True, bufsize=1)
         ready = self.read()
         if ready.get('event') != 'ready':
@@ -123,17 +135,25 @@ def print_stats(record):
 
 
 def main():
+    try:
+        from .chat_tokenizer import ChatTokenizer
+    except ImportError:
+        from chat_tokenizer import ChatTokenizer
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets', type=Path, default=ROOT/'build/tokenizer')
     parser.add_argument('--transport', type=Path, default=ROOT/'ps/token_transport')
     parser.add_argument('--max-new-tokens', type=int, default=32)
+    parser.add_argument('--irq-timeout-ms', type=parse_irq_timeout_ms, default=DEFAULT_IRQ_TIMEOUT_MS,
+                        help='Finite per-IRQ wait bound (1000..86400000 ms); default 6 hours for long prefills')
     parser.add_argument('--prompt', help='Run one prompt, then exit')
     parser.add_argument('--results', type=Path, help='Save token IDs and measured completion records')
     args = parser.parse_args()
     if not 1 <= args.max_new_tokens <= 4096:
         parser.error('--max-new-tokens must be 1..4096')
+    if not 1000 <= args.irq_timeout_ms <= MAX_IRQ_TIMEOUT_MS:
+        parser.error(f'--irq-timeout-ms must be 1000..{MAX_IRQ_TIMEOUT_MS}')
     tokenizer = ChatTokenizer(args.assets)
-    transport = Transport(args.transport)
+    transport = Transport(args.transport, irq_timeout_ms=args.irq_timeout_ms)
     records, last_output = [], None
     try:
         transport.clear()
