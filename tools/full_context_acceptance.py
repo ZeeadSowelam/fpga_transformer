@@ -212,7 +212,7 @@ def run(args):
         if not args.transport.is_file() or not os.access(args.transport, os.X_OK):
             raise ValueError(f'Transport executable is missing or not executable: {args.transport}')
         transport = Transport(args.transport, irq_timeout_ms=args.irq_timeout_ms)
-        progress.update(transport_ready=dict(capacity=4096,
+        progress.update(transport_ready=dict(expected_capacity=4096,
                                              initial_append_position=transport.position))
 
         transport.clear()

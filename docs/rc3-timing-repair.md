@@ -48,3 +48,22 @@ and after execution.
 The fixture generator refreshed old model-layout metadata from the validated
 CPU references before this run. Active-reset fault injection and full-model
 4096-token completion remain separate checks.
+
+The host transport now uses a finite six-hour per-interrupt wait by default,
+configurable with `./chat.sh --irq-timeout-ms N` (1,000–86,400,000 ms).
+This accommodates slow full-context prefill; it does not improve throughput.
+All 11 focused chat/statistics/transport/capacity-validator tests passed with
+the pinned tokenizer assets and no skips. Hardware source/build inputs are
+unchanged.
+
+After loading the selected firmware, run the physical capacity acceptance:
+
+```bash
+sudo .chat-venv/bin/python -m tools.full_context_acceptance \
+  --results build/full-context-acceptance.json
+```
+
+It processes a 4094-token prompt, checks the 4096-capacity stop, then clears
+and repeats a short control prompt. Partial progress is saved every 30 seconds.
+Expect hours of hardware prefill; no full-context pass is claimed until the
+physical result completes.

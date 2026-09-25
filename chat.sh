@@ -4,7 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
     cat <<'HELP'
-Usage: ./chat.sh [--full-validation] [--max-new-tokens N] [--prompt TEXT] [--results PATH]
+Usage: ./chat.sh [--full-validation] [--max-new-tokens N] [--irq-timeout-ms N] [--prompt TEXT] [--results PATH]
 Initialize the FPGA, load/verify the model, then start BitNet chat.
 Default reuses a verified resident model on the same boot when identity matches.
 --full-validation forces reload and full readback; use after suspected corruption.
