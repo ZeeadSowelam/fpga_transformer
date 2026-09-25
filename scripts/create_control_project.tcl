@@ -75,6 +75,11 @@ set vector_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $vector_fabric
 set attention_fabric [create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 attention_fabric]
 set_property -dict [list CONFIG.NUM_SI {1} CONFIG.NUM_MI {1}] $attention_fabric
+# Register all five AXI channels before each DDR SmartConnect. Full W/R data
+# buffering sustains one beat per cycle; Light AW/AR/B also register READY.
+foreach slice {memory_slice matvec_slice vector_slice attention_slice} {
+    create_bd_cell -type ip -vlnv xilinx.com:ip:axi_register_slice:2.1 $slice
+}
 set interrupt [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconcat:2.1 interrupt]
 set_property -dict [list CONFIG.NUM_PORTS {1}] $interrupt
 connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/maxihpm0_fpd_aclk] [get_bd_pins fabric/aclk] [get_bd_pins reset/slowest_sync_clk] [get_bd_pins control/clk]
@@ -82,6 +87,9 @@ connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp0_fpd_aclk] [
 connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp1_fpd_aclk] [get_bd_pins matvec_fabric/aclk]
 connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp2_fpd_aclk] [get_bd_pins vector_fabric/aclk]
 connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins ps/saxihp3_fpd_aclk] [get_bd_pins attention_fabric/aclk]
+foreach slice {memory_slice matvec_slice vector_slice attention_slice} {
+    connect_bd_net [get_bd_pins clkgen/clk_out1] [get_bd_pins $slice/aclk]
+}
 connect_bd_net [get_bd_pins clkgen/locked] [get_bd_pins reset/dcm_locked]
 connect_bd_net [get_bd_pins ps/pl_resetn0] [get_bd_pins reset/ext_reset_in]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins fabric/aresetn] [get_bd_pins control/resetn]
@@ -89,15 +97,22 @@ connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins memory_fabric
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins matvec_fabric/aresetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins vector_fabric/aresetn]
 connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins attention_fabric/aresetn]
+foreach slice {memory_slice matvec_slice vector_slice attention_slice} {
+    connect_bd_net [get_bd_pins reset/peripheral_aresetn] [get_bd_pins $slice/aresetn]
+}
 connect_bd_intf_net [get_bd_intf_pins ps/M_AXI_HPM0_FPD] [get_bd_intf_pins fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins fabric/M00_AXI] [get_bd_intf_pins control/s_axi]
-connect_bd_intf_net [get_bd_intf_pins control/m_axi] [get_bd_intf_pins memory_fabric/S00_AXI]
+connect_bd_intf_net [get_bd_intf_pins control/m_axi] [get_bd_intf_pins memory_slice/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins memory_slice/M_AXI] [get_bd_intf_pins memory_fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins memory_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP0_FPD]
-connect_bd_intf_net [get_bd_intf_pins control/mvm_axi] [get_bd_intf_pins matvec_fabric/S00_AXI]
+connect_bd_intf_net [get_bd_intf_pins control/mvm_axi] [get_bd_intf_pins matvec_slice/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins matvec_slice/M_AXI] [get_bd_intf_pins matvec_fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins matvec_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP1_FPD]
-connect_bd_intf_net [get_bd_intf_pins control/vec_axi] [get_bd_intf_pins vector_fabric/S00_AXI]
+connect_bd_intf_net [get_bd_intf_pins control/vec_axi] [get_bd_intf_pins vector_slice/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins vector_slice/M_AXI] [get_bd_intf_pins vector_fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins vector_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP2_FPD]
-connect_bd_intf_net [get_bd_intf_pins control/attn_axi] [get_bd_intf_pins attention_fabric/S00_AXI]
+connect_bd_intf_net [get_bd_intf_pins control/attn_axi] [get_bd_intf_pins attention_slice/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins attention_slice/M_AXI] [get_bd_intf_pins attention_fabric/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins attention_fabric/M00_AXI] [get_bd_intf_pins ps/S_AXI_HP3_FPD]
 connect_bd_net [get_bd_pins control/irq] [get_bd_pins interrupt/In0]
 connect_bd_net [get_bd_pins interrupt/dout] [get_bd_pins ps/pl_ps_irq0]
@@ -118,7 +133,21 @@ assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_addr
 set attention_ddr [get_bd_addr_segs -quiet ps/SAXIGP5/HP3_DDR_HIGH]
 if {[llength $attention_ddr] != 1} { error "PS HP3 high-DDR segment missing" }
 assign_bd_address -offset $BITNET_DDR_BASE -range $BITNET_DDR_BYTES -target_address_space [get_bd_addr_spaces control/attn_axi] $attention_ddr -force
+# The installed IP supports Full data buffering and Light address/response
+# buffering after interface propagation. Light registers both directions.
+foreach slice {memory_slice matvec_slice vector_slice attention_slice} {
+    set cell [get_bd_cells $slice]
+    set_property -dict [list CONFIG.REG_AW {7} CONFIG.REG_AR {7} \
+        CONFIG.REG_W {1} CONFIG.REG_R {1} CONFIG.REG_B {7}] $cell
+}
 validate_bd_design
+foreach slice {memory_slice matvec_slice vector_slice attention_slice} {
+    foreach {channel expected} {AW 7 AR 7 W 1 R 1 B 7} {
+        if {[get_property CONFIG.REG_$channel [get_bd_cells $slice]] != $expected} {
+            error "$slice $channel AXI register mode changed during validation"
+        }
+    }
+}
 # Validate the actual divider ratio against the physical 100 MHz PS input.
 # PS metadata has an eight-Hz rounding difference; the input XDC fixes its
 # nominal physical period, so use that input for the output-frequency check.
