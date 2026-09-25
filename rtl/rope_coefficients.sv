@@ -17,7 +17,7 @@ module rope_coefficients (
     import bitnet_float_pkg::int32_to_fp32;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [4:0] {
-        IDLE,FREQUENCY,MULTIPLY_PREPARE,MULTIPLY_SHIFT,MULTIPLY_PACK,
+        IDLE,FREQUENCY,MULTIPLY,MULTIPLY_PREPARE,MULTIPLY_SHIFT,MULTIPLY_PACK,
         ANGLE,REDUCE,QUADRANT,ROTATE_SHIFT,ROTATE_ADD,
         ROUND_SIGN,ROUND_MAGNITUDE,ROUND_PREPARE,ROUND_SHIFT,ROUND_PACK,
         ROUND_BF16,HOLD
@@ -30,6 +30,7 @@ module rope_coefficients (
         $readmemh("rope_atan.mem",angles);
     end
     logic [31:0] frequency,position_float,angle_float;
+    logic [31:0] frequency_operand,position_operand;
     fp32_partial_t product;
     fp32_round_input_t product_prepared, cos_prepared, sin_prepared;
     fp32_shift_round_t product_shifted, cos_shifted, sin_shifted;
@@ -59,6 +60,7 @@ module rope_coefficients (
             state<=IDLE; out_cos<=0; out_sin<=0;
             z<=0; x<=0; y<=0; iteration<=0; reduction_bit<=0; negate<=0;
             product<='0; product_prepared<='0; product_shifted<='0;
+            frequency_operand<=0; position_operand<=0;
             cos_partial<='0; sin_partial<='0;
             cos_prepared<='0; sin_prepared<='0;
             cos_shifted<='0; sin_shifted<='0;
@@ -71,7 +73,13 @@ module rope_coefficients (
                 state<=FREQUENCY;
             end
             FREQUENCY: begin
-                product<=fp32_mul_partial(position_float,frequency); state<=MULTIPLY_PREPARE;
+                frequency_operand<=frequency;
+                position_operand<=position_float;
+                state<=MULTIPLY;
+            end
+            MULTIPLY: begin
+                product<=fp32_mul_partial(position_operand,frequency_operand);
+                state<=MULTIPLY_PREPARE;
             end
             MULTIPLY_PREPARE: begin
                 product_prepared<=fp32_prepare_round(product);

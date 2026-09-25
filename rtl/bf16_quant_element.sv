@@ -88,7 +88,9 @@ module bf16_quant_element (
     logic [7:0] level_bank;
     logic [6:0] level_q,rom_level;
     logic [14:0] coefficient_q;
-    wire [14:0] coefficient_address=level_error ? 15'd0 : {level_bank,level_q};
+    // Both ROM indices are sliced to their declared depths. An invalid bank
+    // may read any entry; rom_error masks coefficient and level at the output.
+    wire [14:0] coefficient_address={level_bank,level_q};
     wire [4:0] product_leading=leading32(product_q);
     wire [7:0] mantissa={in_value[14:7]!=0,in_value[6:0]};
     always_comb begin

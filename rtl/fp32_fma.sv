@@ -12,13 +12,13 @@ module fp32_fma (
 );
     import bitnet_fp32_pkg::*;
     typedef enum logic [3:0] {
-        IDLE, NORMALIZE_DETECT, NORMALIZE_SHIFT, ALIGN_ORDER, ALIGN_SHIFT,
+        IDLE, MULTIPLY, NORMALIZE_DETECT, NORMALIZE_SHIFT, ALIGN_ORDER, ALIGN_SHIFT,
         ADD, ROUND_PREPARE, ROUND_FINISH, EMIT
     } state_t;
     state_t state;
     fp32_partial_t product, sum;
     fp32_round_input_t prepared;
-    logic [31:0] addend;
+    logic [31:0] operand_a, operand_b, addend;
 
     typedef struct packed {
         logic bypass;
@@ -148,11 +148,17 @@ module fp32_fma (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE;
-            product<='0; addend<=0; detected<='0; normalized<='0;
+            product<='0; operand_a<=0; operand_b<=0; addend<=0;
+            detected<='0; normalized<='0;
             ordered<='0; aligned<='0; sum<='0; prepared<='0; out_value<=0;
         end else case (state)
             IDLE: if (in_valid) begin
-                product<=fp32_mul_partial(in_a,in_b); addend<=in_c; state<=NORMALIZE_DETECT;
+                operand_a<=in_a; operand_b<=in_b; addend<=in_c;
+                state<=MULTIPLY;
+            end
+            MULTIPLY: begin
+                product<=fp32_mul_partial(operand_a,operand_b);
+                state<=NORMALIZE_DETECT;
             end
             NORMALIZE_DETECT: begin
                 detected<=detect_leading(product,addend);
