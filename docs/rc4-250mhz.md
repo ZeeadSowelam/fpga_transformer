@@ -1,10 +1,11 @@
 # RC4 250 MHz timing work
 
-**Latest:** branch `rc4`, RTL/BD `db55a40`; full synthesis passed.
-V4 implementation is running (`build/rc4-implementation-v4.log`). Core:
-82,650 LUTs / 66,739 registers / 134 BRAM / 1,194 DSP; estimated core
-setup slack -1.062 ns at 4 ns. Routed closure and board performance are
-unverified. RC3 remains deployed; board prompts are capped at 32 inputs.
+**Latest:** branch `rc4`, RTL `9b23a33`, unchanged BD `db55a40`.
+V5 core/top synthesis is running (`build/rc4-core-synth-v5.log`), reusing
+unchanged AXI IP. V4 routed setup failed at -2.271 ns (hold +0.011 ns);
+its checkpoint is preserved in `build/rc4-v4-implementation/`. V5 adds tested
+pipeline stages and a two-entry matvec output FIFO. Routed closure and board
+performance remain unverified. RC3 is deployed; contexts are capped at 32 tokens.
 
 RC4 targets a 4 ns PL clock. `boards/kv260/board_config.tcl` now requests
 250 MHz, but this is a configuration target only: no current full-chip RC4
