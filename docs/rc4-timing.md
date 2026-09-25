@@ -3,7 +3,8 @@
 **Latest:** user retargeted RC4 to **at least 200 MHz**, starting with 5 ns.
 Branch `rc4` includes tested pipeline repairs through `aa18074`. Board clock
 metadata is now 200 MHz; a fresh canonical synthesis rebuilds the Clocking
-Wizard and AXI infrastructure (`build/rc4-full-synth-v6-200mhz.log`). RC3 remains deployed. Contexts stay <=32 tokens.
+Wizard and AXI infrastructure (`build/rc4-full-synth-v6-200mhz.log`). The V6 core estimate at 5 ns is +0.461 ns setup with zero violations; physical
+timing remains unverified. RC3 remains deployed. Contexts stay <=32 tokens.
 
 The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
 margin may be accepted after correct short board operation, per user direction.
@@ -300,3 +301,9 @@ The RC3 decode baseline is 3.657783 tok/s and TTFT 1.027067 s. Confirm the
 reported/measured hardware clock is 200 MHz. Archive exact output, host wall
 time, power and timing evidence before building/verifying the offline release.
 All input prompts stay below the 32-token cap. No RC4 board pass is claimed yet.
+
+V6 200 MHz core synthesis passed: **83,892 LUTs, 69,739 registers, 134 BRAMs,
+1,194 DSPs**. The 5 ns post-synthesis estimate is **+0.461 ns setup**, zero
+setup violations. This is OOC estimated timing with no physical clock-tree
+skew; it does not establish routed closure. The remaining AXI/IP synthesis
+is finishing before the canonical full implementation.
