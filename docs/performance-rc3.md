@@ -145,3 +145,13 @@ adds a NORMALIZE cycle and weighted-V adds rounding stages; these are plausible
 latency contributors, not an isolated causal measurement. The two-lane QK
 experiment remains important after the four-port head trial. Evidence:
 `results/rc3-timing-board-2026-09-25/profile-512.json`.
+
+At context 8, 417,546,240 projection-weight bytes divided by sampled projection
+occupancy gives approximately 5.71 GB/s (5.60 at context 128). This is an
+occupancy-based effective-rate estimate, not a DDR counter. The 656,670,720
+head-weight bytes divided by hardware head time give 4.243 GB/s. Extra traffic
+is excluded from these useful-weight rates. Four 128-bit HP ports at 100 MHz
+have a 6.4 GB/s raw interface ceiling; the three active head ports have 4.8.
+This supports the fourth head port before more projection width. The ideal
+weight-only four-port ceiling is 5.958 tok/s, excluding KV, activations, compute
+and latency; the board's nominal 19 GB/s DDR rate is not this interface's limit.
