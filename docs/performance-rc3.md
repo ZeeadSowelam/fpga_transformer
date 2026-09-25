@@ -109,3 +109,29 @@ worktree; its build must wait for the current candidate's physical gate.
 Both follow-on branches now include the same focused repair. The two-lane QK
 branch is `5c4d94f`. Do not combine both width experiments until the repaired
 full-chip utilization establishes enough routing headroom.
+
+## First measured RC3 gain
+
+The focused repair passed final timing (setup +0.268 ns, hold +0.012 ns),
+completed source-bound packaging and is now loaded on Kria in
+`~/bitnet-performance-rc3`. RC2 remains the preserved rollback installation.
+The cold-start smoke command reused the validated resident model, passed
+control checks and produced exactly the RC2 Hello output at 3.682 tok/s.
+
+Matched sampled profiles (one repeat, eight decode tokens) preserved all
+prefill/decode token IDs:
+
+| Context | RC2 tok/s | Repaired RC3 tok/s | Gain | RC3 TTFT |
+| --- | ---: | ---: | ---: | ---: |
+| 8 | 2.9011 | 3.6578 | 26.1% | 1.027 s |
+| 128 | 2.0913 | 2.3985 | 14.7% | 23.285 s |
+
+Evidence: `results/rc3-timing-board-2026-09-25/`, including firmware manifest,
+build receipt, final timing, chat tokens and matched comparison. This is a
+working performance candidate, not final release acceptance.
+
+Context-512 profiling is running (SSH session 8410). The next full build is
+`performance-rc3-head4` at `9fddf4c` (session 33515): four head ports and
+64-beat reads with the same timing fixes. Its log is
+`.cache/performance-rc3-head4-worktree/build/rc3-head4-console.log` from the root.
+QK widening remains a separate follow-on. No combined-width fit is assumed.
