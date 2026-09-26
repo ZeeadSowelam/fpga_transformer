@@ -4,8 +4,8 @@
 generation, hidden-state, pause/resume and second-prompt checks. Two matched
 profiles measure **6.460 tok/s** (+76.6% over RC3) and **0.608 s TTFT**.
 Routed setup is **-0.208 ns**, hold **+0.010 ns**: board-validated under the
-user's setup-margin allowance, **not timing-closed**. Fresh offline launcher
-acceptance remains pending. [Board evidence](results/rc4-board-2026-09-25/README.md).
+user's setup-margin allowance, **not timing-closed**. Fresh offline installation, full model reload/readback,
+interactive chat/reset/quit and per-response statistics passed. [Board evidence](results/rc4-board-2026-09-25/README.md).
 
 Everything below is chronological build history; the latest status above
 supersedes earlier statements about pending builds or deployment.

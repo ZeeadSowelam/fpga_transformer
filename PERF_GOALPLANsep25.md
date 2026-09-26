@@ -17,12 +17,13 @@ Prioritize measured bottlenecks and payoff; these are experiments, not requireme
 
 ## Fast and lean
 
-- Branch from the best verified state; preserve RC2 rollback.
+- Branch from the best verified state; preserve RC3 rollback.
 - **Time crunch: no rabbit holes.** Time-box each idea: one attempt, one focused
   repair, then keep, park or reject. Try the next promising architecture promptly.
 - Brief checks, then FPGA debugging; no long simulations.
 - Compare matched-context tok/s, TTFT, bandwidth and stalls. Keep correct,
-  timing-clean gains; record build identity/results.
+  gains; record timing, build identity and results. RC4 permits a small negative
+  setup margin after exact board validation; never label that timing-closed.
 
 ## Subagents — use only as needed
 
@@ -34,7 +35,8 @@ Keep assignments bounded; activate heavy workers only when needed.
 
 ## Finish
 
-Verify correctness, recovery and 4096-context behavior. Deliver one Kria command
+Verify correctness and recovery with **at most 32 input tokens**; no long-context
+reruns this round. Deliver one Kria command
 for FPGA initialization and chat with per-interaction statistics, matching Vivado
 project and concise documentation; then pause.
 
@@ -42,9 +44,10 @@ Current results: [progress.md](progress.md).
 
 ## Current status — 2026-09-25
 
-Selected: repaired three-head RC3, 100 MHz; matched tokens at contexts 8/128/512.
-QK2 and head4 are parked; no further architecture trials this release.
-Full-context capacity/reset, fresh offline installation and launcher chat passed.
-Final archive and installed interactive chatbot passed; this R&D round is finished.
-Future work, only when resumed: attention/KV latency first, then revisit width
-and clock tradeoffs within the same bounded experiment rules.
+RC4 reaches 200 MHz with exact short board output and hidden-state checks.
+Matched decode: **6.460 tok/s (+76.6%)**; TTFT **0.608 s**. Setup -0.208 ns,
+hold +0.010 ns: board-validated under the explicit small-margin allowance.
+Fresh offline installation, full model readback, chat/reset/quit and statistics
+passed. RC4 delivery is complete; no further architecture trials this round.
+Future work only after resuming: measure attention/KV and DDR stalls, then
+time-box width/clock/prefetch trials. Preserve RC3 rollback and RC4 evidence.

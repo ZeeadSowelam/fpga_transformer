@@ -2,20 +2,21 @@
 
 **RC4 runs at 200 MHz:** exact short board checks pass; matched decode is
 **6.460 tok/s**, up **76.6%** over RC3, with **0.608 s** first-token latency.
-Routed setup is -0.208 ns (hold +0.010 ns): accepted for board testing under
-the user's small-margin allowance, not timing-closed. Fresh offline launcher
-acceptance is pending; RC3 remains the packaged rollback. See the
+Routed setup is -0.208 ns (hold +0.010 ns): accepted under
+the user's small-margin allowance, not timing-closed. Fresh offline installation,
+FPGA initialization, full model readback and interactive chat/reset/quit passed;
+RC3 remains the rollback. See the
 [RC4 goal](RC4_GOAL.md), [timing history](docs/rc4-timing.md), and
 [board evidence](docs/results/rc4-board-2026-09-25/README.md).
 Tests this round use at most 32 input tokens.
 
-The RC3 product runs `microsoft/bitnet-b1.58-2B-4T` with the
+The product runs `microsoft/bitnet-b1.58-2B-4T` with the
 transformer and token scheduling in FPGA programmable logic. RC3 is the
 repaired three-head design; it closes routed 100 MHz timing and preserves the
 RC2 token IDs in matched physical profiles. Physical full-context capacity and
 recovery acceptance and the fresh offline package launcher have passed.
 
-RC3 measured decode rates are 3.658, 2.398, and 1.143 tokens/s at contexts
+Historical RC3 measured decode rates are 3.658, 2.398, and 1.143 tokens/s at contexts
 8, 128, and 512. The short Hello response measured 3.682 tokens/s. These
 workloads and source/build receipts are recorded in
 [the RC3 results](docs/performance-rc3.md) and
@@ -27,12 +28,12 @@ capacity acceptance does not claim CPU numerical equivalence at full context.
 See [the release status](docs/release.md),
 [the handoff](progress.md), and [the current finish plan](PERF_GOALPLANsep25.md).
 
-## Run RC3 on Kria
+## Run RC4 on Kria
 
-After installing the offline bundle in `~/bitnet-v1-rc3`, run:
+The accepted offline bundle is installed in `~/bitnet-v1-rc4`:
 
 ```bash
-cd ~/bitnet-v1-rc3
+cd ~/bitnet-v1-rc4
 ./chat.sh
 ```
 

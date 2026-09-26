@@ -1,13 +1,24 @@
 # FPGA Transformer Handoff
 
-**Updated:** 2026-09-25 · **Released product:** repaired three-head RC3
+**Updated:** 2026-09-25 · **Released product:** RC4 at 200 MHz
 
-RC4 development is active on branch `rc4`, starting from RC3 `e879c4d`, with
-a target of at least 200 MHz. See [RC4 progress](docs/rc4-timing.md) and
-[the current goal](RC4_GOAL.md). RC4 is deployed for validation at 200 MHz: exact short output and hidden-state checks pass, with 6.460 tok/s (+76.6%) and 0.608 s TTFT. Setup is -0.208 ns, hold +0.010 ns; this is board-validated, not timing-closed. Fresh offline launcher acceptance remains pending. See [RC4 board evidence](docs/results/rc4-board-2026-09-25/README.md).
+RC4 is complete on branch `rc4`, starting from RC3 `e879c4d`, and meets
+the revised target of at least 200 MHz. See [RC4 progress](docs/rc4-timing.md) and
+[the current goal](RC4_GOAL.md). RC4 is deployed for validation at 200 MHz: exact short output and hidden-state checks pass, with 6.460 tok/s (+76.6%) and 0.608 s TTFT. Setup is -0.208 ns, hold +0.010 ns; this is board-validated, not timing-closed. Fresh offline installation, full model readback, chat/reset/quit and statistics passed. See [RC4 board evidence](docs/results/rc4-board-2026-09-25/README.md).
 Validation this round is capped at 32 input tokens; no long-context reruns.
 
-## Current status
+## Current RC4 handoff
+
+On Kria: `cd ~/bitnet-v1-rc4 && ./chat.sh`. Connect with
+`ssh -o ConnectTimeout=8 ubuntu@kria.local`; SSH/sudo password `uiuc1234`.
+Host branch/worktree: `rc4`, `~/fpga_transformer/.cache/rc4-worktree`.
+Open the matching project there with `scripts/open_control_project.sh`.
+Archive: `build/releases/bitnet-kv260-v1-rc4.tar`, source `ef6128b`.
+[Release instructions](docs/release.md), [acceptance](docs/results/rc4-board-2026-09-25/README.md).
+RC3 is preserved at `~/bitnet-v1-rc3`; use its launcher to roll back.
+No more R&D this round. Future trials stay bounded and require a new request.
+
+## Historical RC3 status
 
 RC3 runs `microsoft/bitnet-b1.58-2B-4T` on the KV260, with transformer
 inference and token scheduling in PL. Routed timing passes at 100 MHz (+0.268 ns

@@ -3,7 +3,10 @@
 Branch `rc4` starts at verified RC3 `e879c4d`. Target: the complete transformer
 at **at least 200 MHz**, correct chatbot output, and matching clock metadata.
 Start at 200 MHz (5 ns) to finish quickly; retain useful pipeline improvements.
-RC3 remains the deployed rollback until the candidate is validated.
+RC3 remains the rollback. **Complete:** RC4 is installed at `~/bitnet-v1-rc4`;
+exact short board checks and the offline chatbot launcher pass. Measured
+decode is 6.460 tok/s (+76.6% over RC3); setup -0.208 ns, hold +0.010 ns.
+[Acceptance evidence](docs/results/rc4-board-2026-09-25/README.md).
 
 - Simplify and pipeline measured critical paths; overlap independent work.
 - Preserve exact arithmetic unless an approximation has demonstrated benefit.
