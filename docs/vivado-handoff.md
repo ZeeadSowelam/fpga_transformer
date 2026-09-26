@@ -1,4 +1,25 @@
-# RC3 Vivado handoff
+# RC4 Vivado handoff
+
+The current `rc4` worktree contains the physically tested 200 MHz design:
+`/home/kyle/fpga_transformer/.cache/rc4-worktree/build/control/project/bitnet_control.xpr`.
+Run `scripts/open_control_project.sh` from that worktree; `--verify-only`
+passed source, completed artifact and firmware identity checks.
+
+Final routed utilization: **89,946 LUTs, 78,779 registers, 134 BRAM tiles,
+1,194 DSPs**. Setup **-0.208 ns**, hold **+0.010 ns**, pulse width **+1.000 ns**.
+This is a board-validated setup exception, not timing closure. The normal build
+gate rejected it; the explicit bounded export preserved the original report.
+See [export instructions](rc4-timing.md#explicit-setup-margin-candidate-export)
+and [physical evidence](results/rc4-board-2026-09-25/README.md).
+
+RC4 retains the RC3 architecture below, with exact arithmetic pipelining,
+four DDR AXI register slices and a two-entry matvec output FIFO. PS still
+handles tokenization, initialization and text I/O; PL runs the transformer
+and generation scheduling. Keep this host worktree for the matching project.
+
+The following RC3 handoff is historical rollback information.
+
+## RC3 rollback handoff
 
 This checkout contains the working three-head RC3 candidate, hardware source
 `6ded974`. It is deployed in `~/bitnet-v1-rc3` on Kria. The separate

@@ -1,9 +1,13 @@
 # BitNet on Kria KV260
 
-**Development branch `rc4`: targeting 200 MHz or higher.** Timing closure and board
-acceptance are pending; the released product remains RC3. See the
-[RC4 goal](RC4_GOAL.md) and [development checkpoint](docs/rc4-timing.md).
-This round uses short tests and board prompts of at most 32 input tokens.
+**RC4 runs at 200 MHz:** exact short board checks pass; matched decode is
+**6.460 tok/s**, up **76.6%** over RC3, with **0.608 s** first-token latency.
+Routed setup is -0.208 ns (hold +0.010 ns): accepted for board testing under
+the user's small-margin allowance, not timing-closed. Fresh offline launcher
+acceptance is pending; RC3 remains the packaged rollback. See the
+[RC4 goal](RC4_GOAL.md), [timing history](docs/rc4-timing.md), and
+[board evidence](docs/results/rc4-board-2026-09-25/README.md).
+Tests this round use at most 32 input tokens.
 
 The RC3 product runs `microsoft/bitnet-b1.58-2B-4T` with the
 transformer and token scheduling in FPGA programmable logic. RC3 is the

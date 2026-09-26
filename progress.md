@@ -4,7 +4,7 @@
 
 RC4 development is active on branch `rc4`, starting from RC3 `e879c4d`, with
 a target of at least 200 MHz. See [RC4 progress](docs/rc4-timing.md) and
-[the current goal](RC4_GOAL.md). RC4 is not yet timing-closed or deployed.
+[the current goal](RC4_GOAL.md). RC4 is deployed for validation at 200 MHz: exact short output and hidden-state checks pass, with 6.460 tok/s (+76.6%) and 0.608 s TTFT. Setup is -0.208 ns, hold +0.010 ns; this is board-validated, not timing-closed. Fresh offline launcher acceptance remains pending. See [RC4 board evidence](docs/results/rc4-board-2026-09-25/README.md).
 Validation this round is capped at 32 input tokens; no long-context reruns.
 
 ## Current status

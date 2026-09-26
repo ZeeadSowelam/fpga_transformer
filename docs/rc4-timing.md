@@ -1,11 +1,14 @@
 # RC4 timing work: 200 MHz or higher
 
-**Latest:** RC4 targets at least 200 MHz. V6 routing finished at **-0.208 ns
-setup / +0.010 ns hold** (5.000 ns clock). The normal timing gate correctly
-failed. Under the user's explicit allowance for a small setup miss with working
-board operation, this candidate is being tested with a recorded 0.25 ns limit
-(5% of the period). It is **not timing-closed**; no board pass is claimed yet.
-Exact short checks passed before build, and board prompts remain <=32 tokens.
+**Latest:** RC4 is running at **200 MHz** and passes exact short physical
+generation, hidden-state, pause/resume and second-prompt checks. Two matched
+profiles measure **6.460 tok/s** (+76.6% over RC3) and **0.608 s TTFT**.
+Routed setup is **-0.208 ns**, hold **+0.010 ns**: board-validated under the
+user's setup-margin allowance, **not timing-closed**. Fresh offline launcher
+acceptance remains pending. [Board evidence](results/rc4-board-2026-09-25/README.md).
+
+Everything below is chronological build history; the latest status above
+supersedes earlier statements about pending builds or deployment.
 
 The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
 margin may be accepted after correct short board operation, per user direction.
