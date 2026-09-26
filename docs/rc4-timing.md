@@ -1,10 +1,11 @@
 # RC4 timing work: 200 MHz or higher
 
-**Latest:** user retargeted RC4 to **at least 200 MHz**, starting with 5 ns.
-Branch `rc4` includes tested pipeline repairs through `aa18074`. Board clock
-metadata is now 200 MHz; canonical full synthesis passed at 15:15 PDT.
-Full implementation is running (`build/rc4-implementation-v6-200mhz.log`). The V6 core estimate at 5 ns is +0.461 ns setup with zero violations; physical
-timing remains unverified. RC3 remains deployed. Contexts stay <=32 tokens.
+**Latest:** RC4 targets at least 200 MHz. V6 routing finished at **-0.208 ns
+setup / +0.010 ns hold** (5.000 ns clock). The normal timing gate correctly
+failed. Under the user's explicit allowance for a small setup miss with working
+board operation, this candidate is being tested with a recorded 0.25 ns limit
+(5% of the period). It is **not timing-closed**; no board pass is claimed yet.
+Exact short checks passed before build, and board prompts remain <=32 tokens.
 
 The target supersedes 250 MHz. Aim for routed closure; a tiny negative setup
 margin may be accepted after correct short board operation, per user direction.
@@ -319,3 +320,22 @@ from the 10 ns PS input, with no unconstrained endpoints. Placed WNS is
 path from sequence control to grouped attention. The subsequent early routing
 estimate has positive setup (+0.095 ns) but pending hold repair; neither report
 is final timing acceptance. Continue the live route without RTL changes.
+
+## Explicit setup-margin candidate export
+
+The canonical flow rejected V6 at -0.208 ns setup; hold (+0.010 ns), pulse
+width (+1.000 ns), and constrained endpoints pass. Preserve that report.
+The opt-in candidate path checks the unchanged source hashes and actual
+clocks/slacks, exports the existing routed bitstream/XSA, and records the
+exception in the firmware manifest:
+
+```bash
+vivado -mode batch -source scripts/export_control_candidate.tcl -tclargs 0.25
+.venv/bin/python -m tools.package_control --allow-negative-setup-ns 0.25
+```
+
+Default packaging still requires timing closure. The opt-in limit cannot exceed
+5% of the clock period; negative hold/pulse-width slack and unconstrained
+internal endpoints are rejected. Fifteen focused packaging/build/clock tests
+passed. The RC3 installation is retained for rollback. Board validation remains
+required before accepting this candidate as the working release.
