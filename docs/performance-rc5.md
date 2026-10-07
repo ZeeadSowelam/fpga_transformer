@@ -64,7 +64,7 @@ second prompt, all three hidden captures, full model readback before and after,
 and matched 8/32-token board comparisons. The measured decode means were
 **6.6109645 tok/s (+2.3836%)** at 8 tokens and **5.5302132 tok/s (+2.0877%)**
 at 32 tokens. This is a short board result, not timing closure. The offline
-candidate installation has not been validated. See
+candidate installation passed cold load, warm reuse and chat/reset/quit. See
 [the board result README](results/rc5-burst64-2026-10-07/README.md) and archived
 raw evidence. Main's documentation-only follow-up `957850d` is merged.
 

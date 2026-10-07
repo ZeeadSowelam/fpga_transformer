@@ -12,6 +12,15 @@ passed. Routed setup is **−0.208 ns**, hold **+0.010 ns**: a documented
 board-validated setup exception, **not timing closure across all conditions**.
 [Acceptance and raw measurements](docs/results/rc4-board-2026-09-25/README.md).
 
+The separate `performance-rc5` branch selected an RC5 burst64 performance
+candidate: **6.6109645 tok/s** at 8 input tokens (+2.3836%) and **5.5302132
+tok/s** at 32 (+2.0877%), with exact short board checks passed. Its timing is
+−0.132 ns setup, +0.001 ns hold, +1.000 ns pulse-width slack: board-validated
+within the setup allowance, **not timing-closed**. Main remains stable RC4.
+The RC5 archive is verified in the board-side `~/bitnet-v1-rc5`; launcher
+acceptance passed (cold load, warm reuse, chat/reset/quit). Keep `~/bitnet-v1-rc4` for the accepted release
+and rollback. [RC5 evidence](docs/results/rc5-burst64-2026-10-07/README.md).
+
 ## Set up from a fresh clone and board
 
 Follow these guides in order; they distinguish host commands from board commands:

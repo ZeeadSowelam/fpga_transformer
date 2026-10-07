@@ -1,6 +1,8 @@
 # FPGA transformer handoff
 
-Updated 2026-10-07. The selected product is **RC4, 200 MHz**. The full
+Updated 2026-10-07. Stable `main` remains **RC4 at 200 MHz**. A separate
+**RC5 burst64 performance candidate** was selected on `performance-rc5`; its
+short board checks and offline launcher acceptance passed. The full
 transformer and generation scheduler run in PL; PS handles setup, tokenization
 and text I/O. Model: `microsoft/bitnet-b1.58-2B-4T`, ABI-2 radix-3 projections.
 
@@ -14,6 +16,21 @@ and text I/O. Model: `microsoft/bitnet-b1.58-2B-4T`, ABI-2 radix-3 projections.
 - All current physical checks use at most **32 input tokens**. RC4 has not been
   requalified at long context; preserve the historical RC3 capacity evidence.
 - [Raw acceptance](docs/results/rc4-board-2026-09-25/README.md).
+
+## Selected performance candidate: RC5 burst64
+
+- Matched physical decode means: **6.6109645 tok/s** at 8 input tokens
+  (+2.3836%) and **5.5302132 tok/s** at 32 (+2.0877%). Exact outputs,
+  autonomous pause/resume, second prompt, three hidden captures, and full model
+  readback before/after passed. [Evidence](docs/results/rc5-burst64-2026-10-07/README.md).
+- Timing at 200 MHz: setup **−0.132 ns**, hold **+0.001 ns**, pulse width
+  **+1.000 ns**. Short board-validated under the documented setup allowance;
+  still not timing-closed.
+- RC5 archive integrity was verified in board-side `~/bitnet-v1-rc5`.
+  Cold load, warm reuse, chat/reset/quit and per-response statistics passed.
+  Run `cd ~/bitnet-v1-rc5 && ./chat.sh`. Stable `main` and rollback remain RC4.
+- Matching project on the development host:
+  `.cache/performance-rc5-worktree/build/control/project/bitnet_control.xpr`.
 
 ## Start from nothing
 

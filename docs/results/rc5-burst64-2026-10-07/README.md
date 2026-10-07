@@ -43,7 +43,20 @@ a VCS commit. The packaged release archive was built from source commit
 `build/releases/bitnet-kv260-rc5-2026-10-07.tar`.
 
 This is short board validation, not timing closure or CPU numerical equivalence.
-Offline candidate installation and launcher acceptance have not been tested.
+Fresh-directory installation on the configured board passed: all 1,489 archive
+files verified, dependencies installed offline, FPGA initialized, all 542 tensor
+hashes verified and 1,076,318,208 DDR bytes read back. Cold model validation
+took 173.681 s; a second launch reused the resident model in 0.055 s.
+`Hello` returned `Hello! How can I assist you today` at 6.702 decode tok/s
+(7 input tokens, not the matched benchmark). Interactive `Hello!`, `/reset`,
+repeated `Hello!` and `/quit` passed with matching output IDs and printed
+statistics. See `release-chat.json`, `release-interactive.json`,
+`release-model-load.json` and `release-model-reuse.json`.
+
+Run on Kria: `cd ~/bitnet-v1-rc5 && ./chat.sh`; rollback is
+`cd ~/bitnet-v1-rc4 && ./chat.sh`. No freshly flashed OS or temperature sweep
+was tested. The archive predates these acceptance docs; this README is supplied
+as `RELEASE_ACCEPTANCE.md` beside the installed launcher.
 
 Archived evidence in this directory:
 

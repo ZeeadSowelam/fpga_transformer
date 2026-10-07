@@ -1,4 +1,21 @@
-# RC4 Vivado handoff
+# RC5 candidate and RC4 Vivado handoff
+
+## RC5 burst64 candidate on `performance-rc5`
+
+RC5 is the selected short-context performance candidate; `main` remains on
+stable RC4. Matched board decode means are **6.6109645 tok/s** at 8 input tokens
+(+2.3836%) and **5.5302132 tok/s** at 32 (+2.0877%). Exact-token checks and
+model readback passed. Timing is setup **−0.132 ns**, hold **+0.001 ns**, and
+pulse width **+1.000 ns** at 200 MHz. It passed the bounded board check within
+the setup allowance and is **not timing-closed**. Offline launcher acceptance
+in board-side `~/bitnet-v1-rc5` passed, including cold load, warm reuse and chat/reset/quit.
+
+Matching host project:
+`.cache/performance-rc5-worktree/build/control/project/bitnet_control.xpr`.
+The corresponding archived reports and provenance are in
+[RC5 board evidence](results/rc5-burst64-2026-10-07/README.md).
+
+## Stable RC4 Vivado handoff
 
 The preserved `rc4` worktree contains the physically tested 200 MHz design:
 `/home/kyle/fpga_transformer/.cache/rc4-worktree/build/control/project/bitnet_control.xpr`.
