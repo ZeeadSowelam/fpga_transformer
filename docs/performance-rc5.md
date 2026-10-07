@@ -53,15 +53,20 @@ The full Vivado implementation completed and wrote
 `system_wrapper.bit` (7,797,826 bytes). At the generated 200 MHz clock, routed
 post-route timing is **−0.132 ns setup, +0.001 ns hold, and +1.000 ns pulse-width
 slack**. Setup misses timing closure, while remaining within the documented
-0.25 ns allowance for exact short board validation. The reports use Vivado
+0.25 ns allowance; short board validation passed. The reports use Vivado
 2025.2, device `xck26-sfvc784-2LV-c`, slow max-delay and fast min-delay corners;
 the 200 MHz clock is generated from the physical 100 MHz PL clock. Full reports:
 [timing report](results/rc5-burst64-2026-10-07/timing.rpt) and
 [utilization report](results/rc5-burst64-2026-10-07/utilization.rpt).
 
-**Board validation is still pending.** Do not deploy or claim a speedup until
-short board checks and matched board output pass. Main's documentation-only
-follow-up `957850d` is merged.
+Short board validation passed: autonomous exact-token checks, pause/resume,
+second prompt, all three hidden captures, full model readback before and after,
+and matched 8/32-token board comparisons. The measured decode means were
+**6.6109645 tok/s (+2.3836%)** at 8 tokens and **5.5302132 tok/s (+2.0877%)**
+at 32 tokens. This is a short board result, not timing closure. The offline
+candidate installation has not been validated. See
+[the board result README](results/rc5-burst64-2026-10-07/README.md) and archived
+raw evidence. Main's documentation-only follow-up `957850d` is merged.
 
 Core synthesis passed: **83,894 LUTs, 69,739 registers, 134 BRAM tiles,
 1,194 DSPs**—only two LUTs more than RC4, with no added DSP/BRAM use.
