@@ -1,6 +1,6 @@
 # LM-head DMA captured descriptor validation
 
-Base: `1fa247ba77f49e8a310b0114b3628c2d8bf07220` (`performance-rc6-head-validate`). The routed predecessor's selected path was `head_dma/controller/child_rows_reg[0][2]` to lane 0 DMA state CE, −0.759 ns at 200 MHz (4.435 ns data, 13 levels, four CARRY8). This candidate has not been synthesized or routed.
+Base: `1fa247ba77f49e8a310b0114b3628c2d8bf07220` (`performance-rc6-head-validate`). The routed predecessor's selected path was `head_dma/controller/child_rows_reg[0][2]` to lane 0 DMA state CE, −0.759 ns at 250 MHz (4.435 ns data, 13 levels, four CARRY8). This candidate has not been synthesized or routed.
 
 The child DMA now captures all command fields on handshake, computes row and 40-bit address endpoints in `DESC_PREP`, then checks the captured descriptor in `DESC_VALIDATE` before starting the head or AXI children. Bounds and overflow widths are unchanged. Head errors and logits are sampled only after launch, avoiding stale child status in the two new preparation states. A valid child command gains two startup cycles; a standalone invalid descriptor reports `done/error` after two busy cycles and issues no AXI command. The parallel wrapper still rejects its own invalid descriptors immediately (zero busy cycles). A disabled capture still ignores the logits address. Per-beat behavior and arithmetic are unchanged.
 
