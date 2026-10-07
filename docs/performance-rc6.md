@@ -72,7 +72,7 @@ Keep the explicit setup allowance (5% of the period: 0.25 ns at 200 MHz,
 never call a negative-setup build timing-closed. Board correctness is not
 temperature qualification. Keep the working Vivado project and source hashes.
 
-## Current work
+## Previous trials and retained changes
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
@@ -123,9 +123,10 @@ Post-route phys-opt's worst path is the MVM quantizer BRAM output through
 operand decode and the DSP multiply/ALU to `product_q_reg`, with 4.146 ns data
 delay (2.768 ns logic, 1.378 ns route). The earlier routed report instead had
 a head-DMA controller path worst; use the post-route-physopt report for the
-final path choice. Next is `performance-rc6-quant-operand`, based on captured
-head work `6ed7a5c`, adding an elastic decoded operand stage in
-`bf16_quant_element`. Functional checks are pending.
+final path choice. The current `performance-rc6-quant-operand` candidate adds
+an elastic decoded operand stage in `bf16_quant_element` alongside the
+softmax and captured-head changes. Functional and standalone synthesis
+checks are complete; see Current candidate above for the live full build.
 
 [Repaired core synthesis receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md), [final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 
