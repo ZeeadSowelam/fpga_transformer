@@ -40,8 +40,8 @@ losing experiment before changing approach; preserve receipts and failed trials.
 Root owns architecture; Sol high handles chosen heavy RTL; Luna high handles
 scripts, verification and bounded evidence audits. No speculative worker sprawl.
 
-Keep the explicit setup allowance (0.25 ns at 200 MHz) and nonnegative
-hold/pulse-width requirements. Reassess the bound before raising frequency;
+Keep the explicit setup allowance (5% of the period: 0.25 ns at 200 MHz,
+0.20 ns at 250 MHz) and nonnegative hold/pulse-width requirements;
 never call a negative-setup build timing-closed. Board correctness is not
 temperature qualification. Keep the working Vivado project and source hashes.
 
@@ -56,7 +56,13 @@ merged-head design. Arithmetic latency and FP32 rounding remain unchanged.
 and full-width vector tests pass. Weighted-V standalone synthesis removes the
 DSP cascade: -365 LUT, -131 FF, -8 DSP, and unplaced 4 ns slack improves from
 -0.377 to +0.108 ns. Full synthesis passed; core resources are 95,982 LUT,
-72,425 FF, 136 BRAM and 624 DSP. Routed timing remains unverified.
+72,425 FF, 136 BRAM and 624 DSP. Post-placement optimization gives -1.025 ns
+setup slack; final routed timing remains unverified. The measured worst paths
+now include AXI burst-size selection feeding address increments, head rounding,
+and control routing. Two bounded, isolated repairs are in progress: registered
+AXI burst preparation (`performance-rc6-axi-issue`) and exact grouped leading-bit/
+sticky rounding (`performance-rc6-round-groups`). Keep only verified repairs;
+do not change the running implementation inputs.
 
 The preceding `performance-rc6-head-merged` route was deliberately stopped
 after intermediate setup slack worsened to -1.799 ns. Its placed paths
