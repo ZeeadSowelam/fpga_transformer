@@ -11,7 +11,8 @@ The append RAM now has one explicit write port: full-depth standalone synthesis
 restores 2 BRAM, and the combined 23-command/32-token scheduler check passes.
 The prior vector check covers the unchanged RoPE/package sources. Isolated
 RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation of this
-repair is next; no board throughput claim exists.
+repair is running with frozen inputs; log `build/round-append-bram-full.log`.
+No board throughput claim exists.
 The preceding attempt was intentionally stopped for a LUTRAM regression;
 its receipt remains below. The build guard now rejects that warning.
 [Combined checks](results/rc6-round-append-combined-2026-10-07/README.md).
