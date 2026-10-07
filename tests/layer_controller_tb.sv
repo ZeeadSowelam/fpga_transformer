@@ -142,15 +142,29 @@ module layer_controller_tb #(parameter integer GROUP_HEADS=1);
         @(negedge clk); #1;
         if(busy || done || faulted || !cmd_ready) $fatal(1,"Bad layer reset");
     endtask
-    task automatic start(input integer clear,l,p,input logic [39:0] x,y,w);
+    task automatic start(input integer clear,l,p,input logic [39:0] x,y,w,
+                         input logic poison_valid=0);
+        logic was_faulted;
         @(negedge clk); #1; if(!cmd_ready) $fatal(1,"Layer not ready");
+        was_faulted=faulted;
         cmd_clear=clear; cmd_layer=l; cmd_position=p;
         cmd_x_addr=x; cmd_y_addr=y; cmd_workspace_addr=w; cmd_valid=1;
         expected_layer=l; expected_position=p; ex=x; ey=y; ew=w;
         issued_copy=0; issued_head=0; issued_vec=0; issued_mv=0; peer_stage=0; stage_pulses=0;
         @(negedge clk); #1; cmd_valid=0;
-        cmd_clear=1; cmd_layer=63; cmd_position=8191;
-        cmd_x_addr='1; cmd_y_addr='1; cmd_workspace_addr='1;
+        cmd_clear=poison_valid ? 0 : 1; cmd_layer=poison_valid ? 0 : 63;
+        cmd_position=poison_valid ? 0 : 8191;
+        cmd_x_addr=poison_valid ? X : '1; cmd_y_addr=poison_valid ? Y : '1;
+        cmd_workspace_addr=poison_valid ? W : '1;
+        if(!clear && !was_faulted) begin
+            // Acceptance and lookup cycles cannot issue or ACK any child.
+            repeat(2) begin
+                if(!busy || done || cmd_ready || vec_cmd_valid || mv_cmd_valid || attn_cmd_valid ||
+                   vec_ack || mv_ack || attn_ack) $fatal(1,"Side effect before descriptor check");
+                @(negedge clk); #1;
+            end
+        end else if(!clear && (!done || busy || errors!=32 || cycles))
+            $fatal(1,"Faulted command was not rejected immediately");
     endtask
     task automatic finish(input integer error,stages);
         wait(done); @(negedge clk); #1;
@@ -161,6 +175,7 @@ module layer_controller_tb #(parameter integer GROUP_HEADS=1);
             $fatal(1,"Incomplete layer engine sequence");
         if((error==1 || error==2 || error==32) && (issued_vec || issued_mv || issued_copy || issued_head))
             $fatal(1,"Invalid command issued memory traffic");
+        if((error==1 || error==2) && cycles!=2) $fatal(1,"Invalid validation latency changed");
         if(vector_errors!==(error==4 ? 7'h40 : 7'd0) || matvec_errors!==(error==8 ? 9'h100 : 9'd0) ||
            multihead_errors!==(error==16 ? (fail_copy>=0 ? 4'd2 : 4'd4) : 4'd0) ||
            cache_errors!==(error==16 && fail_copy>=0 ? 3'd4 : 3'd0) ||
@@ -199,6 +214,13 @@ module layer_controller_tb #(parameter integer GROUP_HEADS=1);
         start(0,63,0,X,Y,W); finish(1,0);
         start(0,0,8191,X,Y,W); finish(1,0);
         clear_all();
+        // Invalid captured descriptors must survive live-port replacement by a valid one.
+        start(0,30,0,X,Y,W,1); finish(1,0);
+        start(0,63,0,X,Y,W,1); finish(1,0);
+        start(0,0,4096,X,Y,W,1); finish(1,0);
+        start(0,0,1,X,Y,W,1); finish(2,0);
+        start(0,0,0,X+1,Y,W,1); finish(1,0);
+        normal(0,0); clear_all();
         for(integer l=0;l<30;l++) begin start(0,l,1,X,Y,W); finish(2,0); end
         bad_buffers(X+1,Y,W); bad_buffers(X,Y+1,W); bad_buffers(X,Y,W+1);
         bad_buffers(SCRATCH-16,Y,W); bad_buffers(X,SCRATCH-16,W); bad_buffers(X,Y,SCRATCH-16);
@@ -236,6 +258,21 @@ module layer_controller_tb #(parameter integer GROUP_HEADS=1);
         wait(pending>0); @(negedge clk); ack=1; cmd_valid=1;
         @(negedge clk); #1; ack=0; cmd_valid=0;
         finish(0,18); normal(0,1);
+`ifndef DECODER_ENGINE_TEST
+        // Reset while validating or checking cannot dispatch an engine later.
+        for(integer delay=0;delay<2;delay++) begin
+            clear_all();
+            @(negedge clk); #1;
+            cmd_clear=0; cmd_layer=0; cmd_position=0;
+            cmd_x_addr=X; cmd_y_addr=Y; cmd_workspace_addr=W; cmd_valid=1;
+            @(negedge clk); #1; cmd_valid=0;
+            repeat(delay) @(negedge clk);
+            if(vec_cmd_valid || mv_cmd_valid || attn_cmd_valid || vec_ack || mv_ack || attn_ack)
+                $fatal(1,"Validation reset had child side effects");
+            resetn=0;
+            reset_all(); start(0,0,1,X,Y,W); finish(2,0); normal(0,0);
+        end
+`endif
         // Fabric reset at every stage, plus an attention read after cache commit.
         for(integer s=0;s<19;s++) begin
             clear_all(); start(0,0,0,X,Y,W);

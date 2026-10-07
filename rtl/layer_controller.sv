@@ -55,11 +55,13 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
     localparam integer ATTN='h06000,ANORM='h08000,O='h0a000,RESIDUAL='h0c000;
     localparam integer POST='h0e000,GATE='h10000,UP='h14000,RELU='h18000;
     localparam integer PRODUCT='h1c000,FNORM='h20000,DOWN='h24000;
-    typedef enum logic [2:0] {IDLE,PREPARE,ISSUE,WAIT_ENGINE,FINISH} state_t;
+    typedef enum logic [2:0] {IDLE,VALIDATE,CHECK,PREPARE,ISSUE,WAIT_ENGINE,FINISH} state_t;
     state_t state;
     logic clearing;
     logic [5:0] layer;
     logic [12:0] position,valid_tokens[0:N_LAYERS-1];
+    logic descriptor_valid;
+    logic [12:0] expected_position;
     logic [39:0] x_addr,y_addr,workspace,layer_base;
     logic is_matvec,is_multihead;
     logic mh_ready,mh_done,mh_ack,mh_valid;
@@ -70,16 +72,16 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
     logic copy_valid,copy_ack;
     logic [39:0] copy_src,copy_dst;
     logic [15:0] copy_length;
-    wire [40:0] x_end={1'b0,cmd_x_addr}+HIDDEN_DIM*2;
-    wire [40:0] y_end={1'b0,cmd_y_addr}+HIDDEN_DIM*2;
-    wire [40:0] workspace_end={1'b0,cmd_workspace_addr}+WORKSPACE_BYTES;
-    wire valid_buffers=cmd_x_addr[3:0]==0 && cmd_y_addr[3:0]==0 && cmd_workspace_addr[3:0]==0 &&
-        {1'b0,cmd_x_addr}>=SCRATCH_BASE && x_end<=SCRATCH_BASE+SCRATCH_BYTES &&
-        {1'b0,cmd_y_addr}>=SCRATCH_BASE && y_end<=SCRATCH_BASE+SCRATCH_BYTES &&
-        {1'b0,cmd_workspace_addr}>=SCRATCH_BASE && workspace_end<=SCRATCH_BASE+SCRATCH_BYTES &&
-        (x_end<={1'b0,cmd_workspace_addr} || {1'b0,cmd_x_addr}>=workspace_end) &&
-        (y_end<={1'b0,cmd_workspace_addr} || {1'b0,cmd_y_addr}>=workspace_end) &&
-        (cmd_x_addr==cmd_y_addr || x_end<={1'b0,cmd_y_addr} || y_end<={1'b0,cmd_x_addr});
+    wire [40:0] x_end={1'b0,x_addr}+HIDDEN_DIM*2;
+    wire [40:0] y_end={1'b0,y_addr}+HIDDEN_DIM*2;
+    wire [40:0] workspace_end={1'b0,workspace}+WORKSPACE_BYTES;
+    wire valid_buffers=x_addr[3:0]==0 && y_addr[3:0]==0 && workspace[3:0]==0 &&
+        {1'b0,x_addr}>=SCRATCH_BASE && x_end<=SCRATCH_BASE+SCRATCH_BYTES &&
+        {1'b0,y_addr}>=SCRATCH_BASE && y_end<=SCRATCH_BASE+SCRATCH_BYTES &&
+        {1'b0,workspace}>=SCRATCH_BASE && workspace_end<=SCRATCH_BASE+SCRATCH_BYTES &&
+        (x_end<={1'b0,workspace} || {1'b0,x_addr}>=workspace_end) &&
+        (y_end<={1'b0,workspace} || {1'b0,y_addr}>=workspace_end) &&
+        (x_addr==y_addr || x_end<={1'b0,y_addr} || y_end<={1'b0,x_addr});
 
     assign cmd_ready=resetn && state==IDLE;
     assign busy=state!=IDLE;
@@ -152,6 +154,7 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
     always_ff @(posedge clk) begin
         if(!resetn) begin
             state<=IDLE; clearing<=0; layer<=0; position<=0; x_addr<=0; y_addr<=0; workspace<=0; layer_base<=0;
+            descriptor_valid<=0; expected_position<=0;
             done<=0; faulted<=0; errors<=0; vector_errors<=0; matvec_errors<=0;
             multihead_errors<=0; cache_errors<=0; copy_errors<=0; attention_errors<=0;
             active_stage<=0; completed_stages<=0; stage_done<=0; cycles<=0;
@@ -170,11 +173,19 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
                     active_stage<=0; completed_stages<=0; cycles<=0;
                     clearing<=cmd_clear; layer<=cmd_layer; position<=cmd_position;
                     x_addr<=cmd_x_addr; y_addr<=cmd_y_addr; workspace<=cmd_workspace_addr;
-                    layer_base<=DDR_BASE+LAYER0_OFFSET+cmd_layer*LAYER_STRIDE_BYTES;
                     if(cmd_clear) state<=PREPARE;
                     else if(faulted) begin errors<=32; done<=1; end
-                    else if(!valid_buffers || cmd_layer>=N_LAYERS || cmd_position>=MAX_CONTEXT_LEN) begin errors<=1; done<=1; end
-                    else if(cmd_position!=valid_tokens[cmd_layer]) begin errors<=2; done<=1; end
+                    else state<=VALIDATE;
+                end
+                VALIDATE: begin
+                    descriptor_valid<=valid_buffers && layer<N_LAYERS && position<MAX_CONTEXT_LEN;
+                    expected_position<=layer<N_LAYERS ? valid_tokens[layer] : 13'd0;
+                    layer_base<=DDR_BASE+LAYER0_OFFSET+layer*LAYER_STRIDE_BYTES;
+                    state<=CHECK;
+                end
+                CHECK: begin
+                    if(!descriptor_valid) begin errors<=1; done<=1; state<=IDLE; end
+                    else if(position!=expected_position) begin errors<=2; done<=1; state<=IDLE; end
                     else state<=PREPARE;
                 end
                 PREPARE: state<=ISSUE;

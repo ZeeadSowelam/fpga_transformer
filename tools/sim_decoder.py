@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--engine-layer', action='store_true', help='Run the complete layer contract through shared decoder diagnostic ports')
     parser.add_argument('--engine', action='store_true', help='Run all actual controllers against stalled arithmetic peers')
+    parser.add_argument('--bounded', action='store_true', help='Limit controller context sweeps to two tokens')
     parser.add_argument('--vivado-bin', type=Path, default=Path(os.environ.get(
         'VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
@@ -37,7 +38,7 @@ def main():
     completed = None
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-s', 'decoder_sim', '--timescale', '1ns/1ps'],
-                    ['xsim', 'decoder_sim', '-runall']]:
+                    ['xsim', 'decoder_sim', '-runall', *(['-testplusarg','BOUNDED'] if args.bounded else [])]]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]],
                                 cwd=out, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
@@ -48,7 +49,7 @@ def main():
             completed = re.search(r'PASS: (\d+) (?:decoder|layer) commands', result.stdout)
     if not completed or any(sha256(ROOT / p) != h for p, h in hashes.items()):
         raise SystemExit('Simulation incomplete or sources changed during execution')
-    record = dict(passed=True, commands=int(completed[1]), sources=hashes,
+    record = dict(passed=True, bounded=args.bounded, commands=int(completed[1]), sources=hashes,
                   scope=('Shared decoder diagnostic layer path with actual layer/cache controllers and behavioral arithmetic peers; '
                          if args.engine_layer else 'Actual embedding/layer/cache controllers with shared engine arbitration and behavioral arithmetic peers; '
                          if args.engine else 'Token embedding/all-layer/final-norm sequencing with behavioral child peers; ') +
