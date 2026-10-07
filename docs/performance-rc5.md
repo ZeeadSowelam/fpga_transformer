@@ -1,6 +1,8 @@
 # RC5: bounded performance work from stable main
 
 Base: `main` **b1c8e69**, pushed 2026-10-07. Branch: `performance-rc5`.
+**Goal: 200 MHz or higher and the highest correct, repeatable tok/s.**
+Balance FMAX, sustainable DDR bandwidth, width and latency together.
 Preserve the accepted 200 MHz RC4 bitstream and `~/bitnet-v1-rc4` rollback.
 
 ## Measured bottleneck
@@ -12,6 +14,11 @@ Head hardware time is about **78.8 ms**; useful weights imply 8.33 GB/s from
 three 128-bit ports whose raw ceiling at 200 MHz is 9.6 GB/s. These are useful
 traffic and sampled occupancy estimates, not direct DDR stall counters.
 [Raw baseline](results/main-promotion-2026-10-07/profile.json).
+
+Small negative setup slack is allowed with exact short board validation:
+**up to 0.25 ns at 200 MHz**, nonnegative hold/pulse-width slack, and recorded
+timing corner/test conditions. This is **board-validated, not timing-closed**;
+cooler operation alone is not proof. Reassess the margin for any higher clock.
 
 ## First trial
 
