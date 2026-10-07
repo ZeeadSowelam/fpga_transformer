@@ -32,19 +32,21 @@ module lm_head_stream_dot (
     logic [8:0] shift1 [0:7];
     logic [47:0] shifted_product [0:7];
     logic [3:0] shifted_bin [0:7];
-    // Adjacent 32-bit columns have opposite parity. Each physical bank has
-    // one asynchronous read address: the write bank reads its update index,
-    // while the inactive bank reads the finalizer's column index. The two
-    // banks swap only after the last product has written.
+    // Adjacent 32-bit columns have opposite parity. Each lane/parity RAM
+    // holds both rows: the update read shares its write address, while the
+    // second asynchronous port reads the completed row for the finalizer.
     logic even_valid0 [0:7][0:4],odd_valid0 [0:7][0:4];
     logic even_valid1 [0:7][0:4],odd_valid1 [0:7][0:4];
     logic write_bank,final_bank;
     logic [3:0] final_column;
     wire [3:0] even_index [0:7],odd_index [0:7];
     wire [31:0] even_chunk [0:7],odd_chunk [0:7];
-    wire [2:0] even_addr0 [0:7],even_addr1 [0:7],odd_addr0 [0:7],odd_addr1 [0:7];
-    wire signed [41:0] even_read0 [0:7],even_read1 [0:7],odd_read0 [0:7],odd_read1 [0:7];
-    wire signed [41:0] even_base [0:7],odd_base [0:7],even_next [0:7],odd_next [0:7];
+    wire [3:0] even_address [0:7],odd_address [0:7];
+    wire [3:0] final_address={final_bank,final_column[3:1]};
+    wire signed [41:0] even_update_read [0:7],odd_update_read [0:7];
+    wire signed [41:0] even_final_read [0:7],odd_final_read [0:7];
+    wire signed [41:0] even_base [0:7],odd_base [0:7];
+    (* use_dsp="yes" *) wire signed [41:0] even_next [0:7],odd_next [0:7];
     wire signed [41:0] final_even [0:7],final_odd [0:7];
     (* use_dsp="yes" *) logic signed [42:0] pairs [0:3];
     (* use_dsp="yes" *) logic signed [43:0] halves [0:1];
@@ -69,10 +71,10 @@ module lm_head_stream_dot (
         .in_sum(total),.out_valid(round_valid),.out_ready(1'b1),.out_value(round_value)
     );
     for(genvar i=0;i<8;i++) begin : operands
-        // Each lane/parity/bank is a single-read, single-write 8 x 42 RAM.
-        // The upper three addresses are never written or selected by a row.
-        (* ram_style="distributed" *) logic signed [41:0] even_mem0 [0:7],odd_mem0 [0:7];
-        (* ram_style="distributed" *) logic signed [41:0] even_mem1 [0:7],odd_mem1 [0:7];
+        // One write/read address for the update path; a second read-only
+        // address for finalization. Bin addresses five through seven per row
+        // are never written or selected.
+        (* ram_style="distributed" *) logic signed [41:0] even_mem [0:15],odd_mem [0:15];
         wire [15:0] a=hidden_operand[i*16 +:16];
         wire [15:0] b=weight_operand[i*16 +:16];
         assign bad_code[i]=a[14:7]==8'hff ||
@@ -81,18 +83,16 @@ module lm_head_stream_dot (
         assign odd_index[i]={1'b0,shifted_bin[i][3:1]};
         assign even_chunk[i]=shifted_bin[i][0] ? {16'd0,shifted_product[i][47:32]} : shifted_product[i][31:0];
         assign odd_chunk[i]=shifted_bin[i][0] ? shifted_product[i][31:0] : {16'd0,shifted_product[i][47:32]};
-        assign even_addr0[i]=write_bank==0 ? even_index[i][2:0] : final_column[3:1];
-        assign even_addr1[i]=write_bank==1 ? even_index[i][2:0] : final_column[3:1];
-        assign odd_addr0[i]=write_bank==0 ? odd_index[i][2:0] : final_column[3:1];
-        assign odd_addr1[i]=write_bank==1 ? odd_index[i][2:0] : final_column[3:1];
-        assign even_read0[i]=even_mem0[even_addr0[i]];
-        assign even_read1[i]=even_mem1[even_addr1[i]];
-        assign odd_read0[i]=odd_mem0[odd_addr0[i]];
-        assign odd_read1[i]=odd_mem1[odd_addr1[i]];
+        assign even_address[i]={write_bank,even_index[i][2:0]};
+        assign odd_address[i]={write_bank,odd_index[i][2:0]};
+        assign even_update_read[i]=even_mem[even_address[i]];
+        assign odd_update_read[i]=odd_mem[odd_address[i]];
+        assign even_final_read[i]=even_mem[final_address];
+        assign odd_final_read[i]=odd_mem[final_address];
         assign even_base[i]=!first_pipe[3] && (write_bank ? even_valid1[i][even_index[i]] : even_valid0[i][even_index[i]]) ?
-                            (write_bank ? even_read1[i] : even_read0[i]) : 42'sd0;
+                            even_update_read[i] : 42'sd0;
         assign odd_base[i]=!first_pipe[3] && (write_bank ? odd_valid1[i][odd_index[i]] : odd_valid0[i][odd_index[i]]) ?
-                           (write_bank ? odd_read1[i] : odd_read0[i]) : 42'sd0;
+                           odd_update_read[i] : 42'sd0;
         assign even_next[i]=sign2[i] ? even_base[i]-$signed({10'd0,even_chunk[i]}) :
                                       even_base[i]+$signed({10'd0,even_chunk[i]});
         assign odd_next[i]=sign2[i] ? odd_base[i]-$signed({10'd0,odd_chunk[i]}) :
@@ -100,21 +100,19 @@ module lm_head_stream_dot (
         always_ff @(posedge clk) begin
             if(resetn && busy && valid[3]) begin
                 if(even_index[i]<5 && even_chunk[i]!=0) begin
-                    if(write_bank) even_mem1[even_index[i][2:0]]<=even_next[i];
-                    else even_mem0[even_index[i][2:0]]<=even_next[i];
+                    even_mem[even_address[i]]<=even_next[i];
                 end
                 if(odd_index[i]<5 && odd_chunk[i]!=0) begin
-                    if(write_bank) odd_mem1[odd_index[i][2:0]]<=odd_next[i];
-                    else odd_mem0[odd_index[i][2:0]]<=odd_next[i];
+                    odd_mem[odd_address[i]]<=odd_next[i];
                 end
             end
         end
         assign final_even[i]=final_bank ?
-            (even_valid1[i][final_column[3:1]] ? even_read1[i] : 42'sd0) :
-            (even_valid0[i][final_column[3:1]] ? even_read0[i] : 42'sd0);
+            (even_valid1[i][final_column[3:1]] ? even_final_read[i] : 42'sd0) :
+            (even_valid0[i][final_column[3:1]] ? even_final_read[i] : 42'sd0);
         assign final_odd[i]=final_bank ?
-            (odd_valid1[i][final_column[3:1]] ? odd_read1[i] : 42'sd0) :
-            (odd_valid0[i][final_column[3:1]] ? odd_read0[i] : 42'sd0);
+            (odd_valid1[i][final_column[3:1]] ? odd_final_read[i] : 42'sd0) :
+            (odd_valid0[i][final_column[3:1]] ? odd_final_read[i] : 42'sd0);
     end
     always_ff @(posedge clk) begin
         if (!resetn) begin
