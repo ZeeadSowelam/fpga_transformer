@@ -50,7 +50,7 @@ def main():
     if any(digest(ROOT/p)!=h for p,h in hashes.items()): raise SystemExit('Simulation sources changed')
     record=dict(passed=True,positions=positions,position_count=32,dimensions=64,cases=2049,
                 coefficients=4098,baseline_ref=baseline_ref,baseline_source_sha256=hashlib.sha256(original).hexdigest(),
-                zero_angle_latency=dict(baseline=6,candidate=7),nonzero_latency=dict(baseline=103,candidate=105),
+                zero_angle_latency=dict(baseline=6,candidate=8),nonzero_latency=dict(baseline=103,candidate=106),
                 sources=hashes,vectors_sha256=digest(output/'vectors.hex'),log_sha256=digest(output/'simulation.log'),
                 torch=torch.__version__,scope='Exact baseline and pinned upstream PyTorch BF16 sin/cos equality at 32 sampled positions, all dimensions; input capture, backpressure and reset. No full-context simulation, physical timing closure or board deployment.')
     (output/'results.json').write_text(json.dumps(record,indent=2)+'\n')

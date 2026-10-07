@@ -334,6 +334,53 @@ package bitnet_fp32_pkg;
         end
     endfunction
 
+    // Exact 24x24 multiplication split for a register before the full-width
+    // sum. Only the caller that registers these terms selects this pipeline.
+    typedef struct packed {
+        fp32_partial_t partial;
+        logic [40:0] low_product;
+        logic [30:0] high_product;
+    } fp32_mul_split_t;
+
+    function automatic fp32_mul_split_t fp32_split_mul_partial(input logic [31:0] a,b);
+        logic [8:0] a_exponent,b_exponent;
+        logic [23:0] a_significand,b_significand;
+        logic [40:0] low_product;
+        logic [30:0] high_product;
+        begin
+            fp32_split_mul_partial='0;
+            if (fp32_is_nan(a) || fp32_is_nan(b))
+                fp32_split_mul_partial.partial=fp32_special(FP32_QNAN);
+            else if (fp32_is_inf(a))
+                fp32_split_mul_partial.partial=fp32_special(b[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else if (fp32_is_inf(b))
+                fp32_split_mul_partial.partial=fp32_special(a[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else begin
+                a_exponent=a[30:23]==0 ? 9'd1 : {1'b0,a[30:23]};
+                b_exponent=b[30:23]==0 ? 9'd1 : {1'b0,b[30:23]};
+                a_significand={a[30:23]!=0,a[22:0]};
+                b_significand={b[30:23]!=0,b[22:0]};
+                low_product={17'd0,a_significand}*{24'd0,b_significand[16:0]};
+                high_product={7'd0,a_significand}*{24'd0,b_significand[23:17]};
+                fp32_split_mul_partial.partial='{special:1'b0,value:32'd0,sign:a[31]^b[31],
+                    exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
+                    significand:52'd0};
+                fp32_split_mul_partial.low_product=low_product;
+                fp32_split_mul_partial.high_product=high_product;
+            end
+        end
+    endfunction
+
+    function automatic fp32_partial_t fp32_finish_split_mul(input fp32_mul_split_t split);
+        logic [47:0] high_shifted,product;
+        begin
+            high_shifted={17'd0,split.high_product}<<17;
+            product={7'd0,split.low_product}+high_shifted;
+            fp32_finish_split_mul=split.partial;
+            if (!split.partial.special) fp32_finish_split_mul.significand={4'd0,product};
+        end
+    endfunction
+
     // Exact specialization of fp32_mul_partial({a,16'd0},{b,16'd0}).
     // BF16 inputs have sixteen zero fraction bits, so the 24x24
     // significand product is precisely an 8x8 product followed by 32 zeros.

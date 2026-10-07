@@ -18,6 +18,11 @@ set_output_delay 0 -clock rope_clock [get_ports -filter {DIRECTION == OUT}]
 report_utilization -file [file join $output utilization.rpt]
 report_timing_summary -file [file join $output timing.rpt]
 report_timing -max_paths 5 -file [file join $output critical.rpt]
+report_timing -to [get_cells -hier -filter {NAME =~ product_split_reg*}] \
+    -max_paths 5 -file [file join $output split-product-target.rpt]
+report_timing -from [get_cells -hier -filter {NAME =~ product_split_reg*}] \
+    -to [get_cells -hier -filter {NAME =~ product_reg*}] \
+    -max_paths 3 -file [file join $output sum-target.rpt]
 foreach channel {product cos sin} {
     report_timing -from [get_cells -hier -filter "NAME =~ ${channel}_reg* || NAME =~ ${channel}_partial_reg*"] \
         -to [get_cells -hier -filter "NAME =~ ${channel}_leading_reg*"] \

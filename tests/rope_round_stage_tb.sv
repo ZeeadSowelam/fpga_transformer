@@ -30,7 +30,7 @@ module rope_round_stage_tb;
         if(!candidate_ready || !baseline_ready) $fatal(1,"Coefficient request not ready");
         in_position=position; in_dimension=vectors[index][37:32]; in_valid=1;
         baseline_latency=-1; candidate_latency=-1;
-        for(elapsed=0;elapsed<=105;elapsed++) begin
+        for(elapsed=0;elapsed<=106;elapsed++) begin
             @(negedge clk);
             if(baseline_valid) begin
                 if({baseline_sin,baseline_cos}!==expected)
@@ -48,7 +48,7 @@ module rope_round_stage_tb;
             end
             if(candidate_ready || baseline_ready) $fatal(1,"Ready during active coefficient request");
         end
-        if(baseline_latency!=(position==0 ? 6 : 103) || candidate_latency!=(position==0 ? 7 : 105))
+        if(baseline_latency!=(position==0 ? 6 : 103) || candidate_latency!=(position==0 ? 8 : 106))
             $fatal(1,"Coefficient latency baseline%0d candidate%0d position%0d",baseline_latency,candidate_latency,position);
         repeat(3) begin
             @(negedge clk);
@@ -70,7 +70,7 @@ module rope_round_stage_tb;
         in_position=4095; in_dimension=0; in_valid=1;
         @(negedge clk); in_valid=0; repeat(20) @(negedge clk);
         reset_core(); check_case(63);
-        $display("PASS: %0d exact coefficient cases; %0d zero latency6->7; %0d nonzero latency103->105; input capture, stalls and reset",cases+1,zero_cases,nonzero_cases);
+        $display("PASS: %0d exact coefficient cases; %0d zero latency6->8; %0d nonzero latency103->106; input capture, stalls and reset",cases+1,zero_cases,nonzero_cases);
         $finish;
     end
 endmodule
