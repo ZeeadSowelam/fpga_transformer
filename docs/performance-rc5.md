@@ -1,0 +1,39 @@
+# RC5: bounded performance work from stable main
+
+Base: `main` **b1c8e69**, pushed 2026-10-07. Branch: `performance-rc5`.
+Preserve the accepted 200 MHz RC4 bitstream and `~/bitnet-v1-rc4` rollback.
+
+## Measured bottleneck
+
+Two matched physical repetitions at 8/32 input tokens measure approximately
+**6.457 / 5.417 decode tok/s**. Read-only stage sampling puts LM head at
+**51% / 43%** of decode, projections at **24% / 22%**, attention at **11% / 24%**.
+Head hardware time is about **78.8 ms**; useful weights imply 8.33 GB/s from
+three 128-bit ports whose raw ceiling at 200 MHz is 9.6 GB/s. These are useful
+traffic and sampled occupancy estimates, not direct DDR stall counters.
+[Raw baseline](results/main-promotion-2026-10-07/profile.json).
+
+## First trial
+
+- Change only LM-head read bursts from 16 to 64 beats; retain three ports,
+  exact arithmetic and 200 MHz. This reduces address/transaction overhead
+  without another head lane's DSP/BRAM/routing cost.
+- Run the bounded DMA test, synthesize/route once, inspect exact timing and
+  resource use, then compare identical board prompts and token IDs.
+- Keep only a repeatable tok/s gain with correct output. If timing misses the
+  existing small setup allowance or the speed gain is noise, one focused repair
+  or park it. Do not spend a session polishing a losing trial.
+
+## Subsequent choices, only after measurement
+
+- Fourth head port if bandwidth headroom justifies routing risk. The older
+  combined head4/burst64 trial fit resources but never completed routing.
+- Reduce attention dependencies and cache/read stalls within the 32-input cap.
+- Higher clock only with measured critical-path repairs and real DDR payoff;
+  compare frequency, area, width and latency together.
+
+No long simulations or long-context runs. Use short FPGA checks with **at most
+32 input tokens**, preserve baseline/current build identities, and report failed
+experiments honestly. Root Astra medium owns architecture; Luna high handles
+bounded scripting/verification, Sol high only chosen heavy RTL implementation.
+Main stays stable; push this branch and its progress to GitHub.
