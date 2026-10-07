@@ -44,7 +44,7 @@ Built simulation snapshot vector_sim
   **** SW Build 6299465 on Fri Nov 14 12:34:56 MST 2025
   **** IP Build 6300035 on Fri Nov 14 10:48:45 MST 2025
   **** SharedData Build 6298862 on Thu Nov 13 04:50:51 MST 2025
-  **** Start of session at: Wed Oct  7 14:49:48 2026
+  **** Start of session at: Wed Oct  7 15:01:58 2026
     ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
     ** Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 
@@ -55,5 +55,5 @@ run -all
 PASS: 33 commands, 7248 result beats
 $finish called at time : 910565 ns : File "/home/kyle/fpga_transformer/.cache/rc6-round-append-worktree/tests/bf16_vector_tb.sv" Line 148
 exit
-INFO: xsimkernel Simulation Memory Usage: 281624 KB (Peak: 342800 KB), Simulation CPU Usage: 1130 ms
-INFO: [Common 17-206] Exiting xsim at Wed Oct  7 14:49:51 2026...
+INFO: xsimkernel Simulation Memory Usage: 281628 KB (Peak: 342804 KB), Simulation CPU Usage: 950 ms
+INFO: [Common 17-206] Exiting xsim at Wed Oct  7 15:02:00 2026...

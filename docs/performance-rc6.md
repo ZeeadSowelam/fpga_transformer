@@ -3,17 +3,15 @@
 Base: accepted RC5 `f22925a`; branch `performance-rc6`. Preserve RC5 and RC4
 installations and bitstreams. Main stays stable.
 
-## Next candidate
+## Current candidate
 
-`performance-rc6-round-append`, RTL `18f17e3`, combines the exact RoPE rounding
-split and registered generation token append write. Combined short vector and
-32-token generation checks pass; synthesis/route/board validation are pending.
+`performance-rc6-round-append`, RTL `6591a02`, combines exact RoPE rounding
+and split multiplication with registered generation token append writes.
+Combined short vector and 32-token generation checks pass. Isolated RoPE
+synthesis improves WNS −0.782 to +0.200 ns at 250 MHz; whole-design timing
+and board throughput remain unverified. Full implementation is next.
 [Receipt](results/rc6-round-append-combined-2026-10-07/README.md).
-The isolated RoPE rounding probe confirms the old rounding path is split into
-roughly 1.7 ns segments, but the unchanged frequency multiply remains a
-4.714 ns path (OOC WNS −0.782 ns). One exact registered split-multiply repair
-is in progress before the next full build; no frequency or precision relaxation.
-The weight-buffer build described below is the unchanged preceding candidate.
+The weight-buffer build below is the completed, rejected predecessor.
 
 ## Goal and evidence
 
