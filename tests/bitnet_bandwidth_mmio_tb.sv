@@ -67,9 +67,14 @@ module bitnet_bandwidth_mmio_tb;
         force dut.vec_axi_rready=1;
         force dut.attn_axi_rready=1;
         @(negedge clk); // All four bursts drain.
+        if(dut.bw_cycles!==2 || dut.bw_reads[0]!==0)
+            $fatal(1,"physical R beat was counted before its sampled cycle");
         m_axi_rvalid=0; mvm_axi_rvalid=0; vec_axi_rvalid=0; attn_axi_rvalid=0;
         force dut.gc_busy=0;
-        @(negedge clk);
+        @(negedge clk); // Final sampled active cycle is now accounted.
+        if(dut.bw_cycles!==3 || dut.bw_reads[0]!==1)
+            $fatal(1,"last active read beat was lost");
+        @(negedge clk); // Drain-validity flag has now settled too.
         check_reg('h0904,3);
         check_reg('h0908,0);
         check_reg('h0920,1); check_reg('h0924,0); check_reg('h0930,1);
@@ -78,6 +83,15 @@ module bitnet_bandwidth_mmio_tb;
         force dut.gc_accept=1;
         @(negedge clk); force dut.gc_accept=0;
         check_reg('h0904,0); check_reg('h0920,0); check_reg('h0984,0);
+        force dut.gc_busy=1;
+        force dut.m_axi_arvalid=1;
+        @(negedge clk); // Sample one AR without a matching RLAST.
+        force dut.gc_busy=0;
+        force dut.m_axi_arvalid=0;
+        @(negedge clk); // AR is accounted; inactive sample has entered.
+        if(dut.bw_cycles!==1 || dut.bw_invalid!==0)
+            $fatal(1,"undrained burst flagged before delayed close");
+        check_reg('h0908,2); // Earliest normal MMIO read after done sees settled flag.
         $display("PASS: bandwidth HP wiring/window/MMIO");
         $finish;
     end

@@ -1,6 +1,9 @@
 // Passive counters for the four physical 128-bit HP AXI data interfaces.
 // One window starts on start and covers clocks for which active is high.
-// Results hold after active falls, until the next start. Each accepted beat
+// Events and window controls are sampled together, then accounted one clock
+// later. Final counts settle on the next clock after active falls; the drain
+// validity check settles one clock later. Results then hold until next start.
+// Each accepted beat
 // represents 16 HP-interface bytes; this is not a DDR-controller byte count.
 module axi_bandwidth_monitor #(parameter integer PORTS=4) (
     input  logic clk,
@@ -24,6 +27,10 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
     output logic [31:0] ar_stall [0:PORTS-1]
 );
     logic active_previous;
+    logic start_sampled, active_sampled;
+    logic [PORTS-1:0] ar_fire_sampled, rvalid_sampled, r_fire_sampled;
+    logic [PORTS-1:0] rlast_fire_sampled, w_fire_sampled;
+    logic [PORTS-1:0] read_backpressure_sampled, ar_stall_sampled;
     // Every physical HP read source uses axi_read_stream with at most eight
     // outstanding bursts. 8 bits leaves ample room for malformed traffic
     // while avoiding a 32-bit carry chain on the observed AR/RLAST path.
@@ -35,6 +42,15 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
 
     always_ff @(posedge clk) begin
         if (!resetn) begin
+            start_sampled <= 1'b0;
+            active_sampled <= 1'b0;
+            ar_fire_sampled <= '0;
+            rvalid_sampled <= '0;
+            r_fire_sampled <= '0;
+            rlast_fire_sampled <= '0;
+            w_fire_sampled <= '0;
+            read_backpressure_sampled <= '0;
+            ar_stall_sampled <= '0;
             active_previous <= 1'b0;
             cycles <= 32'd0;
             overflow <= 1'b0;
@@ -48,8 +64,17 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
                 outstanding[p] <= 8'd0;
             end
         end else begin
-            active_previous <= active;
-            if (start) begin
+            start_sampled <= start;
+            active_sampled <= active;
+            ar_fire_sampled <= arvalid & arready;
+            rvalid_sampled <= rvalid;
+            r_fire_sampled <= rvalid & rready;
+            rlast_fire_sampled <= rvalid & rready & rlast;
+            w_fire_sampled <= wvalid & wready;
+            read_backpressure_sampled <= rvalid & ~rready;
+            ar_stall_sampled <= arvalid & ~arready;
+            active_previous <= active_sampled;
+            if (start_sampled) begin
                 active_previous <= 1'b0;
                 cycles <= 32'd0;
                 overflow <= 1'b0;
@@ -62,43 +87,39 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
                     ar_stall[p] <= 32'd0;
                     outstanding[p] <= 8'd0;
                 end
-            end else if (active) begin
+            end else if (active_sampled) begin
                 cycles <= saturated_increment(cycles);
                 if (cycles == 32'hffffffff) overflow <= 1'b1;
                 for (integer p=0; p<PORTS; p=p+1) begin : count_port
-                    logic ar_fire, r_fire, rlast_fire;
-                    ar_fire = arvalid[p] && arready[p];
-                    r_fire = rvalid[p] && rready[p];
-                    rlast_fire = r_fire && rlast[p];
-                    if (rvalid[p] && outstanding[p] == 0 && !ar_fire)
+                    if (rvalid_sampled[p] && outstanding[p] == 0 && !ar_fire_sampled[p])
                         invalid <= 1'b1;
-                    if (r_fire) begin
+                    if (r_fire_sampled[p]) begin
                         read_beats[p] <= saturated_increment(read_beats[p]);
                         if (read_beats[p] == 32'hffffffff) overflow <= 1'b1;
                     end
-                    if (wvalid[p] && wready[p]) begin
+                    if (w_fire_sampled[p]) begin
                         write_beats[p] <= saturated_increment(write_beats[p]);
                         if (write_beats[p] == 32'hffffffff) overflow <= 1'b1;
                     end
-                    if (rvalid[p] && !rready[p]) begin
+                    if (read_backpressure_sampled[p]) begin
                         read_backpressure[p] <= saturated_increment(read_backpressure[p]);
                         if (read_backpressure[p] == 32'hffffffff) overflow <= 1'b1;
                     end
-                    if (!rvalid[p] && outstanding[p] != 0) begin
+                    if (!rvalid_sampled[p] && outstanding[p] != 0) begin
                         memory_wait[p] <= saturated_increment(memory_wait[p]);
                         if (memory_wait[p] == 32'hffffffff) overflow <= 1'b1;
                     end
-                    if (arvalid[p] && !arready[p]) begin
+                    if (ar_stall_sampled[p]) begin
                         ar_stall[p] <= saturated_increment(ar_stall[p]);
                         if (ar_stall[p] == 32'hffffffff) overflow <= 1'b1;
                     end
                     // Paired AR/RLAST handshakes leave the burst count unchanged.
-                    if (ar_fire && !rlast_fire) begin
+                    if (ar_fire_sampled[p] && !rlast_fire_sampled[p]) begin
                         if (outstanding[p] == 8'hff) begin
                             overflow <= 1'b1;
                             invalid <= 1'b1;
                         end else outstanding[p] <= outstanding[p] + 8'd1;
-                    end else if (rlast_fire && !ar_fire) begin
+                    end else if (rlast_fire_sampled[p] && !ar_fire_sampled[p]) begin
                         if (outstanding[p] == 0) invalid <= 1'b1;
                         else outstanding[p] <= outstanding[p] - 8'd1;
                     end
