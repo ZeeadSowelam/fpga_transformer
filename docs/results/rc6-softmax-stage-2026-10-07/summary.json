@@ -1,0 +1,61 @@
+{
+  "base_commit": "109afc7",
+  "rtl_files_changed": [
+    "rtl/softmax_row_engine.sv"
+  ],
+  "changes": [
+    "All three addition preparations (SUB through ADD_PART, SUM_PART and TREE_ADD) register fp32_order_add; shared ALIGN_ADD registers fp32_align_add before existing FINISH_ADD.",
+    "Normalization MUL_PART registers existing exact41/31-bit split multiply terms; MUL_SUM registers full48-bit reconstruction before existing round pipeline."
+  ],
+  "exactness_proof": {
+    "addition": "Original fp32_prepare_add(a,b) is exactly fp32_align_add(fp32_order_add(a,b)); only the register boundary changes.",
+    "multiplication": "Existing fp32_split_mul_partial/fp32_finish_split_mul reconstruct the original fp32_mul_partial packed result exactly, preserving NaN/inf/zero/subnormal/sign/exponent fields and all product bits.",
+    "sequence": "round_state still selects SUB_ROUND/SUM_ROUND/TREE_ROUND/MUL_ROUND; 16 lane accumulation and15 half-to-half tree additions stay in original order.",
+    "scope": "FMA, exponential, divider, RAM boundary, BF16 conversion, stream handshake and poison bypass architecture unchanged."
+  },
+  "state_width": "27 named states fit unchanged5-bit state/round_state enum.",
+  "measured_latency": {
+    "finite_row_added_cycles": "3*N+15",
+    "derivation": "N subtract align cuts +N lane-sum align cuts +15 tree align cuts +N normalization product sum cuts.",
+    "examples": {
+      "tokens1_added": 18,
+      "tokens32_added": 111
+    },
+    "poisoned_row_added_cycles": 0,
+    "scope": "Exact no-stall row comparison measured after final input beat; complete elapsed cycles under stalls also depend on ready/valid scheduling."
+  },
+  "tests": {
+    "rows": 23,
+    "probabilities": 297,
+    "max_input_tokens": 32,
+    "baseline": "Actual original RTL109afc7 simulated beside candidate; both match host SLEEF/FP32 normalization BF16 output fixtures and error/last behavior.",
+    "protocol": "Independent short suite covers randomized input/output stalls, nonfinite poison, early/missing marker, invalid descriptors, blocked output and reset recovery."
+  },
+  "commands": [
+    ".venv/bin/python -m tools.sim_softmax_short",
+    ".venv/bin/python -m tools.sim_softmax_stage"
+  ],
+  "ooc": {
+    "status": "Pending root resource confirmation after live full build ends",
+    "plan": "One candidate-only4ns standalone synthesis at2threads; split-product/sum and order/align targets plus explicit old-path queries."
+  },
+  "excluded": [
+    "FMA/exponential changes",
+    "Other RTL changes",
+    "Approximate rounding",
+    "Long-context simulation",
+    "Full build",
+    "Board operations",
+    "docs/performance-rc6.md edits"
+  ],
+  "artifact_sha256": {
+    "baseline-results.json": "344ae9fe05fef4d64ab3cfff5431671308944caae4dae5944388d4ff4f2a3393",
+    "baseline-simulation.log": "9cea74b0ae20e56d039794c390082912eaba40f3e36832b58e60ce90b8f3be0a",
+    "commands.hex": "d7c106409510af1ac62fb71aa7e1e1863d96106f38fea0d10a4115473486d7f8",
+    "inputs.hex": "d191efc2b5482e78a443f70f6b4bbe402054c684165200cef4f09a0522e0e7c8",
+    "outputs.hex": "e7ecd3d67e8904d51a02002b36f85acca8992056e1f0b61e4858e0cd3350b2ec",
+    "row-latency.jsonl": "69765d5be1e43cbbb7c7e19c0465a98f13993a669703f275c961fa48b9e670d7",
+    "short-results.json": "286a3137b142e2b4090e1300ed1aaa572d81dc06fd2b7fa5beaf9edbcfef21f5",
+    "short-simulation.log": "eea17c04f02eb3437f635da2e45e0322335ceb379299acd0afa5fee6bdb462fc"
+  }
+}
