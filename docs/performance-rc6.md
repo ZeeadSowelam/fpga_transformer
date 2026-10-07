@@ -26,7 +26,8 @@ not full-design closure or measured chatbot speedups.
 [Head evidence](results/rc6-head-partition-validate-ooc-2026-10-07/README.md),
 [matvec evidence](results/rc6-matvec-check-2026-10-07/receipt.md),
 [round-pack evidence](results/rc6-pack-round-2026-10-07/summary.json).
-Full 250 MHz implementation is next; no board result exists for this candidate.
+Full 250 MHz implementation is running from frozen inputs; log
+`build/matvec-check-full.log`. No board result exists for this candidate.
 
 The preceding `c7f9dc2` build completed bitstream generation but failed setup
 at −0.747 ns (hold +0.005 ns, pulse +0.500 ns). Its sampled critical families
