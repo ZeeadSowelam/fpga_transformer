@@ -93,7 +93,10 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
                       right_wins==3 && i==0 ? 16'h8000 :
                       right_wins==3 ? 16'h0000 : 16'h3f80;
         end
-        launch(); finish();
+        launch();
+        cmd_rows=0; cmd_first_row=32'hffffffff; cmd_hidden_addr=0;
+        cmd_logits_addr=0; cmd_capture=!cmd_capture;
+        finish();
         if(errors!==expected_errors || engine_errors!==expected_engine_errors ||
            completed_rows!==32'(rows) ||
            read_beats!==32'(rows+100*expected_active) ||
@@ -145,7 +148,11 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
                 5: cmd_first_row=128250;
             endcase
             for(integer i=0;i<PORTS;i++) start_accepts[i]=accepts[i];
-            launch(); finish();
+            launch();
+            cmd_rows=32; cmd_first_row=100; cmd_hidden_addr=40'(SCRATCH_BASE+4096);
+            cmd_logits_addr=40'(SCRATCH_BASE+16384); cmd_capture=0;
+            finish();
+            if(cycles!==2) $fatal(1,"PORTS=%0d invalid descriptor validation cadence",PORTS);
             if(errors!==1 || selected_token!==32'hffffffff || child_cmd_valid)
                 $fatal(1,"PORTS=%0d invalid descriptor accepted",PORTS);
             for(integer i=0;i<PORTS;i++)

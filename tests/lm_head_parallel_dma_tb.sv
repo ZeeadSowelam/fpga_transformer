@@ -153,7 +153,7 @@ module lm_head_parallel_dma_tb;
             launch();
             cmd_first_row=0; cmd_rows=1; cmd_hidden_addr=X; cmd_logits_addr=Y; cmd_capture=0;
             finish(1);
-            if(cycles!==0) $fatal(1,"parallel controller delayed its own invalid descriptor");
+            if(cycles!==2) $fatal(1,"parallel controller invalid validation cadence");
             if(mem0.accepted_ar+mem1.accepted_ar!=start_ar || mem0.accepted_aw+mem1.accepted_aw!=start_aw || read_beats || write_beats)
                 $fatal(1,"invalid descriptor touched AXI");
         end
