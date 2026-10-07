@@ -53,6 +53,9 @@ module generation_controller #(
     wire pop=output_valid && output_ready;
     wire push=state==EMIT;
     wire clear_commit=state==DEC_DRAIN && clearing && errors==0;
+    wire token_write_enable=resetn && (append_write_valid || push);
+    wire [12:0] token_write_addr=append_write_valid ? append_write_addr : append_position;
+    wire [16:0] token_write_data=append_write_valid ? append_write_data : selected;
     assign busy=state!=IDLE;
     assign cmd_ready=resetn && state==IDLE;
     assign append_ready=resetn && state==IDLE && !cmd_valid && !faulted &&
@@ -83,8 +86,8 @@ module generation_controller #(
         end
     end
     always_ff @(posedge clk) begin
-        if(resetn && append_write_valid) tokens[append_write_addr]<=append_write_data;
-        else if(resetn && push) tokens[append_position]<=selected;
+        // One indexed write keeps token storage a true single-write-port BRAM.
+        if(token_write_enable) tokens[token_write_addr]<=token_write_data;
         if(state==READ_TOKEN) token_read<=tokens[processing_position];
         if(resetn && push) outputs[write_ptr]<=selected;
     end
