@@ -13,6 +13,13 @@ head command startup +2 cycles, quantizer latency +1 cycle with II=1 retained.
 Full 250 MHz implementation is running from frozen inputs; log
 `build/quant-operand-full.log`. No board test has run for this candidate.
 
+The core synthesis checkpoint passed: **91,631 LUT / 74,267 FF / 136 BRAM /
+612 DSP**, with the generation token store inferred as two RAMB36 blocks. This
+is +100 LUT / +611 FF versus the preceding core checkpoint, with BRAM and DSP
+unchanged. Top-level synthesis and implementation are still running; this
+checkpoint is not timing or board acceptance. See the [core synthesis
+receipt](results/rc6-quant-operand-synthesis-2026-10-07/README.md).
+
 Candidate-only 250 MHz synthesis: head setup +0.927 ns, quantizer +0.380 ns.
 Softmax's new stages have positive slack; its unchanged exponential FMA leaves
 whole-module setup −0.297 ns. OOC hold is not signoff; full routing is required.
