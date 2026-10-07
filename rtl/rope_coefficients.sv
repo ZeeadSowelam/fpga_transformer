@@ -17,9 +17,9 @@ module rope_coefficients (
     import bitnet_float_pkg::int32_to_fp32;
     import bitnet_float_pkg::fp32_to_bf16;
     typedef enum logic [4:0] {
-        IDLE,FREQUENCY,MULTIPLY,MULTIPLY_PREPARE,MULTIPLY_SHIFT,MULTIPLY_PACK,
+        IDLE,FREQUENCY,MULTIPLY,MULTIPLY_CLASSIFY,MULTIPLY_PREPARE,MULTIPLY_SHIFT,MULTIPLY_PACK,
         ANGLE,REDUCE,QUADRANT,ROTATE_SHIFT,ROTATE_ADD,
-        ROUND_SIGN,ROUND_MAGNITUDE,ROUND_PREPARE,ROUND_SHIFT,ROUND_PACK,
+        ROUND_SIGN,ROUND_MAGNITUDE,ROUND_CLASSIFY,ROUND_PREPARE,ROUND_SHIFT,ROUND_PACK,
         ROUND_BF16,HOLD
     } state_t;
     state_t state;
@@ -32,6 +32,7 @@ module rope_coefficients (
     logic [31:0] frequency,position_float,angle_float;
     logic [31:0] frequency_operand,position_operand;
     fp32_partial_t product;
+    fp32_round_leading_t product_leading, cos_leading, sin_leading;
     fp32_round_input_t product_prepared, cos_prepared, sin_prepared;
     fp32_shift_round_t product_shifted, cos_shifted, sin_shifted;
     fp32_partial_t cos_partial, sin_partial;
@@ -60,6 +61,7 @@ module rope_coefficients (
             state<=IDLE; out_cos<=0; out_sin<=0;
             z<=0; x<=0; y<=0; iteration<=0; reduction_bit<=0; negate<=0;
             product<='0; product_prepared<='0; product_shifted<='0;
+            product_leading<='0; cos_leading<='0; sin_leading<='0;
             frequency_operand<=0; position_operand<=0;
             cos_partial<='0; sin_partial<='0;
             cos_prepared<='0; sin_prepared<='0;
@@ -79,10 +81,14 @@ module rope_coefficients (
             end
             MULTIPLY: begin
                 product<=fp32_mul_partial(position_operand,frequency_operand);
+                state<=MULTIPLY_CLASSIFY;
+            end
+            MULTIPLY_CLASSIFY: begin
+                product_leading<=fp32_classify_round(product);
                 state<=MULTIPLY_PREPARE;
             end
             MULTIPLY_PREPARE: begin
-                product_prepared<=fp32_prepare_round(product);
+                product_prepared<=fp32_finish_prepare_round(product_leading);
                 state<=MULTIPLY_SHIFT;
             end
             MULTIPLY_SHIFT: begin
@@ -137,11 +143,16 @@ module rope_coefficients (
             ROUND_MAGNITUDE: begin
                 cos_partial<=fixed_partial(cos_signed);
                 sin_partial<=fixed_partial(sin_signed);
+                state<=ROUND_CLASSIFY;
+            end
+            ROUND_CLASSIFY: begin
+                cos_leading<=fp32_classify_round(cos_partial);
+                sin_leading<=fp32_classify_round(sin_partial);
                 state<=ROUND_PREPARE;
             end
             ROUND_PREPARE: begin
-                cos_prepared<=fp32_prepare_round(cos_partial);
-                sin_prepared<=fp32_prepare_round(sin_partial);
+                cos_prepared<=fp32_finish_prepare_round(cos_leading);
+                sin_prepared<=fp32_finish_prepare_round(sin_leading);
                 state<=ROUND_SHIFT;
             end
             ROUND_SHIFT: begin

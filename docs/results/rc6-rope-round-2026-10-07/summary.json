@@ -1,0 +1,63 @@
+{
+  "base_commit": "20b7f11",
+  "rtl_files_changed": [
+    "rtl/rope_coefficients.sv"
+  ],
+  "changes": [
+    "Register fp32_classify_round(product) before fp32_finish_prepare_round(product_leading).",
+    "Register parallel fp32_classify_round(cos_partial/sin_partial) before fp32_finish_prepare_round(cos_leading/sin_leading)."
+  ],
+  "exactness_proof": "The existing fp32_prepare_round(p) is exactly fp32_finish_prepare_round(fp32_classify_round(p)); only clock boundaries were inserted. Existing product, fixed partial, shifts, packs, BF16 conversion, ROM contents, CORDIC recurrence and HOLD handshake remain unchanged.",
+  "state_width": "20 named states fit unchanged 5-bit enum.",
+  "measured_latency_after_handshake": {
+    "zero_angle": {
+      "baseline": 6,
+      "candidate": 7
+    },
+    "nonzero": {
+      "baseline": 103,
+      "candidate": 105
+    }
+  },
+  "head_latency_impact": {
+    "position_zero_cache_miss_added_cycles": 64,
+    "nonzero_cache_miss_added_cycles": 128,
+    "cache_hit_added_cycles": 0
+  },
+  "tests": {
+    "coefficient_cases": 2049,
+    "zero_cases": 65,
+    "nonzero_cases": 1984,
+    "positions": 32,
+    "dimensions": 64,
+    "oracle": "Exact baseline bit equality and hash-pinned upstream PyTorch2.8.0+cpu BF16 sin/cos equality.",
+    "head_commands": 21,
+    "head_beats": 2880,
+    "head_elements": 23040,
+    "max_captured_tokens": 5,
+    "scope": "32 sampled coefficient positions total (including head/reset positions), full64 coefficient dimensions/full128-element heads retained; no long contexts."
+  },
+  "commands": [
+    ".venv/bin/python -m tools.sim_rope_round_stage",
+    ".venv/bin/python -m tools.sim_rope_head --reference /home/kyle/fpga_transformer/build/reference/layer0_norm"
+  ],
+  "ooc": {
+    "status": "Pending root resource-sequencing confirmation after full build ends",
+    "plan": "One candidate-only standalone 4 ns synthesis run, two threads. No full build."
+  },
+  "excluded": [
+    "Other RTL changes",
+    "Approximate arithmetic",
+    "Full build",
+    "Long-context simulation",
+    "Board operations",
+    "docs/performance-rc6.md edits"
+  ],
+  "artifact_sha256": {
+    "coefficients-results.json": "1d3bb4b6dd1bf9b7a39ffa2148d50d79755f3b5a5c730ad4399c0f2610459fdf",
+    "coefficients-simulation.log": "0252b6356de4005734e05c97cf9ff28836fc865937f327ca0f9715eb1f414ab9",
+    "coefficients-vectors.hex": "aa7ad31b0c01dc42ce65f2f6fffe37521355a7ccab7f7669162af332ebf5dc57",
+    "head-results.json": "51c92f385986b3c5a564cbdb7098b22976ce8f14d1171a76837439f5d5e3629c",
+    "head-simulation.log": "476ad20802cdaaf21e86875c4adf6137b6a2886e7e56a4f9c0f35ea18a271164"
+  }
+}
