@@ -126,7 +126,7 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         // validation cycles are counted even when an invalid command issues
         // no memory traffic. The invalid-descriptor batches below also check
         // the memory model's accepted AR/AW totals remain unchanged.
-        end else if (read_beats || write_beats || cycles==0 || cycles>8)
+        end else if (read_beats || write_beats || cycles!=5)
             $fatal(1,"Invalid DMA AXI/validation bound: reads=%0d writes=%0d cycles=%0d",
                    read_beats,write_beats,cycles);
         repeat(4) @(negedge clk); #1;
@@ -219,7 +219,10 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
                     6: cmd_result_addr=SCALE;
                     7: begin cmd_result_addr=SCALE-16; cmd_rows=9; end
                 endcase
-                launch(); finish(1);
+                launch();
+                cmd_activation_addr=ACT; cmd_weight_addr=WEIGHT; cmd_result_addr=RESULT;
+                cmd_cols=cols; cmd_rows=rows; cmd_int16=mode;
+                finish(1);
             end
             if(mem.accepted_ar!=before_ar || mem.accepted_aw!=before_aw)
                 $fatal(1,"Invalid resident scalar descriptor issued DMA");
@@ -265,6 +268,14 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
             end
             if (mem.accepted_ar!=before_ar || mem.accepted_aw!=before_aw) $fatal(1,"Rejected command touched AXI");
         end
+        // Reset with prepared descriptor predicates pending, then reuse.
+        defaults(); launch(); wait(dut.state==dut.CHECK);
+        @(negedge clk); #1; resetn=0;
+        repeat(3) @(negedge clk); #1;
+        if (busy || done || errors || m_axi_arvalid || m_axi_awvalid || m_axi_wvalid)
+            $fatal(1,"DMA pending validation reset failed");
+        resetn=1;
+        defaults(); launch(); finish(0);
         // Both memory queues and accelerator reset together while requests exist.
         defaults(); launch(); repeat(6) @(negedge clk); #1;
         if (!busy) $fatal(1,"Reset case never started");

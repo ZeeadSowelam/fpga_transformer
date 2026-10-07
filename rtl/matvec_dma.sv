@@ -63,7 +63,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::*;
-    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN, PREPARE, SPANS, ENDS, VALIDATE} state_t;
+    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN, PREPARE, SPANS, ENDS, VALIDATE, CHECK} state_t;
     state_t state;
     logic [39:0] activation_addr, weight_addr, result_addr, scale_addr;
     logic [15:0] columns, rows;
@@ -122,17 +122,16 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     wire [31:0] new_result_bytes = (bf16_output ? ((32'(rows)+7)>>3) : ((32'(rows)+3)>>2)) << 4;
     wire [31:0] new_activation_bytes = {16'd0,columns} << (int16_mode || bf16_input);
     logic [40:0] activation_end,weight_end,result_end,scale_end;
-    wire valid_scale = !scale_from_ddr || (bf16_output && scale_addr[3:0]==0 &&
-                       {1'b0,scale_addr}>=DDR_BASE && scale_end<=DDR_BASE+MODEL_BYTES &&
-                       (result_end<={1'b0,scale_addr} || {1'b0,result_addr}>=scale_end));
-    wire valid_command = columns != 0 && columns <= FFN_DIM && columns[5:0] == 0 &&
-                         rows != 0 && rows <= FFN_DIM &&
-                         activation_addr[3:0] == 0 && weight_addr[3:0] == 0 && result_addr[3:0] == 0 &&
-                         {1'b0,activation_addr} >= DDR_BASE && activation_end <= DDR_LIMIT &&
-                         {1'b0,weight_addr} >= DDR_BASE && weight_end <= DDR_LIMIT &&
-                         {1'b0,result_addr} >= DDR_BASE && result_end <= DDR_LIMIT &&
-                         (result_end <= {1'b0,activation_addr} || {1'b0,result_addr} >= activation_end) &&
-                         (result_end <= {1'b0,weight_addr} || {1'b0,result_addr} >= weight_end) && valid_scale;
+    logic columns_ok,rows_ok,activation_align_ok,weight_align_ok,result_align_ok;
+    logic activation_range_ok,weight_range_ok,result_range_ok;
+    logic activation_disjoint_ok,weight_disjoint_ok;
+    logic scale_mode_ok,scale_align_ok,scale_range_ok,scale_disjoint_ok;
+    wire valid_command=columns_ok && rows_ok && activation_align_ok && weight_align_ok &&
+        result_align_ok && activation_range_ok && weight_range_ok && result_range_ok &&
+        activation_disjoint_ok && weight_disjoint_ok && scale_mode_ok && scale_align_ok &&
+        scale_range_ok && scale_disjoint_ok;
+    wire children_started=state==ACTIVATIONS || state==QUANTIZE || state==WEIGHT_START ||
+        state==WEIGHTS || state==DRAIN;
     wire start_fire = state == START && rd_ready && wr_ready && core_ready && (!bf16_input || quant_ready);
     wire weight_start = state == WEIGHT_START && rd_ready;
     wire scale_start = state == SCALE_START && rd_ready;
@@ -323,6 +322,10 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
             cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
             packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
             core_finished <= 0; write_finished <= 0;
+            columns_ok<=0; rows_ok<=0; activation_align_ok<=0; weight_align_ok<=0; result_align_ok<=0;
+            activation_range_ok<=0; weight_range_ok<=0; result_range_ok<=0;
+            activation_disjoint_ok<=0; weight_disjoint_ok<=0;
+            scale_mode_ok<=0; scale_align_ok<=0; scale_range_ok<=0; scale_disjoint_ok<=0;
         end else begin
             if (ack) done <= 0;
             if (cmd_valid && cmd_ready) begin
@@ -351,12 +354,14 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
             end
             if (busy) begin
                 cycles <= cycles + 1;
-                if (quant_done) begin quant_finished <= 1; errors[8] <= |quant_errors; end
+                if ((state==ACTIVATIONS || state==QUANTIZE) && quant_done) begin
+                    quant_finished <= 1; errors[8] <= |quant_errors;
+                end
                 if (bf16_output && scaled_valid && pack_ready && scaled_error) errors[7] <= 1;
                 // Count core-side weight backpressure after the AXI handoff.
                 if (weight_buffer_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
-                if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
-                if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
+                if (children_started && core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
+                if (children_started && wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
                 case (state)
                     PREPARE: begin
                         weight_stride<=new_stride; result_bytes<=new_result_bytes;
@@ -371,6 +376,25 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                         state<=VALIDATE;
                     end
                     VALIDATE: begin
+                        columns_ok<=columns!=0 && columns<=FFN_DIM && columns[5:0]==0;
+                        rows_ok<=rows!=0 && rows<=FFN_DIM;
+                        activation_align_ok<=activation_addr[3:0]==0;
+                        weight_align_ok<=weight_addr[3:0]==0;
+                        result_align_ok<=result_addr[3:0]==0;
+                        activation_range_ok<={1'b0,activation_addr}>=DDR_BASE && activation_end<=DDR_LIMIT;
+                        weight_range_ok<={1'b0,weight_addr}>=DDR_BASE && weight_end<=DDR_LIMIT;
+                        result_range_ok<={1'b0,result_addr}>=DDR_BASE && result_end<=DDR_LIMIT;
+                        activation_disjoint_ok<=result_end<={1'b0,activation_addr} || {1'b0,result_addr}>=activation_end;
+                        weight_disjoint_ok<=result_end<={1'b0,weight_addr} || {1'b0,result_addr}>=weight_end;
+                        scale_mode_ok<=!scale_from_ddr || bf16_output;
+                        scale_align_ok<=!scale_from_ddr || scale_addr[3:0]==0;
+                        scale_range_ok<=!scale_from_ddr || ({1'b0,scale_addr}>=DDR_BASE &&
+                                         scale_end<=DDR_BASE+MODEL_BYTES);
+                        scale_disjoint_ok<=!scale_from_ddr || (result_end<={1'b0,scale_addr} ||
+                                            {1'b0,result_addr}>=scale_end);
+                        state<=CHECK;
+                    end
+                    CHECK: begin
                         if(valid_command) state<=scale_from_ddr ? SCALE_START : START;
                         else begin done<=1; errors<=1; busy<=0; state<=IDLE; end
                     end
