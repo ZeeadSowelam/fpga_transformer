@@ -49,13 +49,14 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board speed or DDR-utilization claim yet.
 
-- Streaming four-port head + RMS (`performance-rc6-rms-pipeline`) is routing.
-  Placed timing exposed a 15-level head-winner chain at -1.204 ns; wait for
-  final routed results before applying the 0.25 ns acceptance bound.
+- Streaming four-port head + RMS (`performance-rc6-rms-pipeline`) was parked
+  after its first complete routing iteration reported -1.516 ns setup slack,
+  outside the allowed margin. This is an intermediate result; no acceptance.
+  The known serial head-winner chain is fixed in the next candidate.
 - Banked head passed full synthesis, reducing core DSP use by 256 to 964.
 - Six-row QK preserves exact order and reduces matched 32-token engine cycles
   13,399 to 5,706. Combined core: 98,749 LUT, 89,186 FF, 136 BRAM, 964 DSP;
-  full synthesis is finishing on `performance-rc6-qk-six`.
+  full synthesis passed on `performance-rc6-qk-six`.
 - **Next candidate: `performance-rc6-head-select`** combines those changes with
   registered pairwise winner selection. Exact 2/3/4-port tests pass; standalone
   estimated setup improves +0.090 to +1.505 ns, not routed proof. Full synthesis
@@ -65,7 +66,7 @@ Accepted board remains RC5. No RC6 board speed or DDR-utilization claim yet.
   in progress. No final routed timing or board result is claimed.
 
 Keep running build inputs frozen. Route the combined corrected candidate after
-fit is established; only one router at a time. Then exact board fixtures,
+full synthesis passes; implementation is already queued, with only one router at a time. Then exact board fixtures,
 8/32-input-token profiles and HP telemetry; use measured remaining bottlenecks
 to choose the next clock/compute change. Preserve RC5 rollback.
 
