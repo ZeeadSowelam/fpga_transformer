@@ -49,6 +49,18 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
+**Selected next build: `performance-rc6-head-merged` at 250 MHz.** Exact short
+head engine/DMA/continuous-stream tests pass. Merged ping-pong LUTRAM stores
+two rows while seven shared tree adders finalize columns; input remains II=1.
+Standalone per-head synthesis uses 6,636 LUT, 3,051 FF and 15 DSP (versus
+6,401/5,845/94 for bank-valid). The four-head estimate trades +940 LUT for
+11,176 fewer FF and 316 fewer DSP to reduce routing pressure. Full synthesis
+must establish integrated fit; implementation and board gain remain unverified.
+The separate-bank prototype `6275992` is parked for excessive LUT cost.
+The bank-valid 200 MHz route is still running after congestion-driven setup
+misses; preserve its final evidence. The earlier 250 MHz scale-only candidate
+passed synthesis but has not started implementation.
+
 **Next clock trial: `performance-rc6-250`**, based on the bank-valid candidate
 plus exact single-DSP QK scaling (`dc98f86`). PL and all four HP interfaces target
 250 MHz (16 GB/s aggregate raw interface capacity). One synthesis worker may
