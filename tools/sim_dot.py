@@ -17,9 +17,11 @@ def main():
     parser.add_argument('--group-heads',type=int,choices=(1,2,4),default=1)
     parser.add_argument('--checkpoint', type=Path)
     parser.add_argument('--control', action='store_true', help='Run the AXI-Lite control integration test')
+    parser.add_argument('--ddr-only', action='store_true', help='Stop the control test after DDR diagnostics')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
+    if args.ddr_only and not args.control: parser.error('--ddr-only requires --control')
     work = ROOT / ('build/control_sim' if args.control else 'build/sim')
     if args.control and args.group_heads!=1: work=work.with_name(work.name+f'-group{args.group_heads}')
     (work / 'results.json').unlink(missing_ok=True)
@@ -49,7 +51,8 @@ def main():
         ['xvlog', '--sv', *map(str, sources)],
         ['xelab', top, *(['-generic_top',f'GROUP_HEADS={args.group_heads}'] if args.control else []), '-s', top + '_sim'],
         ['xsim', top + '_sim', '-runall', '-testplusarg', f'BEATS={counts["beats"]}',
-         '-testplusarg', f'PACKETS={counts["packets"]}'],
+         '-testplusarg', f'PACKETS={counts["packets"]}',
+         *(['-testplusarg', 'DDR_ONLY'] if args.ddr_only else [])],
     ]:
         executable = shutil.which(command[0]) or str(args.vivado_bin / command[0])
         result = subprocess.run([executable, *command[1:]], cwd=work, text=True,
@@ -61,9 +64,10 @@ def main():
             raise SystemExit('Simulation did not report completion')
     if any(sha256(ROOT/p)!=h for p,h in hashes.items()):
         raise SystemExit('Sources changed during simulation')
-    record = dict(passed=True,group_heads=args.group_heads,**counts,sources=hashes,
+    record = dict(passed=True,group_heads=args.group_heads,ddr_only=args.ddr_only,**counts,sources=hashes,
                   vectors={name:sha256(work/name) for name in ['dot_beats.hex','dot_expected.hex']},
-                  scope='Public AXI-Lite/IRQ, dual-matvec numerical results and port exclusion, LM-head numerical/fault checks, generation ownership/output with stub children and real decoder fault; no deployment'
+                  scope=('DDR diagnostic AXI-Lite/IRQ, stalled writes, read/checksum/mismatch, wrap, boundary, invalid commands and reset; no deployment'
+                         if args.ddr_only else 'Public AXI-Lite/IRQ, dual-matvec numerical results and port exclusion, LM-head numerical/fault checks, generation ownership/output with stub children and real decoder fault; no deployment')
                         if args.control else 'Ternary arithmetic stream simulation; no deployment')
     if args.control: record['model_abi']=MODEL_ABI
     (work/'results.json').write_text(json.dumps(record,indent=2)+'\n')

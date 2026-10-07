@@ -237,6 +237,8 @@ module bitnet_control_tb #(parameter integer GROUP_HEADS=1);
         if (mem.rc || mem.wc || mem.bc) $fatal(1,"DDR completed before traffic drained");
         read_reg('h11c,status);
         if (status !== beat_count) $fatal(1,"DDR beat count wrong");
+        if ($test$plusargs("DDR_ONLY"))
+            $display("DDR_CADENCE op=%0d beats=%0d cycles=%0d",dut.ddr.operation,beat_count,dut.ddr_cycles);
         repeat(3) @(negedge clk);
         if (!irq) $fatal(1,"DDR IRQ not sticky");
         write_reg('h130,1,0);
@@ -287,6 +289,17 @@ module bitnet_control_tb #(parameter integer GROUP_HEADS=1);
         ddr_setup(40'h87ffffff0,16,seed);
         write_reg('h100,2); ddr_wait(0,1);
         write_reg('h100,1); ddr_wait(0,1);
+        // Two consecutive beats cross the 32-bit pattern wrap. A mismatch in
+        // the final beat must still be counted before command completion.
+        ddr_setup(addr,32,32'hfffffffe);
+        write_reg('h100,2); ddr_wait(0,2);
+        for (int i=0;i<8;i++)
+            if (mem.memory[((addr+i*4)>>4)&32767][(i%4)*32 +:32] !== (32'hfffffffe+32'(i)))
+                $fatal(1,"DDR wrap pattern mismatch at word %0d",i);
+        mem.memory[((addr+16)>>4)&32767][0] ^= 1'b1;
+        write_reg('h100,1); ddr_wait(4,2);
+        read_reg('h12c,got);
+        if (got !== 1) $fatal(1,"DDR final-beat mismatch count wrong");
         before_ar=mem.accepted_ar; before_aw=mem.accepted_aw;
         for (int i=0;i<6;i++) begin
             case(i)
@@ -303,6 +316,16 @@ module bitnet_control_tb #(parameter integer GROUP_HEADS=1);
         write_reg('h100,0); ddr_wait(1,0);
         if (mem.accepted_ar != before_ar || mem.accepted_aw != before_aw)
             $fatal(1,"Invalid DDR request generated traffic");
+        resetn=0;
+        repeat(3) @(negedge clk);
+        resetn=1;
+        read_reg('h104,got);
+        if (got !== 0 || irq) $fatal(1,"DDR diagnostic reset failed");
+        write_reg('h14,4);
+        ddr_setup(addr,16,32'hffffffff);
+        write_reg('h100,2); ddr_wait(0,1);
+        if (mem.memory[(addr>>4)&32767] !== {32'd2,32'd1,32'd0,32'hffffffff})
+            $fatal(1,"DDR pattern failed after reset");
         write_reg('h14,3);
     endtask
 
@@ -848,6 +871,10 @@ module bitnet_control_tb #(parameter integer GROUP_HEADS=1);
         write_reg(16'h18, 1);
         if (irq) $fatal(1, "Software IRQ failed to clear");
         ddr_tests();
+        if ($test$plusargs("DDR_ONLY")) begin
+            $display("PASS: DDR diagnostic register/IRQ, stalled bursts, wrap, mismatch and invalid commands");
+            $finish;
+        end
         mvm_tests();
         vec_tests();
         attention_tests();
