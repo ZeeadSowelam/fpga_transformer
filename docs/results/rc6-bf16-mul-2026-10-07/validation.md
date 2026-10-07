@@ -43,16 +43,15 @@ so its slack is only a comparison, not evidence of 250 MHz routed closure.
 [Baseline](baseline/paths.rpt) and [candidate](candidate/paths.rpt) path,
 utilization, and timing reports are archived in their respective folders.
 
-The triggering full-design report is a **fully placed** checkpoint at 4 ns,
-not a final route: [worst-path excerpt](placed-critical-excerpt.rpt) records
-−1.230 ns from weighted-V `word_reg[12]` to `product_round_reg`, with 5.156 ns
-data delay, 11 logic levels, and the two-DSP cascade. The
-[source-family list](placed-source-families.tsv) also shows reset, counters,
-control, RMS alignment, and other arithmetic paths; fixing this product
-alone does not establish whole-design timing. Parent-reported merged-head
-placement was 100,681 LUT, 81,747 FF, 136 BRAM, 646 DSP, with post-physopt
-WNS −1.169 ns and initial-route WNS −1.142 ns. No candidate full synthesis,
-placement, route, bitstream, or board run was made.
+The candidate's integrated 250 MHz post-physopt probe now reports WNS
+−1.025 ns and TNS −6,144.201 ns. This is post-physopt, **not final routed
+timing**. The previous weighted-V two-DSP cascade is absent from the current
+top-30 worst-path families; remaining paths include the vector AXI issue/address
+path, head-rounding logic, and other control/routing paths. The compact report,
+source-family list, and probe Tcl are archived in [postphys-probe](postphys-probe/).
+
+At capture, the live implementation route was still running as process 510899,
+in Phase 5.1 rerouting. No board run or performance gain is claimed.
 
 Candidate RTL SHA-256: package `574ac55a27edd4f2bf46977da85203b7989ef94ba73a13eb246e358a81dabb90`,
 QK `c84c715ac760f6c5f5e839d3288ac220b83c11630a75eed3abd2b4abdbae5430`,
