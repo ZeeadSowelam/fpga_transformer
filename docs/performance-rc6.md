@@ -49,26 +49,30 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active full build: `performance-rc6-address-bf16` at 250 MHz**, RTL `4573e56`.
-Core synthesis passed: 91,199 LUT, 73,067 FF, 136 BRAM and 612 DSPs.
-Full synthesis passed at 13:21 PDT; implementation is running.
-Routed timing and FPGA acceptance remain pending.
-Bounded exact cache, controller, vector and RoPE tests pass (at most 18 actual
-cache tokens; vector dimensions remain full size). Build inputs are frozen.
-The candidate narrows KV slot-address arithmetic and applies the proven exact
-BF16 multiply helper to normalization's second product and RoPE products.
-No rounding or arithmetic-order approximation is introduced.
+**Next candidate: `performance-rc6-weight-buffer`**, based on the verified DDR
+pattern repair `b56f468`; no full build yet. Prepare two measured timing cuts:
 
-Standalone KV destination delay drops from 3.783 to 1.347 ns, removing two DSPs.
-Vector and RoPE save another ten DSPs, but their isolated total product delays
-are slightly worse despite shorter logic. Full-chip timing and board gains
-remain unverified; see the [repair receipt](results/rc6-address-bf16-2026-10-07/receipt.md).
+- Buffer matvec weight reads with two entries so AXI readiness depends on
+  registered occupancy rather than the compute/result backpressure chain.
+  Keep one beat/cycle when flowing and drain queued data before completion.
+- Capture finite divider operands before normalization and split exact rounding
+  classification from exponent/shift preparation. Preserve numerical results;
+  expect two extra cycles per finite division, with no change to special cases.
 
-The preceding query-capture build completed routing and bitstream generation,
-but failed final setup at **−0.988 ns**, hold +0.010 ns. This exceeds the
-−0.20 ns allowance and was not exported or deployed. Its post-place KV DSP
-path motivated this repair. Query capture and the earlier exact pipeline
-changes remain in the candidate; the accepted board remains RC5.
+The divider change is isolated on `performance-rc6-divide-stage` until verified.
+Merge only after bounded exact arithmetic, stalls, reset/fault checks and source
+review; then freeze one combined build. The DDR diagnostic fix already passes
+focused tests with identical command cycle traces; its full control test hits
+the same later MVM assertion on baseline and candidate. See its
+[receipt](results/rc6-ddr-pattern-2026-10-07/receipt.md).
+
+The preceding `performance-rc6-address-bf16` full build is still finishing.
+Core/full synthesis passed (91,199 LUT, 73,067 FF, 136 BRAM, 612 DSP).
+Post-place slack improved to −0.567 ns, but routed timing before final physical
+optimization was −0.818 ns. Its leading paths were matvec result occupancy
+through AXI readiness (4.571 ns, 74% routing) and divider rounding preparation
+(4.745 ns, 14 logic levels). These reports motivate the cuts above; final gate
+and FPGA acceptance remain pending. No RC6 board-throughput claim exists.
 
 PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
