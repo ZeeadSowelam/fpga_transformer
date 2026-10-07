@@ -55,3 +55,18 @@ No synthesis, implementation, or board run was performed. The key array uses
 three times the prior K storage bits per child (six rows versus two); the
 distributed-RAM mapping and timing remain to be confirmed in a build. The
 arithmetic pipeline itself is not duplicated.
+
+## Standalone synthesis follow-up
+
+Vivado 2025.2 two-head OOC synthesis exited successfully at 04:40:18 PDT.
+Measured 6,582 LUTs, 6,788 registers, 8 DSPs and no BRAM; each K cache
+inferred distributed RAM (296 LUTRAMs per head). At a 5 ns constraint,
+estimated setup slack is +1.144 ns. This is unplaced synthesis timing,
+not full-design timing closure or board acceptance. Source revision `db5ac43`.
+
+Archived probe inputs/reports:
+
+- `probe.tcl`: `7e013e056b497e55607124715d0518229e01105868d7bcf6e9230dd6972d13a8`
+- `core-qk-utilization.rpt`: `7cb565df9c6eae553ee0e3f0b4fb391685d6b4f1e11a969370e4b7ae7eb3f32e`
+- `core-qk-timing.rpt`: `1af8d3d0487104db4eb09892c22b00eabcbcef9812d75fe81783666bd6a2be57`
+- `core-qk-result.json`: `3cc283250db65ce8859339a886ae5d4e36901b83085813a9ed5d36fa7f65a624`
