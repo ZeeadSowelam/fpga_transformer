@@ -49,7 +49,8 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Next full build: `performance-rc6-axi-validate` at 250 MHz**, RTL `47d803d`.
+**Active full build: `performance-rc6-axi-validate` at 250 MHz**, RTL `47d803d`.
+Started 2026-10-07 at 11:40 PDT; synthesis then implementation run serially.
 Captured AXI command validation removes the direct parent-command-to-busy
 path while preserving valid transfer cadence (512 beats: reader 514 / writer
 515 cycles). Bounded AXI and vector-DMA checks pass; isolated synthesis is
