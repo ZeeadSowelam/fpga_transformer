@@ -51,7 +51,8 @@ Accepted board remains RC5; no RC6 board-throughput claim yet.
 
 **Active full build: `performance-rc6-address-bf16` at 250 MHz**, RTL `4573e56`.
 Core synthesis passed: 91,199 LUT, 73,067 FF, 136 BRAM and 612 DSPs.
-Full synthesis and routed timing remain pending.
+Full synthesis passed at 13:21 PDT; implementation is running.
+Routed timing and FPGA acceptance remain pending.
 Bounded exact cache, controller, vector and RoPE tests pass (at most 18 actual
 cache tokens; vector dimensions remain full size). Build inputs are frozen.
 The candidate narrows KV slot-address arithmetic and applies the proven exact
