@@ -78,6 +78,13 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
     logic [127:0] rd_data, packed_results;
     logic rd_valid, rd_take, rd_last, packed_valid, packed_last, wr_take;
+    // Registered weight occupancy breaks the reader's ready path through the
+    // core and decoder. Both slots carry the AXI last marker with the beat.
+    logic [128:0] weight_fifo[0:1];
+    logic [1:0] weight_fifo_count;
+    logic weight_fifo_read, weight_fifo_write;
+    logic weight_fifo_push, weight_fifo_pop, weight_buffer_valid, weight_buffer_last;
+    logic [127:0] weight_buffer_data;
     logic [128:0] result_fifo[0:1];
     logic [1:0] result_fifo_count;
     logic result_fifo_read, result_fifo_write, writer_take;
@@ -131,7 +138,29 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     wire scale_start = state == SCALE_START && rd_ready;
     assign cmd_ready = resetn && !busy;
     assign rd_take = state == SCALE_READ || (state == ACTIVATIONS ?
-                    (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_ready);
+                    (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_fifo_count != 2);
+    assign weight_buffer_valid = resetn && weight_fifo_count != 0 && (state == WEIGHTS || state == DRAIN);
+    assign {weight_buffer_last,weight_buffer_data} = weight_fifo[weight_fifo_read];
+    assign weight_fifo_push = state == WEIGHTS && rd_valid && rd_take;
+    assign weight_fifo_pop = weight_buffer_valid && weight_ready;
+    always_ff @(posedge clk) begin
+        if (!resetn || (cmd_valid && cmd_ready)) begin
+            weight_fifo_count <= 0;
+            weight_fifo_read <= 0;
+            weight_fifo_write <= 0;
+        end else begin
+            if (weight_fifo_push) begin
+                weight_fifo[weight_fifo_write] <= {rd_last,rd_data};
+                weight_fifo_write <= !weight_fifo_write;
+            end
+            if (weight_fifo_pop) weight_fifo_read <= !weight_fifo_read;
+            case ({weight_fifo_push,weight_fifo_pop})
+                2'b10: weight_fifo_count <= weight_fifo_count + 1'b1;
+                2'b01: weight_fifo_count <= weight_fifo_count - 1'b1;
+                default: ;
+            endcase
+        end
+    end
     // The packer's ready path ends at registered FIFO occupancy, regardless of
     // AXI write readiness. The second slot absorbs a stalled writer.
     assign wr_take = resetn && result_fifo_count != 2;
@@ -217,8 +246,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
         .activation_last(bf16_input ? quant_last : rd_last), .activation_ready(activation_ready),
-        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
-        .weight_last(rd_last), .weight_ready(weight_ready),
+        .weight_data(weight_buffer_data), .weight_valid(weight_buffer_valid),
+        .weight_last(weight_buffer_last), .weight_ready(weight_ready),
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
     end else begin : baseline_path
@@ -227,8 +256,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
         .activation_last(bf16_input ? quant_last : rd_last), .activation_ready(activation_ready),
-        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
-        .weight_last(rd_last), .weight_ready(weight_ready),
+        .weight_data(weight_buffer_data), .weight_valid(weight_buffer_valid),
+        .weight_last(weight_buffer_last), .weight_ready(weight_ready),
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
     end
@@ -324,7 +353,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                 cycles <= cycles + 1;
                 if (quant_done) begin quant_finished <= 1; errors[8] <= |quant_errors; end
                 if (bf16_output && scaled_valid && pack_ready && scaled_error) errors[7] <= 1;
-                if (state == WEIGHTS && rd_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
+                // Count core-side weight backpressure after the AXI handoff.
+                if (weight_buffer_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
                 if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
                 if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
                 case (state)
@@ -367,7 +397,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                         errors[1] <= errors[1] || rd_error;
                         read_beats <= read_beats + rd_beats; read_wait <= read_wait + rd_wait; state <= DRAIN;
                     end
-                    DRAIN: if ((core_finished || core_done) && (write_finished || wr_done)) begin
+                    DRAIN: if (weight_fifo_count == 0 && (core_finished || core_done) && (write_finished || wr_done)) begin
                         busy <= 0; done <= 1; state <= IDLE;
                     end
                     default: ;

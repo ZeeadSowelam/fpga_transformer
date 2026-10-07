@@ -105,6 +105,8 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
         if (dut.core_result_count!==0 || dut.core_result_push || dut.core_result_pop)
             $fatal(1,"Core result FIFO did not drain before command completion");
+        if (dut.weight_fifo_count!==0 || dut.weight_fifo_push || dut.weight_fifo_pop)
+            $fatal(1,"Weight FIFO did not drain before command completion");
         if (!expected_error[0]) begin
             if (read_beats!=(EXTERNAL_QUANT && bf16_input ? 0 : cols*((mode||bf16_input)+1)/16)+weight_beats(cols,rows)+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
@@ -237,8 +239,8 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         defaults(); cmd_scale_addr='1; launch(); finish(0); // Disabled address is ignored.
         // Reload the last matrix with AXI read and write response errors. Data
         // still reaches its destination, but the completed result is invalid.
-        for (int f=1;f<=2;f++) begin
-            fault=f; defaults(); launch(); finish(f==1 ? 2 : 4);
+        for (int f=1;f<=3;f++) begin
+            fault=f; defaults(); launch(); finish(f==2 ? 4 : 2);
         end
         fault=0;
         begin
@@ -270,6 +272,13 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         if (busy || done || errors || m_axi_arvalid || m_axi_awvalid || m_axi_wvalid) $fatal(1,"DMA reset failed");
         resetn=1;
         defaults(); launch(); finish(0);
+        defaults(); launch(); wait(dut.state==dut.WEIGHTS && dut.weight_fifo_count!=0);
+        @(negedge clk); #1; resetn=0;
+        repeat(3) @(negedge clk); #1;
+        if (busy || done || dut.weight_fifo_count || dut.weight_buffer_valid)
+            $fatal(1,"Weight FIFO reset failed with queued data");
+        resetn=1;
+        defaults(); launch(); finish(0);
         defaults(); launch(); wait(dut.state==dut.QUANTIZE); repeat(20) @(negedge clk); #1;
         resetn=0; repeat(3) @(negedge clk); #1; resetn=1;
         defaults(); launch(); finish(0);
@@ -296,6 +305,7 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         end
         for (int output_mode=0;output_mode<2;output_mode++) begin
             logic [32:0] stalled_payload;
+            logic [128:0] stalled_weight;
             bf16_mode=output_mode;
             core_fifo_simultaneous=0;
             for (int i=0;i<rows;i++) expected[i]=bf16_mode ? {16'd0,bf16_uint(i)} : 32'(i);
@@ -315,6 +325,18 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
                 if (dut.core_result_count!==2 || dut.result_ready!==0 ||
                     {dut.buffered_last,dut.buffered_data}!==stalled_payload)
                     $fatal(1,"Full core result FIFO changed its buffered payload under stall");
+            end
+            for (int wait_cycles=0;wait_cycles<5000 &&
+                 !(dut.weight_fifo_count==2 && !dut.weight_ready);wait_cycles++) @(negedge clk);
+            #1;
+            if (dut.weight_fifo_count!==2 || dut.weight_ready || dut.rd_take)
+                $fatal(1,"Weight FIFO did not fill and decouple reader from stalled core");
+            stalled_weight={dut.weight_buffer_last,dut.weight_buffer_data};
+            repeat(10) begin
+                @(negedge clk); #1;
+                if (dut.weight_fifo_count!==2 || dut.weight_ready || dut.rd_take ||
+                    {dut.weight_buffer_last,dut.weight_buffer_data}!==stalled_weight)
+                    $fatal(1,"Full weight FIFO changed its head under stall");
             end
             release m_axi_wready;
             finish(0);
