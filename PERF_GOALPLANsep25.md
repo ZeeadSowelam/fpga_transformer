@@ -4,7 +4,7 @@ Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
 to `main` first; then branch from that main commit for new performance trials.
 
 **Goal:** a working chatbot with its transformer fully in FPGA hardware and the
-highest practical tok/s. Balance **FMAX, real DDR bandwidth, width, buffering and
+highest practical tok/s at **200 MHz or higher**. Balance **FMAX, real DDR bandwidth, width, buffering and
 routing** together: hide latency and minimize backpressure.
 
 ## Architecture to try
@@ -13,7 +13,8 @@ routing** together: hide latency and minimize backpressure.
 - Size matvec, LM-head and attention lanes for sustainable DDR throughput.
 - Prefetch, double-buffer and overlap work to prevent starvation.
 - Improve attention/KV access; try tiled prefill to reduce TTFT.
-- Trade higher clocks against wider datapaths, area and routing.
+- Target **200 MHz or higher**; trade clocks against width, area and routing
+  to maximize measured tok/s, not frequency alone.
 - Improve packing/layout when bandwidth savings outweigh decoding costs.
 
 Prioritize measured bottlenecks and payoff; these are experiments, not requirements.
@@ -24,9 +25,13 @@ Prioritize measured bottlenecks and payoff; these are experiments, not requireme
 - **Time crunch: no rabbit holes.** Time-box each idea: one attempt, one focused
   repair, then keep, park or reject. Try the next promising architecture promptly.
 - Brief checks, then FPGA debugging; no long simulations.
-- Compare matched-context tok/s, TTFT, bandwidth and stalls. Keep correct,
-  gains; record timing, build identity and results. RC4 permits a small negative
-  setup margin after exact board validation; never label that timing-closed.
+- Compare matched-context tok/s, TTFT, bandwidth and stalls. Keep repeatable
+  gains with correct output; record timing, build identity and results.
+- A small negative setup margin is acceptable after exact board validation:
+  at most **0.25 ns at 200 MHz**, with nonnegative hold/pulse-width slack.
+  Record the analyzed timing corner and test conditions; cooler operation alone
+  does not prove correctness. Label exceptions **board-validated, not timing-closed**.
+  Reassess the explicit margin before increasing frequency.
 
 ## Subagents — use only as needed
 
