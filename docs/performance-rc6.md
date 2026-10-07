@@ -9,7 +9,9 @@ installations and bitstreams. Main stays stable.
 and split multiplication with registered generation token append writes.
 Combined short vector and 32-token generation checks pass. Isolated RoPE
 synthesis improves WNS −0.782 to +0.200 ns at 250 MHz; whole-design timing
-and board throughput remain unverified. Full implementation is next.
+and board throughput remain unverified. Full implementation is running on
+frozen inputs; log `build/round-append-full.log`, started 2026-10-07 about
+15:02 PDT.
 [Receipt](results/rc6-round-append-combined-2026-10-07/README.md).
 The weight-buffer build below is the completed, rejected predecessor.
 
