@@ -10,6 +10,8 @@ order/alignment and multiply stages, captured head-DMA validation, and one
 elastic quantizer operand stage. Short exact/protocol checks pass; full vector
 widths are retained. Added costs: softmax `3*N+15` cycles per finite row,
 head command startup +2 cycles, quantizer latency +1 cycle with II=1 retained.
+Full 250 MHz implementation is running from frozen inputs; log
+`build/quant-operand-full.log`. No board test has run for this candidate.
 
 Candidate-only 250 MHz synthesis: head setup +0.927 ns, quantizer +0.380 ns.
 Softmax's new stages have positive slack; its unchanged exponential FMA leaves
