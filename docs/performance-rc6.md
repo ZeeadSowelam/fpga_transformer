@@ -50,6 +50,9 @@ temperature qualification. Keep the working Vivado project and source hashes.
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
 **Active full build: `performance-rc6-weight-buffer`, RTL `74ce7a3`, 250 MHz.**
+Core and top-level synthesis passed; implementation is in placement. Core:
+91,460 LUT / 73,377 FF / 136 BRAM / 612 DSP.
+[Synthesis receipt](results/rc6-weight-buffer-synthesis-2026-10-07/README.md).
 All four short integration checks passed; all 58 recorded source hashes matched.
 Build inputs are frozen. Synthesis, routed timing and board acceptance are pending.
 
