@@ -59,6 +59,19 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
     function integer weight_beats(input integer columns,row_count);
         return row_count*(RADIX3 ? (columns+79)/80 : columns/64);
     endfunction
+    function automatic [15:0] bf16_uint(input integer value);
+        logic [7:0] exponent;
+        logic [6:0] fraction;
+        if (value==0) return 16'd0;
+        for (int bit_index=5;bit_index>=0;bit_index--) begin
+            if (value[bit_index]) begin
+                exponent=8'(127+bit_index);
+                fraction=7'(value << (7-bit_index));
+                return {1'b0,exponent,fraction};
+            end
+        end
+        return 16'd0;
+    endfunction
     axi_test_memory mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr), .arlen(m_axi_arlen), .arsize(m_axi_arsize), .arburst(m_axi_arburst), .arid(m_axi_arid), .arcache(m_axi_arcache), .arprot(m_axi_arprot), .arlock(m_axi_arlock), .arqos(m_axi_arqos), .arvalid(m_axi_arvalid), .arready(m_axi_arready), .rdata(m_axi_rdata), .rresp(m_axi_rresp), .rid(m_axi_rid), .rlast(m_axi_rlast), .rvalid(m_axi_rvalid), .rready(m_axi_rready), .awaddr(m_axi_awaddr), .awlen(m_axi_awlen), .awsize(m_axi_awsize), .awburst(m_axi_awburst), .awid(m_axi_awid), .awcache(m_axi_awcache), .awprot(m_axi_awprot), .awlock(m_axi_awlock), .awqos(m_axi_awqos), .awvalid(m_axi_awvalid), .awready(m_axi_awready), .wdata(m_axi_wdata), .wstrb(m_axi_wstrb), .wlast(m_axi_wlast), .wvalid(m_axi_wvalid), .wready(m_axi_wready), .bresp(m_axi_bresp), .bid(m_axi_bid), .bvalid(m_axi_bvalid), .bready(m_axi_bready));
     localparam logic [39:0] ACT=40'h800000ff0, WEIGHT=40'h800010ff0, RESULT=40'h800060ff0;
     localparam logic [39:0] SCALE=40'h800070ff0;
@@ -72,10 +85,13 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
     always @(posedge clk) if(resetn && external_valid && external_ready) external_index++;
     logic [31:0] integer_expected,scaled_expected;
     integer tick=0;
+    integer core_fifo_simultaneous=0;
     logic [127:0] beat;
     always @(posedge clk) begin
         tick++;
         if (tick>1000000) $fatal(1,"DMA simulation timeout");
+        if (resetn && dut.core_result_count==1 && dut.core_result_push && dut.core_result_pop)
+            core_fifo_simultaneous++;
     end
     task automatic launch;
         @(negedge clk); #1;
@@ -87,6 +103,8 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         wait(done); @(negedge clk); #1;
         if (errors!==expected_error || busy || mem.rc || mem.wc || mem.bc)
             $fatal(1,"DMA did not drain/error mismatch: got %h expected %h",errors,expected_error);
+        if (dut.core_result_count!==0 || dut.core_result_push || dut.core_result_pop)
+            $fatal(1,"Core result FIFO did not drain before command completion");
         if (!expected_error[0]) begin
             if (read_beats!=(EXTERNAL_QUANT && bf16_input ? 0 : cols*((mode||bf16_input)+1)/16)+weight_beats(cols,rows)+resident_scale || write_beats!=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4))
                 $fatal(1,"DMA beat counters wrong");
@@ -255,6 +273,54 @@ module matvec_dma_tb #(parameter RADIX3=0, EXTERNAL_QUANT=0);
         defaults(); launch(); wait(dut.state==dut.QUANTIZE); repeat(20) @(negedge clk); #1;
         resetn=0; repeat(3) @(negedge clk); #1; resetn=1;
         defaults(); launch(); finish(0);
+        // Short rows can produce results faster than a stalled AXI writer can
+        // retire packed beats. Fill both result FIFOs in each output mode, then
+        // release the writer and check exact row order through the normal oracle.
+        cols=64; rows=64; mode=0; bf16_input=0; shift=0; scale=16'h3f80;
+        output_error=0; resident_scale=0; fault=0;
+        beat=0;
+        for (int lane=0;lane<6;lane++) beat[lane*8+:8]=8'(1<<lane);
+        mem.memory[(ACT>>4)&32767]=beat;
+        for (int i=1;i<4;i++) mem.memory[((ACT+i*16)>>4)&32767]=0;
+        for (int row=0;row<rows;row++) begin
+            // Six weighted lanes encode each row index exactly; all other
+            // lanes, including radix-3 padding, decode to ternary zero.
+            beat=RADIX3 ? {16{8'd121}} : {64{2'b01}};
+            for (int lane=0;lane<6;lane++) begin
+                if (row[lane]) begin
+                    if (RADIX3) beat[(lane/5)*8+:8]=beat[(lane/5)*8+:8]+8'(3**(lane%5));
+                    else beat[lane*2+:2]=2'd2;
+                end
+            end
+            mem.memory[((WEIGHT+row*16)>>4)&32767]=beat;
+        end
+        for (int output_mode=0;output_mode<2;output_mode++) begin
+            logic [32:0] stalled_payload;
+            bf16_mode=output_mode;
+            core_fifo_simultaneous=0;
+            for (int i=0;i<rows;i++) expected[i]=bf16_mode ? {16'd0,bf16_uint(i)} : 32'(i);
+            for (int i=-1;i<=(rows+(bf16_mode ? 7 : 3))/(bf16_mode ? 8 : 4);i++)
+                mem.memory[((RESULT+i*16)>>4)&32767]='1;
+            defaults();
+            force m_axi_wready=1'b0;
+            launch();
+            for (int wait_cycles=0;wait_cycles<5000 && dut.core_result_count!=2;wait_cycles++)
+                @(negedge clk);
+            #1;
+            if (dut.core_result_count!==2 || dut.result_ready!==0)
+                $fatal(1,"Core result FIFO did not fill and stall the producer");
+            stalled_payload={dut.buffered_last,dut.buffered_data};
+            repeat(10) begin
+                @(negedge clk); #1;
+                if (dut.core_result_count!==2 || dut.result_ready!==0 ||
+                    {dut.buffered_last,dut.buffered_data}!==stalled_payload)
+                    $fatal(1,"Full core result FIFO changed its buffered payload under stall");
+            end
+            release m_axi_wready;
+            finish(0);
+            if (core_fifo_simultaneous==0)
+                $fatal(1,"Core result FIFO never pushed and popped at occupancy one");
+        end
         $display("PASS: %0d DMA commands, CPU-reference row sums, padding, canaries, bounds, errors and reset",checked);
         $finish;
     end

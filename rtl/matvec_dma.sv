@@ -89,6 +89,15 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic [3:0] core_errors;
     logic signed [31:0] result_data;
     logic result_valid, result_last, result_ready;
+    // The core sees only registered occupancy. A full FIFO may incur one
+    // recovery bubble when its consumer pops, but steady occupancy one
+    // permits simultaneous push/pop and one result every cycle.
+    logic [32:0] core_result_fifo[0:1];
+    logic [1:0] core_result_count;
+    logic core_result_read,core_result_write;
+    logic core_result_push,core_result_pop,buffered_valid,buffered_last;
+    logic signed [31:0] buffered_data;
+    logic consumer_ready;
     logic [2:0] pack_count;
     logic scale_ready, scaled_valid, scaled_last, scaled_error, pack_ready;
     logic [15:0] scaled_data;
@@ -96,8 +105,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic [2:0] quant_errors;
     logic [127:0] quant_data;
     logic signed [8:0] quant_shift;
-    wire selected_valid=bf16_output ? scaled_valid : result_valid;
-    wire selected_last=bf16_output ? scaled_last : result_last;
+    wire selected_valid=bf16_output ? scaled_valid : buffered_valid;
+    wire selected_last=bf16_output ? scaled_last : buffered_last;
     logic core_finished, write_finished;
     // Valid DMA widths are multiples of 64: ceil(cols/80)=ceil(4*(cols/64)/5).
     // Narrow the divider and exclude low bits already rejected by validation.
@@ -131,7 +140,30 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     assign fifo_push = packed_valid && wr_take;
     assign fifo_pop = writer_valid && writer_take;
     assign pack_ready = !packed_valid || wr_take;
-    assign result_ready = bf16_output ? scale_ready : pack_ready;
+    assign result_ready = resetn && core_result_count != 2;
+    assign buffered_valid = resetn && core_result_count != 0;
+    assign {buffered_last,buffered_data} = core_result_fifo[core_result_read];
+    assign consumer_ready = bf16_output ? scale_ready : pack_ready;
+    assign core_result_push = result_valid && result_ready;
+    assign core_result_pop = buffered_valid && consumer_ready;
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            core_result_count <= 0;
+            core_result_read <= 0;
+            core_result_write <= 0;
+        end else begin
+            if (core_result_push) begin
+                core_result_fifo[core_result_write] <= {result_last,result_data};
+                core_result_write <= !core_result_write;
+            end
+            if (core_result_pop) core_result_read <= !core_result_read;
+            case ({core_result_push,core_result_pop})
+                2'b10: core_result_count <= core_result_count + 1'b1;
+                2'b01: core_result_count <= core_result_count - 1'b1;
+                default: ;
+            endcase
+        end
+    end
     always_ff @(posedge clk) begin
         if (!resetn) begin
             result_fifo_count <= 0;
@@ -152,8 +184,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     end
 
     bf16_projection_scale scaler (
-        .clk(clk),.resetn(resetn),.in_valid(result_valid && bf16_output),.in_ready(scale_ready),
-        .in_sum(result_data),.in_shift(bf16_input ? quant_shift : shift),.in_weight_scale(weight_scale),.in_last(result_last),.in_error(1'b0),
+        .clk(clk),.resetn(resetn),.in_valid(buffered_valid && bf16_output),.in_ready(scale_ready),
+        .in_sum(buffered_data),.in_shift(bf16_input ? quant_shift : shift),.in_weight_scale(weight_scale),.in_last(buffered_last),.in_error(1'b0),
         .out_valid(scaled_valid),.out_ready(bf16_output && pack_ready),.out_value(scaled_data),
         .out_last(scaled_last),.out_error(scaled_error)
     );
@@ -281,8 +313,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                     if (pack_count == 0) packed_results <= {112'd0,scaled_data};
                     else packed_results[pack_count*16 +: 16] <= scaled_data;
                 end else begin
-                    if (pack_count == 0) packed_results <= {96'd0,result_data};
-                    else packed_results[pack_count[1:0]*32 +: 32] <= result_data;
+                    if (pack_count == 0) packed_results <= {96'd0,buffered_data};
+                    else packed_results[pack_count[1:0]*32 +: 32] <= buffered_data;
                 end
                 if (pack_count == (bf16_output ? 7 : 3) || selected_last) begin
                     packed_valid <= 1; packed_last <= selected_last; pack_count <= 0;
