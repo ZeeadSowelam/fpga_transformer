@@ -181,16 +181,29 @@ package bitnet_fp32_pkg;
 
     function automatic logic [31:0] fp32_pack_round(input fp32_shift_round_t shifted);
         logic [24:0] rounded;
-        logic signed [12:0] exponent;
+        logic normalize, overflow;
+        logic [7:0] exponent;
         begin
-            rounded=shifted.retained+{24'd0,shifted.increment};
-            exponent=$signed(shifted.exponent);
+            // Each short increment uses a carry from the original lower bits,
+            // so no group waits for another group's adder result.
+            rounded[4:0]=shifted.retained[4:0]+{4'd0,shifted.increment};
+            rounded[9:5]=shifted.retained[9:5]+{4'd0,shifted.increment && (&shifted.retained[4:0])};
+            rounded[14:10]=shifted.retained[14:10]+{4'd0,shifted.increment && (&shifted.retained[9:0])};
+            rounded[19:15]=shifted.retained[19:15]+{4'd0,shifted.increment && (&shifted.retained[14:0])};
+            rounded[23:20]=shifted.retained[23:20]+{3'd0,shifted.increment && (&shifted.retained[19:0])};
+            normalize=shifted.retained[24] ^ (shifted.increment && (&shifted.retained[23:0]));
+            rounded[24]=normalize;
+            exponent=shifted.exponent[7:0]+{7'd0,normalize};
+            // Preserve the original signed 13-bit increment, including the
+            // positive maximum wrapping to -4096 before the overflow test.
+            overflow=($signed(shifted.exponent)>=13'sd255
+                      && !(normalize && shifted.exponent==13'sd4095))
+                     || (normalize && shifted.exponent==13'sd254);
             if(shifted.special) fp32_pack_round=shifted.value;
             else if(shifted.subnormal) fp32_pack_round={shifted.sign,7'd0,rounded[23:0]};
             else begin
-                if(rounded[24]) begin rounded=rounded>>1;exponent=exponent+13'sd1;end
-                fp32_pack_round=exponent>=255 ? {shifted.sign,8'hff,23'd0}
-                    : {shifted.sign,8'(exponent),rounded[22:0]};
+                fp32_pack_round=overflow ? {shifted.sign,8'hff,23'd0}
+                    : {shifted.sign,exponent,normalize ? rounded[23:1] : rounded[22:0]};
             end
         end
     endfunction
