@@ -77,11 +77,11 @@ def main():
             write_vector(f,padded)
     sources=['rtl/bitnet_board_pkg.sv','rtl/bitnet_model_pkg.sv','rtl/bitnet_layer_pkg.sv',
              'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/lm_head_round.sv',
-             'rtl/lm_head_dot.sv','rtl/lm_head_engine.sv','rtl/lm_head_dma.sv',
+             'rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv','rtl/lm_head_engine.sv','rtl/lm_head_dma.sv',
              'tests/axi_test_memory.sv','tests/lm_head_dma_tb.sv','tools/sim_lm_head_dma.py',
              'tools/lm_head_audit.py']
     hashes={p:sha256(ROOT/p) for p in sources}; match=None
-    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:11]]],
+    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:12]]],
                     ['xelab','lm_head_dma_tb','-s','head_dma_sim','--timescale','1ns/1ps'],
                     ['xsim','head_dma_sim','-runall']]:
         p=subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0],*command[1:]],cwd=out,

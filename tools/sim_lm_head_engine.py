@@ -78,10 +78,10 @@ def main():
             if errors&1: continue
             write_vector(f,x)
             for row,value in zip(w,logits): f.write(f'{value:04x}\n'); write_vector(f,row)
-    sources=['rtl/bitnet_model_pkg.sv','rtl/lm_head_round.sv','rtl/lm_head_dot.sv','rtl/lm_head_engine.sv',
+    sources=['rtl/bitnet_model_pkg.sv','rtl/lm_head_round.sv','rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv','rtl/lm_head_engine.sv',
              'tests/lm_head_engine_tb.sv','tools/sim_lm_head_engine.py','tools/lm_head_audit.py']
     hashes={p:sha256(ROOT/p) for p in sources}; match=None
-    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:5]]],
+    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:6]]],
                     ['xelab','lm_head_engine_tb','-s','head_engine_sim','--timescale','1ns/1ps'],
                     ['xsim','head_engine_sim','-runall']]:
         r=subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0],*command[1:]],cwd=out,
