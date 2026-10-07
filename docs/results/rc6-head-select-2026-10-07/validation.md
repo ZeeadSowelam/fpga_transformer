@@ -57,3 +57,18 @@ timing `79f9d9be11be2cc87b3ae8ea0897864418becdafefc2775bb1ecf736e5838168`,
 candidate utilization `ced4c18840dd25fb8815a88d1b26dc55d7a15091e9f9152f4f0d2dda36aad967`,
 and candidate timing `b2d707524f3a6f9aba112537765242b5ad65b61598fc3c02847a9ec2247a9116`.
 No board or long arithmetic simulation was performed for this OOC comparison.
+
+## Core-only synthesis receipt
+
+The current `system_control_0` synthesized-core report (Vivado 2025.2,
+`xck26-sfvc784-2LV-c`, 2026-10-07 05:13:48) records 98,781 LUTs, 89,284
+flip-flops, 136 BRAM tiles, and 964 DSPs. Compared with the QK-six core report
+(98,749 LUTs, 89,186 flip-flops, 136 BRAM tiles, 964 DSPs), this is +32 LUTs
+and +98 flip-flops, with BRAM and DSP counts unchanged. This establishes the
+reported core fit only; full-design synthesis is still running. No final
+routed timing or board result is claimed.
+
+The archived report SHA-256 is
+`15b44bfedbdfe1fbfa03a2d2c883baee30289bcf79b3c5f9ad580f09a5b5815e`; the
+build input manifest `synthesis-inputs.json` SHA-256 is
+`0d014433c354d34bfca1fd9f8a84953a1003a3e830c4074f83747150b398acbc`.
