@@ -14,19 +14,20 @@ module fp32_cascade_sum (
     output logic [31:0] total
 );
     import bitnet_fp32_pkg::*;
-    typedef enum logic [3:0] {IDLE, BODY_INPUT, INPUT_VALUE, INPUT_ROUND,
+    typedef enum logic [4:0] {IDLE, BODY_INPUT, INPUT_VALUE, INPUT_ROUND,
         FLUSH_ALIGN, FLUSH_ROUND, MERGE_ALIGN, MERGE_ROUND,
-        COMBINE_ALIGN, COMBINE_ROUND, SUM_ALIGN, SUM_ROUND, ADD, PREPARE_ROUND, FINISH_ADD, SHIFT_ROUND} state_t;
+        COMBINE_ALIGN, COMBINE_ROUND, SUM_ALIGN, SUM_ROUND, ADD, ALIGN, PREPARE_ROUND, FINISH_ADD, SHIFT_ROUND} state_t;
     state_t state, round_state;
     logic [31:0] low [0:31], high [0:31];
     logic [15:0] count, issued, size, body;
-    logic [4:0] body_valid;
-    logic [4:0] body_destination [0:4];
+    logic [5:0] body_valid;
+    logic [4:0] body_destination [0:5];
     logic [4:0] cursor, destination;
     logic [1:0] stream;
     fp32_partial_t partial;
     fp32_round_input_t prepared;
     fp32_add_input_t aligned;
+    fp32_add_ordered_t ordered;
     fp32_shift_round_t shifted;
     wire [4:0] input_destination=count<body ? count[4:0] : {2'b0,count[2:0]};
     logic [31:0] add_a, add_b, operand_a, operand_b;
@@ -41,9 +42,8 @@ module fp32_cascade_sum (
             default: ;
         endcase
     end
-    wire [$bits(fp32_add_input_t)-1:0] addition=fp32_prepare_add(operand_a,operand_b);
     // A 512-element chunk must drain before the existing serial high-bank
-    // flush. Within the chunk, 32 independent destinations hide six stages.
+    // flush. Within the chunk, 32 independent destinations hide seven stages.
     assign in_ready=resetn && (state==INPUT_VALUE ||
         (state==BODY_INPUT && issued<body &&
          (issued[8:0]!=0 || issued==count)));
@@ -63,28 +63,33 @@ module fp32_cascade_sum (
             state<=length<32 ? MERGE_ALIGN : BODY_INPUT;
         end else case (state)
             BODY_INPUT: begin
-                body_valid<={body_valid[3:0],in_valid && in_ready};
+                body_valid<={body_valid[4:0],in_valid && in_ready};
                 if(in_valid && in_ready) begin
                     operand_a<=add_a; operand_b<=add_b;
                     body_destination[0]<=issued[4:0]; issued<=issued+1;
                 end
                 if(body_valid[0]) begin
-                    aligned<=addition; body_destination[1]<=body_destination[0];
+                    ordered<=fp32_order_add(operand_a,operand_b);
+                    body_destination[1]<=body_destination[0];
                 end
                 if(body_valid[1]) begin
-                    partial<=fp32_finish_add(aligned);
+                    aligned<=fp32_align_add(ordered);
                     body_destination[2]<=body_destination[1];
                 end
                 if(body_valid[2]) begin
-                    prepared<=fp32_prepare_round(partial);
+                    partial<=fp32_finish_add(aligned);
                     body_destination[3]<=body_destination[2];
                 end
                 if(body_valid[3]) begin
-                    shifted<=fp32_shift_round(prepared);
+                    prepared<=fp32_prepare_round(partial);
                     body_destination[4]<=body_destination[3];
                 end
                 if(body_valid[4]) begin
-                    low[body_destination[4]]<=fp32_pack_round(shifted);
+                    shifted<=fp32_shift_round(prepared);
+                    body_destination[5]<=body_destination[4];
+                end
+                if(body_valid[5]) begin
+                    low[body_destination[5]]<=fp32_pack_round(shifted);
                     count<=count+1; cursor<=0;
                     if(count[8:0]==511) state<=FLUSH_ALIGN;
                     else if(count+1==body) state<=MERGE_ALIGN;
@@ -96,7 +101,8 @@ module fp32_cascade_sum (
             end
             // Keep array selection / index comparison out of the FP32 adder.
             // An extra cycle preserves the original floating-point sum order.
-            ADD: begin aligned<=addition; state<=FINISH_ADD; end
+            ADD: begin ordered<=fp32_order_add(operand_a,operand_b); state<=ALIGN; end
+            ALIGN: begin aligned<=fp32_align_add(ordered); state<=FINISH_ADD; end
             FINISH_ADD: begin partial<=fp32_finish_add(aligned); state<=PREPARE_ROUND; end
             PREPARE_ROUND: begin prepared<=fp32_prepare_round(partial); state<=SHIFT_ROUND; end
             SHIFT_ROUND: begin shifted<=fp32_shift_round(prepared); state<=round_state; end
