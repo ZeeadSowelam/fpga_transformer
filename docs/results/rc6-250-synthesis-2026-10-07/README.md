@@ -8,12 +8,13 @@ bank-valid core report (95,817 LUTs, 84,047 flip-flops, 136 BRAM tiles,
 964 DSPs), this core report is lower by 224 LUTs, 119 flip-flops, and two
 DSPs; BRAM is unchanged.
 
-This receipt is **core-only**. The core synthesis run completed with zero
-errors and zero critical warnings, while remaining IP and wrapper synthesis
-jobs were still running at capture time. The source-input check
-`python3 -m tools.control_build inputs` passed. Full synthesis must complete
-before making an overall fit claim. No implementation, timing, routed, or
-board gain is claimed here.
+The utilization report is **core-only**. Core synthesis completed with zero
+errors and zero critical warnings. Full synthesis, including remaining IP and
+the top-level wrapper, subsequently passed at 06:54:36 PDT on 2026-10-07
+(process exit 0). The [completion log](full-synthesis-tail.log) records that
+result. The source-input check `python3 -m tools.control_build inputs` passed
+after completion. Implementation has not started; routed fit, timing and board
+performance remain unverified.
 
 The report SHA-256 is
 `02efee71072e981b7793cc5fdc6dd068cbdbf3ee8c10a723deb570a0b7d9f048`; the
