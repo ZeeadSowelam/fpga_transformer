@@ -3,6 +3,14 @@
 Base: accepted RC5 `f22925a`; branch `performance-rc6`. Preserve RC5 and RC4
 installations and bitstreams. Main stays stable.
 
+## Next candidate
+
+`performance-rc6-round-append`, RTL `18f17e3`, combines the exact RoPE rounding
+split and registered generation token append write. Combined short vector and
+32-token generation checks pass; synthesis/route/board validation are pending.
+[Receipt](results/rc6-round-append-combined-2026-10-07/README.md).
+The weight-buffer build described below is the unchanged preceding candidate.
+
 ## Goal and evidence
 
 Reach **at least 75% of the user's 19 GB/s DDR reference: 14.25 GB/s**,
