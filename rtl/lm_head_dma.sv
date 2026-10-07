@@ -93,7 +93,7 @@ module lm_head_dma (
         .weight_last(rd_last),.weight_ready(wready),
         .logit_data(ldata),.logit_index(),.logit_valid(lvalid),.logit_last(llast),.logit_ready(ltake)
     );
-    axi_read_stream reader (
+    axi_read_stream #(.BURST_BEATS(64)) reader (
         .clk(clk),.resetn(resetn),.cmd_valid(state==HIDDEN_START || state==WEIGHT_START),.cmd_ready(rd_ready),
         .cmd_addr(state==HIDDEN_START ? hidden_addr : weight_addr),
         .cmd_bytes(state==HIDDEN_START ? 32'd5120 : weight_bytes),
