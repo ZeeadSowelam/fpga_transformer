@@ -14,6 +14,7 @@ OOC comparisons remain in the sibling AXI-issue and round-groups receipts.
 Core synthesis at 250 MHz passed: **91,820 LUT, 72,968 FF, 136 BRAM,
 624 DSP**. Compared with the BF16-only core, this saves 4,162 LUTs and adds
 543 FF; BRAM/DSP counts are unchanged. See `core-utilization-synth.rpt` and
-the frozen `build-inputs.json`. Surrounding IP/top synthesis is still running.
+the frozen `build-inputs.json`. Full surrounding IP/top synthesis passed at 09:04:15 PDT on 2026-10-07
+(exit 0); see `full-synthesis-tail.log`. Implementation has started.
 These are core-only resources, not final placement. Routed timing, FPGA
 correctness and measured bandwidth remain unverified. RC5 stays installed.
