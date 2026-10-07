@@ -37,6 +37,19 @@ def main():
     add(128255,unit,constant([0xbf80]))
     add(11,unit,constant([0xc000,0xbf80,0xbf80])) # all negative
     add(17,np.full(2560,0x7f7f,dtype=np.uint16),constant([0xbf80,0x3f80,0x3f80]))
+    boundary_hidden=np.full(2560,0x507f,dtype=np.uint16) # exponent 160: shifts 159/160
+    boundary_weights=np.zeros((4,2560),dtype=np.uint16)
+    boundary_weights[0,:]=0x30ff # exponent 97, repeated split across bins 4/5
+    boundary_weights[1,:]=0x317f # exponent 98, exact bin boundary
+    boundary_weights[3,::2]=0x30ff
+    boundary_weights[3,1::2]=0xb0ff # opposite signs cancel in the same bins
+    add(101,boundary_hidden,boundary_weights) # zero row tests stale-bin masking
+    upper_hidden=np.full(2560,0x7f7f,dtype=np.uint16) # largest finite exponent
+    upper_weights=np.zeros((3,2560),dtype=np.uint16)
+    upper_weights[0,::2]=0x417f # maximum legal weight exponent; bins 8/9
+    upper_weights[0,1::2]=0xc17f
+    upper_weights[2,:]=0x417f
+    add(107,upper_hidden,upper_weights)
     tiny=np.zeros(2560,dtype=np.uint16); tiny[0]=1
     add(33,tiny,constant([0xb080,0x3080,0])) # -0 and +0 are equal
     add(7,unit,constant([0x3f80,0x4000]),hbad=1)

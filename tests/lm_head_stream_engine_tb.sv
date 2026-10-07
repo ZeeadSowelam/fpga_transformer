@@ -13,7 +13,8 @@ module lm_head_stream_engine_tb;
     localparam logic [127:0] ONES={8{16'h3f80}};
     lm_head_engine dut(.*);
     always @(posedge clk) if(resetn && logit_valid && logit_ready) begin
-        if(logit_data!==16'h4520 || logit_index!==32'(first+received) ||
+        if(logit_data!==(received==1 ? 16'h0000 : 16'h4520) ||
+           logit_index!==32'(first+received) ||
            logit_last!==(received==2))
             $fatal(1,"logit %0d: value=%h index=%0d last=%b",received,logit_data,logit_index,logit_last);
         received=received+1;
@@ -31,7 +32,8 @@ module lm_head_stream_engine_tb;
         while(!weight_ready) @(negedge clk);
     endtask
     task automatic send_beat(input integer beat, input logic expect_ready);
-        weight_data=ONES; weight_last=beat==959; weight_valid=1;
+        weight_data=(beat>=320 && beat<640) ? 128'd0 : ONES;
+        weight_last=beat==959; weight_valid=1;
         #1;
         if(weight_ready!==expect_ready)
             $fatal(1,"beat %0d ready=%b expected=%b",beat,weight_ready,expect_ready);
