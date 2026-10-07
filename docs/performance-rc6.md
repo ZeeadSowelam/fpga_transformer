@@ -49,23 +49,26 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active synthesis: `performance-rc6-attn-dma` at 250 MHz**, RTL `9536bbc`.
-Core synthesis passed: 91,697 LUT, 73,274 FF, 136 BRAM, 624 DSP.
-Surrounding IP/top synthesis is pending; implementation has not started.
-This combines the captured AXI validation repair with exact RMS/RoPE add
-ordering/alignment pipeline splits, captured grouped-attention DMA validation,
-and a one-cycle epsilon-add split. Bounded tests pass through 32 input tokens
-and full 2560/6912-element vector widths. Valid DMA cadence is unchanged;
-RMS/RoPE pipeline latency costs are recorded in the linked receipts.
+**Full-build candidate: `performance-rc6-qk-query` at 250 MHz**, RTL `43adbe3`.
+The candidate adds a local query-beat register to the grouped-DMA validation,
+exact RMS/RoPE add-stage splits, and epsilon-add split. Bounded exact QK,
+grouped and single-mode DMA tests pass through 32 input tokens. Query loading
+retains one beat/cycle and overlaps the final query write with key loading.
+Its isolated query-enable path drops from 1.163 to 0.864 ns; standalone worst
+slack is essentially unchanged (+0.175 to +0.170 ns). Full routed benefit
+remains unverified.
 
-The preceding AXI-validation build completed synthesis (core: 91,720 LUT,
-72,890 FF, 136 BRAM, 624 DSP) and reached post-route setup −0.829 ns, hold +0.003 ns and pulse
-+0.500 ns. Setup is outside the −0.20 ns allowance; it will not be deployed.
-Bit generation and the terminal build gate remain pending. No RC6 image is deployed.
+The combined predecessor passed full synthesis (91,697 LUT, 73,274 FF,
+136 BRAM, 624 DSP). Its implementation was held for the query-register cut.
+The last routed AXI-validation build failed final setup at −0.829 ns (hold
++0.003 ns, pulse +0.500 ns); its worst path was grouped attention control to
+QK query-register enable, 87.8% routing delay. It was not exported or deployed.
+No RC6 board-throughput claim exists.
 
-Evidence: [DMA/epsilon](results/rc6-attn-dma-2026-10-07/receipt.md),
+Evidence: [query capture](results/rc6-qk-query-2026-10-07/receipt.md),
+[DMA/epsilon](results/rc6-attn-dma-2026-10-07/receipt.md),
 [exact add splits](results/rc6-add-align-2026-10-07/receipt.md),
-[preceding placed paths](results/rc6-axi-validate-2026-10-07/postphys-probe/source-families.tsv).
+[preceding final route](results/rc6-axi-validate-route-2026-10-07/validation.md).
 
 PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
