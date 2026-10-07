@@ -10,9 +10,12 @@ and split multiplication with registered generation token append writes.
 The append RAM now has one explicit write port: full-depth standalone synthesis
 restores 2 BRAM, and the combined 23-command/32-token scheduler check passes.
 The prior vector check covers the unchanged RoPE/package sources. Isolated
-RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation of this
-repair is running with frozen inputs; log `build/round-append-bram-full.log`.
-No board throughput claim exists.
+RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation and
+bitstream generation completed, but the final strict timing gate failed at
+WNS −0.546 ns. Final post-route phys-opt moved the worst path to the MVM
+quantizer BRAM-to-DSP operand chain. The expected two-BRAM token memory is
+confirmed; the earlier LUTRAM regression is repaired. No board throughput
+claim exists. [Final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 Core synthesis passed: 91,531 LUT / 73,656 FF / 136 BRAM / 612 DSP;
 token memory correctly uses two RAMB36 blocks.
 [Core receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md).
@@ -21,6 +24,11 @@ its receipt remains below. The build guard now rejects that warning.
 [Combined checks](results/rc6-round-append-combined-2026-10-07/README.md).
 
 ## Goal and evidence
+
+Target **200 MHz or higher**, optimizing measured tok/s across clock, width and
+DDR utilization. A tiny negative setup slack is acceptable under the existing
+5%-of-period allowance below, only with exact, repeatable FPGA validation;
+keep worst-case timing analysis enabled.
 
 Reach **at least 75% of the user's 19 GB/s DDR reference: 14.25 GB/s**,
 with a substantial measured tok/s gain and correct output. Report whole-decode
@@ -98,20 +106,26 @@ from the current model layout; production addresses did not change. The older
 full-control test's MVM assertion fails identically on baseline and DDR trial;
 its focused DDR result does not claim full-control coverage.
 
-The current isolated candidate is `performance-rc6-round-append`, RTL
-`6591a02`, based on `20b7f11` with exact RoPE rounding and generation-append
-write fixes. Bounded vector (33 cases) and generation (23 context-32 cases)
-checks passed; isolated RoPE OOC timing was +0.200 ns. Its full build was
-intentionally stopped after core synthesis exposed an area regression:
-94,887 LUT / 73,806 FF / 134 BRAM / 612 DSP versus the previous core's
-91,460 / 73,377 / 136 / 612. Vivado could not honor block-RAM style for
-`generation/tokens_reg` and mapped the 4K × 17 memory to LUTRAM, adding 3,427
-LUT and removing two BRAM. This is a resource stop, not a timing failure; the
-top-level synthesis did not complete and no placement, route, bitstream or final
-timing gate exists. [Stopped synthesis receipt](results/rc6-round-append-synthesis-2026-10-07/README.md).
+The earlier `6591a02` attempt was stopped after core synthesis exposed the
+generation-token LUTRAM regression; its receipt remains at
+[stopped synthesis](results/rc6-round-append-synthesis-2026-10-07/README.md).
+The repaired `eb1112c` candidate passed core and top-level synthesis, placement,
+route, and bitstream generation, with `tokens_reg` restored to two RAMB36
+blocks. The final timing gate failed: post-route-physopt WNS **−0.546 ns**
+against the −0.20 ns allowance, WHS **+0.007 ns**, THS **0.000 ns**, pulse
+width WNS **+0.500 ns**. The final timing report has 11,488 setup-failing
+endpoints, zero hold-failing or unconstrained endpoints. The bitstream was
+generated locally but not exported or deployed.
 
-Sol is adding an explicit single-write-port mux for append writes. Confirm the
-intended two-BRAM mapping with bounded OOC synthesis before another full build.
+Post-route phys-opt's worst path is the MVM quantizer BRAM output through
+operand decode and the DSP multiply/ALU to `product_q_reg`, with 4.146 ns data
+delay (2.768 ns logic, 1.378 ns route). The earlier routed report instead had
+a head-DMA controller path worst; use the post-route-physopt report for the
+final path choice. Next is `performance-rc6-quant-operand`, based on captured
+head work `6ed7a5c`, adding an elastic decoded operand stage in
+`bf16_quant_element`. Functional checks are pending.
+
+[Repaired core synthesis receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md), [final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 
 Evidence: [DDR pattern](results/rc6-ddr-pattern-2026-10-07/receipt.md),
 [weight buffer](results/rc6-weight-buffer-2026-10-07/receipt.md),

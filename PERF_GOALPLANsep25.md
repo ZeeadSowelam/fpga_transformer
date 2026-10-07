@@ -7,9 +7,12 @@ RC5 is the rollback; four-port head is an intermediate experiment.
 Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
 to `main` first; then branch from that main commit for new performance trials.
 
-**Goal:** a working chatbot with its transformer fully in FPGA hardware and the
-highest practical tok/s at **200 MHz or higher**. Balance **FMAX, real DDR bandwidth, width, buffering and
-routing** together: hide latency and minimize backpressure.
+**Goal:** a working chatbot with its transformer fully in FPGA hardware,
+targeting **200 MHz or higher** and the highest measured tok/s. A tiny negative
+setup slack is acceptable within the board-validation allowance below; perfect
+worst-case setup closure is not required. Keep worst-case analysis enabled.
+Balance **FMAX, real DDR bandwidth, width, buffering and routing** to hide
+latency and minimize backpressure.
 
 ## Architecture to try
 
