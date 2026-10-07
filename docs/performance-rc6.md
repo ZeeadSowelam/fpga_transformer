@@ -49,25 +49,32 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Next candidate: `performance-rc6-weight-buffer`**, based on the verified DDR
-pattern repair `b56f468`; no full build yet. Prepare two measured timing cuts:
+**Combined candidate: `performance-rc6-weight-buffer`, RTL `74ce7a3`.**
+No full build yet; final short integration checks are running on frozen sources.
 
-- Buffer matvec weight reads with two entries so AXI readiness depends on
-  registered occupancy rather than the compute/result backpressure chain.
-  Keep one beat/cycle when flowing and drain queued data before completion.
-- Capture finite divider operands before normalization and split exact rounding
-  classification from exponent/shift preparation. Preserve numerical results;
-  expect two extra cycles per finite division, with no change to special cases.
+- DDR diagnostic pattern registers remove seed/index arithmetic from mismatch
+  comparison. Exact command cadence is unchanged (`b56f468`).
+- Two-entry matvec weight FIFOs break compute-to-AXI backpressure paths
+  (`f6bc166`): isolated read-ready delay 2.244→1.268 ns. Normal throughput stays
+  one beat/cycle, with one startup cycle and a recovery bubble after a full stall.
+  `compute_stalls` now measures blocked buffered weights, not reader-side stalls.
+- Exact divider operand capture and rounding split (`0597928`) add two cycles
+  per finite division; immediate special cases remain unchanged.
+- Captured layer bounds/token-position validation (`74ce7a3`) removes live
+  descriptor-to-state paths. Ordinary admission adds two cycles; clear and
+  immediate fault rejection remain unchanged.
 
-Weight buffering (`f6bc166`) and the divider split (`0597928`) are merged.
-Their bounded exact tests and isolated timing checks pass. The final predecessor
-report additionally exposed live layer-descriptor validation; capture its bounds
-and expected-position checks on `performance-rc6-layer-validate`, preserving
-clear/fault behavior. Merge after bounded controller tests, then run short
-combined integration checks and freeze one build. The DDR diagnostic fix already passes
-focused tests with identical command cycle traces; its full control test hits
-the same later MVM assertion on baseline and candidate. See its
-[receipt](results/rc6-ddr-pattern-2026-10-07/receipt.md).
+Individual bounded tests and isolated timing comparisons pass. Short combined
+vector, four-port projection, softmax and decoder-controller checks must pass
+before freezing one 250 MHz full build. Test fixture addresses were refreshed
+from the current model layout; production addresses did not change. The older
+full-control test's MVM assertion fails identically on baseline and DDR trial;
+its focused DDR result does not claim full-control coverage.
+
+Evidence: [DDR pattern](results/rc6-ddr-pattern-2026-10-07/receipt.md),
+[weight buffer](results/rc6-weight-buffer-2026-10-07/receipt.md),
+[divider](results/rc6-divide-stage-2026-10-07/summary.json),
+[layer validation](results/rc6-layer-validate-2026-10-07/summary.json).
 
 The preceding `performance-rc6-address-bf16` build failed its final gate:
 **WNS −0.695 ns**, hold +0.008 ns, pulse +0.500 ns. This improves on the query
