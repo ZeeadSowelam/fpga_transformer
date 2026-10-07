@@ -10,8 +10,16 @@ order/alignment and multiply stages, captured head-DMA validation, and one
 elastic quantizer operand stage. Short exact/protocol checks pass; full vector
 widths are retained. Added costs: softmax `3*N+15` cycles per finite row,
 head command startup +2 cycles, quantizer latency +1 cycle with II=1 retained.
-Full 250 MHz implementation is running from frozen inputs; log
+The full 250 MHz implementation used frozen inputs; log
 `build/quant-operand-full.log`. No board test has run for this candidate.
+
+Terminal implementation result: route and bitstream generation completed, but
+the strict timing gate failed. Final post-route-physopt WNS is **−0.747 ns**
+against the −0.20 ns allowance; WHS is **+0.005 ns**, THS **0.000 ns**, and
+pulse-width WNS **+0.500 ns**. The bitstream remains local and was not exported
+or deployed. Final utilization is 95,417 LUT / 83,257 FF / 136 BRAM / 612 DSP.
+The final worst path is vector-core `first_shifted_reg` to `first_fp32_reg`,
+4.467 ns with 3.405 ns routed delay. See the [terminal route receipt](results/rc6-quant-operand-route-2026-10-07/README.md).
 
 The core synthesis checkpoint passed: **91,631 LUT / 74,267 FF / 136 BRAM /
 612 DSP**, with the generation token store inferred as two RAMB36 blocks. This
