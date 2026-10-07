@@ -49,21 +49,18 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active synthesis: `performance-rc6-flow-control` at 250 MHz**, RTL `f56fba6`.
-Core synthesis passes with 91,641 LUT, 72,863 FF, 136 BRAM and 624 DSP;
-surrounding IP/top synthesis is still running. The candidate combines two
-measured-path repairs with the issue-round design:
-- Validate captured attention descriptors in the existing preparation cycle;
-  valid-command cadence is unchanged. Bounded GROUP_HEADS 1/2/4 tests pass.
-- Buffer two exact matvec results before scaling/packing, cutting the
-  output-to-AXI ready chain. Bounded DMA and four-port projection tests pass,
-  including full-buffer stalls, distinct row ordering and drain-on-completion.
+**Next full build: `performance-rc6-axi-validate` at 250 MHz**, RTL `47d803d`.
+Captured AXI command validation removes the direct parent-command-to-busy
+path while preserving valid transfer cadence (512 beats: reader 514 / writer
+515 cycles). Bounded AXI and vector-DMA checks pass; isolated synthesis is
+not proof of routed timing. [Repair evidence](results/rc6-axi-validate-2026-10-07/validation.md).
 
-The preceding issue-round candidate passed synthesis (core: 91,820 LUT,
-72,968 FF, 136 BRAM, 624 DSP) and is finishing routing. Its post-placement
-worst paths are matvec backpressure (-0.871 ns) and attention validation
-(-0.870 ns); routed estimates remain outside acceptance. The BF16-only
-predecessor failed final setup at -1.440 ns. Neither has been deployed.
+This includes captured attention validation and a two-entry matvec result
+FIFO. Their combined predecessor completed full synthesis with core usage
+91,641 LUT, 72,863 FF, 136 BRAM and 624 DSP; implementation was held for
+this AXI repair. The preceding issue-round build finished routing at setup
+−1.102 ns, hold +0.001 ns, pulse +0.500 ns and was rejected. Its worst path
+crossed parent command logic and AXI validation. No RC6 image is deployed.
 
 PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
