@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "hardware_sources_unchanged_from": "8923aed",
+  "hardware_sources_match_accepted_build": true,
+  "model_image_sha256": "757310a0169c55a4c42ab3ba96cb7a098cb6be8e4afc6df25d92c39057a6008e",
+  "host_tests": 107,
+  "host_test_skips": 0,
+  "exact_chat_matches_rc4": true,
+  "chat_statistics": {
+    "output_tokens": 8,
+    "first_token_seconds": 0.608116165,
+    "generation_seconds": 1.68944318,
+    "decode_tokens_per_second": 6.473527344547107,
+    "context_tokens": 16
+  },
+  "fresh_host_environment": "New Python3.12 venv; checkpoint read from hash-verified existing cache; ABI2 repacked; locked board wheels downloaded",
+  "fresh_board_os_reimage_tested": false
+}

@@ -1,4 +1,7 @@
-# Development status
+# Historical development log
+
+This log records earlier experiments. Current product/setup: [README](../README.md)
+and [handoff](../progress.md). Statements about running jobs are historical.
 
 ## 2026-09-12 — interleaved-QK physical validation bundle ready
 

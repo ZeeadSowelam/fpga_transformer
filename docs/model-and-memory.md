@@ -1,4 +1,4 @@
-# Model contract and DDR ABI v1
+# Model contract and DDR ABI v2
 
 The authoritative model is pinned to revision
 `04c3b9ad9361b824064a1f25ea60a8be9599b127`. The checkpoint recommends Transformers
@@ -53,43 +53,29 @@ physical address is safe to use until the reservation is verified on the board.
 Every tensor starts on a 4 KiB boundary. BF16 is little-endian and copied exactly.
 The LM head aliases the embedding tensor, consuming no additional DDR storage.
 
-Checkpoint U8 matrices pack four *output-row planes* into each byte. The hardware
-format rearranges them to output-row-major bytes, with four *adjacent input
-columns* per byte. In either format -1/0/+1 map to 0/1/2. The first element occupies
-bits 1:0; code 3 is invalid. No re-quantization occurs. Two-bit packing is the
-initial hardware tradeoff: simple parallel extraction at the cost of 25% more
-weight traffic than five-trits-per-byte storage. Actual bandwidth will determine
-whether base-3 packing is worthwhile.
+Checkpoint U8 matrices pack four output-row planes per byte. The current
+ABI-2 image rearranges exact ternary values into row-major radix-3 encoding:
+five trits per byte, with -1/0/+1 represented as 0/1/2. Rows use the padding
+recorded in `model/layout.json`; no re-quantization occurs. ABI 1's two-bit
+row-major format is historical and must not be loaded into current firmware.
+Run `python -m tools.pack_model --abi-version 2`, then
+`python -m tools.verify_model` with the pinned source checkpoint available.
 
-The first image page starts with little-endian `<8sIIQQQ>`:
-
-| Offset | Field |
-| --- | --- |
-| 0 | Eight bytes `BITNET1` followed by NUL |
-| 8 | uint32 ABI version (1) |
-| 12 | uint32 tensor count (542) |
-| 16 | uint64 model image bytes |
-| 24 | uint64 KV offset |
-| 32 | uint64 KV bytes |
-| 40–4095 | Zero padding |
+The first page starts with little-endian `<8sIIQQQ>`: `BITNET1` plus NUL,
+ABI version **2**, tensor count **542**, image size, KV offset and KV size.
+Bytes 40–4095 are zero padding. The magic is unchanged between ABI versions;
+validate the version, complete manifest and checksums.
 
 The manifest contains each tensor's name, dimensions, format, offset, byte size,
 and checksum, plus source provenance and the complete image checksum. It is
 required alongside the image; the header does not embed tensor descriptors.
 The [resident model loader](resident-model.md) now loads and verifies this entire
 image on the physical KV260. Matrix tests resolve weight and scale addresses from
-the same manifest; full-model runtime sequencing is still pending.
+the same manifest; the complete transformer and generation scheduling now run in PL.
 
 The BF16 KV layout is `[layer][K_or_V][kv_head][position][head_element]`.
 Its 314572800 bytes cover all 30 layers and 4096 positions without duplicating
-KV heads for GQA. KV values are not in `model.bin`: software and the future
-controller must initialize validity and populate the cache during inference.
-Model storage occupies 1179783168 bytes; a 16 MiB scratch reservation brings total
-usage to 1511133184 bytes, leaving 636350464 bytes of a 2 GiB region. Scratch
-suballocation and runtime control descriptors remain to be implemented.
-
-The legacy `types_pkg.sv` was audited: its dimensions, token width, identical Q/K/V
-sizes, and fixed per-port slots are unsuitable. It remains attached only to the
-old prototype project; the new design uses `bitnet_model_pkg` and relative tensor
-descriptors. Earlier fixed Q16.16, INT8 KV, approximate softmax, SiLU, and INT8
-LM-head experiments are not accepted as a numerical implementation of this model.
+KV heads for GQA. KV values are not in `model.bin`: the generation/KV controllers manage validity and populate the cache during inference.
+Model storage occupies **1,076,318,208 bytes**. The authoritative generated
+layout includes KV and scratch offsets/sizes, and fits the 2 GiB reserved
+region. Runtime descriptors and scratch allocations are implemented.

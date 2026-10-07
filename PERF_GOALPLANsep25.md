@@ -1,5 +1,8 @@
 # Fast FPGA chatbot performance plan
 
+Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
+to `main` first; then branch from that main commit for new performance trials.
+
 **Goal:** a working chatbot with its transformer fully in FPGA hardware and the
 highest practical tok/s. Balance **FMAX, real DDR bandwidth, width, buffering and
 routing** together: hide latency and minimize backpressure.
@@ -48,6 +51,6 @@ RC4 reaches 200 MHz with exact short board output and hidden-state checks.
 Matched decode: **6.460 tok/s (+76.6%)**; TTFT **0.608 s**. Setup -0.208 ns,
 hold +0.010 ns: board-validated under the explicit small-margin allowance.
 Fresh offline installation, full model readback, chat/reset/quit and statistics
-passed. RC4 delivery is complete; no further architecture trials this round.
+passed. RC4 delivery is complete; new trials belong on the next performance branch.
 Future work only after resuming: measure attention/KV and DDR stalls, then
 time-box width/clock/prefetch trials. Preserve RC3 rollback and RC4 evidence.

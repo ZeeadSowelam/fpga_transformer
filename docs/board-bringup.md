@@ -1,4 +1,8 @@
-# KV260 bring-up
+# Historical KV260 bring-up
+
+For a new board, follow [current OS setup](setup-kria.md) and
+[runtime setup](setup-runtime.md). The observations below are from initial
+bring-up, before the complete RC4 transformer.
 
 Observed on the physical board, 2026-09-08:
 
@@ -31,7 +35,7 @@ with `shell_type: XRT_FLAT` and `num_slots: "1"`.
 
 The custom `bitnet-control` application has now been activated successfully using
 this mechanism. See [control bring-up](control-bringup.md) for the reproducible
-build/deploy/test flow and register ABI. The control design has no DDR master yet.
+build/deploy/test flow and register ABI. That early control design preceded the current four-port DDR accelerator.
 
 The upper 2 GiB are reserved and verified after reboot. Linux reports about
 1.8 GiB usable memory. Both the live device tree and privileged `/proc/iomem`
