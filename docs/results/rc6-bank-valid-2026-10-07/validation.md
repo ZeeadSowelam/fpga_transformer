@@ -66,3 +66,8 @@ The archived utilization report SHA-256 is
 `f40133936d65d516b71299d1d4e5747471b47f12679cb5c06dce056391402476`; the
 complete build input manifest `synthesis-inputs.json` SHA-256 is
 `b148a7b3f6ea5b2d5fd8eb753f9d9576b84bd2461cd8286b6bbc044452c08822`.
+
+Full synthesis passed and the all-build flow launched implementation on
+2026-10-07 (`build/rc6-bank-valid-console.log`). Input hash verification
+passed; the implementation worker is live. Final routed timing and physical
+board correctness/performance remain pending.
