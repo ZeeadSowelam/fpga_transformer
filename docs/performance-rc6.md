@@ -50,7 +50,9 @@ temperature qualification. Keep the working Vivado project and source hashes.
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
 **Active synthesis: `performance-rc6-flow-control` at 250 MHz**, RTL `f56fba6`.
-Combines the issue-round candidate with two measured-path repairs:
+Core synthesis passes with 91,641 LUT, 72,863 FF, 136 BRAM and 624 DSP;
+surrounding IP/top synthesis is still running. The candidate combines two
+measured-path repairs with the issue-round design:
 - Validate captured attention descriptors in the existing preparation cycle;
   valid-command cadence is unchanged. Bounded GROUP_HEADS 1/2/4 tests pass.
 - Buffer two exact matvec results before scaling/packing, cutting the
