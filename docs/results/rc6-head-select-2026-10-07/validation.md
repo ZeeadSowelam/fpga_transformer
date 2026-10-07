@@ -24,6 +24,36 @@ Candidate controller SHA-256:
 `8f772b924c0bebace8940ba20ac4d37de170d83a6a36778fb06b1eeb3c1b5edb`.
 
 The longest serial winner loop is removed from the selected-token path by the
-pair registers. This is a structural timing repair; routed timing and area
-have not been measured. No synthesis, board run, or long arithmetic simulation
-was performed in this worktree.
+pair registers. This is a structural timing repair. Matched standalone
+out-of-context synthesis was then run for `lm_head_partition_controller`,
+`PORTS=4`, on `xck26-sfvc784-2LV-c` with a 5 ns clock. Both runs completed.
+
+| Metric | Baseline | Registered pairwise winner | Change |
+| --- | ---: | ---: | ---: |
+| LUTs | 953 | 937 | -16 |
+| Flip-flops | 942 | 1,040 | +98 |
+| DSPs | 0 | 0 | 0 |
+| Worst setup slack | 0.090 ns | 1.505 ns | +1.415 ns |
+
+The critical path moved from `logits_reg[0][0]` to `selected_token_reg[0]` in
+the baseline to `split_quotient_reg[2]` to `pending_reg[3]` in the candidate.
+This is isolated OOC synthesis timing at 5 ns; it does not prove the integrated
+or routed timing result.
+
+The baseline controller source SHA-256 is
+`6c561763ff406ab041788416a28f79d4d288ee4a9a663e4409a284ad8facf8b9`; the
+candidate source SHA-256 is
+`8f772b924c0bebace8940ba20ac4d37de170d83a6a36778fb06b1eeb3c1b5edb`. Shared
+package hashes are `bitnet_board_pkg.sv`
+`5f9ac25ef3da851b81185ca23240aba4841740d21b179b1e2a81ebee358e1ff5` and
+`bitnet_model_pkg.sv`
+`6253356929cbd74fa429f0501817bee022df0159580612c330c05e73a9146ed1`.
+Both source revisions use identical probe Tcl (SHA-256
+`2413491c8897eb7e8ca1e69601d3e871784060b67ffea1b99020b4291f4446ec`). The
+matched utilization and timing reports are archived as `baseline-*` and
+`candidate-*` in this directory. Report hashes are baseline utilization
+`de2d3c544a943a71defd32a93e8d931e7c559a5dddfa737cb820b8dd826a2eca`, baseline
+timing `79f9d9be11be2cc87b3ae8ea0897864418becdafefc2775bb1ecf736e5838168`,
+candidate utilization `ced4c18840dd25fb8815a88d1b26dc55d7a15091e9f9152f4f0d2dda36aad967`,
+and candidate timing `b2d707524f3a6f9aba112537765242b5ad65b61598fc3c02847a9ec2247a9116`.
+No board or long arithmetic simulation was performed for this OOC comparison.
