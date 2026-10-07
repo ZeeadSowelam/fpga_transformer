@@ -55,14 +55,25 @@ LM-head rounding. The combined head-DMA test passes 37 commands. Standalone
 64-beat AXI transfers add one startup clock without measured steady-state loss;
 rounder OOC LUTs fall 2,461→1,283 per lane, with unchanged exact results and
 pipeline depth. Combined core synthesis passes with 91,820 LUT, 72,968 FF,
-136 BRAM and 624 DSP (4,162 fewer LUTs). Full synthesis passed; implementation is running;
-these are simulation/synthesis results, not board gains.
+136 BRAM and 624 DSP. Full synthesis passed; implementation remains live in
+Phase 5.1 global rerouting. The fresh post-place probe reports -0.871 ns WNS,
+not final routed timing. AXI issue/address and head-rounding families no longer
+appear in its top-30 worst paths. The current worst path is matvec result FIFO
+through scaler, dot and decoder ready logic into AXI RREADY (4.613 ns, 13 LUT
+levels, 79.4% estimated route); workspace-to-attention validation is next at
+-0.870 ns. The probe receipt is archived in
+`docs/results/rc6-issue-round-2026-10-07/postphys-probe/`.
+
+Two isolated follow-ups are active: root validated captured-attention
+validation fix `aeb4fb5` (not integrated), and a separate two-entry, 33-bit
+core-result FIFO is being implemented to break the matvec ready chain. Keep
+running implementation inputs frozen until those changes are selected and
+integrated. No board run or performance gain is claimed.
 
 The preceding BF16-only candidate completed routing and bitstream generation
-but failed the final setup gate: WNS -1.440 ns, WHS +0.010 ns, WPWS +0.500 ns.
-It was not deployed. Its post-placement critical paths motivated these repairs;
-the final worst path is command-buffer validation through attention control. Keep the running implementation's inputs frozen; obtain final routed timing
-before any deployment.
+but failed final setup timing: WNS -1.440 ns, WHS +0.010 ns, WPWS +0.500 ns.
+It was not deployed. Preserve RC5; the 75% useful-throughput goal remains
+unachieved.
 
 The preceding `performance-rc6-head-merged` route was deliberately stopped
 after intermediate setup slack worsened to -1.799 ns. Its placed paths
