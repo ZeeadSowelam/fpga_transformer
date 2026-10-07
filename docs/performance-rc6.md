@@ -47,47 +47,28 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 ## Current work
 
-Accepted board remains RC5. No RC6 board-throughput claim yet.
+Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active implementation: `performance-rc6-issue-round` at 250 MHz**, combining exact
-BF16 multiply specialization, registered AXI burst preparation and grouped
-LM-head rounding. The combined head-DMA test passes 37 commands. Standalone
-64-beat AXI transfers add one startup clock without measured steady-state loss;
-rounder OOC LUTs fall 2,461→1,283 per lane, with unchanged exact results and
-pipeline depth. Combined core synthesis passes with 91,820 LUT, 72,968 FF,
-136 BRAM and 624 DSP. Full synthesis passed; implementation remains live in
-Phase 5.1 global rerouting. The fresh post-place probe reports -0.871 ns WNS,
-not final routed timing. AXI issue/address and head-rounding families no longer
-appear in its top-30 worst paths. The current worst path is matvec result FIFO
-through scaler, dot and decoder ready logic into AXI RREADY (4.613 ns, 13 LUT
-levels, 79.4% estimated route); workspace-to-attention validation is next at
--0.870 ns. The probe receipt is archived in
-`docs/results/rc6-issue-round-2026-10-07/postphys-probe/`.
+**Active synthesis: `performance-rc6-flow-control` at 250 MHz**, RTL `f56fba6`.
+Combines the issue-round candidate with two measured-path repairs:
+- Validate captured attention descriptors in the existing preparation cycle;
+  valid-command cadence is unchanged. Bounded GROUP_HEADS 1/2/4 tests pass.
+- Buffer two exact matvec results before scaling/packing, cutting the
+  output-to-AXI ready chain. Bounded DMA and four-port projection tests pass,
+  including full-buffer stalls, distinct row ordering and drain-on-completion.
 
-Two isolated follow-ups are active: root validated captured-attention
-validation fix `aeb4fb5` (not integrated), and a separate two-entry, 33-bit
-core-result FIFO is being implemented to break the matvec ready chain. Keep
-running implementation inputs frozen until those changes are selected and
-integrated. No board run or performance gain is claimed.
+The preceding issue-round candidate passed synthesis (core: 91,820 LUT,
+72,968 FF, 136 BRAM, 624 DSP) and is finishing routing. Its post-placement
+worst paths are matvec backpressure (-0.871 ns) and attention validation
+(-0.870 ns); routed estimates remain outside acceptance. The BF16-only
+predecessor failed final setup at -1.440 ns. Neither has been deployed.
 
-The preceding BF16-only candidate completed routing and bitstream generation
-but failed final setup timing: WNS -1.440 ns, WHS +0.010 ns, WPWS +0.500 ns.
-It was not deployed. Preserve RC5; the 75% useful-throughput goal remains
-unachieved.
-
-The preceding `performance-rc6-head-merged` route was deliberately stopped
-after intermediate setup slack worsened to -1.799 ns. Its placed paths
-identified the repaired multiply and remaining control/reset/rounding paths.
-This is a stopped trial, not a completed timing report or board result.
-The earlier bank-valid 200 MHz candidate failed final setup at -0.306 ns and
-was not deployed. Separate-bank head storage is parked for excessive LUT use.
-
-PL and all four HP interfaces target 250 MHz (16 GB/s aggregate raw capacity).
-At this clock the setup allowance is **0.20 ns maximum**, with nonnegative
-hold/pulse slack and exact board validation. Keep live build inputs frozen.
-After acceptable final timing, run exact board fixtures, matched 8/32-input-token
-profiles and HP telemetry; choose subsequent work from measured stalls.
-Preserve RC5 rollback and all trial receipts. The 75% goal remains unachieved.
+PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
+final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
+board validation. Keep live build inputs frozen. After timing acceptance,
+run exact board fixtures, matched 8/32-input-token profiles and HP telemetry;
+choose further work from measured stalls. Preserve RC5 rollback and trial
+receipts. The 75% goal remains unachieved.
 
 ## Measurement commands
 
