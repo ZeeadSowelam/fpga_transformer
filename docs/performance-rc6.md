@@ -54,11 +54,14 @@ BF16 multiply specialization, registered AXI burst preparation and grouped
 LM-head rounding. The combined head-DMA test passes 37 commands. Standalone
 64-beat AXI transfers add one startup clock without measured steady-state loss;
 rounder OOC LUTs fall 2,461→1,283 per lane, with unchanged exact results and
-pipeline depth. These are bounded simulation/OOC results, not board gains.
+pipeline depth. Combined core synthesis passes with 91,820 LUT, 72,968 FF,
+136 BRAM and 624 DSP (4,162 fewer LUTs). Full synthesis remains running;
+these are simulation/synthesis results, not board gains.
 
-The preceding BF16-only candidate is completing implementation; routed estimates
-remain far outside the 0.20 ns allowance. Its post-placement critical paths
-motivated these two repairs. Keep both running builds' inputs frozen; obtain
+The preceding BF16-only candidate completed routing and bitstream generation
+but failed the final setup gate: WNS -1.440 ns, WHS +0.010 ns, WPWS +0.500 ns.
+It was not deployed. Its post-placement critical paths motivated these repairs;
+the final worst path is command-buffer validation through attention control. Keep both running builds' inputs frozen; obtain
 full synthesis resources and routed timing before any deployment.
 
 The preceding `performance-rc6-head-merged` route was deliberately stopped
