@@ -62,6 +62,26 @@ module axi_bandwidth_monitor_tb;
         check(!overflow && !invalid, "flags clear on start");
         rvalid=4'b0001; rready=0; rlast=4'b0001; tick();
         check(invalid, "orphan RVALID is invalid even while stalled");
+
+        start=1; rvalid=0; rlast=0; tick(); start=0;
+        arvalid=4'b0001; arready=4'b0001;
+        rvalid=4'b0001; rready=4'b0001; rlast=4'b0001;
+        tick();
+        check(dut.outstanding[0]==0 && !invalid,
+              "paired AR/RLAST at zero must not underflow");
+        rvalid=0; rlast=0;
+        dut.outstanding[0]=8'hfe;
+        tick();
+        check(dut.outstanding[0]==8'hff && !overflow && !invalid,
+              "254 to 255 bursts must not overflow");
+        rvalid=4'b0001; rlast=4'b0001;
+        tick();
+        check(dut.outstanding[0]==8'hff && !overflow && !invalid,
+              "paired AR/RLAST at 255 must not overflow");
+        rvalid=0; rlast=0;
+        tick();
+        check(dut.outstanding[0]==8'hff && overflow && invalid,
+              "256th outstanding burst must saturate and flag overflow");
         $display("axi_bandwidth_monitor PASS");
         $finish;
     end

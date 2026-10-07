@@ -24,7 +24,10 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
     output logic [31:0] ar_stall [0:PORTS-1]
 );
     logic active_previous;
-    logic [31:0] outstanding [0:PORTS-1];
+    // Every physical HP read source uses axi_read_stream with at most eight
+    // outstanding bursts. 8 bits leaves ample room for malformed traffic
+    // while avoiding a 32-bit carry chain on the observed AR/RLAST path.
+    logic [7:0] outstanding [0:PORTS-1];
 
     function automatic [31:0] saturated_increment(input logic [31:0] value);
         saturated_increment = value == 32'hffffffff ? value : value + 32'd1;
@@ -42,7 +45,7 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
                 read_backpressure[p] <= 32'd0;
                 memory_wait[p] <= 32'd0;
                 ar_stall[p] <= 32'd0;
-                outstanding[p] <= 32'd0;
+                outstanding[p] <= 8'd0;
             end
         end else begin
             active_previous <= active;
@@ -57,7 +60,7 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
                     read_backpressure[p] <= 32'd0;
                     memory_wait[p] <= 32'd0;
                     ar_stall[p] <= 32'd0;
-                    outstanding[p] <= 32'd0;
+                    outstanding[p] <= 8'd0;
                 end
             end else if (active) begin
                 cycles <= saturated_increment(cycles);
@@ -91,13 +94,13 @@ module axi_bandwidth_monitor #(parameter integer PORTS=4) (
                     end
                     // Paired AR/RLAST handshakes leave the burst count unchanged.
                     if (ar_fire && !rlast_fire) begin
-                        if (outstanding[p] == 32'hffffffff) begin
+                        if (outstanding[p] == 8'hff) begin
                             overflow <= 1'b1;
                             invalid <= 1'b1;
-                        end else outstanding[p] <= outstanding[p] + 32'd1;
+                        end else outstanding[p] <= outstanding[p] + 8'd1;
                     end else if (rlast_fire && !ar_fire) begin
                         if (outstanding[p] == 0) invalid <= 1'b1;
-                        else outstanding[p] <= outstanding[p] - 32'd1;
+                        else outstanding[p] <= outstanding[p] - 8'd1;
                     end
                 end
             end else if (active_previous) begin
