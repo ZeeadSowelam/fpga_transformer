@@ -59,20 +59,24 @@ pattern repair `b56f468`; no full build yet. Prepare two measured timing cuts:
   classification from exponent/shift preparation. Preserve numerical results;
   expect two extra cycles per finite division, with no change to special cases.
 
-The divider change is isolated on `performance-rc6-divide-stage` until verified.
-Merge only after bounded exact arithmetic, stalls, reset/fault checks and source
-review; then freeze one combined build. The DDR diagnostic fix already passes
+Weight buffering (`f6bc166`) and the divider split (`0597928`) are merged.
+Their bounded exact tests and isolated timing checks pass. The final predecessor
+report additionally exposed live layer-descriptor validation; capture its bounds
+and expected-position checks on `performance-rc6-layer-validate`, preserving
+clear/fault behavior. Merge after bounded controller tests, then run short
+combined integration checks and freeze one build. The DDR diagnostic fix already passes
 focused tests with identical command cycle traces; its full control test hits
 the same later MVM assertion on baseline and candidate. See its
 [receipt](results/rc6-ddr-pattern-2026-10-07/receipt.md).
 
-The preceding `performance-rc6-address-bf16` full build is still finishing.
-Core/full synthesis passed (91,199 LUT, 73,067 FF, 136 BRAM, 612 DSP).
-Post-place slack improved to −0.567 ns, but routed timing before final physical
-optimization was −0.818 ns. Its leading paths were matvec result occupancy
-through AXI readiness (4.571 ns, 74% routing) and divider rounding preparation
-(4.745 ns, 14 logic levels). These reports motivate the cuts above; final gate
-and FPGA acceptance remain pending. No RC6 board-throughput claim exists.
+The preceding `performance-rc6-address-bf16` build failed its final gate:
+**WNS −0.695 ns**, hold +0.008 ns, pulse +0.500 ns. This improves on the query
+candidate's −0.988 ns but exceeds the −0.20 ns allowance. Final utilization:
+95,032 LUT, 82,092 FF, 136 BRAM, 612 DSP. The worst final path runs from layer
+sequencer state through live descriptor validation to layer FSM enable
+(4.539 ns, nine levels, 66% routing). It was not exported or deployed.
+[Final report](results/rc6-address-bf16-route-2026-10-07/receipt.md).
+No RC6 board-throughput claim exists.
 
 PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
