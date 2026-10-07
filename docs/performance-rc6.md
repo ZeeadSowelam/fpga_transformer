@@ -85,6 +85,12 @@ receipts. The 75% goal remains unachieved.
 nonweight stages and transfer losses. Compare both hardware-window and host
 useful rates; raw HP traffic alone cannot prove the goal. Existing QK6 and
 RMS II1 simulation improvements need whole-token board validation.
+At 95% / 90% useful transfer efficiency, the remaining nonweight budget shrinks
+to **4.711 / 0.785 ms**. For example, 90% efficiency plus 8 ms of nonweight
+work would require about **277 MHz** across four 128-bit ports. These are
+budget calculations, not measured efficiency or a selected clock change;
+use board counters and stage timings to choose between hiding transfer gaps,
+reducing compute latency, or increasing interface throughput.
 
 After exact board acceptance, profile attention before widening more hardware.
 The shared softmax processes heads serially, and ordinary exponentials submit
