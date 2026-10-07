@@ -91,8 +91,9 @@ the explicit allowance in both steps:
 
 ```bash
 "$VIVADO_BIN/vivado" -mode batch \
-  -source scripts/export_control_candidate.tcl -tclargs 0.25 \
-  -log export-control-candidate.log -journal export-control-candidate.jou
+  -source scripts/export_control_candidate.tcl \
+  -log export-control-candidate.log -journal export-control-candidate.jou \
+  -tclargs 0.25
 .venv/bin/python -m tools.control_build verify
 .venv/bin/python -m tools.package_control --vivado-bin "$VIVADO_BIN" \
   --allow-negative-setup-ns 0.25
