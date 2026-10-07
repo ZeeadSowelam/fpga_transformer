@@ -44,7 +44,7 @@ module bf16_vector_core #(
     localparam integer BEATS=(MAX_LEN+7)/8;
     localparam integer BEAT_ADDR_W=$clog2(BEATS);
 
-    typedef enum logic [3:0] {IDLE,LOAD,SETTLE,MEAN,EPS_ALIGN,EPS_ROUND,ROOT,INVERSE,
+    typedef enum logic [3:0] {IDLE,LOAD,SETTLE,MEAN,EPS_ORDER,EPS_ALIGN,EPS_ROUND,ROOT,INVERSE,
                               PRIME,PREFILL,RUN,FLUSH,EPS_PREPARE,EPS_ADD,EPS_SHIFT} state_t;
     state_t state;
     logic [2:0] operation;
@@ -84,6 +84,7 @@ module bf16_vector_core #(
     logic [31:0] divide_result, mean, root_input, root_q;
     fp32_partial_t epsilon_partial;
     fp32_round_input_t epsilon_prepared;
+    fp32_add_ordered_t epsilon_ordered;
     fp32_add_input_t epsilon_aligned;
     fp32_shift_round_t epsilon_shifted;
     wire [31:0] divide_a=state==INVERSE ? 32'h3f800000 : total;
@@ -220,10 +221,14 @@ module bf16_vector_core #(
                         divide_valid<=1; request_sent<=1;
                     end else begin
                         divide_valid<=0;
-                        if (divide_done) begin mean<=divide_result; request_sent<=0; state<=EPS_ALIGN; end
+                        if (divide_done) begin mean<=divide_result; request_sent<=0; state<=EPS_ORDER; end
+                    end
+                    EPS_ORDER: begin
+                        epsilon_ordered<=fp32_order_add(mean,epsilon);
+                        state<=EPS_ALIGN;
                     end
                     EPS_ALIGN: begin
-                        epsilon_aligned<=fp32_prepare_add(mean,epsilon);
+                        epsilon_aligned<=fp32_align_add(epsilon_ordered);
                         state<=EPS_ADD;
                     end
                     EPS_ADD: begin epsilon_partial<=fp32_finish_add(epsilon_aligned); state<=EPS_PREPARE; end

@@ -160,7 +160,8 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
                     20:cmd_y_addr=V-16;
                     21:cmd_k_addr=40'hfffffffff0;
                 endcase
-                launch(); finish(1,0,0);
+                launch(); defaults(); // Poison live ports with a valid descriptor after invalid acceptance.
+                finish(1,0,0);
             end
             if(mem.accepted_ar!=ar_before || mem.accepted_aw!=aw_before) $fatal(1,"Rejected attention descriptor issued AXI");
         end

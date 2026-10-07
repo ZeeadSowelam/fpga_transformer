@@ -54,7 +54,6 @@ module attention_group_dma #(parameter integer HEADS=2) (
     typedef enum logic [3:0] {IDLE,PREPARE,START,Q_READ,K_START,K_READ,V_START,V_READ,DRAIN} state_t;
     state_t state;
     logic single_mode;
-    wire [31:0] new_query_bytes=cmd_single ? 32'd256 : 32'(QUERY_BYTES);
     wire [31:0] query_bytes=single_mode ? 32'd256 : 32'(QUERY_BYTES);
     logic [39:0] q_addr,k_addr,v_addr,y_addr;
     logic [12:0] tokens,position;
@@ -68,20 +67,20 @@ module attention_group_dma #(parameter integer HEADS=2) (
     logic [1:0] core_head;
     logic core_finished,write_finished;
     wire [31:0] new_bytes={11'd0,cmd_tokens,8'd0};
-    wire [40:0] q_end={1'b0,cmd_q_addr}+{9'd0,new_query_bytes};
-    wire [40:0] k_end={1'b0,cmd_k_addr}+{9'd0,new_bytes};
-    wire [40:0] v_end={1'b0,cmd_v_addr}+{9'd0,new_bytes};
-    wire [40:0] y_end={1'b0,cmd_y_addr}+{9'd0,new_query_bytes};
-    wire valid_command=cmd_tokens!=0 && cmd_tokens<=4096 && cmd_position<cmd_tokens &&
-        cmd_q_addr[3:0]==0 && cmd_k_addr[3:0]==0 && cmd_v_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
-        {1'b0,cmd_q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
-        {1'b0,cmd_k_addr}>=DDR_BASE && k_end<=DDR_LIMIT &&
-        {1'b0,cmd_v_addr}>=DDR_BASE && v_end<=DDR_LIMIT &&
-        {1'b0,cmd_y_addr}>=DDR_BASE && y_end<=DDR_LIMIT &&
+    wire [40:0] q_end={1'b0,q_addr}+{9'd0,query_bytes};
+    wire [40:0] k_end={1'b0,k_addr}+{9'd0,cache_bytes};
+    wire [40:0] v_end={1'b0,v_addr}+{9'd0,cache_bytes};
+    wire [40:0] y_end={1'b0,y_addr}+{9'd0,query_bytes};
+    wire valid_command=tokens!=0 && tokens<=4096 && position<tokens &&
+        q_addr[3:0]==0 && k_addr[3:0]==0 && v_addr[3:0]==0 && y_addr[3:0]==0 &&
+        {1'b0,q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
+        {1'b0,k_addr}>=DDR_BASE && k_end<=DDR_LIMIT &&
+        {1'b0,v_addr}>=DDR_BASE && v_end<=DDR_LIMIT &&
+        {1'b0,y_addr}>=DDR_BASE && y_end<=DDR_LIMIT &&
         // Preserve cached K/V across commands. Q may be replaced in place.
-        (y_end<={1'b0,cmd_k_addr} || {1'b0,cmd_y_addr}>=k_end) &&
-        (y_end<={1'b0,cmd_v_addr} || {1'b0,cmd_y_addr}>=v_end) &&
-        (cmd_y_addr==cmd_q_addr || y_end<={1'b0,cmd_q_addr} || {1'b0,cmd_y_addr}>=q_end);
+        (y_end<={1'b0,k_addr} || {1'b0,y_addr}>=k_end) &&
+        (y_end<={1'b0,v_addr} || {1'b0,y_addr}>=v_end) &&
+        (y_addr==q_addr || y_end<={1'b0,q_addr} || {1'b0,y_addr}>=q_end);
     wire start_fire=state==START && core_ready && rd_ready && wr_ready;
     wire start_k=state==K_START && rd_ready;
     wire start_v=state==V_START && rd_ready && core_v_ready;
@@ -161,8 +160,7 @@ module attention_group_dma #(parameter integer HEADS=2) (
                 tokens<=cmd_tokens; position<=cmd_position; cache_bytes<=new_bytes;
                 done<=0; errors<=0; core_finished<=0; write_finished<=0;
                 cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
-                if (valid_command) begin busy<=1; state<=PREPARE; end
-                else begin done<=1; errors<=1; end
+                busy<=1; state<=PREPARE;
             end
             if (busy) begin
                 cycles<=cycles+1;
@@ -173,7 +171,10 @@ module attention_group_dma #(parameter integer HEADS=2) (
                     if (wr_done) begin write_finished<=1; errors[5]<=wr_error; write_beats<=wr_beats; end
                 end
                 case(state)
-                    PREPARE: state<=START;
+                    PREPARE: if (valid_command) state<=START;
+                             else begin
+                                 busy<=0; done<=1; errors<=1; cycles<=0; state<=IDLE;
+                             end
                     START: if (start_fire) state<=Q_READ;
                     Q_READ: if (rd_done) begin
                         errors[4]<=errors[4] || rd_error; read_beats<=rd_beats; read_wait<=rd_wait; state<=K_START;
@@ -197,4 +198,3 @@ module attention_group_dma #(parameter integer HEADS=2) (
         end
     end
 endmodule
-

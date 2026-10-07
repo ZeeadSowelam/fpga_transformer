@@ -17,23 +17,27 @@ from tools.qk_contract import qk_sum
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--reference-root',type=Path,required=True)
-    args=parser.parse_args();reference=args.reference_root/'build/reference/layer0_norm'
-    receipt=json.loads((reference/'results.json').read_text())
-    if not receipt['passed'] or sha256(reference/'layer_vectors.npz')!=receipt['vectors_sha256']:raise ValueError('Stale reference')
-    with np.load(reference/'layer_vectors.npz') as trace:
-        def heads(name):return trace['self_attn.'+name+'_proj.output'][0].reshape(5,-1,128).transpose(1,0,2)
-        rq=rotate(heads('q'),trace['rope_cos'][0],trace['rope_sin'][0]);rk=rotate(heads('k'),trace['rope_cos'][0],trace['rope_sin'][0]);rv=heads('v').copy()
-        rp=trace['attention_probabilities'][0].copy();ry=trace['self_attn.attn_sub_norm.input'][0].reshape(5,20,128).copy()
+    parser.add_argument('--reference-root',type=Path)
+    parser.add_argument('--quick',action='store_true',help='Bound synthetic fixtures to 32 tokens, without model trace')
+    args=parser.parse_args()
+    if not args.quick:
+        if args.reference_root is None: parser.error('--reference-root is required without --quick')
+        reference=args.reference_root/'build/reference/layer0_norm'
+        receipt=json.loads((reference/'results.json').read_text())
+        if not receipt['passed'] or sha256(reference/'layer_vectors.npz')!=receipt['vectors_sha256']:raise ValueError('Stale reference')
+        with np.load(reference/'layer_vectors.npz') as trace:
+            def heads(name):return trace['self_attn.'+name+'_proj.output'][0].reshape(5,-1,128).transpose(1,0,2)
+            rq=rotate(heads('q'),trace['rope_cos'][0],trace['rope_sin'][0]);rk=rotate(heads('k'),trace['rope_cos'][0],trace['rope_sin'][0]);rv=heads('v').copy()
+            rp=trace['attention_probabilities'][0].copy();ry=trace['self_attn.attn_sub_norm.input'][0].reshape(5,20,128).copy()
     sources=['rtl/'+s+'.sv' for s in ['bitnet_float_pkg','bitnet_fp32_pkg','fp32_fma','fp32_exp_negative','fp32_divide','softmax_row_engine','attention_qk_engine','attention_group_qk','attention_weighted_v','attention_group_v','attention_group_head']]+['tests/attention_group_head_tb.sv']
     tracked=sources+['tools/sim_grouped_attention.py','tools/qk_contract.py','tools/weighted_v_contract.py','tools/softmax_contract.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/numerical.py','tools/attention_reference.py']
     hashes={p:sha256(ROOT/p) for p in tracked}
     for group in (2,4):
         rng=np.random.default_rng(242042);cases=[]
-        for n in (1,2,3,5,17,128,511,512,513,4096):
+        for n in ((1,2,3,5,17,31,32) if args.quick else (1,2,3,5,17,128,511,512,513,4096)):
             q=bf16_bits(rng.normal(size=(group,128)).astype(np.float32));k=bf16_bits(rng.normal(size=(n,128)).astype(np.float32));v=bf16_bits(rng.normal(size=(n,128)).astype(np.float32))
             cases.append((q,k,v,n-1,0,'synthetic',None,None))
-            if n in (17,4096):cases.append((q,k,v,0,0,'causal',None,None))
+            if n in ((17,32) if args.quick else (17,4096)):cases.append((q,k,v,0,0,'causal',None,None))
         for flag in (1,2,3):cases.append((np.full((group,128),0x3f80,dtype=np.uint16),np.full((5,128),0x3f80,dtype=np.uint16),np.full((5,128),0x3f80,dtype=np.uint16),4,flag,'marker',None,None))
         for operand in ('q','k','v'):
             q=np.full((group,128),0x3f80,dtype=np.uint16);k=np.full((2,128),0x3f80,dtype=np.uint16);v=k.copy()
@@ -41,9 +45,10 @@ def main():
             elif operand=='k':k[-1,7]=0x7fc1
             else:v[-1,7]=0x7fc1
             cases.append((q,k,v,0,0,'nonfinite',None,None))
-        for kv in range(5):
-            for first in range(kv*4,kv*4+4,group):
-                for pos in (0,4):cases.append((rq[first:first+group,pos],rk[kv],rv[kv],pos,0,'checkpoint',rp[first:first+group,pos],ry[pos,first:first+group]))
+        if not args.quick:
+            for kv in range(5):
+                for first in range(kv*4,kv*4+4,group):
+                    for pos in (0,4):cases.append((rq[first:first+group,pos],rk[kv],rv[kv],pos,0,'checkpoint',rp[first:first+group,pos],ry[pos,first:first+group]))
         out=ROOT/f'build/grouped-attention-{group}';out.mkdir(parents=True,exist_ok=True);(out/'results.json').unlink(missing_ok=True);meta=[]
         with (out/'vectors.txt').open('w') as f:
             f.write(f'{len(cases)}\n')
@@ -77,7 +82,7 @@ def main():
         if any(sha256(ROOT/p)!=h for p,h in hashes.items()) or sha256(out/'vectors.txt')!=fixture_hash:raise ValueError('Source/fixture drift')
         profiles=[dict(zip(['case','heads','tokens','cycles','q_beats','k_beats','v_beats','probabilities','output_beats'],map(int,m))) for m in re.findall(r'PROFILE case=(\d+) heads=(\d+) tokens=(\d+) cycles=(\d+) q_beats=(\d+) k_beats=(\d+) v_beats=(\d+) probabilities=(\d+) output_beats=(\d+)',''.join(logs))]
         if len(profiles)!=len(cases):raise ValueError('Missing profiles')
-        (out/'results.json').write_text(json.dumps(dict(passed=True,heads=group,commands=len(cases),records=meta,profiles=profiles,sources=hashes,fixture_sha256=fixture_hash,reference_sha256=receipt['vectors_sha256'],scope='Complete grouped attention stream with exact per-query probabilities and BF16 vectors, and one K/V stream per group; no AXI DDR, routed timing, layer or physical chatbot acceptance.'),indent=2)+'\n')
+        (out/'results.json').write_text(json.dumps(dict(passed=True,heads=group,commands=len(cases),records=meta,profiles=profiles,sources=hashes,fixture_sha256=fixture_hash,reference_sha256=None if args.quick else receipt['vectors_sha256'],scope='Bounded synthetic grouped attention with at most 32 tokens.' if args.quick else 'Complete grouped attention stream with exact per-query probabilities and BF16 vectors, and one K/V stream per group; no AXI DDR, routed timing, layer or physical chatbot acceptance.'),indent=2)+'\n')
 
 
 if __name__=='__main__':main()
