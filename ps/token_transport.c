@@ -7,7 +7,9 @@
 #include <string.h>
 #include "uio_control.h"
 enum { CMD=0x800,STATUS=0x804,APPEND=0x808,OUTPUT=0x80c,LIMIT=0x810,
-       APPOS=0x814,PROCESS=0x818,COUNT=0x820,CYCLES=0x824,STOP=0x828,ACK=0x82c,PREFIX=0x830 };
+       APPOS=0x814,PROCESS=0x818,COUNT=0x820,CYCLES=0x824,STOP=0x828,ACK=0x82c,PREFIX=0x830,
+       BW_MAGIC=0x900,BW_CYCLES=0x904,BW_FLAGS=0x908,BW_PORT_BASE=0x920,BW_PORT_STRIDE=0x20 };
+#define BW_MAGIC_VALUE 0x42575031U
 #define DEFAULT_IRQ_TIMEOUT_MS 21600000U
 #define MAX_IRQ_TIMEOUT_MS 86400000U
 static volatile sig_atomic_t stopping;
@@ -59,8 +61,24 @@ static void generate(char *cursor) {
     }
     printf("{\"event\":\"done\",\"status\":%u,\"reason\":%u,\"tokens\":%u,\"generated_count\":%u,"
            "\"append_position\":%u,\"processing_position\":%u,\"kv_prefix\":%u,\"cycles_mod_2_32\":%u,"
-           "\"clock_hz\":%u,\"last_head_cycles\":%u,\"seconds\":%.9f,\"first_token_seconds\":%.9f,\"stop_requested\":%s}\n",
+           "\"clock_hz\":%u,\"last_head_cycles\":%u,\"seconds\":%.9f,\"first_token_seconds\":%.9f,\"stop_requested\":%s",
            status,rd(STOP),received,rd(COUNT),rd(APPOS),rd(PROCESS),rd(PREFIX),rd(CYCLES),rd(12),rd(0x720),now()-start,first,stopping ? "true" : "false");
+    // Capability bit 15 gates access: older images may return SLVERR for
+    // unknown addresses rather than returning zero.
+    if((rd(8)&0x8000U) && rd(BW_MAGIC)==BW_MAGIC_VALUE) {
+        unsigned flags=rd(BW_FLAGS);
+        printf(",\"bandwidth\":{\"scope\":\"physical_hp_axi_128bit\",\"clock_hz\":%u,"
+               "\"window_cycles\":%u,\"beat_bytes\":16,\"counter_overflow\":%s,\"protocol_invalid\":%s,\"ports\":[",
+               rd(12),rd(BW_CYCLES),(flags&1) ? "true" : "false",(flags&2) ? "true" : "false");
+        for(unsigned p=0;p<4;p++) {
+            unsigned base=BW_PORT_BASE+BW_PORT_STRIDE*p;
+            printf("%s{\"port\":%u,\"read_beats\":%u,\"write_beats\":%u,"
+                   "\"read_backpressure\":%u,\"memory_wait\":%u,\"ar_stall\":%u}",
+                   p ? "," : "",p,rd(base),rd(base+4),rd(base+8),rd(base+12),rd(base+16));
+        }
+        printf("]}");
+    }
+    printf("}\n");
     wr(ACK,1);
 }
 static int parse_timeout(const char *text, unsigned *value) {
