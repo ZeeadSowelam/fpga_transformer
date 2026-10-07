@@ -5,7 +5,8 @@ module fp32_cascade_sum_tb;
     logic [31:0] in_value=0, total;
     fp32_cascade_sum dut(.*);
     always #5 clk=~clk;
-    integer fd, count, n, parsed, cases=0;
+    integer fd, count, n, parsed, cases=0, cycles=0, start_cycles;
+    always @(posedge clk) if(resetn && busy) cycles<=cycles+1;
     logic [31:0] expected, value;
     logic [31:0] rng=32'h17260;
     task automatic tick;
@@ -27,6 +28,7 @@ module fp32_cascade_sum_tb;
             if (parsed!=2) $fatal(1,"bad header");
             length=16'(n); start=1; tick(); start=0;
             if (!busy || done) $fatal(1,"command admission failed");
+            start_cycles=cycles;
             for(integer i=0;i<n;i=i+1) begin
                 parsed=$fscanf(fd,"%h",value);
                 if (parsed!=1) $fatal(1,"missing input");
@@ -41,6 +43,7 @@ module fp32_cascade_sum_tb;
             while (!done) tick();
             if (busy || total!==expected)
                 $fatal(1,"case %d length %d actual %h expected %h",cases,n,total,expected);
+            $display("REDUCE_CYCLES length=%0d cycles=%0d",n,cycles-start_cycles);
             repeat(3) tick();
             if (!done || total!==expected) $fatal(1,"result not held");
             cases=cases+1;

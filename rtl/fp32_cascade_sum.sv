@@ -14,12 +14,14 @@ module fp32_cascade_sum (
     output logic [31:0] total
 );
     import bitnet_fp32_pkg::*;
-    typedef enum logic [3:0] {IDLE, INPUT_VALUE, INPUT_ROUND,
+    typedef enum logic [3:0] {IDLE, BODY_INPUT, INPUT_VALUE, INPUT_ROUND,
         FLUSH_ALIGN, FLUSH_ROUND, MERGE_ALIGN, MERGE_ROUND,
         COMBINE_ALIGN, COMBINE_ROUND, SUM_ALIGN, SUM_ROUND, ADD, PREPARE_ROUND, FINISH_ADD, SHIFT_ROUND} state_t;
     state_t state, round_state;
     logic [31:0] low [0:31], high [0:31];
-    logic [15:0] count, size, body;
+    logic [15:0] count, issued, size, body;
+    logic [4:0] body_valid;
+    logic [4:0] body_destination [0:4];
     logic [4:0] cursor, destination;
     logic [1:0] stream;
     fp32_partial_t partial;
@@ -31,6 +33,7 @@ module fp32_cascade_sum (
     always_comb begin
         add_a=low[cursor]; add_b=high[cursor];
         case (state)
+            BODY_INPUT: begin add_a=low[issued[4:0]]; add_b=in_value; end
             INPUT_VALUE: begin add_a=low[input_destination]; add_b=in_value; end
             FLUSH_ALIGN: begin add_a=high[cursor]; add_b=low[cursor]; end
             COMBINE_ALIGN: add_b=low[{stream,cursor[2:0]}];
@@ -39,21 +42,54 @@ module fp32_cascade_sum (
         endcase
     end
     wire [$bits(fp32_add_input_t)-1:0] addition=fp32_prepare_add(operand_a,operand_b);
-    assign in_ready=resetn && state==INPUT_VALUE;
+    // A 512-element chunk must drain before the existing serial high-bank
+    // flush. Within the chunk, 32 independent destinations hide six stages.
+    assign in_ready=resetn && (state==INPUT_VALUE ||
+        (state==BODY_INPUT && issued<body &&
+         (issued[8:0]!=0 || issued==count)));
 
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; total<=0;
-            count<=0; size<=0; body<=0; cursor<=0; destination<=0; stream<=1;
+            count<=0; issued<=0; size<=0; body<=0; cursor<=0; destination<=0; stream<=1;
+            body_valid<=0;
             partial<=fp32_special(32'd0);
             operand_a<=0; operand_b<=0; round_state<=IDLE;
             for (integer i=0;i<32;i=i+1) begin low[i]<=0; high[i]<=0; end
         end else if (start && !busy) begin
-            size<=length; body<={length[15:5],5'b0}; count<=0;
+            size<=length; body<={length[15:5],5'b0}; count<=0; issued<=0; body_valid<=0;
             cursor<=0; stream<=1; total<=0; done<=0; busy<=1;
             for (integer i=0;i<32;i=i+1) begin low[i]<=0; high[i]<=0; end
-            state<=length<32 ? MERGE_ALIGN : INPUT_VALUE;
+            state<=length<32 ? MERGE_ALIGN : BODY_INPUT;
         end else case (state)
+            BODY_INPUT: begin
+                body_valid<={body_valid[3:0],in_valid && in_ready};
+                if(in_valid && in_ready) begin
+                    operand_a<=add_a; operand_b<=add_b;
+                    body_destination[0]<=issued[4:0]; issued<=issued+1;
+                end
+                if(body_valid[0]) begin
+                    aligned<=addition; body_destination[1]<=body_destination[0];
+                end
+                if(body_valid[1]) begin
+                    partial<=fp32_finish_add(aligned);
+                    body_destination[2]<=body_destination[1];
+                end
+                if(body_valid[2]) begin
+                    prepared<=fp32_prepare_round(partial);
+                    body_destination[3]<=body_destination[2];
+                end
+                if(body_valid[3]) begin
+                    shifted<=fp32_shift_round(prepared);
+                    body_destination[4]<=body_destination[3];
+                end
+                if(body_valid[4]) begin
+                    low[body_destination[4]]<=fp32_pack_round(shifted);
+                    count<=count+1; cursor<=0;
+                    if(count[8:0]==511) state<=FLUSH_ALIGN;
+                    else if(count+1==body) state<=MERGE_ALIGN;
+                end
+            end
             INPUT_VALUE: if (in_valid) begin
                 operand_a<=add_a; operand_b<=add_b;
                 destination<=input_destination; round_state<=INPUT_ROUND; state<=ADD;
@@ -78,7 +114,7 @@ module fp32_cascade_sum (
             FLUSH_ROUND: begin
                 high[cursor]<=fp32_pack_round(shifted); low[cursor]<=0;
                 cursor<=cursor+1;
-                if (cursor==31) state<=count==body ? MERGE_ALIGN : INPUT_VALUE;
+                if (cursor==31) state<=count==body ? MERGE_ALIGN : BODY_INPUT;
                 else state<=FLUSH_ALIGN;
             end
             MERGE_ALIGN: begin
