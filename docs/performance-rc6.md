@@ -13,6 +13,9 @@ The prior vector check covers the unchanged RoPE/package sources. Isolated
 RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation of this
 repair is running with frozen inputs; log `build/round-append-bram-full.log`.
 No board throughput claim exists.
+Core synthesis passed: 91,531 LUT / 73,656 FF / 136 BRAM / 612 DSP;
+token memory correctly uses two RAMB36 blocks.
+[Core receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md).
 The preceding attempt was intentionally stopped for a LUTRAM regression;
 its receipt remains below. The build guard now rejects that warning.
 [Combined checks](results/rc6-round-append-combined-2026-10-07/README.md).
