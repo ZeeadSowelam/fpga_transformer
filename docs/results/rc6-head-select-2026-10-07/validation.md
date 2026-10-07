@@ -72,3 +72,9 @@ The archived report SHA-256 is
 `15b44bfedbdfe1fbfa03a2d2c883baee30289bcf79b3c5f9ad580f09a5b5815e`; the
 build input manifest `synthesis-inputs.json` SHA-256 is
 `0d014433c354d34bfca1fd9f8a84953a1003a3e830c4074f83747150b398acbc`.
+
+Full synthesis passed at 05:21:13 PDT on 2026-10-07 (process exit 0).
+The queued implementation started automatically after input hash verification.
+This is the combined four-port streaming head, RMS pipeline, banked accumulator,
+six-row QK and registered winner-selection candidate. Routed timing and board
+acceptance remain pending.

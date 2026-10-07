@@ -59,7 +59,7 @@ Accepted board remains RC5. No RC6 board speed or DDR-utilization claim yet.
   full synthesis passed on `performance-rc6-qk-six`.
 - **Next candidate: `performance-rc6-head-select`** combines those changes with
   registered pairwise winner selection. Exact 2/3/4-port tests pass; standalone
-  estimated setup improves +0.090 to +1.505 ns, not routed proof. Full synthesis
+  estimated setup improves +0.090 to +1.505 ns, not routed proof. Full synthesis passed; implementation
   is running. The core-only `system_control_0` report records 98,781 LUT,
   89,284 FF, 136 BRAM, and 964 DSP; versus QK-six this is +32 LUT and +98 FF.
   Core fit is established by this report, while full-design synthesis remains
