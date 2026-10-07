@@ -22,7 +22,7 @@ module attention_qk_engine (
     // Six independent K rows share the six-cycle accumulator pipeline. A row
     // returns only after its previous FP32 sum has retired, preserving the
     // CPU's reversed-adjacent-pair accumulation order without issue bubbles.
-    typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,PREPARE_SCORE,
+    typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,SCALE_COMBINE,PREPARE_SCORE,
                               FINISH_PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
     state_t state;
     logic [2047:0] query;
@@ -46,6 +46,11 @@ module attention_qk_engine (
     fp32_add_ordered_t sum_ordered;
     fp32_add_input_t sum_prepared;
     logic [15:0] dot_bf16;
+    wire [7:0] scale_significand={dot_bf16[14:7]!=0,dot_bf16[6:0]};
+    // BF16-to-FP32 appends sixteen zero fraction bits. Its exact 8x24
+    // significand product fits one DSP and is registered before special-value
+    // selection and the unchanged FP32 normalize/round pipeline.
+    (* use_dsp="yes" *) logic [31:0] scale_product;
     logic [31:0] score_fp32;
     logic [31:0] product,total[0:5];
     fp32_partial_t product_partial,sum_partial,scale_partial;
@@ -136,8 +141,18 @@ module attention_qk_engine (
                 DRAIN: if (valid==0) state<=DOT;
                 DOT: begin dot_bf16<=rounded_dot; state<=SCALE; end
                 SCALE: begin
-                    scale_partial<=fp32_mul_partial({dot_bf16,16'd0},32'h3db504f3);
+                    scale_product<=scale_significand*24'hb504f3;
                     if (dot_bf16[14:7]==255) errors[2]<=1;
+                    state<=SCALE_COMBINE;
+                end
+                SCALE_COMBINE: begin
+                    if (dot_bf16[14:7]==255)
+                        scale_partial<=fp32_special(dot_bf16[6:0]!=0 ? FP32_QNAN :
+                                                    {dot_bf16[15],31'h7f800000});
+                    else
+                        scale_partial<='{special:1'b0,value:32'd0,sign:dot_bf16[15],
+                            exponent:$signed({4'd0,dot_bf16[14:7]==0 ? 8'd1 : dot_bf16[14:7]})-12'sd27,
+                            significand:{4'd0,scale_product,16'd0}};
                     state<=PREPARE_SCORE;
                 end
                 PREPARE_SCORE: begin
