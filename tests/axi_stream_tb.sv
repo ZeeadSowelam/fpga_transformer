@@ -76,6 +76,18 @@ module axi_stream_tb;
         pattern[127:96] = address[31:0] * 32'd17 + 32'h89abcdef;
     endfunction
 
+    function automatic integer expected_burst_beats(input logic [39:0] address);
+        logic [40:0] remaining_bytes;
+        integer remaining,boundary;
+        begin
+            remaining_bytes=({1'b0,cmd_addr}+{9'd0,cmd_bytes})-{1'b0,address};
+            remaining=integer'(remaining_bytes[31:4]);
+            boundary=256-integer'({1'b0,address[11:4]});
+            expected_burst_beats=remaining<BURST_BEATS ? remaining : BURST_BEATS;
+            if (expected_burst_beats>boundary) expected_burst_beats=boundary;
+        end
+    endfunction
+
     // All model/producer outputs change on falling edges. Once VALID is raised,
     // its payload remains stable until a sampled rising-edge handshake.
     always @(negedge clk) begin
@@ -128,7 +140,8 @@ module axi_stream_tb;
             if (arvalid && arready) begin
                 if (araddr !== expected_ar || araddr[3:0] || arsize != 4 || arburst != 1 || arid ||
                     arcache != 3 || arprot != 2 || arlock || arqos || arlen >= BURST_BEATS ||
-                    int'(araddr[11:0]) + (int'(arlen)+1)*16 > 4096) $fatal(1, "Invalid AR request");
+                    int'(araddr[11:0]) + (int'(arlen)+1)*16 > 4096 ||
+                    int'(arlen)+1 != expected_burst_beats(expected_ar)) $fatal(1, "Invalid AR request");
                 expected_ar += (int'(arlen)+1)*16;
                 rq_addr[rt]=araddr; rq_len[rt]=arlen; rt=(rt+1)%64; rc++; accepted_ar++;
                 if (rc > max_reads) max_reads=rc;
@@ -145,7 +158,8 @@ module axi_stream_tb;
             if (awvalid && awready) begin
                 if (awaddr !== expected_aw || awaddr[3:0] || awsize != 4 || awburst != 1 || awid ||
                     awcache != 3 || awprot != 2 || awlock || awqos || awlen >= BURST_BEATS ||
-                    int'(awaddr[11:0]) + (int'(awlen)+1)*16 > 4096) $fatal(1, "Invalid AW request");
+                    int'(awaddr[11:0]) + (int'(awlen)+1)*16 > 4096 ||
+                    int'(awlen)+1 != expected_burst_beats(expected_aw)) $fatal(1, "Invalid AW request");
                 expected_aw += (int'(awlen)+1)*16;
                 wq_addr[wt]=awaddr; wq_len[wt]=awlen; wt=(wt+1)%64; wc++; aw_count++; accepted_aw++;
                 if (aw_count-b_count > max_writes) max_writes=aw_count-b_count;
@@ -269,7 +283,9 @@ module axi_stream_tb;
         for (int inject=4; inject<=6; inject++) write_command(40'h800000ff0,1024,inject);
         inject_stalls=0;
         read_command(40'h800000000,8192);
+        $display("PROFILE no_stall_read cycles=%0d beats=%0d address_stalls=%0d",rd_cycles,rd_beats,rd_as);
         write_command(40'h800000000,8192);
+        $display("PROFILE no_stall_write cycles=%0d beats=%0d address_stalls=%0d",wr_cycles,wr_beats,wr_as);
         inject_stalls=1;
         concurrent_command();
         reset_in_flight(0);
