@@ -15,6 +15,8 @@ routing** together: hide latency and minimize backpressure.
 - Improve attention/KV access; try tiled prefill to reduce TTFT.
 - Target **200 MHz or higher**; trade clocks against width, area and routing
   to maximize measured tok/s, not frequency alone.
+  Treat 200 MHz as the floor, not a ceiling; accept tiny negative setup slack
+  under the board-validation allowance below rather than prolonging timing work.
 - Improve packing/layout when bandwidth savings outweigh decoding costs.
 
 Prioritize measured bottlenecks and payoff; these are experiments, not requirements.
