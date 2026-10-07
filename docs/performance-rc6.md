@@ -25,6 +25,8 @@ is necessary even with perfect compute. At 250 MHz, their ceiling is 16 GB/s.
   if measured stalls justify it; buffer memory returns where this hides gaps.
 - Localize high-fanout controls, pipeline critical paths, and raise frequency
   toward 250 MHz or higher as fit/timing allow. Evaluate width and FMAX together.
+- Pipeline RMS cascade additions across its existing 32 independent lanes
+  (currently serialized); preserve per-lane FP order and flush boundaries.
 - Pipeline serialized attention work; preserve FP operation order. Use measured
   stage/port stalls to choose QK, softmax or weighted-V changes.
 - Compare useful throughput and exact outputs against RC5 after each candidate.
