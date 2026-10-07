@@ -53,11 +53,13 @@ module lm_head_dma (
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::VOCAB_SIZE;
     import bitnet_layer_pkg::EMBEDDING_OFFSET;
-    typedef enum logic [3:0] {IDLE,HEAD_START,WRITE_START,HIDDEN_START,HIDDEN_READ,
+    typedef enum logic [3:0] {IDLE,DESC_PREP,DESC_VALIDATE,HEAD_START,WRITE_START,HIDDEN_START,HIDDEN_READ,
                               WEIGHT_START,WEIGHT_READ,FINISH} state_t;
     state_t state;
     logic [39:0] hidden_addr, logits_addr, weight_addr;
     logic [31:0] first_row, rows, weight_bytes, logits_bytes;
+    logic [32:0] row_end;
+    logic [40:0] hidden_end, logits_end;
     logic capture, writer_started;
     logic rd_ready,rd_done,rd_error,rd_valid,rd_last,rd_take;
     logic [127:0] rd_data;
@@ -69,15 +71,14 @@ module lm_head_dma (
     logic [127:0] pack,packed_data;
     logic [2:0] pack_count;
     logic packed_valid,packed_last;
-    wire [32:0] row_end={1'b0,cmd_first_row}+{1'b0,cmd_rows};
-    wire [33:0] capture_bytes=(({2'b0,cmd_rows}+34'd7)>>3)<<4;
-    wire [40:0] hidden_end={1'b0,cmd_hidden_addr}+41'd5120;
-    wire [40:0] logits_end={1'b0,cmd_logits_addr}+{7'd0,capture_bytes};
-    wire descriptor_ok=cmd_rows!=0 && cmd_first_row<VOCAB_SIZE && row_end<=VOCAB_SIZE &&
-        cmd_hidden_addr[3:0]==0 && {1'b0,cmd_hidden_addr}>=SCRATCH_BASE &&
+    wire [33:0] capture_bytes=(({2'b0,rows}+34'd7)>>3)<<4;
+    wire descriptor_ok=rows!=0 && first_row<VOCAB_SIZE && row_end<=VOCAB_SIZE &&
+        hidden_addr[3:0]==0 && {1'b0,hidden_addr}>=SCRATCH_BASE &&
         hidden_end<=SCRATCH_BASE+SCRATCH_BYTES &&
-        (!cmd_capture || (cmd_logits_addr[3:0]==0 && {1'b0,cmd_logits_addr}>=SCRATCH_BASE &&
+        (!capture || (logits_addr[3:0]==0 && {1'b0,logits_addr}>=SCRATCH_BASE &&
                           logits_end<=SCRATCH_BASE+SCRATCH_BYTES));
+    wire head_active=state==WRITE_START || state==HIDDEN_START || state==HIDDEN_READ ||
+                     state==WEIGHT_START || state==WEIGHT_READ || state==FINISH;
     wire [127:0] appended=pack | (128'(ldata) << {pack_count,4'b0});
     assign cmd_ready=resetn && !busy;
     assign rd_take=state==HIDDEN_READ ? hready : state==WEIGHT_READ && wready;
@@ -151,6 +152,7 @@ module lm_head_dma (
             selected_token<=32'hffffffff; selected_logit<=0; completed_rows<=0;
             cycles<=0; read_beats<=0; write_beats<=0;
             hidden_addr<=0; logits_addr<=0; weight_addr<=0; first_row<=0; rows<=0;
+            row_end<=0; hidden_end<=0; logits_end<=0;
             weight_bytes<=0; logits_bytes<=0; capture<=0; writer_started<=0;
             pack<=0; pack_count<=0; packed_data<=0; packed_valid<=0; packed_last<=0;
         end else if (cmd_valid && cmd_ready) begin
@@ -158,11 +160,8 @@ module lm_head_dma (
             selected_logit<=0; completed_rows<=0; cycles<=0; read_beats<=0; write_beats<=0;
             hidden_addr<=cmd_hidden_addr; logits_addr<=cmd_logits_addr;
             first_row<=cmd_first_row; rows<=cmd_rows; capture<=cmd_capture;
-            weight_addr<=40'(DDR_BASE+EMBEDDING_OFFSET+41'(cmd_first_row)*41'd5120);
-            weight_bytes<=cmd_rows*32'd5120; logits_bytes<=32'(capture_bytes);
             writer_started<=0; pack<=0; pack_count<=0; packed_valid<=0; packed_last<=0;
-            if (!descriptor_ok) begin done<=1; errors<=1; end
-            else begin busy<=1; state<=HEAD_START; end
+            busy<=1; state<=DESC_PREP;
         end else if (busy) begin
             cycles<=cycles+1;
             if (rd_valid && rd_take) read_beats<=read_beats+1;
@@ -170,14 +169,26 @@ module lm_head_dma (
             if (state==HIDDEN_READ || state==WEIGHT_READ || state==FINISH)
                 if (rd_error) errors[1]<=1;
             if (writer_started && wr_error) errors[2]<=1;
-            if (state!=HEAD_START && head_errors!=0) begin errors[3]<=1; engine_errors<=head_errors; end
-            if (capture && lvalid && ltake) begin
+            if (head_active && head_errors!=0) begin errors[3]<=1; engine_errors<=head_errors; end
+            if (head_active && capture && lvalid && ltake) begin
                 if (pack_count==7 || llast) begin
                     packed_data<=appended; packed_valid<=1; packed_last<=llast;
                     pack<=0; pack_count<=0;
                 end else begin pack<=appended; pack_count<=pack_count+1; end
             end
             case (state)
+                DESC_PREP: begin
+                    row_end<={1'b0,first_row}+{1'b0,rows};
+                    hidden_end<={1'b0,hidden_addr}+41'd5120;
+                    logits_end<={1'b0,logits_addr}+{7'd0,capture_bytes};
+                    weight_addr<=40'(DDR_BASE+EMBEDDING_OFFSET+41'(first_row)*41'd5120);
+                    weight_bytes<=rows*32'd5120; logits_bytes<=32'(capture_bytes);
+                    state<=DESC_VALIDATE;
+                end
+                DESC_VALIDATE: begin
+                    if (descriptor_ok) state<=HEAD_START;
+                    else begin errors<=1; busy<=0; done<=1; state<=IDLE; end
+                end
                 HEAD_START: if (head_ready) state<=capture ? WRITE_START : HIDDEN_START;
                 WRITE_START: if (wr_ready) begin writer_started<=1; state<=HIDDEN_START; end
                 HIDDEN_START: if (rd_ready) state<=HIDDEN_READ;

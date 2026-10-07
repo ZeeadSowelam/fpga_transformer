@@ -103,9 +103,9 @@ module lm_head_parallel_dma_tb;
             cmd_capture=cap!=0; cmd_logits_addr=cap ? output_addr : 40'hffffffffff;
             start_ar=mem0.accepted_ar+mem1.accepted_ar; start_aw=mem0.accepted_aw+mem1.accepted_aw;
             launch();
+            cmd_first_row=128256; cmd_rows=0; cmd_hidden_addr=0; cmd_logits_addr=0; cmd_capture=!cmd_capture;
             repeat(30) @(negedge clk); #1;
             if(!busy) $fatal(1,"command unexpectedly short");
-            cmd_first_row=128256; cmd_rows=0; cmd_hidden_addr=0; cmd_logits_addr=0; cmd_capture=!cmd_capture;
             cmd_valid=1; ack=1; repeat(3) @(negedge clk); #1; cmd_valid=0; ack=0;
             finish(ee);
             if(completed_rows!==32'(n) || read_beats!==32'(320*(1+split)+n*320) || write_beats!==32'(cap ? out_beats : 0))
@@ -150,7 +150,10 @@ module lm_head_parallel_dma_tb;
                 9: begin cmd_rows=9; cmd_logits_addr=40'(SCRATCH_BASE+SCRATCH_BYTES-16); end
             endcase
             start_ar=mem0.accepted_ar+mem1.accepted_ar; start_aw=mem0.accepted_aw+mem1.accepted_aw;
-            launch(); finish(1);
+            launch();
+            cmd_first_row=0; cmd_rows=1; cmd_hidden_addr=X; cmd_logits_addr=Y; cmd_capture=0;
+            finish(1);
+            if(cycles!==0) $fatal(1,"parallel controller delayed its own invalid descriptor");
             if(mem0.accepted_ar+mem1.accepted_ar!=start_ar || mem0.accepted_aw+mem1.accepted_aw!=start_aw || read_beats || write_beats)
                 $fatal(1,"invalid descriptor touched AXI");
         end
