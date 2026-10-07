@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // One BF16 activation -> ActQuant int8 level -> exact shared int16 coefficient.
-// Six elastic stages: significand product, leading-bit selection, FP32 rounding,
+// Seven elastic stages: decoded operands, significand product, leading-bit selection, FP32 rounding,
 // integer rounding, ROM, sign application. The scale is positive normal FP32 from bf16_quant_params;
 // the activation belongs to that vector (so its rounded magnitude is <=127).
 // Bad operands, out-of-range levels/banks, or incoming errors return zero+error.
@@ -73,9 +73,13 @@ module bf16_quant_element (
         end
     endfunction
 
-    logic product_valid, product_ready, detect_valid, detect_ready;
+    logic operand_valid, operand_ready, product_valid, product_ready, detect_valid, detect_ready;
     logic round_valid, round_ready, level_valid, level_ready, rom_valid, rom_ready;
     logic [31:0] product_q, detect_product_q, rounded_product, rounded_q, level;
+    logic [7:0] mantissa_q, operand_bank;
+    logic [23:0] scale_mantissa_q;
+    logic signed [9:0] operand_power;
+    logic operand_sign,operand_last,operand_error;
     logic signed [5:0] product_shift_q;
     logic signed [10:0] detect_integer_shift_q, integer_shift_q;
     logic round_overflow,round_sign,round_last,round_error;
@@ -104,13 +108,16 @@ module bf16_quant_element (
     assign round_ready=!level_valid || level_ready;
     assign detect_ready=!round_valid || round_ready;
     assign product_ready=!detect_valid || detect_ready;
-    assign in_ready=resetn && (!product_valid || product_ready);
+    assign operand_ready=!product_valid || product_ready;
+    assign in_ready=resetn && (!operand_valid || operand_ready);
     always_ff @(posedge clk) if (level_valid && level_ready) begin
         if(coefficient_address[14]) coefficient_q<=coefficient_floor[coefficient_address[6:0]];
         else coefficient_q<=coefficient_main[coefficient_address[13:0]];
     end
     always_ff @(posedge clk) begin
         if (!resetn) begin
+            operand_valid<=0; mantissa_q<=0; scale_mantissa_q<=0; operand_power<=0;
+            operand_bank<=0; operand_sign<=0; operand_last<=0; operand_error<=0;
             product_valid<=0; product_q<=0; power_q<=0; bank_q<=0; sign_q<=0; last_q<=0; error_q<=0;
             detect_valid<=0; detect_product_q<=0; product_shift_q<=0;
             detect_integer_shift_q<=0; detect_overflow<=0; detect_sign<=0;
@@ -123,13 +130,23 @@ module bf16_quant_element (
             out_valid<=0; out_coefficient<=0; out_q<=0; out_last<=0; out_error<=0;
         end else begin
             if (in_ready) begin
-                product_valid<=in_valid;
+                operand_valid<=in_valid;
                 if (in_valid) begin
-                    product_q<=mantissa*{1'b1,in_scale[22:0]};
-                    power_q<=10'(in_value[14:7]==0 ? 1 : in_value[14:7])+10'(in_scale[30:23])-10'd284;
-                    bank_q<=in_bank; sign_q<=in_value[15]; last_q<=in_last;
-                    error_q<=in_error || in_value[14:7]==255 || in_scale[31] ||
+                    mantissa_q<=mantissa;
+                    scale_mantissa_q<={1'b1,in_scale[22:0]};
+                    operand_power<=10'(in_value[14:7]==0 ? 1 : in_value[14:7])+10'(in_scale[30:23])-10'd284;
+                    operand_bank<=in_bank; operand_sign<=in_value[15]; operand_last<=in_last;
+                    operand_error<=in_error || in_value[14:7]==255 || in_scale[31] ||
                              in_scale[30:23]==0 || in_scale[30:23]==255 || in_bank>128;
+                end
+            end
+            if (operand_ready) begin
+                product_valid<=operand_valid;
+                if (operand_valid) begin
+                    product_q<=mantissa_q*scale_mantissa_q;
+                    power_q<=operand_power;
+                    bank_q<=operand_bank; sign_q<=operand_sign; last_q<=operand_last;
+                    error_q<=operand_error;
                 end
             end
             if (product_ready) begin
