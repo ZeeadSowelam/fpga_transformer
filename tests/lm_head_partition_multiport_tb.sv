@@ -19,6 +19,9 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
     logic [39:0] expected_hidden,expected_logits;
     logic expected_capture;
     logic [15:0] values[PORTS];
+    logic [3:0] inject_errors[PORTS];
+    logic [3:0] expected_errors;
+    logic [2:0] expected_engine_errors;
     lm_head_partition_controller #(.PORTS(PORTS)) dut(.*);
     assign child_cmd_ready='1;
 
@@ -42,7 +45,10 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
                 child_write_beats[i]<=child_capture ? (child_rows[i]+7)/8 : 0;
             end else if(remaining[i]!=0) begin
                 remaining[i]<=remaining[i]-1;
-                if(remaining[i]==1) child_done[i]<=1;
+                if(remaining[i]==1) begin
+                    child_done[i]<=1;child_errors[i]<=inject_errors[i];
+                    child_engine_errors[i]<=inject_errors[i][3] ? 3'(1<<(i%3)) : 0;
+                end
             end
         end
     end
@@ -69,6 +75,7 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
         expected_capture=cmd_capture; expected_first=first; expected_total=rows;
         base_eights=rows>>3; quotient=base_eights/PORTS; remainder=base_eights%PORTS;
         cursor=0; expected_active=0; expected_winner=first;
+        expected_errors=0;expected_engine_errors=0;
         for(integer i=0;i<PORTS;i++) begin
             start_accepts[i]=accepts[i]; expected_offset[i]=cursor;
             quota=(quotient+(i<remainder))*8;
@@ -77,16 +84,22 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
             cursor+=expected_rows[i];
             if(expected_rows[i]!=0) begin
                 expected_active++;
-                if(right_wins && i==PORTS-1) expected_winner=first+expected_offset[i];
+                if(right_wins==1 && i==PORTS-1) expected_winner=first+expected_offset[i];
+                expected_errors|=inject_errors[i];
+                if(inject_errors[i][3]) expected_engine_errors|=3'(1<<(i%3));
             end
-            values[i]=right_wins && i==PORTS-1 ? 16'h4000 : 16'h3f80;
+            values[i]=right_wins==1 && i==PORTS-1 ? 16'h4000 :
+                      right_wins==2 ? (i%2 ? 16'h8000 : 16'h0000) :
+                      right_wins==3 && i==0 ? 16'h8000 :
+                      right_wins==3 ? 16'h0000 : 16'h3f80;
         end
         launch(); finish();
-        if(errors || engine_errors || completed_rows!==32'(rows) ||
+        if(errors!==expected_errors || engine_errors!==expected_engine_errors ||
+           completed_rows!==32'(rows) ||
            read_beats!==32'(rows+100*expected_active) ||
            write_beats!==32'(cap ? (rows+7)/8 : 0) ||
-           selected_token!==32'(expected_winner) ||
-           selected_logit!==(right_wins ? 16'h4000 : 16'h3f80))
+           selected_token!==(expected_errors ? 32'hffffffff : 32'(expected_winner)) ||
+           selected_logit!==(expected_errors ? 16'h0000 : values[right_wins==1 ? PORTS-1 : 0]))
             $fatal(1,"PORTS=%0d aggregate mismatch rows=%0d",PORTS,rows);
         for(integer i=0;i<PORTS;i++)
             if(accepts[i]!=start_accepts[i]+(expected_rows[i]!=0))
@@ -107,9 +120,15 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
 
     initial begin
         repeat(3) @(negedge clk); #1; resetn=1;
+        for(integer i=0;i<PORTS;i++) inject_errors[i]=0;
         for(integer n=1;n<=33;n++) run_case(n,100,1,0,0);
         run_case(19,100,1,1,0); // Capture overlap uses one child.
         run_case(33,100,0,0,1); // Last partition wins numeric argmax.
+        run_case(33,100,0,0,2); // +0/-0 ties across pair boundary.
+        run_case(33,100,0,0,3); // -0/+0 ties retain the first token and bits.
+        for(integer i=0;i<PORTS;i++) begin
+            inject_errors[i]=4'(1<<i);run_case(33,100,1,0,0);inject_errors[i]=0;
+        end
         run_case(6,128250,1,0,0); // Final vocabulary row.
         run_case(128256,0,0,0,0); // Largest valid row count.
         reset_during_setup(0); run_case(33,100,0,0,0);
