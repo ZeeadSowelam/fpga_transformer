@@ -5,23 +5,23 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
-`performance-rc6-round-append`, RTL `eb1112c`, combines exact RoPE rounding
-and split multiplication with registered generation token append writes.
-The append RAM now has one explicit write port: full-depth standalone synthesis
-restores 2 BRAM, and the combined 23-command/32-token scheduler check passes.
-The prior vector check covers the unchanged RoPE/package sources. Isolated
-RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation and
-bitstream generation completed, but the final strict timing gate failed at
-WNS −0.546 ns. Final post-route phys-opt moved the worst path to the MVM
-quantizer BRAM-to-DSP operand chain. The expected two-BRAM token memory is
-confirmed; the earlier LUTRAM regression is repaired. No board throughput
-claim exists. [Final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
-Core synthesis passed: 91,531 LUT / 73,656 FF / 136 BRAM / 612 DSP;
-token memory correctly uses two RAMB36 blocks.
-[Core receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md).
-The preceding attempt was intentionally stopped for a LUTRAM regression;
-its receipt remains below. The build guard now rejects that warning.
-[Combined checks](results/rc6-round-append-combined-2026-10-07/README.md).
+`performance-rc6-quant-operand`, RTL `c7f9dc2`, combines exact softmax
+order/alignment and multiply stages, captured head-DMA validation, and one
+elastic quantizer operand stage. Short exact/protocol checks pass; full vector
+widths are retained. Added costs: softmax `3*N+15` cycles per finite row,
+head command startup +2 cycles, quantizer latency +1 cycle with II=1 retained.
+
+Candidate-only 250 MHz synthesis: head setup +0.927 ns, quantizer +0.380 ns.
+Softmax's new stages have positive slack; its unchanged exponential FMA leaves
+whole-module setup −0.297 ns. OOC hold is not signoff; full routing is required.
+[Softmax evidence](results/rc6-softmax-stage-2026-10-07/summary.json),
+[head evidence](results/rc6-head-validate-ooc-2026-10-07/README.md),
+[quantizer evidence](results/rc6-quant-operand-2026-10-07/receipt.md).
+
+Predecessor `eb1112c` completed bitstream generation but failed final setup at
+−0.546 ns; hold +0.007 ns. Its worst path was quantizer BRAM-to-DSP.
+Token memory correctly maps to two BRAMs. No RC6 board throughput claim exists.
+[Predecessor route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 
 ## Goal and evidence
 
