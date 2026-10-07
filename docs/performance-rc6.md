@@ -47,15 +47,24 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 ## Current work
 
-Four-port head and passive command-window counters are committed in `6b38743`.
-Bounded ownership/arithmetic/monitor checks and full synthesis passed
-(`build/rc6-head4-console.log`). Core synthesis fits at 94,884 LUTs,
-76,911 registers, 136 BRAM tiles and 1,220 DSPs; full-chip implementation
-is still pending. Reuse arithmetic rather than adding more expensive lanes.
-An isolated streaming-head candidate also passed exact bounded engine/DMA
-checks and a continuous-row II=1 check. Check its resource fit next and route
-that stronger candidate if it fits; retain this synthesized design as fallback.
-No RC6 bitstream, board result or DDR-utilization improvement is claimed yet.
+Accepted board remains RC5. No RC6 board speed or DDR-utilization claim yet.
+
+- Streaming four-port head + RMS (`performance-rc6-rms-pipeline`) is routing.
+  Placed timing exposed a 15-level head-winner chain at -1.204 ns; wait for
+  final routed results before applying the 0.25 ns acceptance bound.
+- Banked head passed full synthesis, reducing core DSP use by 256 to 964.
+- Six-row QK preserves exact order and reduces matched 32-token engine cycles
+  13,399 to 5,706. Combined core: 98,749 LUT, 89,186 FF, 136 BRAM, 964 DSP;
+  full synthesis is finishing on `performance-rc6-qk-six`.
+- **Next candidate: `performance-rc6-head-select`** combines those changes with
+  registered pairwise winner selection. Exact 2/3/4-port tests pass; standalone
+  estimated setup improves +0.090 to +1.505 ns, not routed proof. Full synthesis
+  is queued to start only after the QK-six synthesis process exits successfully.
+
+Keep running build inputs frozen. Route the combined corrected candidate after
+fit is established; only one router at a time. Then exact board fixtures,
+8/32-input-token profiles and HP telemetry; use measured remaining bottlenecks
+to choose the next clock/compute change. Preserve RC5 rollback.
 
 ## Measurement commands
 
