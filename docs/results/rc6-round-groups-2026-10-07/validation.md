@@ -44,10 +44,11 @@ The original worst path was `magnitude_reg[277]` to
 `out_value_reg[0]`. Original RTL SHA-256:
 `a9019b6cd3a4d73dc44cd423a3082442b4f29d6ec27db348b2feaa9b1884f6c6`.
 Candidate RTL SHA-256:
-`5e93c4beb9366478cfcb331cdb9b596a01e935d49eb0747dad9b`.
+`5e93c4beb9366478cfcb331cdb9b596a0fdf4cbd896a01e935d49eb0747dad9b`.
 
 These are **unplaced OOC estimates**. Inputs and outputs have no timing delay
 constraint, and clock-source skew is unavailable outside the full design.
 They show a smaller, faster isolated rounder; they do not establish routed
-250 MHz closure or satisfy the project's nonnegative setup allowance. No
-full-system build or board run was performed for this candidate.
+250 MHz closure or satisfy the project's bounded negative-setup allowance
+(0.20 ns at 250 MHz). No full-system build or board run was performed for this
+candidate.
