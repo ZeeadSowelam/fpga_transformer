@@ -47,7 +47,9 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Four-port head and passive command-window counters are committed in `6b38743`.
 Bounded ownership/arithmetic/monitor checks passed; full synthesis is running
-(`build/rc6-head4-console.log`). Check actual resource fit before routing.
+(`build/rc6-head4-console.log`). Core synthesis fits at 94,884 LUTs,
+76,911 registers, 136 BRAM tiles and 1,220 DSPs; full-chip implementation
+is still pending. Reuse arithmetic rather than adding more expensive lanes.
 No RC6 bitstream, board result or DDR-utilization improvement is claimed yet.
 
 ## Measurement commands
