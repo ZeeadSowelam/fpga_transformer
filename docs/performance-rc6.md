@@ -49,8 +49,9 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Combined candidate: `performance-rc6-weight-buffer`, RTL `74ce7a3`.**
-No full build yet; final short integration checks are running on frozen sources.
+**Active full build: `performance-rc6-weight-buffer`, RTL `74ce7a3`, 250 MHz.**
+All four short integration checks passed; all 58 recorded source hashes matched.
+Build inputs are frozen. Synthesis, routed timing and board acceptance are pending.
 
 - DDR diagnostic pattern registers remove seed/index arithmetic from mismatch
   comparison. Exact command cadence is unchanged (`b56f468`).
@@ -64,9 +65,9 @@ No full build yet; final short integration checks are running on frozen sources.
   descriptor-to-state paths. Ordinary admission adds two cycles; clear and
   immediate fault rejection remain unchanged.
 
-Individual bounded tests and isolated timing comparisons pass. Short combined
-vector, four-port projection, softmax and decoder-controller checks must pass
-before freezing one 250 MHz full build. Test fixture addresses were refreshed
+Individual bounded tests and isolated timing comparisons pass. Combined
+vector, four-port projection, softmax and decoder-controller checks also pass;
+see the [combined receipt](results/rc6-weight-buffer-combined-2026-10-07/README.md). Test fixture addresses were refreshed
 from the current model layout; production addresses did not change. The older
 full-control test's MVM assertion fails identically on baseline and DDR trial;
 its focused DDR result does not claim full-control coverage.
