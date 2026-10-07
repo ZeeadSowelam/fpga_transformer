@@ -49,7 +49,9 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Full-build candidate: `performance-rc6-qk-query` at 250 MHz**, RTL `43adbe3`.
+**Active full build: `performance-rc6-qk-query` at 250 MHz**, RTL `43adbe3`.
+Core synthesis passed: 91,678 LUT, 73,586 FF, 136 BRAM and 624 DSP.
+Full synthesis and implementation remain pending; build inputs are frozen.
 The candidate adds a local query-beat register to the grouped-DMA validation,
 exact RMS/RoPE add-stage splits, and epsilon-add split. Bounded exact QK,
 grouped and single-mode DMA tests pass through 32 input tokens. Query loading
