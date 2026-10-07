@@ -46,3 +46,7 @@ A canonical full Vivado build is running from this worktree:
 `build/rc5-burst64-console.log`; generated project under `build/control/project/`.
 Main's documentation-only follow-up `957850d` is merged. No new FPGA deployment
 or speedup is claimed until routed timing and matched board output pass.
+
+Core synthesis passed: **83,894 LUTs, 69,739 registers, 134 BRAM tiles,
+1,194 DSPs**—only two LUTs more than RC4, with no added DSP/BRAM use.
+This is an OOC resource result, not routed timing or measured speedup.
