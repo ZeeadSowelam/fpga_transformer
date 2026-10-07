@@ -20,7 +20,7 @@ module attention_qk_tb;
     logic [127:0] queries[0:1023],keys[0:262143];
     logic [15:0] scores[0:16383];
     integer count,total_tokens,case_index,q_index,k_index,out_index;
-    integer q_base=0,k_base=0,score_base=0,length,flags,cycles=0;
+    integer q_base=0,k_base=0,score_base=0,length,flags,cycles=0,start_cycles;
     logic active=0,q_fire=0,k_fire=0,stalled=0;
     logic [16:0] held;
     logic [31:0] rng=32'h4096abc;
@@ -103,10 +103,12 @@ module attention_qk_tb;
         for (case_index=0;case_index<count;case_index++) begin
             length=commands[case_index][12:0]; flags=commands[case_index][29:26];
             q_index=0; k_index=0; out_index=0; q_fire=0; k_fire=0; stalled=0;
+            start_cycles=cycles;
             command(length,commands[case_index][25:13]); active=1;
             wait(done); @(negedge clk); #1; active=0; q_valid=0; k_valid=0; out_ready=0;
             if (busy || !cmd_ready || q_index!=16 || k_index!=length*16 || out_index!=length ||
                 errors!==commands[case_index][32:30]) $fatal(1,"QK completion mismatch %0d errors=%h",case_index,errors);
+            $display("PROFILE case=%0d tokens=%0d cycles=%0d q_beats=%0d k_beats=%0d scores=%0d",case_index,length,cycles-start_cycles,q_index,k_index,out_index);
             q_base+=16; k_base+=length*16; score_base+=length;
         end
         // Invalid descriptors cannot consume Q/K or generate an output.

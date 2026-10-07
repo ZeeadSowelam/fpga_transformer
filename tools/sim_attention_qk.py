@@ -53,7 +53,7 @@ def main():
         for position in (0,4): cases.append((q[h,position],k[h//4],position,0,True))
     # Paired rows, odd tails and the weighted-V block boundary must preserve
     # score ordering even when the QK implementation interleaves independent dots.
-    for length in (2,3,4,7,511,512,513):
+    for length in (2,3,4,6,7,8,11,12,13,31,511,512,513):
         if length>args.max_tokens: continue
         query=bf16_bits(rng.normal(size=128).astype(np.float32))
         keys=bf16_bits(rng.normal(size=(length,128)).astype(np.float32))

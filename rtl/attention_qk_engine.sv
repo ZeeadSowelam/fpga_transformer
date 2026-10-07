@@ -19,24 +19,26 @@ module attention_qk_engine (
 );
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
-    // Two independent K rows share a six-cycle accumulator pipeline.
-    // Four bubbles per pair preserve each row's exact accumulation dependency.
-    // Each row retains the CPU's reversed-adjacent-pair accumulation order.
+    // Six independent K rows share the six-cycle accumulator pipeline. A row
+    // returns only after its previous FP32 sum has retired, preserving the
+    // CPU's reversed-adjacent-pair accumulation order without issue bubbles.
     typedef enum logic [3:0] {IDLE,LOAD_Q,LOAD_K,ISSUE,DRAIN,DOT,SCALE,PREPARE_SCORE,
                               FINISH_PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
     state_t state;
-    logic [2047:0] query, key0, key1;
+    logic [2047:0] query;
+    // One asynchronous 128-bit read and one synchronous write. A final short
+    // batch issues zero-valued dummy rows without reading extra K stream beats.
+    (* ram_style = "distributed" *) logic [127:0] key_words [0:95];
     logic [12:0] tokens, position, token;
     logic [3:0] beat;
     logic [6:0] element;
-    logic load_lane,issue_lane,emit_lane,has_second;
+    logic [2:0] load_lane,issue_lane,emit_lane,batch_count;
     wire [6:0] operand_element={element[6:1],~element[0]};
     wire [15:0] query_element=query[operand_element*16+:16];
-    // An odd tail uses a dummy second dot, but never reads or emits a second K.
-    wire [15:0] key_element=issue_lane && !has_second ? 16'd0 : (issue_lane ? key1[operand_element*16+:16] : key0[operand_element*16+:16]);
+    wire [127:0] key_beat=key_words[{issue_lane,operand_element[6:3]}];
+    wire [15:0] key_element=issue_lane>=batch_count ? 16'd0 : key_beat[operand_element[2:0]*16+:16];
     logic [10:0] valid;
-    logic [10:0] lane;
-    logic [2:0] issue_bubble;
+    logic [2:0] lane [0:10];
     logic [15:0] selected_query,selected_key;
     fp32_round_leading_t product_leading,scale_leading;
     fp32_round_input_t product_round,sum_round,scale_round;
@@ -45,7 +47,7 @@ module attention_qk_engine (
     fp32_add_input_t sum_prepared;
     logic [15:0] dot_bf16;
     logic [31:0] score_fp32;
-    logic [31:0] product,total[0:1];
+    logic [31:0] product,total[0:5];
     fp32_partial_t product_partial,sum_partial,scale_partial;
     wire [31:0] rounded_product=fp32_pack_round(product_shifted);
     wire [31:0] rounded_sum=fp32_pack_round(sum_shifted);
@@ -60,14 +62,16 @@ module attention_qk_engine (
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; out_score<=0;
             tokens<=0; position<=0; token<=0; beat<=0; element<=0;
-            load_lane<=0; issue_lane<=0; emit_lane<=0; has_second<=0;
-            valid<=0; lane<=0; issue_bubble<=0; product<=0;
-            total[0]<=0; total[1]<=0;
+            load_lane<=0; issue_lane<=0; emit_lane<=0; batch_count<=0;
+            valid<=0; product<=0;
+            for (integer i=0;i<11;i++) lane[i]<=0;
+            for (integer i=0;i<6;i++) total[i]<=0;
         end else begin
             if (ack) done<=0;
-            valid<={valid[9:0],state==ISSUE && !issue_bubble};
-            lane<={lane[9:0],issue_lane};
-            if (state==ISSUE && !issue_bubble) begin
+            valid<={valid[9:0],state==ISSUE};
+            lane[0]<=issue_lane;
+            for (integer i=1;i<11;i++) lane[i]<=lane[i-1];
+            if (state==ISSUE) begin
                 selected_query<=query_element; selected_key<=key_element;
                 if (query_element[14:7]==255 || key_element[14:7]==255) errors[2]<=1;
             end
@@ -92,7 +96,7 @@ module attention_qk_engine (
             case (state)
                 IDLE: if (cmd_valid) begin
                     done<=0; errors<=0; token<=0; beat<=0; element<=0;
-                    load_lane<=0; issue_lane<=0; emit_lane<=0; has_second<=0;
+                    load_lane<=0; issue_lane<=0; emit_lane<=0; batch_count<=0;
                     if (cmd_tokens==0 || cmd_tokens>4096 || cmd_position>=cmd_tokens) begin
                         done<=1; errors<=1;
                     end else begin
@@ -104,30 +108,29 @@ module attention_qk_engine (
                     query[beat*128+:128]<=q_data;
                     if (q_last!=(beat==15)) errors[1]<=1;
                     beat<=beat+1;
-                    if (beat==15) state<=LOAD_K;
+                    if (beat==15) begin
+                        batch_count<=tokens>=6 ? 3'd6 : tokens[2:0];
+                        state<=LOAD_K;
+                    end
                 end
                 LOAD_K: if (k_valid) begin
-                    if (load_lane) key1[beat*128+:128]<=k_data;
-                    else key0[beat*128+:128]<=k_data;
-                    if (k_last!=(beat==15 && token+{12'd0,load_lane}==tokens-1)) errors[1]<=1;
+                    key_words[{load_lane,beat}]<=k_data;
+                    if (k_last!=(beat==15 && token+{10'd0,load_lane}==tokens-1)) errors[1]<=1;
                     beat<=beat+1;
                     if (beat==15) begin
-                        if (!load_lane && token+1<tokens) begin load_lane<=1; has_second<=1; end
+                        if (load_lane+1<batch_count) load_lane<=load_lane+1;
                         else begin
-                            element<=0; issue_lane<=0; emit_lane<=0; issue_bubble<=0;
-                            total[0]<=0; total[1]<=0; state<=ISSUE;
+                            element<=0; issue_lane<=0; emit_lane<=0;
+                            for (integer i=0;i<6;i++) total[i]<=0;
+                            state<=ISSUE;
                         end
                     end
                 end
                 ISSUE: begin
-                    if (issue_bubble!=0) issue_bubble<=issue_bubble-1;
-                    else begin
-                        issue_lane<=!issue_lane;
-                        if (issue_lane) begin
-                            issue_bubble<=4;
-                            element<=element+1;
-                            if (element==127) state<=DRAIN;
-                        end
+                    issue_lane<=issue_lane==5 ? 0 : issue_lane+1;
+                    if (issue_lane==5) begin
+                        element<=element+1;
+                        if (element==127) state<=DRAIN;
                     end
                 end
                 DRAIN: if (valid==0) state<=DOT;
@@ -156,8 +159,12 @@ module attention_qk_engine (
                     if (token==tokens-1) begin busy<=0; done<=1; state<=IDLE; end
                     else begin
                         token<=token+1;
-                        if (!emit_lane && has_second) begin emit_lane<=1; state<=DOT; end
-                        else begin beat<=0; load_lane<=0; has_second<=0; state<=LOAD_K; end
+                        if (emit_lane!=batch_count-1) begin emit_lane<=emit_lane+1; state<=DOT; end
+                        else begin
+                            beat<=0; load_lane<=0;
+                            batch_count<=tokens-(token+1)>=6 ? 3'd6 : tokens-(token+1);
+                            state<=LOAD_K;
+                        end
                     end
                 end
                 default: state<=IDLE;
