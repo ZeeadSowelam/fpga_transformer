@@ -35,3 +35,19 @@ engine/DMA fixtures:
 No synthesis, routing, board action, full vocabulary run, or model checkpoint
 run was performed for this candidate. The extra first-beat zero mux on the
 accumulator input still needs a fresh 200 MHz timing and resource gate.
+
+## Hardware checkpoint
+
+Source `4f9b955` merges the streaming head with the RC6 bandwidth reporter and
+controller checks. Full synthesis is running in `.cache/rc6-stream-head-worktree`,
+log `build/rc6-stream-head-console.log`. Do not start another build in that
+worktree or edit its hardware sources while the recorded process is live.
+The earlier four-port/nonstreaming RC6 design completed full synthesis and is
+retained separately in `.cache/performance-rc6-worktree`; neither has a routed
+RC6 bitstream or a physical performance result yet. RC5 remains the board rollback.
+
+Next gate: inspect streaming core LUT/DSP/BRAM fit, complete synthesis, then
+run the existing build script with phase `implement` if fit is acceptable.
+A separate RMS body-pipeline experiment is being prepared in
+`.cache/rc6-rms-pipeline-worktree`; it must not alter this live build.
+The whole-decode 75% DDR target remains open.
