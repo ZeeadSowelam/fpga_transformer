@@ -49,11 +49,20 @@ Main stays stable; push this branch and its progress to GitHub.
 
 The 64-beat candidate (`e4bb459`) passed 37 bounded LM-head DMA commands,
 including exact logits/argmax, 4 KiB boundary splitting, stalls, faults and reset.
-A canonical full Vivado build is running from this worktree:
-`build/rc5-burst64-console.log`; generated project under `build/control/project/`.
-Main's documentation-only follow-up `957850d` is merged. No new FPGA deployment
-or speedup is claimed until routed timing and matched board output pass.
+The full Vivado implementation completed and wrote
+`system_wrapper.bit` (7,797,826 bytes). At the generated 200 MHz clock, routed
+post-route timing is **−0.132 ns setup, +0.001 ns hold, and +1.000 ns pulse-width
+slack**. Setup misses timing closure, while remaining within the documented
+0.25 ns allowance for exact short board validation. The reports use Vivado
+2025.2, device `xck26-sfvc784-2LV-c`, slow max-delay and fast min-delay corners;
+the 200 MHz clock is generated from the physical 100 MHz PL clock. Full reports:
+[timing report](results/rc5-burst64-2026-10-07/timing.rpt) and
+[utilization report](results/rc5-burst64-2026-10-07/utilization.rpt).
+
+**Board validation is still pending.** Do not deploy or claim a speedup until
+short board checks and matched board output pass. Main's documentation-only
+follow-up `957850d` is merged.
 
 Core synthesis passed: **83,894 LUTs, 69,739 registers, 134 BRAM tiles,
 1,194 DSPs**—only two LUTs more than RC4, with no added DSP/BRAM use.
-This is an OOC resource result, not routed timing or measured speedup.
+This is an OOC resource result; it is separate from the routed implementation.
