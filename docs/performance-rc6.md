@@ -49,25 +49,27 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
-**Active implementation: `performance-rc6-head-merged` at 250 MHz.** Full
-synthesis passed. Core: 96,798 LUT, 72,784 FF, 136 BRAM, 646 DSP. Versus the
-scale-only 250 MHz core: +1,205 LUT, -11,144 FF and -316 DSP. Merged ping-pong
-LUTRAM holds two head rows while seven shared tree adders finalize columns;
-input stays II=1. Exact short engine/DMA/continuous-stream tests pass.
-The candidate also includes four-port head ownership, pipelined RMS, six-row
-QK with exact single-DSP scaling, registered winner selection and HP telemetry.
+**Next candidate: `performance-rc6-bf16-mul` at 250 MHz**, adding exact 8x8
+BF16-significand multiplies in weighted-V, QK dot and RMS squaring to the
+merged-head design. Arithmetic latency and FP32 rounding remain unchanged.
+85,792 partial-equivalence comparisons and bounded weighted-V, QK, grouped-QK
+and full-width vector tests pass. Weighted-V standalone synthesis removes the
+DSP cascade: -365 LUT, -131 FF, -8 DSP, and unplaced 4 ns slack improves from
+-0.377 to +0.108 ns. Full synthesis must establish integrated fit and timing.
+
+The preceding `performance-rc6-head-merged` candidate remains in routing.
+Its placed resources are 100,681 LUT, 81,747 FF, 136 BRAM and 646 DSP; initial
+routed setup estimate was -1.142 ns. Saved placement paths identified the
+multiplier repair above, alongside remaining control/reset/rounding paths.
+The earlier bank-valid 200 MHz candidate failed final setup at -0.306 ns and
+was not deployed. Separate-bank head storage is parked for excessive LUT use.
 
 PL and all four HP interfaces target 250 MHz (16 GB/s aggregate raw capacity).
 At this clock the setup allowance is **0.20 ns maximum**, with nonnegative
-hold/pulse slack and exact board validation. Keep build inputs frozen; after
-acceptable final timing, run exact board fixtures, matched 8/32-input-token
-profiles and HP telemetry. Select subsequent changes from measured stalls.
-
-The bank-valid 200 MHz candidate failed final timing at -0.306 ns setup,
-+0.009 ns hold and +1.000 ns pulse slack; it was not deployed. The separate-bank
-prototype `6275992` is parked for excessive LUT use. The scale-only 250 MHz
-candidate passed synthesis but was superseded before implementation. Preserve
-these receipts and the RC5 rollback; the unchanged 75% goal remains unachieved.
+hold/pulse slack and exact board validation. Keep live build inputs frozen.
+After acceptable final timing, run exact board fixtures, matched 8/32-input-token
+profiles and HP telemetry; choose subsequent work from measured stalls.
+Preserve RC5 rollback and all trial receipts. The 75% goal remains unachieved.
 
 ## Measurement commands
 
