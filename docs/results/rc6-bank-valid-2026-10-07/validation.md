@@ -38,3 +38,15 @@ Candidate SHA-256:
 `d5b5ddc4200e788efffcd150dc9d258a409a9a8626e0534ef761376e6b408176`.
 
 No synthesis, routed timing, or board test was performed in this worktree.
+
+## Standalone synthesis
+
+The matched eight-lane dot probe completed with 6,401 LUTs, 5,845 registers,
+94 DSPs and no BRAM. Versus the epoch-tag version: -577 LUT, -1,290 registers,
+unchanged DSPs per head. Estimated 5 ns setup slack improved +0.889 to +1.873 ns.
+This is unplaced OOC evidence, not integrated timing closure. Probe source is
+`679641e`; the subsequent monitor change does not enter this probe.
+
+- `probe-run.tcl` SHA-256: `c70d2c673e83dcc6436b55f82650e6deecb6a4f89dd8379fa804b5f2faff6c96`
+- `probe-utilization.rpt` SHA-256: `bc0e18312cf6759fd9d0b33796cb2f8f2c2cb43de85b6786bf9547c0a0aabcd3`
+- `probe-timing.rpt` SHA-256: `cce4f7b7832567bb87852256d30ef8001bf8978b6858e4f51ade62bb4bc57d49`

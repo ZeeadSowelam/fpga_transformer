@@ -47,28 +47,24 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 ## Current work
 
-Accepted board remains RC5. No RC6 board speed or DDR-utilization claim yet.
+Accepted board remains RC5. No RC6 board-throughput claim yet.
 
-- Streaming four-port head + RMS (`performance-rc6-rms-pipeline`) was parked
-  after its first complete routing iteration reported -1.516 ns setup slack,
-  outside the allowed margin. This is an intermediate result; no acceptance.
-  The known serial head-winner chain is fixed in the next candidate.
-- Banked head passed full synthesis, reducing core DSP use by 256 to 964.
-- Six-row QK preserves exact order and reduces matched 32-token engine cycles
-  13,399 to 5,706. Combined core: 98,749 LUT, 89,186 FF, 136 BRAM, 964 DSP;
-  full synthesis passed on `performance-rc6-qk-six`.
-- **Next candidate: `performance-rc6-head-select`** combines those changes with
-  registered pairwise winner selection. Exact 2/3/4-port tests pass; standalone
-  estimated setup improves +0.090 to +1.505 ns, not routed proof. Full synthesis passed; implementation
-  is running. The core-only `system_control_0` report records 98,781 LUT,
-  89,284 FF, 136 BRAM, and 964 DSP; versus QK-six this is +32 LUT and +98 FF.
-  Core fit is established by this report, while full-design synthesis remains
-  in progress. No final routed timing or board result is claimed.
+**Active build: `performance-rc6-bank-valid`**, full synthesis and implementation
+in one run. It combines four-port streaming head, pipelined RMS, banked integer
+accumulation, six-row QK, registered winner selection, compact per-bin valid
+bits, and registered passive HP telemetry with an 8-bit burst tracker.
 
-Keep running build inputs frozen. Route the combined corrected candidate after
-full synthesis passes; implementation is already queued, with only one router at a time. Then exact board fixtures,
-8/32-input-token profiles and HP telemetry; use measured remaining bottlenecks
-to choose the next clock/compute change. Preserve RC5 rollback.
+Exact bounded tests pass. The valid-bit dot probe saves 577 LUTs and 1,290 FFs
+per head versus epoch tags, retaining 94 DSPs; standalone timing is only an
+estimate. Monitor/MMIO tests confirm the delayed samples preserve window counts;
+final counts and drain flags settle within two clocks after activity ends.
+
+Older RMS and head-select routing trials were deliberately stopped after
+critical-path evidence identified changes now included here. Their intermediate
+reports are retained; neither trial was deployed. Keep current build inputs
+frozen. After acceptable final timing: exact board fixtures, 8/32-input-token
+profiles and HP telemetry. Choose further clock/compute changes from measured
+bottlenecks; preserve RC5 rollback and the unchanged 75% goal.
 
 ## Measurement commands
 
