@@ -5,48 +5,36 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
-`performance-rc6-quant-operand`, RTL `c7f9dc2`, combines exact softmax
-order/alignment and multiply stages, captured head-DMA validation, and one
-elastic quantizer operand stage. Short exact/protocol checks pass; full vector
-widths are retained. Added costs: softmax `3*N+15` cycles per finite row,
-head command startup +2 cycles, quantizer latency +1 cycle with II=1 retained.
-The full 250 MHz implementation used frozen inputs; log
-`build/quant-operand-full.log`. No board test has run for this candidate.
+`performance-rc6-matvec-check`, combined RTL `7f0ce46`, retains the earlier
+RC6 datapath changes and adds three measured-path fixes:
 
-Terminal implementation result: route and bitstream generation completed, but
-the strict timing gate failed. Final post-route-physopt WNS is **−0.747 ns**
-against the −0.20 ns allowance; WHS is **+0.005 ns**, THS **0.000 ns**, and
-pulse-width WNS **+0.500 ns**. The bitstream remains local and was not exported
-or deployed. Final utilization is 95,417 LUT / 83,257 FF / 136 BRAM / 612 DSP.
-The final worst path is vector-core `first_shifted_reg` to `first_fp32_reg`,
-4.467 ns with 3.405 ns routed delay. See the [terminal route receipt](results/rc6-quant-operand-route-2026-10-07/README.md).
+- Outer head controller: capture and validate full-width descriptors before
+  partitioning (+2 startup cycles); no child launch for invalid input.
+- Matvec DMA: register bounds/overlap predicates before admission (+1 startup
+  cycle); per-beat throughput and arithmetic are unchanged.
+- Exact shared FP32 round packing: parallel carry groups and independent
+  exponent overflow logic; identical output bits and no extra cycles.
 
-A read-only post-route path-family probe found vector `fp32_pack_round` at
-−0.747 ns, MVM result-address-to-error at −0.744 ns, reset-to-coefficient
-BRAM-enable at −0.740 ns, vector product at −0.732 ns, and head-partition busy
-at −0.723 ns. Based on those families, the selected next experiment is a
-shared `fp32_pack_round` combinational carry/exponent restructuring from base
-`0386374`, with no precision or latency change intended. It is an architecture
-selection only; no timing gain is claimed. The family extraction sampled the
-top 2,000 setup paths and is not exhaustive. See the [path-probe receipt](results/rc6-quant-operand-path-probe-2026-10-07/README.md).
+All archived test source hashes match the combined tree: exact round-function
+comparison, short vector/softmax, head partition/parallel DMA, and matvec
+radix-3/four-port suites. No long-context test was run. Standalone setup slack
+is +0.383 ns for four-port head control and +0.375 ns for matvec DMA. Round-pack
+worst delay improves 2.409→1.666 ns in an identical registered-function probe
+(+32 LUT, unchanged FF/DSP/BRAM in that probe). These are unplaced estimates,
+not full-design closure or measured chatbot speedups.
 
-The core synthesis checkpoint passed: **91,631 LUT / 74,267 FF / 136 BRAM /
-612 DSP**, with the generation token store inferred as two RAMB36 blocks. This
-is +100 LUT / +611 FF versus the preceding core checkpoint, with BRAM and DSP
-unchanged. This is a core synthesis checkpoint, not timing or board acceptance.
-See the [core synthesis receipt](results/rc6-quant-operand-synthesis-2026-10-07/README.md).
+[Head evidence](results/rc6-head-partition-validate-ooc-2026-10-07/README.md),
+[matvec evidence](results/rc6-matvec-check-2026-10-07/receipt.md),
+[round-pack evidence](results/rc6-pack-round-2026-10-07/summary.json).
+Full 250 MHz implementation is next; no board result exists for this candidate.
 
-Candidate-only 250 MHz synthesis: head setup +0.927 ns, quantizer +0.380 ns.
-Softmax's new stages have positive slack; its unchanged exponential FMA leaves
-whole-module setup −0.297 ns. OOC hold is not signoff; full routing is required.
-[Softmax evidence](results/rc6-softmax-stage-2026-10-07/summary.json),
-[head evidence](results/rc6-head-validate-ooc-2026-10-07/README.md),
-[quantizer evidence](results/rc6-quant-operand-2026-10-07/receipt.md).
-
-Predecessor `eb1112c` completed bitstream generation but failed final setup at
-−0.546 ns; hold +0.007 ns. Its worst path was quantizer BRAM-to-DSP.
-Token memory correctly maps to two BRAMs. No RC6 board throughput claim exists.
-[Predecessor route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
+The preceding `c7f9dc2` build completed bitstream generation but failed setup
+at −0.747 ns (hold +0.005 ns, pulse +0.500 ns). Its sampled critical families
+included vector rounding, matvec validation, reset fanout, vector multiplication
+and outer-head validation. The current changes address three of those families;
+remaining paths must be assessed after routing. RC5 remains the accepted board.
+[Final route](results/rc6-quant-operand-route-2026-10-07/README.md),
+[path families](results/rc6-quant-operand-path-probe-2026-10-07/README.md).
 
 ## Goal and evidence
 
@@ -146,11 +134,10 @@ Post-route phys-opt's worst path is the MVM quantizer BRAM output through
 operand decode and the DSP multiply/ALU to `product_q_reg`, with 4.146 ns data
 delay (2.768 ns logic, 1.378 ns route). The earlier routed report instead had
 a head-DMA controller path worst; use the post-route-physopt report for the
-final path choice. The current `performance-rc6-quant-operand` candidate adds
+final path choice. The predecessor `performance-rc6-quant-operand` candidate adds
 an elastic decoded operand stage in `bf16_quant_element` alongside the
 softmax and captured-head changes. Functional and standalone synthesis checks
-are complete; its terminal full-build result is recorded in Current candidate
-above.
+are complete; its terminal full-build result is linked above.
 
 [Repaired core synthesis receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md), [final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 
