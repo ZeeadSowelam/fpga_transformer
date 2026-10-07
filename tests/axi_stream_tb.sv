@@ -65,6 +65,8 @@ module axi_stream_tb;
     logic previous_r_fire=0, previous_b_fire=0, previous_source_fire=0;
     logic [31:0] rng = 32'h2601abcd;
     logic [39:0] expected_ar, expected_aw;
+    logic [39:0] active_addr;
+    logic [31:0] active_bytes;
     logic ar_stalled=0, aw_stalled=0, w_stalled=0;
     logic [47:0] held_ar, held_aw;
     logic [144:0] held_w;
@@ -80,7 +82,7 @@ module axi_stream_tb;
         logic [40:0] remaining_bytes;
         integer remaining,boundary;
         begin
-            remaining_bytes=({1'b0,cmd_addr}+{9'd0,cmd_bytes})-{1'b0,address};
+            remaining_bytes=({1'b0,active_addr}+{9'd0,active_bytes})-{1'b0,address};
             remaining=integer'(remaining_bytes[31:4]);
             boundary=256-integer'({1'b0,address[11:4]});
             expected_burst_beats=remaining<BURST_BEATS ? remaining : BURST_BEATS;
@@ -115,9 +117,9 @@ module axi_stream_tb;
                 bid = fault == 5 && b_count == 0 ? 1 : 0;
             end
             if (!wr_valid || previous_source_fire) begin
-                wr_valid = producer && source_count < cmd_bytes/16 && (!inject_stalls || rng[27:24] < 12);
-                wr_data = pattern(cmd_addr + source_count*16);
-                wr_last = source_count == cmd_bytes/16-1;
+                wr_valid = producer && source_count < active_bytes/16 && (!inject_stalls || rng[27:24] < 12);
+                wr_data = pattern(active_addr + source_count*16);
+                wr_last = source_count == active_bytes/16-1;
                 if (fault == 6 && source_count == 2) wr_last = !wr_last;
             end
         end
@@ -149,7 +151,7 @@ module axi_stream_tb;
             end
             previous_r_fire = rvalid && rready;
             if (previous_r_fire) begin
-                if (rd_data !== pattern(cmd_addr+sink_count*16) || rd_last !== (sink_count == cmd_bytes/16-1))
+                if (rd_data !== pattern(active_addr+sink_count*16) || rd_last !== (sink_count == active_bytes/16-1))
                     $fatal(1, "Read payload/last mismatch at beat %0d", sink_count);
                 sink_count++;
                 if (ri == rq_len[rh]) begin rh=(rh+1)%64; ri=0; rc--; end
@@ -186,6 +188,7 @@ module axi_stream_tb;
         @(negedge clk); #1;
         if (rc || wc || bc || rd_busy || wr_busy) $fatal(1, "Previous command not drained");
         cmd_addr=address; cmd_bytes=length; fault=inject;
+        active_addr=address; active_bytes=length;
         source_count=0; sink_count=0; aw_count=0; b_count=0;
         expected_ar=address; expected_aw=address;
     endtask
@@ -193,7 +196,7 @@ module axi_stream_tb;
         setup(address,length,inject);
         for (int i=0; i<length/16; i++) memory[((address+i*16)>>4)&32767]=pattern(address+i*16);
         rd_cmd=1;
-        @(negedge clk); #1; rd_cmd=0;
+        @(negedge clk); #1; rd_cmd=0; cmd_addr='1; cmd_bytes='1;
         wait(rd_done); @(negedge clk); #1;
         if (rd_error !== (inject != 0) || rd_beats != length/16 || sink_count != length/16 || rc)
             $fatal(1, "Read completion mismatch: error=%b beats=%0d", rd_error, rd_beats);
@@ -204,7 +207,7 @@ module axi_stream_tb;
         setup(address,length,inject);
         for (int i=-1; i<=int'(length/16); i++) memory[((address+i*16)>>4)&32767]='0;
         wr_cmd=1; producer=1;
-        @(negedge clk); #1; wr_cmd=0;
+        @(negedge clk); #1; wr_cmd=0; cmd_addr='1; cmd_bytes='1;
         wait(wr_done); @(negedge clk); #1; producer=0;
         if (wr_error !== (inject != 0) || wr_beats != length/16 || source_count != length/16 || aw_count != b_count || bc || wc)
             $fatal(1, "Write completion mismatch");
@@ -219,10 +222,13 @@ module axi_stream_tb;
         setup(address,length,0);
         before_ar=accepted_ar; before_aw=accepted_aw;
         rd_cmd=1; wr_cmd=1;
-        @(negedge clk); #1;
-        if (!rd_done || !wr_done || !rd_error || !wr_error || rd_busy || wr_busy)
-            $fatal(1, "Invalid command accepted");
-        rd_cmd=0; wr_cmd=0;
+        @(negedge clk); #1; rd_cmd=0; wr_cmd=0; cmd_addr='1; cmd_bytes='1;
+        if (!rd_busy || !wr_busy || rd_done || wr_done || arvalid || awvalid || wvalid)
+            $fatal(1, "Invalid command issued before validation");
+        wait(rd_done && wr_done); @(negedge clk); #1;
+        if (!rd_error || !wr_error || rd_busy || wr_busy || arvalid || awvalid || wvalid)
+            $fatal(1, "Invalid completion rd_error=%b wr_error=%b rd_busy=%b wr_busy=%b AR/AW/W=%b%b%b",
+                   rd_error,wr_error,rd_busy,wr_busy,arvalid,awvalid,wvalid);
         repeat(3) @(negedge clk); #1;
         if (accepted_ar != before_ar || accepted_aw != before_aw) $fatal(1, "Invalid command issued AXI traffic");
         tests++;
@@ -231,9 +237,9 @@ module axi_stream_tb;
     task automatic concurrent_command;
         logic read_seen, write_seen;
         setup(40'h800020000,8192,0);
-        for (int i=0; i<512; i++) memory[((cmd_addr+i*16)>>4)&32767]=pattern(cmd_addr+i*16);
+        for (int i=0; i<512; i++) memory[((active_addr+i*16)>>4)&32767]=pattern(active_addr+i*16);
         rd_cmd=1; wr_cmd=1; producer=1; read_seen=0; write_seen=0;
-        @(negedge clk); #1; rd_cmd=0; wr_cmd=0;
+        @(negedge clk); #1; rd_cmd=0; wr_cmd=0; cmd_addr='1; cmd_bytes='1;
         while (!read_seen || !write_seen) begin
             @(negedge clk); #1;
             read_seen |= rd_done;
@@ -247,9 +253,9 @@ module axi_stream_tb;
 
     task automatic reset_in_flight(input logic writing);
         setup(40'h800000000,8192,0);
-        for (int i=0; i<512; i++) memory[i]=pattern(cmd_addr+i*16);
+        for (int i=0; i<512; i++) memory[i]=pattern(active_addr+i*16);
         rd_cmd=!writing; wr_cmd=writing; producer=writing;
-        @(negedge clk); #1; rd_cmd=0; wr_cmd=0;
+        @(negedge clk); #1; rd_cmd=0; wr_cmd=0; cmd_addr='1; cmd_bytes='1;
         repeat(5) @(negedge clk); #1;
         if (!rd_busy && !wr_busy) $fatal(1, "Reset test did not reach an active command");
         resetn=0; producer=0;
@@ -268,17 +274,20 @@ module axi_stream_tb;
         invalid_command(40'h800000001,16);
         invalid_command(40'h800000000,17);
         invalid_command(40'hfffffffff0,32);
+        invalid_command(40'hffffffffe0,48);
         foreach (memory[i]) memory[i]=0;
         read_command(40'h800000ff0,16);
         read_command(40'h800000ff0,32);
         read_command(40'h800000f80,8192+48);
         read_command(40'h800010000,65536);
         read_command(40'hfffffffff0,16);
+        read_command(40'hffffffffe0,32);
         write_command(40'h800000ff0,16);
         write_command(40'h800000ff0,32);
         write_command(40'h800000f80,8192+48);
         write_command(40'h800010000,65536);
         write_command(40'hfffffffff0,16);
+        write_command(40'hffffffffe0,32);
         for (int inject=1; inject<=3; inject++) read_command(40'h800000ff0,1024,inject);
         for (int inject=4; inject<=6; inject++) write_command(40'h800000ff0,1024,inject);
         inject_stalls=0;

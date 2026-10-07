@@ -47,11 +47,12 @@ module axi_write_stream #(
     logic [8:0] next_beats, boundary_beats;
     logic [8:0] prepared_beats;
     logic descriptor_valid;
+    logic validation_pending, bad_byte_count;
     wire aw_fire = m_axi_awvalid && m_axi_awready;
     wire w_fire = data_valid && data_ready;
     wire b_fire = m_axi_bvalid && m_axi_bready;
     wire burst_end = beat_index == burst_lengths[head];
-    wire [40:0] command_end = {1'b0, cmd_addr} + {9'd0, cmd_bytes};
+    wire [40:0] command_end = {1'b0, issue_addr} + {9'd0, issue_left, 4'd0};
     wire error_event = (w_fire && data_last != (send_left == 1)) ||
                        (b_fire && (m_axi_bresp[1] || m_axi_bid != 0));
     initial begin
@@ -88,6 +89,7 @@ module axi_write_stream #(
             busy <= 0; done <= 0; error <= 0;
             issue_addr <= 0; issue_left <= 0; send_left <= 0;
             descriptor_valid <= 0; prepared_beats <= 0;
+            validation_pending <= 0; bad_byte_count <= 0;
             outstanding <= 0; write_pending <= 0; head <= 0; tail <= 0; beat_index <= 0;
             cycles <= 0; beats <= 0; address_stalls <= 0; data_stalls <= 0; response_wait <= 0;
         end else begin
@@ -99,20 +101,28 @@ module axi_write_stream #(
                 issue_addr <= cmd_addr;
                 issue_left <= cmd_bytes[31:4]; send_left <= cmd_bytes[31:4];
                 descriptor_valid <= 0;
-                if (cmd_addr[3:0] != 0 || cmd_bytes == 0 || cmd_bytes[3:0] != 0 ||
-                    (command_end[40] && |command_end[39:0])) begin
-                    error <= 1; done <= 1;
-                end else busy <= 1;
+                bad_byte_count <= |cmd_bytes[3:0];
+                validation_pending <= 1;
+                busy <= 1;
             end
             if (busy) begin
                 cycles <= cycles + 1;
-                // Freeze this descriptor before the independent address/count
-                // update. AW payload remains stable until accepted.
-                if (!descriptor_valid && issue_left != 0) begin
+                // Validate captured fields in the first descriptor-prep edge.
+                // AW/W remain quiescent until the descriptor is accepted.
+                if (validation_pending) begin
+                    validation_pending <= 0;
+                    if (issue_addr[3:0] != 0 || issue_left == 0 || bad_byte_count ||
+                        (command_end[40] && |command_end[39:0])) begin
+                        error <= 1; done <= 1; busy <= 0;
+                    end else begin
+                        prepared_beats <= next_beats;
+                        descriptor_valid <= 1;
+                    end
+                end else if (!descriptor_valid && issue_left != 0) begin
                     prepared_beats <= next_beats;
                     descriptor_valid <= 1;
                 end
-                error <= error || error_event;
+                if (!validation_pending) error <= error || error_event;
                 if (m_axi_awvalid && !m_axi_awready) address_stalls <= address_stalls + 1;
                 if (m_axi_wvalid && !m_axi_wready) data_stalls <= data_stalls + 1;
                 if (outstanding > write_pending && !m_axi_bvalid) response_wait <= response_wait + 1;

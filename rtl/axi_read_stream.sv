@@ -45,10 +45,14 @@ module axi_read_stream #(
     logic [8:0] next_beats, boundary_beats;
     logic [8:0] prepared_beats;
     logic descriptor_valid;
+    logic validation_pending, bad_byte_count;
     wire ar_fire = m_axi_arvalid && m_axi_arready;
     wire r_fire = data_valid && data_ready;
     wire burst_end = beat_index == burst_lengths[head];
-    wire [40:0] command_end = {1'b0, cmd_addr} + {9'd0, cmd_bytes};
+    // The low byte-count bits are retained as one flag. Valid commands have
+    // a multiple-of-16 length, so the captured beat count restores its full
+    // byte length for the 40-bit end-address check.
+    wire [40:0] command_end = {1'b0, issue_addr} + {9'd0, issue_left, 4'd0};
 
     initial begin
         if (OUTSTANDING < 2 || (OUTSTANDING & (OUTSTANDING-1)) != 0)
@@ -82,6 +86,7 @@ module axi_read_stream #(
             busy <= 0; done <= 0; error <= 0;
             issue_addr <= 0; issue_left <= 0; receive_left <= 0;
             descriptor_valid <= 0; prepared_beats <= 0;
+            validation_pending <= 0; bad_byte_count <= 0;
             outstanding <= 0; head <= 0; tail <= 0; beat_index <= 0;
             cycles <= 0; beats <= 0; address_stalls <= 0; data_stalls <= 0; memory_wait <= 0;
         end else begin
@@ -93,17 +98,24 @@ module axi_read_stream #(
                 issue_addr <= cmd_addr;
                 issue_left <= cmd_bytes[31:4]; receive_left <= cmd_bytes[31:4];
                 descriptor_valid <= 0;
-                if (cmd_addr[3:0] != 0 || cmd_bytes == 0 || cmd_bytes[3:0] != 0 ||
-                    (command_end[40] && |command_end[39:0])) begin
-                    error <= 1;
-                    done <= 1;
-                end else busy <= 1;
+                bad_byte_count <= |cmd_bytes[3:0];
+                validation_pending <= 1;
+                busy <= 1;
             end
             if (busy) begin
                 cycles <= cycles + 1;
-                // Break burst min/4 KiB selection from the 40-bit address
-                // increment. The descriptor stays stable through AR stalls.
-                if (!descriptor_valid && issue_left != 0) begin
+                // Validate captured fields while preparing the first burst.
+                // No AXI channel can issue until descriptor_valid is set.
+                if (validation_pending) begin
+                    validation_pending <= 0;
+                    if (issue_addr[3:0] != 0 || issue_left == 0 || bad_byte_count ||
+                        (command_end[40] && |command_end[39:0])) begin
+                        error <= 1; done <= 1; busy <= 0;
+                    end else begin
+                        prepared_beats <= next_beats;
+                        descriptor_valid <= 1;
+                    end
+                end else if (!descriptor_valid && issue_left != 0) begin
                     prepared_beats <= next_beats;
                     descriptor_valid <= 1;
                 end
