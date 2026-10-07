@@ -25,3 +25,16 @@ The new serial `ALIGN` state costs one cycle for each serial addition, including
 SHA-256 of base RTL: `fp32_cascade_sum.sv` `87049af853cf15a75af8447b268835c76d9b69aa8ac87874cf8f236af6bf23e3`; `bf16_rope_pair.sv` `c5f2d2626f70794c8204cabd3c2d0070be083c36d2c300b35fec362f17b52cf5`.
 
 SHA-256 of tested candidate sources: `fp32_cascade_sum.sv` `4f2136f36d96776f55519fe7320499a2b5238aec7c23377809ea2b5e63919e45`; `bf16_rope_pair.sv` `b6c646636c0587e55ab9979a6bc0b3647d6d6329852324a4cf77a5ddfffcf365`; `sim_rope.py` `621f2aa84271c577bcb3f7a59b75642a42a89a216e5f657d3174b5d12216c378`; shared FP32 package `574ac55a27edd4f2bf46977da85203b7989ef94ba73a13eb246e358a81dabb90`.
+
+## Standalone synthesis probe
+
+After the simulation commit, four sequential two-thread `synth_design -mode out_of_context` runs used `tools/probe_add_align.tcl` (SHA-256 `5fcf92ce054ac65046689463ea0618f625b0e4460a5bd1a4209128bbcaf1830b`) and a 4.000 ns clock. Baseline sources came from `git show 3718a71` and match the hashes above. Full utilization, timing, and top-30 path reports are archived in `ooc/`.
+
+| Module | Variant | LUT | FF | DSP | Worst reg-to-reg path | Worst slack |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| RMS reducer | baseline | 2199 | 2467 | 0 | `operand_b_reg[1]` → `aligned_reg[minor_significand][9]` | +0.168 ns |
+| RMS reducer | candidate | 2189 | 2539 | 0 | `partial_reg[significand][2]` → `prepared_reg[shift][0]` | +0.229 ns |
+| RoPE pair | baseline | 2597 | 1748 | 8 | `sums_reg[0][significand][27]` → `sum_prepared_reg[0][shift][0]` | −0.326 ns |
+| RoPE pair | candidate | 2546 | 1850 | 8 | `sums_reg[0][significand][19]` → `sum_prepared_reg[0][shift][0]` | +0.183 ns |
+
+The prior reducer worst `operand_b` → `aligned` path is split. Candidate `operand_b_reg[1]` → `ordered_reg[distance][4]` appears in the top-30 report at +1.230 ns, while the new aligned stage starts at `ordered_reg`. The extra FF costs are 72 for RMS and 102 for RoPE; DSP counts are unchanged. These OOC reports estimate routing from an unplaced netlist with no full-chip congestion or clock-tree context, so they do not establish 250 MHz full-design closure. The candidate RoPE worst path is now in the existing sum-round preparation family, not the former rounded-to-aligned cut.
