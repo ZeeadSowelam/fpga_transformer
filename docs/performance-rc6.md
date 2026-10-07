@@ -51,6 +51,8 @@ Accepted board remains RC5; no RC6 board-throughput claim yet.
 
 **Active full build: `performance-rc6-axi-validate` at 250 MHz**, RTL `47d803d`.
 Started 2026-10-07 at 11:40 PDT; synthesis then implementation run serially.
+Core synthesis passed: 91,720 LUT, 72,890 FF, 136 BRAM, 624 DSP.
+Surrounding IP/top synthesis and routed timing remain pending.
 Captured AXI command validation removes the direct parent-command-to-busy
 path while preserving valid transfer cadence (512 beats: reader 514 / writer
 515 cycles). Bounded AXI and vector-DMA checks pass; isolated synthesis is
@@ -69,6 +71,15 @@ board validation. Keep live build inputs frozen. After timing acceptance,
 run exact board fixtures, matched 8/32-input-token profiles and HP telemetry;
 choose further work from measured stalls. Preserve RC5 rollback and trial
 receipts. The 75% goal remains unachieved.
+
+## Measurement target
+
+14.25 GB/s of useful weights requires at least **13.265 tok/s** for
+1,074,216,960 weight bytes/output. At 250 MHz, ideal four-port transfers take
+67.139 ms; the target allows 75.384 ms total, leaving only 8.245 ms for
+nonweight stages and transfer losses. Compare both hardware-window and host
+useful rates; raw HP traffic alone cannot prove the goal. Existing QK6 and
+RMS II1 simulation improvements need whole-token board validation.
 
 ## Measurement commands
 
