@@ -114,6 +114,8 @@ module multihead_attention_controller_tb #(parameter integer GROUP_HEADS=1);
            (error==4 && attention_errors!==attn_fault) || (error!=4 && attention_errors))
             $fatal(1,"Child error not propagated");
         if((error==4 || error==8) && !faulted) $fatal(1,"Failed attention did not require clear");
+        if((error==1 && cycles!=2) || (error==8 && cycles!=0))
+            $fatal(1,"Descriptor/fault completion latency changed: error=%0d cycles=%0d",error,cycles);
         commands++;
         if(commands%2==0) begin
             repeat(3) @(negedge clk);
@@ -136,8 +138,9 @@ module multihead_attention_controller_tb #(parameter integer GROUP_HEADS=1);
     endtask
     initial begin
         reset_all();
-        for(integer l=0;l<30;l++) normal(l,0);
-        for(integer p=1;p<4096;p++) normal(29,p);
+        for(integer l=0;l<($test$plusargs("BOUNDED") ? 2 : 30);l++) normal(l,0);
+        if($test$plusargs("BOUNDED")) normal(29,0);
+        for(integer p=1;p<($test$plusargs("BOUNDED") ? 4 : 4096);p++) normal(29,p);
         start(0,29,4095,Q,K,V,Y); finish(2,0,0,2);
         start(0,29,4096,Q,K,V,Y); finish(1,0,0,0);
         start(0,0,2,Q,K,V,Y); finish(2,0,0,2);
@@ -165,7 +168,8 @@ module multihead_attention_controller_tb #(parameter integer GROUP_HEADS=1);
         for(integer n=0;n<20;n+=GROUP_HEADS) begin
             clear_all(); attn_fail=n; attn_fault=1<<(n%6);
             start(0,0,0,Q,K,V,Y); finish(4,10,n+GROUP_HEADS,0);
-            start(0,0,0,Q,K,V,Y); finish(8,0,0,0);
+            // Needs-clear wins even when the next descriptor is malformed.
+            start(0,63,8191,40'hfffffffff0,K,V,Y); finish(8,0,0,0);
             attn_fail=-1; clear_all(); normal(0,0);
         end
         clear_all(); start(0,0,0,Q,K,V,Y); wait(copy_pending>0); reset_all();

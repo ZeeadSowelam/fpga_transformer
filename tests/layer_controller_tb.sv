@@ -189,8 +189,9 @@ module layer_controller_tb #(parameter integer GROUP_HEADS=1);
     endtask
     initial begin
         reset_all();
-        for(integer p=0;p<5;p++) for(integer l=0;l<30;l++) normal(l,p);
-        for(integer p=5;p<4096;p++) normal(29,p);
+        for(integer p=0;p<($test$plusargs("BOUNDED") ? 2 : 5);p++)
+            for(integer l=0;l<($test$plusargs("BOUNDED") ? 2 : 30);l++) normal(l,p);
+        for(integer p=5;p<($test$plusargs("BOUNDED") ? 5 : 4096);p++) normal(29,p);
         start(0,29,4095,X,Y,W); finish(2,0);
         start(0,29,4096,X,Y,W); finish(1,0);
         start(0,0,6,X,Y,W); finish(2,0);

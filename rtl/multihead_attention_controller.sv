@@ -55,13 +55,15 @@ module multihead_attention_controller #(parameter integer GROUP_HEADS=1) (
     wire cache_ack=state==CACHE_PREPARE || state==LOOKUP_PREPARE || state==FINISH;
     wire cache_valid=state==CACHE_ISSUE || state==LOOKUP_ISSUE;
     wire [1:0] cache_op=clearing ? 2'd2 : state==LOOKUP_ISSUE ? 2'd1 : 2'd0;
-    wire [40:0] q_end={1'b0,cmd_q_addr}+QUERY_BYTES;
-    wire [40:0] y_end={1'b0,cmd_y_addr}+QUERY_BYTES;
-    wire valid_buffers=cmd_q_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
-        {1'b0,cmd_q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
-        (q_end<=CACHE_BASE || {1'b0,cmd_q_addr}>=CACHE_LIMIT) &&
-        {1'b0,cmd_y_addr}>=SCRATCH_BASE && y_end<=SCRATCH_BASE+SCRATCH_BYTES &&
-        (cmd_y_addr==cmd_q_addr || y_end<={1'b0,cmd_q_addr} || {1'b0,cmd_y_addr}>=q_end);
+    // Validate the captured descriptor in CACHE_PREPARE, after the parent has
+    // released its workspace-to-Q/Y address path at the command handshake.
+    wire [40:0] q_end={1'b0,q_addr}+QUERY_BYTES;
+    wire [40:0] y_end={1'b0,y_addr}+QUERY_BYTES;
+    wire valid_buffers=q_addr[3:0]==0 && y_addr[3:0]==0 &&
+        {1'b0,q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
+        (q_end<=CACHE_BASE || {1'b0,q_addr}>=CACHE_LIMIT) &&
+        {1'b0,y_addr}>=SCRATCH_BASE && y_end<=SCRATCH_BASE+SCRATCH_BYTES &&
+        (y_addr==q_addr || y_end<={1'b0,q_addr} || {1'b0,y_addr}>=q_end);
     kv_cache_controller cache (
         .clk(clk),.resetn(resetn),.cmd_valid(cache_valid),.cmd_ready(cache_ready),
         .cmd_op(cache_op),.cmd_layer(layer),.cmd_q_head(head),.cmd_position(position),
@@ -99,11 +101,13 @@ module multihead_attention_controller #(parameter integer GROUP_HEADS=1) (
                     q_addr<=cmd_q_addr; k_addr<=cmd_k_addr; v_addr<=cmd_v_addr; y_addr<=cmd_y_addr;
                     if(cmd_clear) state<=CACHE_PREPARE;
                     else if(faulted) begin errors<=8; done<=1; end
-                    else if(!valid_buffers || cmd_layer>=N_LAYERS || cmd_position>=MAX_CONTEXT_LEN) begin
-                        errors<=1; done<=1;
-                    end else state<=CACHE_PREPARE;
+                    else state<=CACHE_PREPARE;
                 end
-                CACHE_PREPARE: state<=CACHE_ISSUE;
+                CACHE_PREPARE: begin
+                    if(!clearing && (!valid_buffers || layer>=N_LAYERS || position>=MAX_CONTEXT_LEN)) begin
+                        errors<=1; state<=FINISH;
+                    end else state<=CACHE_ISSUE;
+                end
                 CACHE_ISSUE: if(cache_ready) state<=CACHE_WAIT;
                 CACHE_WAIT: if(cache_done) begin
                     cache_errors<=cache_result_errors; copy_errors<=cache_copy_errors;

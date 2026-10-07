@@ -15,6 +15,7 @@ def main():
     parser.add_argument('--group-heads',type=int,choices=(1,2,4),default=1)
     parser.add_argument('--reference-root',type=Path,default=ROOT)
     parser.add_argument('--dma',action='store_true',help='Run real cache COPY/attention engines against the checkpoint trace')
+    parser.add_argument('--bounded',action='store_true',help='Use a short layer/position sweep in controller tests')
     parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
     layout=json.loads((ROOT/'model/layout.json').read_text())
@@ -59,7 +60,8 @@ def main():
     sources += [f'tests/{top}.sv']
     completed=None; verified_vectors=None
     for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources]],
-                    ['xelab',top,'-generic_top',f'GROUP_HEADS={args.group_heads}','-s','multihead_sim'],['xsim','multihead_sim','-runall']]:
+                    ['xelab',top,'-generic_top',f'GROUP_HEADS={args.group_heads}','-s','multihead_sim'],
+                    ['xsim','multihead_sim','-runall',*(['-testplusarg','BOUNDED'] if args.bounded and not args.dma else [])]]:
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=out,
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
         print(result.stdout,end='',flush=True)
@@ -73,7 +75,7 @@ def main():
                 if not verified or int(verified[2])!=2560*int(verified[1]):
                     raise SystemExit('Missing complete-vector comparisons')
                 verified_vectors=int(verified[1])
-    record=dict(passed=True,group_heads=args.group_heads,commands=int(completed[1]),
+    record=dict(passed=True,group_heads=args.group_heads,bounded=args.bounded and not args.dma,commands=int(completed[1]),
                 scope=('Full grouped-query attention from rotated Q/K and V through cache and real DMA; not a complete layer or physical deployment'
                        if args.dma else 'PL multihead/cache control with behavioral engine peers; not DMA arithmetic or physical deployment'),
                 fixtures=fixture_record,
