@@ -81,7 +81,7 @@ module attention_qk_engine (
                 if (query_element[14:7]==255 || key_element[14:7]==255) errors[2]<=1;
             end
             if (valid[0])
-                product_partial<=fp32_mul_partial({selected_query,16'd0},{selected_key,16'd0});
+                product_partial<=bf16_mul_partial(selected_query,selected_key);
             if (valid[1]) product_leading<=fp32_classify_round(product_partial);
             if (valid[2]) product_round<=fp32_finish_prepare_round(product_leading);
             if (valid[3]) product_shifted<=fp32_shift_round(product_round);

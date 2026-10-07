@@ -334,6 +334,33 @@ package bitnet_fp32_pkg;
         end
     endfunction
 
+    // Exact specialization of fp32_mul_partial({a,16'd0},{b,16'd0}).
+    // BF16 inputs have sixteen zero fraction bits, so the 24x24
+    // significand product is precisely an 8x8 product followed by 32 zeros.
+    function automatic fp32_partial_t bf16_mul_partial(input logic [15:0] a, b);
+        logic [8:0] a_exponent,b_exponent;
+        logic [7:0] a_significand,b_significand;
+        logic [15:0] product;
+        begin
+            if ((a[14:7]==255 && a[6:0]!=0) || (b[14:7]==255 && b[6:0]!=0))
+                bf16_mul_partial=fp32_special(FP32_QNAN);
+            else if (a[14:7]==255)
+                bf16_mul_partial=fp32_special(b[14:0]==0 ? FP32_QNAN : {a[15]^b[15],31'h7f800000});
+            else if (b[14:7]==255)
+                bf16_mul_partial=fp32_special(a[14:0]==0 ? FP32_QNAN : {a[15]^b[15],31'h7f800000});
+            else begin
+                a_exponent=a[14:7]==0 ? 9'd1 : {1'b0,a[14:7]};
+                b_exponent=b[14:7]==0 ? 9'd1 : {1'b0,b[14:7]};
+                a_significand={a[14:7]!=0,a[6:0]};
+                b_significand={b[14:7]!=0,b[6:0]};
+                product=a_significand*b_significand;
+                bf16_mul_partial='{special:1'b0,value:32'd0,sign:a[15]^b[15],
+                                   exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
+                                   significand:{4'd0,product,32'd0}};
+            end
+        end
+    endfunction
+
     function automatic integer fp32_leading(input logic [23:0] value);
         begin
             fp32_leading=0;

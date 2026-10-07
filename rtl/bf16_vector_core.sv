@@ -207,8 +207,7 @@ module bf16_vector_core #(
                     if (square_prepared_valid) square_shifted<=fp32_shift_round(square_prepared);
                     if (square_shifted_valid) square_q<=fp32_pack_round(square_shifted);
                     if (square_lane!=8) begin
-                        square_partial<=fp32_mul_partial(bf16_to_fp32(square_element),
-                                                         bf16_to_fp32(square_element));
+                        square_partial<=bf16_mul_partial(square_element,square_element);
                         square_partial_valid<=1;
                         square_lane<=square_lane+1;
                     end else square_partial_valid<=0;
