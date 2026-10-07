@@ -9,6 +9,10 @@ installations and bitstreams. Main stays stable.
 split and registered generation token append write. Combined short vector and
 32-token generation checks pass; synthesis/route/board validation are pending.
 [Receipt](results/rc6-round-append-combined-2026-10-07/README.md).
+The isolated RoPE rounding probe confirms the old rounding path is split into
+roughly 1.7 ns segments, but the unchanged frequency multiply remains a
+4.714 ns path (OOC WNS −0.782 ns). One exact registered split-multiply repair
+is in progress before the next full build; no frequency or precision relaxation.
 The weight-buffer build described below is the unchanged preceding candidate.
 
 ## Goal and evidence
