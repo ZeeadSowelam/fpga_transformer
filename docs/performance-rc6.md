@@ -49,42 +49,25 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
-**Selected next build: `performance-rc6-head-merged` at 250 MHz.** Exact short
-head engine/DMA/continuous-stream tests pass. Merged ping-pong LUTRAM stores
-two rows while seven shared tree adders finalize columns; input remains II=1.
-Standalone per-head synthesis uses 6,636 LUT, 3,051 FF and 15 DSP (versus
-6,401/5,845/94 for bank-valid). The four-head estimate trades +940 LUT for
-11,176 fewer FF and 316 fewer DSP to reduce routing pressure. Full synthesis
-must establish integrated fit; implementation and board gain remain unverified.
-The separate-bank prototype `6275992` is parked for excessive LUT cost.
-The bank-valid 200 MHz route is still running after congestion-driven setup
-misses; preserve its final evidence. The earlier 250 MHz scale-only candidate
-passed synthesis but has not started implementation.
+**Active implementation: `performance-rc6-head-merged` at 250 MHz.** Full
+synthesis passed. Core: 96,798 LUT, 72,784 FF, 136 BRAM, 646 DSP. Versus the
+scale-only 250 MHz core: +1,205 LUT, -11,144 FF and -316 DSP. Merged ping-pong
+LUTRAM holds two head rows while seven shared tree adders finalize columns;
+input stays II=1. Exact short engine/DMA/continuous-stream tests pass.
+The candidate also includes four-port head ownership, pipelined RMS, six-row
+QK with exact single-DSP scaling, registered winner selection and HP telemetry.
 
-**Next clock trial: `performance-rc6-250`**, based on the bank-valid candidate
-plus exact single-DSP QK scaling (`dc98f86`). PL and all four HP interfaces target
-250 MHz (16 GB/s aggregate raw interface capacity). One synthesis worker may
-run alongside the 200 MHz candidate's routing; implementation follows its board
-evaluation. Generated PL/PS clock constants agree. No routed timing or board
-acceptance is claimed. At 250 MHz, the existing 5%-period setup allowance is
-**0.20 ns maximum**, with nonnegative hold/pulse slack and exact board validation.
+PL and all four HP interfaces target 250 MHz (16 GB/s aggregate raw capacity).
+At this clock the setup allowance is **0.20 ns maximum**, with nonnegative
+hold/pulse slack and exact board validation. Keep build inputs frozen; after
+acceptable final timing, run exact board fixtures, matched 8/32-input-token
+profiles and HP telemetry. Select subsequent changes from measured stalls.
 
-**Active build: `performance-rc6-bank-valid`**, full synthesis and implementation
-in one run. It combines four-port streaming head, pipelined RMS, banked integer
-accumulation, six-row QK, registered winner selection, compact per-bin valid
-bits, and registered passive HP telemetry with an 8-bit burst tracker.
-
-Exact bounded tests pass. The valid-bit dot probe saves 577 LUTs and 1,290 FFs
-per head versus epoch tags, retaining 94 DSPs; standalone timing is only an
-estimate. Monitor/MMIO tests confirm the delayed samples preserve window counts;
-final counts and drain flags settle within two clocks after activity ends.
-
-Older RMS and head-select routing trials were deliberately stopped after
-critical-path evidence identified changes now included here. Their intermediate
-reports are retained; neither trial was deployed. Keep current build inputs
-frozen. After acceptable final timing: exact board fixtures, 8/32-input-token
-profiles and HP telemetry. Choose further clock/compute changes from measured
-bottlenecks; preserve RC5 rollback and the unchanged 75% goal.
+The bank-valid 200 MHz candidate failed final timing at -0.306 ns setup,
++0.009 ns hold and +1.000 ns pulse slack; it was not deployed. The separate-bank
+prototype `6275992` is parked for excessive LUT use. The scale-only 250 MHz
+candidate passed synthesis but was superseded before implementation. Preserve
+these receipts and the RC5 rollback; the unchanged 75% goal remains unachieved.
 
 ## Measurement commands
 

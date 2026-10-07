@@ -5,10 +5,12 @@ and 646 DSPs. Relative to the scale-only 250 MHz core receipt (95,593 LUTs,
 83,928 FFs, 136 BRAM, 962 DSP), this is +1,205 LUTs, -11,144 FFs, unchanged
 BRAM, and -316 DSPs.
 
-This is the `system_control_0` core synthesis report only. Full synthesis was
-still running at capture; no implementation, timing, routing, or board result
-is established. `python3 -m tools.control_build inputs` succeeded against the
-tracked source inputs. The captured input manifest is included here.
+The utilization figures cover `system_control_0` only. Full synthesis,
+including all IP and the top-level wrapper, subsequently passed at 07:36:29 PDT
+on 2026-10-07 (process exit 0); see [completion log](full-synthesis-tail.log).
+The source-input check passed before implementation was launched from this
+completed synthesis. Placement, routing, timing and board performance remain
+unverified. The captured input manifest is included here.
 
 SHA-256:
 
