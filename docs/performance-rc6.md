@@ -93,10 +93,20 @@ from the current model layout; production addresses did not change. The older
 full-control test's MVM assertion fails identically on baseline and DDR trial;
 its focused DDR result does not claim full-control coverage.
 
-The next isolated candidate is `performance-rc6-round-append`, RTL `18f17e3`
-(receipt `6a93a9b`), based on `20b7f11` with exact RoPE and generation-append
-fixes. Its bounded vector/generation checks passed; isolated RoPE OOC timing is
-underway before another full build.
+The current isolated candidate is `performance-rc6-round-append`, RTL
+`6591a02`, based on `20b7f11` with exact RoPE rounding and generation-append
+write fixes. Bounded vector (33 cases) and generation (23 context-32 cases)
+checks passed; isolated RoPE OOC timing was +0.200 ns. Its full build was
+intentionally stopped after core synthesis exposed an area regression:
+94,887 LUT / 73,806 FF / 134 BRAM / 612 DSP versus the previous core's
+91,460 / 73,377 / 136 / 612. Vivado could not honor block-RAM style for
+`generation/tokens_reg` and mapped the 4K × 17 memory to LUTRAM, adding 3,427
+LUT and removing two BRAM. This is a resource stop, not a timing failure; the
+top-level synthesis did not complete and no placement, route, bitstream or final
+timing gate exists. [Stopped synthesis receipt](results/rc6-round-append-synthesis-2026-10-07/README.md).
+
+Sol is adding an explicit single-write-port mux for append writes. Confirm the
+intended two-BRAM mapping with bounded OOC synthesis before another full build.
 
 Evidence: [DDR pattern](results/rc6-ddr-pattern-2026-10-07/receipt.md),
 [weight buffer](results/rc6-weight-buffer-2026-10-07/receipt.md),

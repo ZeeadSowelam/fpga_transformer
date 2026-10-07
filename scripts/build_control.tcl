@@ -37,7 +37,7 @@ foreach log [glob -nocomplain [file join $output project bitnet_control.runs *_s
     set channel [open $log r]
     set synthesis_log [read $channel]
     close $channel
-    if {[regexp {Applying attribute ram_style[^\n]*not inferred as ram} $synthesis_log]} {
+    if {[regexp -line {Applying attribute ram_style.*not inferred as ram|Infeasible attribute ram_style.*block} $synthesis_log]} {
         error "Requested RAM was not inferred; inspect $log before implementation"
     }
 }
