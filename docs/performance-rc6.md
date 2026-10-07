@@ -57,12 +57,18 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active full build: `performance-rc6-weight-buffer`, RTL `74ce7a3`, 250 MHz.**
-Core and top-level synthesis passed; implementation is in placement. Core:
-91,460 LUT / 73,377 FF / 136 BRAM / 612 DSP.
-[Synthesis receipt](results/rc6-weight-buffer-synthesis-2026-10-07/README.md).
+**Terminal full build: `performance-rc6-weight-buffer`, RTL `74ce7a3`, 250 MHz.**
+Core and top-level synthesis, placement, routing and bitstream generation passed.
+The final strict timing gate failed: WNS **−0.593 ns** against the −0.20 ns
+allowance, WHS **+0.005 ns**, pulse-width WNS **+0.500 ns**. There are 7,036
+setup-failing endpoints and no hold failures or unconstrained paths. Final
+routed/post-physopt utilization is 95,202 LUT / 82,524 FF / 136 BRAM / 612 DSP;
+core synthesis was 91,460 LUT / 73,377 FF / 136 BRAM / 612 DSP. The bitstream
+was generated locally but not exported or deployed. See the [final route
+receipt](results/rc6-weight-buffer-route-2026-10-07/README.md) and [synthesis
+receipt](results/rc6-weight-buffer-synthesis-2026-10-07/README.md).
 All four short integration checks passed; all 58 recorded source hashes matched.
-Build inputs are frozen. Synthesis, routed timing and board acceptance are pending.
+Build inputs are frozen. The timing gate failed; board acceptance remains pending.
 
 - DDR diagnostic pattern registers remove seed/index arithmetic from mismatch
   comparison. Exact command cadence is unchanged (`b56f468`).
@@ -82,6 +88,11 @@ see the [combined receipt](results/rc6-weight-buffer-combined-2026-10-07/README.
 from the current model layout; production addresses did not change. The older
 full-control test's MVM assertion fails identically on baseline and DDR trial;
 its focused DDR result does not claim full-control coverage.
+
+The next isolated candidate is `performance-rc6-round-append`, RTL `18f17e3`
+(receipt `6a93a9b`), based on `20b7f11` with exact RoPE and generation-append
+fixes. Its bounded vector/generation checks passed; isolated RoPE OOC timing is
+underway before another full build.
 
 Evidence: [DDR pattern](results/rc6-ddr-pattern-2026-10-07/receipt.md),
 [weight buffer](results/rc6-weight-buffer-2026-10-07/receipt.md),
