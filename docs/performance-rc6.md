@@ -5,15 +5,16 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
-`performance-rc6-round-append`, RTL `6591a02`, combines exact RoPE rounding
+`performance-rc6-round-append`, RTL `eb1112c`, combines exact RoPE rounding
 and split multiplication with registered generation token append writes.
-Combined short vector and 32-token generation checks pass. Isolated RoPE
-synthesis improves WNS −0.782 to +0.200 ns at 250 MHz; whole-design timing
-and board throughput remain unverified. Full implementation is running on
-frozen inputs; log `build/round-append-full.log`, started 2026-10-07 about
-15:02 PDT.
-[Receipt](results/rc6-round-append-combined-2026-10-07/README.md).
-The weight-buffer build below is the completed, rejected predecessor.
+The append RAM now has one explicit write port: full-depth standalone synthesis
+restores 2 BRAM, and the combined 23-command/32-token scheduler check passes.
+The prior vector check covers the unchanged RoPE/package sources. Isolated
+RoPE WNS improves −0.782 to +0.200 ns at 250 MHz. Full implementation of this
+repair is next; no board throughput claim exists.
+The preceding attempt was intentionally stopped for a LUTRAM regression;
+its receipt remains below. The build guard now rejects that warning.
+[Combined checks](results/rc6-round-append-combined-2026-10-07/README.md).
 
 ## Goal and evidence
 
