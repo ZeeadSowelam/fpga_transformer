@@ -5,10 +5,11 @@ BRAM tiles, and 624 DSPs. Compared with the merged-head core receipt
 (96,798 LUTs, 72,784 FFs, 136 BRAM, 646 DSP), this is -816 LUTs, -359 FFs,
 unchanged BRAM, and -22 DSPs.
 
-This is core-only synthesis evidence. The full synthesis flow was still running
-at capture; no integrated resource total, implementation, timing, routing,
-board result, or performance gain is established. `python3 -m
- tools.control_build inputs` succeeded for the tracked source inputs. The
+The utilization figures cover the core only. Full synthesis, including the
+remaining IP and top-level wrapper, subsequently passed at 08:17:53 PDT on
+2026-10-07 (process exit 0); see [completion log](full-synthesis-tail.log).
+`python3 -m tools.control_build inputs` passed before implementation launched.
+Placement, routing, timing and board performance remain unverified. The
 captured input manifest is included here.
 
 SHA-256:

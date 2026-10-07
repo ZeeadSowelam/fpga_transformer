@@ -49,18 +49,19 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
-**Next candidate: `performance-rc6-bf16-mul` at 250 MHz**, adding exact 8x8
+**Active implementation: `performance-rc6-bf16-mul` at 250 MHz**, adding exact 8x8
 BF16-significand multiplies in weighted-V, QK dot and RMS squaring to the
 merged-head design. Arithmetic latency and FP32 rounding remain unchanged.
 85,792 partial-equivalence comparisons and bounded weighted-V, QK, grouped-QK
 and full-width vector tests pass. Weighted-V standalone synthesis removes the
 DSP cascade: -365 LUT, -131 FF, -8 DSP, and unplaced 4 ns slack improves from
--0.377 to +0.108 ns. Full synthesis must establish integrated fit and timing.
+-0.377 to +0.108 ns. Full synthesis passed; core resources are 95,982 LUT,
+72,425 FF, 136 BRAM and 624 DSP. Routed timing remains unverified.
 
-The preceding `performance-rc6-head-merged` candidate remains in routing.
-Its placed resources are 100,681 LUT, 81,747 FF, 136 BRAM and 646 DSP; initial
-routed setup estimate was -1.142 ns. Saved placement paths identified the
-multiplier repair above, alongside remaining control/reset/rounding paths.
+The preceding `performance-rc6-head-merged` route was deliberately stopped
+after intermediate setup slack worsened to -1.799 ns. Its placed paths
+identified the repaired multiply and remaining control/reset/rounding paths.
+This is a stopped trial, not a completed timing report or board result.
 The earlier bank-valid 200 MHz candidate failed final setup at -0.306 ns and
 was not deployed. Separate-bank head storage is parked for excessive LUT use.
 
