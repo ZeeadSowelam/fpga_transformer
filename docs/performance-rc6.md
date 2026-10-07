@@ -49,22 +49,21 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5; no RC6 board-throughput claim yet.
 
-**Active full build: `performance-rc6-axi-validate` at 250 MHz**, RTL `47d803d`.
-Started 2026-10-07 at 11:40 PDT; synthesis then implementation run serially.
-Core synthesis passed: 91,720 LUT, 72,890 FF, 136 BRAM, 624 DSP.
-Full synthesis passed at 11:48 PDT; implementation is running.
-Routed timing and board acceptance remain pending.
-Captured AXI command validation removes the direct parent-command-to-busy
-path while preserving valid transfer cadence (512 beats: reader 514 / writer
-515 cycles). Bounded AXI and vector-DMA checks pass; isolated synthesis is
-not proof of routed timing. [Repair evidence](results/rc6-axi-validate-2026-10-07/validation.md).
+**Next synthesis: `performance-rc6-attn-dma` at 250 MHz**, RTL `9536bbc`.
+This combines the captured AXI validation repair with exact RMS/RoPE add
+ordering/alignment pipeline splits, captured grouped-attention DMA validation,
+and a one-cycle epsilon-add split. Bounded tests pass through 32 input tokens
+and full 2560/6912-element vector widths. Valid DMA cadence is unchanged;
+RMS/RoPE pipeline latency costs are recorded in the linked receipts.
 
-This includes captured attention validation and a two-entry matvec result
-FIFO. Their combined predecessor completed full synthesis with core usage
-91,641 LUT, 72,863 FF, 136 BRAM and 624 DSP; implementation was held for
-this AXI repair. The preceding issue-round build finished routing at setup
-−1.102 ns, hold +0.001 ns, pulse +0.500 ns and was rejected. Its worst path
-crossed parent command logic and AXI validation. No RC6 image is deployed.
+The preceding AXI-validation build completed synthesis (core: 91,720 LUT,
+72,890 FF, 136 BRAM, 624 DSP) and is finishing routing. Post-physical-
+optimization setup was −0.603 ns, led by grouped DMA descriptor validation;
+final routed timing remains pending. No RC6 image is deployed.
+
+Evidence: [DMA/epsilon](results/rc6-attn-dma-2026-10-07/receipt.md),
+[exact add splits](results/rc6-add-align-2026-10-07/receipt.md),
+[preceding placed paths](results/rc6-axi-validate-2026-10-07/postphys-probe/source-families.tsv).
 
 PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
