@@ -37,7 +37,7 @@ Base commit: `019a906`. Baseline `rtl/lm_head_stream_dot.sv` SHA-256:
 Candidate SHA-256:
 `d5b5ddc4200e788efffcd150dc9d258a409a9a8626e0534ef761376e6b408176`.
 
-No synthesis, routed timing, or board test was performed in this worktree.
+No full-design route or board test was performed in this worktree.
 
 ## Standalone synthesis
 
@@ -50,3 +50,19 @@ This is unplaced OOC evidence, not integrated timing closure. Probe source is
 - `probe-run.tcl` SHA-256: `c70d2c673e83dcc6436b55f82650e6deecb6a4f89dd8379fa804b5f2faff6c96`
 - `probe-utilization.rpt` SHA-256: `bc0e18312cf6759fd9d0b33796cb2f8f2c2cb43de85b6786bf9547c0a0aabcd3`
 - `probe-timing.rpt` SHA-256: `cce4f7b7832567bb87852256d30ef8001bf8978b6858e4f51ade62bb4bc57d49`
+
+## Core-only integrated synthesis receipt
+
+The current `system_control_0` core utilization report (Vivado 2025.2,
+`xck26-sfvc784-2LV-c`, 2026-10-07 05:56:47) records 95,817 LUTs, 84,047
+flip-flops, 136 BRAM tiles, and 964 DSPs. Compared with head-select core
+totals of 98,781 LUTs, 89,284 flip-flops, 136 BRAM tiles, and 964 DSPs, this
+is -2,964 LUTs, -5,237 flip-flops, with BRAM and DSP counts unchanged. This
+is a core-only report; full-design synthesis was still running and configured
+to proceed automatically into implementation. No final route or board result
+is claimed.
+
+The archived utilization report SHA-256 is
+`f40133936d65d516b71299d1d4e5747471b47f12679cb5c06dce056391402476`; the
+complete build input manifest `synthesis-inputs.json` SHA-256 is
+`b148a7b3f6ea5b2d5fd8eb753f9d9576b84bd2461cd8286b6bbc044452c08822`.
