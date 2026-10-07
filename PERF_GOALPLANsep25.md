@@ -32,10 +32,12 @@ Prioritize measured bottlenecks and payoff; these are experiments, not requireme
 - Compare matched-context tok/s, TTFT, bandwidth and stalls. Keep repeatable
   gains with correct output; record timing, build identity and results.
 - A small negative setup margin is acceptable after exact board validation:
-  at most **0.25 ns at 200 MHz**, with nonnegative hold/pulse-width slack.
-  Record the analyzed timing corner and test conditions; cooler operation alone
-  does not prove correctness. Label exceptions **board-validated, not timing-closed**.
-  Reassess the explicit margin before increasing frequency.
+  cap the miss at **5% of the clock period: 0.25 ns at 200 MHz or 0.20 ns at
+  250 MHz**; hold/pulse-width slack must remain nonnegative. Keep worst-case
+  timing analysis enabled and record its temperature/voltage corner alongside
+  board test conditions. Accept only correct, repeatable FPGA results; label
+  exceptions **board-validated, not timing-closed**. Cooler operation alone
+  does not establish correctness.
 
 ## Subagents — use only as needed
 
