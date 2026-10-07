@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module generation_controller_tb;
+module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPEND=1);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,append_valid=0,cmd_valid=0,cmd_clear=0,ack=0,output_ready=0;
     logic [31:0] append_token=0;
@@ -14,15 +14,20 @@ module generation_controller_tb;
     logic dec_done=0,dec_error=0,head_done=0,head_error=0;
     logic [12:0] dec_prefix=0; logic [31:0] head_token=0;
     integer tick=0,ddelay=0,hdelay=0,dec_calls=0,head_calls=0;
-    integer expected[0:4095],expected_outputs[0:4095];
+    integer expected[0:CONTEXT-1],expected_outputs[0:CONTEXT-1];
     integer model_append=0,model_process=0,produced=0,consumed=0,checks=0;
     logic pending_clear;
     integer mode=0,forced_token=0;
     logic held=0; logic [31:0] held_token;
     wire dec_cmd_ready=ddelay==0 && tick%3!=0;
     wire head_cmd_ready=hdelay==0 && tick%5!=0;
-    generation_controller #(.OUTPUT_DEPTH(2)) dut(.*,
+    generation_controller #(.CONTEXT(CONTEXT),.OUTPUT_DEPTH(2)) dut(.*,
         .dec_result_addr(40'h859165000));
+    if(PIPELINED_APPEND) begin : append_write_exclusion
+        always @(posedge clk)
+            if(resetn && dut.append_write_valid && dut.push)
+                $fatal(1,"External append RAM write overlapped generated push");
+    end
     always @(posedge clk) begin
         tick<=tick+1;
         if(!resetn) begin
@@ -72,7 +77,7 @@ module generation_controller_tb;
                 if(consumed>=produced || output_token!=expected_outputs[consumed]) $fatal(1,"Output order/token");
                 consumed++;
             end
-            if(append_position>4096 || processing_position>append_position) $fatal(1,"Cursor invariant");
+            if(append_position>CONTEXT || processing_position>append_position) $fatal(1,"Cursor invariant");
         end
     end
     task automatic reset;
@@ -131,16 +136,40 @@ module generation_controller_tb;
         mode=1;start(0,1);finish();
         if(!faulted || !output_valid || append_position!=2) $fatal(1,"Failed clear discarded context/output");
         mode=0;start(0,1);finish();if(faulted || output_valid || append_position) $fatal(1,"Clear recovery");
-        reset();for(integer i=0;i<4095;i++) append(i%100);
+        // One append per clock, then start on the very next clock while the
+        // final accepted token is still waiting for its BRAM write.
+        reset();
+        @(negedge clk); append_valid=1;
+        for(integer i=0;i<8;i++) begin
+            append_token=200+i;
+            #1;if(!append_ready) $fatal(1,"Consecutive append blocked");
+            expected[model_append]=append_token;model_append++;
+            @(negedge clk);
+        end
+        append_valid=0;cmd_limit=1;cmd_clear=0;cmd_valid=1;
+        @(negedge clk);cmd_valid=0;
+        finish();drain();
+        if(errors || dec_calls!=8 || processing_position!=8 || append_position!=9)
+            $fatal(1,"Immediate start after append lost final token");
+        // Establish a known BRAM word, then reset with a different append to
+        // that address still pending. Reset must cancel its delayed write.
+        reset();append(21);append(22);reset();append(31);append(32);
+        resetn=0;repeat(4) @(negedge clk);
+        if($test$plusargs("CHECK_APPEND_PIPELINE") && dut.tokens[1]!==17'd22)
+            $fatal(1,"Reset committed a pending append write");
+        resetn=1;repeat(2) @(negedge clk);
+        append(8);output_ready=1;start(1,0);finish();drain();
+        if(errors) $fatal(1,"Pending-write reset recovery");
+        reset();for(integer i=0;i<CONTEXT-1;i++) append(i%100);
         output_ready=1;start(5,0);finish();drain();
-        if(stop_reason!=3 || append_position!=4096 || processing_position!=4095 || generated_count!=1 || dec_calls!=4095) $fatal(1,"Context capacity/wrap");
+        if(stop_reason!=3 || append_position!=CONTEXT || processing_position!=CONTEXT-1 || generated_count!=1 || dec_calls!=CONTEXT-1) $fatal(1,"Context capacity/wrap");
         if(append_ready) $fatal(1,"Full append accepted");start(1,0);finish();if(errors!=1) $fatal(1,"Full generation accepted");
         reset();append(9);start(1,0);wait(ddelay>0);reset();
         if(busy || done || output_valid || append_position) $fatal(1,"Joint active reset");
         append(8);output_ready=1;start(1,0);finish();drain();if(errors) $fatal(1,"Reset recovery");
         reset();append(8);start(1,0);wait(hdelay>0);reset();
         if(busy || done || output_valid || append_position) $fatal(1,"Head active joint reset");
-        $display("PASS: %0d generation commands; multi-turn, stalls, errors, full 4096 context and reset",checks);$finish;
+        $display("PASS: %0d generation commands; multi-turn, stalls, errors, full %0d context and reset",checks,CONTEXT);$finish;
     end
     initial begin #20000000;$fatal(1,"Watchdog");end
 endmodule

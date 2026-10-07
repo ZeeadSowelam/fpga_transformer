@@ -43,6 +43,9 @@ module generation_controller #(
     (* ram_style="block" *) logic [16:0] tokens[0:CONTEXT-1];
     (* ram_style="distributed" *) logic [16:0] outputs[0:OUTPUT_DEPTH-1];
     logic [16:0] token_read,selected;
+    logic append_write_valid;
+    logic [12:0] append_write_addr;
+    logic [16:0] append_write_data;
     logic [PTR-1:0] read_ptr,write_ptr;
     logic [PTR:0] output_count;
     logic clearing;
@@ -67,8 +70,20 @@ module generation_controller #(
 
     // Neither RAM contents nor data registers require reset; validity is owned
     // by cursors/FIFO count. The synchronous token read infers block RAM.
+    // Capture the accepted append before writing BRAM. A following start enters
+    // READ_TOKEN only after this pending write has committed.
     always_ff @(posedge clk) begin
-        if(resetn && append_valid && append_ready) tokens[append_position]<=append_token[16:0];
+        if(!resetn) append_write_valid<=0;
+        else begin
+            append_write_valid<=append_valid && append_ready;
+            if(append_valid && append_ready) begin
+                append_write_addr<=append_position;
+                append_write_data<=append_token[16:0];
+            end
+        end
+    end
+    always_ff @(posedge clk) begin
+        if(resetn && append_write_valid) tokens[append_write_addr]<=append_write_data;
         else if(resetn && push) tokens[append_position]<=selected;
         if(state==READ_TOKEN) token_read<=tokens[processing_position];
         if(resetn && push) outputs[write_ptr]<=selected;
