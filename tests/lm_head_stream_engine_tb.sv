@@ -10,8 +10,33 @@ module lm_head_stream_engine_tb;
     logic weight_valid=0,weight_last=0,weight_ready;
     logic logit_valid,logit_last,logit_ready=1;
     integer received=0,first;
+    integer completed_product_rows=0,finalizer_age=-1;
     localparam logic [127:0] ONES={8{16'h3f80}};
     lm_head_engine dut(.*);
+    always @(posedge clk) if(resetn) begin
+        if(dut.dot.out_valid) finalizer_age=-1;
+        else if(finalizer_age>=0) begin
+            finalizer_age=finalizer_age+1;
+            if(finalizer_age>60) $fatal(1,"serialized finalizer exceeded 60 clocks");
+        end
+        if(dut.dot.fin_state==dut.dot.FIN_PAIR &&
+           dut.dot.final_bank===dut.dot.write_bank)
+            $fatal(1,"finalizer read bank overlaps current write bank");
+        if(dut.dot.valid[3] && dut.dot.first_pipe[3] &&
+           dut.dot.write_bank!==1'(completed_product_rows))
+            $fatal(1,"first product used wrong ping-pong bank");
+        if(dut.dot.valid[3] && dut.dot.last_pipe[3]) begin
+            logic old_bank;
+            old_bank=dut.dot.write_bank;
+            if(dut.dot.fin_state!=dut.dot.FIN_IDLE)
+                $fatal(1,"last product reached occupied finalizer");
+            completed_product_rows=completed_product_rows+1;
+            finalizer_age=0;
+            #1;
+            if(dut.dot.final_bank!==old_bank || dut.dot.write_bank===old_bank)
+                $fatal(1,"completed row bank was not reserved and swapped");
+        end
+    end
     always @(posedge clk) if(resetn && logit_valid && logit_ready) begin
         if(logit_data!==(received==1 ? 16'h0000 : 16'h4520) ||
            logit_index!==32'(first+received) ||
@@ -21,6 +46,8 @@ module lm_head_stream_engine_tb;
     end
     task automatic start(input integer start_row);
         first=start_row; received=0;
+        completed_product_rows=0;
+        finalizer_age=-1;
         @(negedge clk); cmd_first_row=32'(start_row); cmd_rows=3; cmd_valid=1;
         @(negedge clk); cmd_valid=0;
         for(integer i=0;i<320;i++) begin
