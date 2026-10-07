@@ -49,20 +49,17 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
-**Active implementation: `performance-rc6-bf16-mul` at 250 MHz**, adding exact 8x8
-BF16-significand multiplies in weighted-V, QK dot and RMS squaring to the
-merged-head design. Arithmetic latency and FP32 rounding remain unchanged.
-85,792 partial-equivalence comparisons and bounded weighted-V, QK, grouped-QK
-and full-width vector tests pass. Weighted-V standalone synthesis removes the
-DSP cascade: -365 LUT, -131 FF, -8 DSP, and unplaced 4 ns slack improves from
--0.377 to +0.108 ns. Full synthesis passed; core resources are 95,982 LUT,
-72,425 FF, 136 BRAM and 624 DSP. Post-placement optimization gives -1.025 ns
-setup slack; final routed timing remains unverified. The measured worst paths
-now include AXI burst-size selection feeding address increments, head rounding,
-and control routing. Two bounded, isolated repairs are in progress: registered
-AXI burst preparation (`performance-rc6-axi-issue`) and exact grouped leading-bit/
-sticky rounding (`performance-rc6-round-groups`). Keep only verified repairs;
-do not change the running implementation inputs.
+**Active synthesis: `performance-rc6-issue-round` at 250 MHz**, combining exact
+BF16 multiply specialization, registered AXI burst preparation and grouped
+LM-head rounding. The combined head-DMA test passes 37 commands. Standalone
+64-beat AXI transfers add one startup clock without measured steady-state loss;
+rounder OOC LUTs fall 2,461→1,283 per lane, with unchanged exact results and
+pipeline depth. These are bounded simulation/OOC results, not board gains.
+
+The preceding BF16-only candidate is completing implementation; routed estimates
+remain far outside the 0.20 ns allowance. Its post-placement critical paths
+motivated these two repairs. Keep both running builds' inputs frozen; obtain
+full synthesis resources and routed timing before any deployment.
 
 The preceding `performance-rc6-head-merged` route was deliberately stopped
 after intermediate setup slack worsened to -1.799 ns. Its placed paths

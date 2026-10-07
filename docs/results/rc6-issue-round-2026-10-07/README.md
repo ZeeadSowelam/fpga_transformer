@@ -1,0 +1,15 @@
+# Combined AXI issue and grouped rounding candidate
+
+RTL commit: `40ac1e9` on `performance-rc6-issue-round`; subsequent changes are documentation only.
+Combines registered AXI burst preparation with exact grouped LM-head rounding,
+on the BF16 multiply candidate. Both repairs preserve arithmetic and protocol
+behavior; the AXI interface adds one startup preparation clock for production
+64-beat transfers.
+
+The combined `tools.sim_lm_head_dma` run passed 37 commands, covering exact
+logits/argmax, canaries, AXI faults and reset. This exercises both changed
+modules together; see `combined-head-dma.json`. Standalone test and unplaced
+OOC comparisons remain in the sibling AXI-issue and round-groups receipts.
+
+Full synthesis at 250 MHz has started. Full-design resources, routed timing,
+FPGA correctness and measured bandwidth remain unverified. RC5 stays installed.
