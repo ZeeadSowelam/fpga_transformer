@@ -89,6 +89,11 @@ nonweight stages and transfer losses. Compare both hardware-window and host
 useful rates; raw HP traffic alone cannot prove the goal. Existing QK6 and
 RMS II1 simulation improvements need whole-token board validation.
 
+After exact board acceptance, profile attention before widening more hardware.
+The shared softmax processes heads serially, and ordinary exponentials submit
+13 sequential FMAs. This is a bottleneck hypothesis from RTL and bounded
+component profiles, not a measured RC6 board limit; use stage sampling first.
+
 ## Measurement commands
 
 Use `tools.generation_profile --contexts 8 32 --decode-tokens 8 --repeats 2
