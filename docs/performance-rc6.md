@@ -21,12 +21,20 @@ or deployed. Final utilization is 95,417 LUT / 83,257 FF / 136 BRAM / 612 DSP.
 The final worst path is vector-core `first_shifted_reg` to `first_fp32_reg`,
 4.467 ns with 3.405 ns routed delay. See the [terminal route receipt](results/rc6-quant-operand-route-2026-10-07/README.md).
 
+A read-only post-route path-family probe found vector `fp32_pack_round` at
+−0.747 ns, MVM result-address-to-error at −0.744 ns, reset-to-coefficient
+BRAM-enable at −0.740 ns, vector product at −0.732 ns, and head-partition busy
+at −0.723 ns. Based on those families, the selected next experiment is a
+shared `fp32_pack_round` combinational carry/exponent restructuring from base
+`0386374`, with no precision or latency change intended. It is an architecture
+selection only; no timing gain is claimed. The family extraction sampled the
+top 2,000 setup paths and is not exhaustive. See the [path-probe receipt](results/rc6-quant-operand-path-probe-2026-10-07/README.md).
+
 The core synthesis checkpoint passed: **91,631 LUT / 74,267 FF / 136 BRAM /
 612 DSP**, with the generation token store inferred as two RAMB36 blocks. This
 is +100 LUT / +611 FF versus the preceding core checkpoint, with BRAM and DSP
-unchanged. Top-level synthesis and implementation are still running; this
-checkpoint is not timing or board acceptance. See the [core synthesis
-receipt](results/rc6-quant-operand-synthesis-2026-10-07/README.md).
+unchanged. This is a core synthesis checkpoint, not timing or board acceptance.
+See the [core synthesis receipt](results/rc6-quant-operand-synthesis-2026-10-07/README.md).
 
 Candidate-only 250 MHz synthesis: head setup +0.927 ns, quantizer +0.380 ns.
 Softmax's new stages have positive slack; its unchanged exponential FMA leaves
@@ -140,8 +148,9 @@ delay (2.768 ns logic, 1.378 ns route). The earlier routed report instead had
 a head-DMA controller path worst; use the post-route-physopt report for the
 final path choice. The current `performance-rc6-quant-operand` candidate adds
 an elastic decoded operand stage in `bf16_quant_element` alongside the
-softmax and captured-head changes. Functional and standalone synthesis
-checks are complete; see Current candidate above for the live full build.
+softmax and captured-head changes. Functional and standalone synthesis checks
+are complete; its terminal full-build result is recorded in Current candidate
+above.
 
 [Repaired core synthesis receipt](results/rc6-round-append-bram-synthesis-2026-10-07/README.md), [final route receipt](results/rc6-round-append-bram-route-2026-10-07/README.md).
 
