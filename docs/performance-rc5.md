@@ -37,3 +37,12 @@ No long simulations or long-context runs. Use short FPGA checks with **at most
 experiments honestly. Root Astra medium owns architecture; Luna high handles
 bounded scripting/verification, Sol high only chosen heavy RTL implementation.
 Main stays stable; push this branch and its progress to GitHub.
+
+## Current checkpoint
+
+The 64-beat candidate (`e4bb459`) passed 37 bounded LM-head DMA commands,
+including exact logits/argmax, 4 KiB boundary splitting, stalls, faults and reset.
+A canonical full Vivado build is running from this worktree:
+`build/rc5-burst64-console.log`; generated project under `build/control/project/`.
+Main's documentation-only follow-up `957850d` is merged. No new FPGA deployment
+or speedup is claimed until routed timing and matched board output pass.
