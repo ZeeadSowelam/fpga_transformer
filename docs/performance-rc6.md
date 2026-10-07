@@ -45,5 +45,26 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 ## Current work
 
-Four-port head implementation and passive command-window counters are underway.
+Four-port head and passive command-window counters are committed in `6b38743`.
+Bounded ownership/arithmetic/monitor checks passed; full synthesis is running
+(`build/rc6-head4-console.log`). Check actual resource fit before routing.
 No RC6 bitstream, board result or DDR-utilization improvement is claimed yet.
+
+## Measurement commands
+
+Use `tools.generation_profile --contexts 8 32 --decode-tokens 8 --repeats 2
+--stage-sampling` on the board after exact fixture checks. Copy its JSON and run:
+
+```bash
+.venv/bin/python -m tools.generation_bandwidth_report build/board/rc6-profile.json \
+  --output build/board/rc6-bandwidth.json
+```
+
+New firmware capability bit 15 exposes read-only HP telemetry: magic at 0x900,
+window cycles at 0x904, overflow/protocol flags at 0x908; four port blocks at
+0x920 + 0x20*p contain read beats, write beats, read backpressure, outstanding
+read/no-data cycles and address stalls (32-bit fields, offsets 0/4/8/12/16).
+Counters reset on accepted generation command, cover all busy cycles, saturate
+and freeze when done. Old firmware is never probed at unsupported addresses.
+The report rejects incomplete or inconsistent counters; `passed` means valid
+measurement, **not achievement of the 75% goal**.

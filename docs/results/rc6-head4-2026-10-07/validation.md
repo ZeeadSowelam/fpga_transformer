@@ -30,3 +30,10 @@ without a model checkpoint. The reusable HP3 test is in
 `tests/head4_ownership_tb.sv`; its runner compiles the control project's source
 list in an isolated temporary directory and adds the bandwidth monitor if the
 source list has not yet been updated.
+
+Passive monitor integration: bounded HDL test covers stalls, concurrent AR/RLAST,
+window reset/freeze, invalid traffic and overflow. `tools/run_bandwidth_mmio.py`
+passed against the actual controller, checking capability/magic, all four
+read ports, HP3 writes and HP0 address stall through MMIO. Seven host transport
+and reporting tests pass, including RC5 compatibility and counter conservation.
+These are protocol/measurement checks; physical RC6 inference remains untested.
