@@ -26,6 +26,9 @@ module attention_qk_engine (
                               FINISH_PREPARE_SCORE,SHIFT_SCORE,ROUND_SCORE,PACK_SCORE,EMIT} state_t;
     state_t state;
     logic [2047:0] query;
+    logic [127:0] q_capture_data;
+    logic [3:0] q_capture_beat;
+    logic q_capture_valid;
     // One asynchronous 128-bit read and one synchronous write. A final short
     // batch issues zero-valued dummy rows without reading extra K stream beats.
     (* ram_style = "distributed" *) logic [127:0] key_words [0:95];
@@ -66,6 +69,7 @@ module attention_qk_engine (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; out_score<=0;
+            q_capture_valid<=0;
             tokens<=0; position<=0; token<=0; beat<=0; element<=0;
             load_lane<=0; issue_lane<=0; emit_lane<=0; batch_count<=0;
             valid<=0; product<=0;
@@ -73,6 +77,12 @@ module attention_qk_engine (
             for (integer i=0;i<6;i++) total[i]<=0;
         end else begin
             if (ack) done<=0;
+            q_capture_valid<=q_valid && q_ready;
+            if (q_valid && q_ready) begin
+                q_capture_data<=q_data;
+                q_capture_beat<=beat;
+            end
+            if (q_capture_valid) query[q_capture_beat*128+:128]<=q_capture_data;
             valid<={valid[9:0],state==ISSUE};
             lane[0]<=issue_lane;
             for (integer i=1;i<11;i++) lane[i]<=lane[i-1];
@@ -110,7 +120,6 @@ module attention_qk_engine (
                     end
                 end
                 LOAD_Q: if (q_valid) begin
-                    query[beat*128+:128]<=q_data;
                     if (q_last!=(beat==15)) errors[1]<=1;
                     beat<=beat+1;
                     if (beat==15) begin
