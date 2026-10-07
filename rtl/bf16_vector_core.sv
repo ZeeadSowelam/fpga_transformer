@@ -137,8 +137,6 @@ module bf16_vector_core #(
     wire [31:0] operand_a=operation==OP_RELU2 ? bf16_to_fp32(clamped) : bf16_to_fp32(element);
     wire [31:0] operand_b=operation==OP_RELU2 ? bf16_to_fp32(clamped)
                           : operation==OP_RMSNORM ? out_inverse : bf16_to_fp32(partner);
-    wire [31:0] second_a=bf16_to_fp32(first_bf16);
-    wire [31:0] second_b=bf16_to_fp32(weight_pipe[8]);
     wire [15:0] final_result=normalizing ? fp32_to_bf16(second_fp32) : result_pipe[12];
 
     assign cmd_ready=resetn && !busy;
@@ -288,7 +286,7 @@ module bf16_vector_core #(
                     first_bf16<=fp32_to_bf16(first_fp32);
                     result_pipe[8]<=operation==OP_COPY ? carry_pipe[7] : fp32_to_bf16(first_fp32);
                     for (integer i=9;i<13;i++) result_pipe[i]<=result_pipe[i-1];
-                    second_partial_q<=fp32_mul_partial(second_a,second_b);
+                    second_partial_q<=bf16_mul_partial(first_bf16,weight_pipe[8]);
                     second_prepared<=fp32_prepare_round(second_partial_q);
                     second_shifted<=fp32_shift_round(second_prepared);
                     second_fp32<=fp32_pack_round(second_shifted);

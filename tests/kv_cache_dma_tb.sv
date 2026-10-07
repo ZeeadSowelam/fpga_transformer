@@ -63,7 +63,7 @@ module kv_cache_dma_tb;
     );
     axi_test_memory #(.ADDRESS_BITS(20)) mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr),.arlen(m_axi_arlen),.arsize(m_axi_arsize),.arburst(m_axi_arburst),.arid(m_axi_arid),.arcache(m_axi_arcache),.arprot(m_axi_arprot),.arlock(m_axi_arlock),.arqos(m_axi_arqos),.arvalid(m_axi_arvalid),.arready(m_axi_arready),.rdata(m_axi_rdata),.rresp(m_axi_rresp),.rid(m_axi_rid),.rlast(m_axi_rlast),.rvalid(m_axi_rvalid),.rready(m_axi_rready),.awaddr(m_axi_awaddr),.awlen(m_axi_awlen),.awsize(m_axi_awsize),.awburst(m_axi_awburst),.awid(m_axi_awid),.awcache(m_axi_awcache),.awprot(m_axi_awprot),.awlock(m_axi_awlock),.awqos(m_axi_awqos),.awvalid(m_axi_awvalid),.awready(m_axi_awready),.wdata(m_axi_wdata),.wstrb(m_axi_wstrb),.wlast(m_axi_wlast),.wvalid(m_axi_wvalid),.wready(m_axi_wready),.bresp(m_axi_bresp),.bid(m_axi_bid),.bvalid(m_axi_bvalid),.bready(m_axi_bready));
     localparam integer MASK=(1<<20)-1;
-    localparam logic [39:0] CACHE=40'h846521000,SCRATCH=40'h859121000;
+    localparam logic [39:0] CACHE=40'h840275000,SCRATCH=40'h852e75000;
     localparam logic [39:0] K=SCRATCH+40'h60ff0,V=SCRATCH+40'h70ff0;
     localparam logic [127:0] CANARY=128'h1234a55a1234a55a1234a55a1234a55a;
     integer ticks=0,commands=0,reads=0,writes=0,before_reads,before_writes;

@@ -13,11 +13,12 @@ from tools.fetch_model import sha256
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dma',action='store_true',help='Connect the real vector DMA and queued AXI memory')
+    parser.add_argument('--bounded',action='store_true',help='Limit behavioral cache prefix tests to four tokens')
     parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args()
     layout=json.loads((ROOT/'model/layout.json').read_text())
     cache=layout['kv_cache']
-    if cache['shape']!=[30,2,5,4096,128] or cache['offset']!=1179783168 or cache['bytes']!=314572800:
+    if cache['shape']!=[30,2,5,4096,128] or cache['offset']!=1076318208 or cache['bytes']!=314572800:
         raise ValueError('Update the independent test address oracle for the changed model layout')
     top='kv_cache_dma_tb' if args.dma else 'kv_cache_controller_tb'
     out=ROOT/('build/kv_cache_dma_sim' if args.dma else 'build/kv_cache_sim')
@@ -36,7 +37,7 @@ def main():
     for command in [
         ['xvlog','--sv',*[str(ROOT/p) for p in sources]],
         ['xelab',top,'-s','kv_cache_sim'],
-        ['xsim','kv_cache_sim','-runall'],
+        ['xsim','kv_cache_sim','-runall',*(['-testplusarg','BOUNDED'] if args.bounded and not args.dma else [])],
     ]:
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=out,
                               stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)

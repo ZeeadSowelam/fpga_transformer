@@ -42,10 +42,10 @@ module bf16_rope_pair (
                 cos_operand<=in_cos; sin_operand<=in_sin;
             end
             if (valid[0]) begin
-                products[0]<=fp32_mul_partial({low_operand,16'd0},{cos_operand,16'd0});
-                products[1]<=fp32_mul_partial({~high_operand[15],high_operand[14:0],16'd0},{sin_operand,16'd0});
-                products[2]<=fp32_mul_partial({high_operand,16'd0},{cos_operand,16'd0});
-                products[3]<=fp32_mul_partial({low_operand,16'd0},{sin_operand,16'd0});
+                products[0]<=bf16_mul_partial(low_operand,cos_operand);
+                products[1]<=bf16_mul_partial({~high_operand[15],high_operand[14:0]},sin_operand);
+                products[2]<=bf16_mul_partial(high_operand,cos_operand);
+                products[3]<=bf16_mul_partial(low_operand,sin_operand);
             end
             if (valid[1]) for (integer i=0;i<4;i++) product_classified[i]<=fp32_classify_round(products[i]);
             if (valid[2]) for (integer i=0;i<4;i++) product_prepared[i]<=fp32_finish_prepare_round(product_classified[i]);

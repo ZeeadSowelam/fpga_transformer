@@ -19,7 +19,7 @@ module kv_cache_controller_tb;
     logic [6:0] copy_result_errors=0;
     kv_cache_controller dut(.*);
 
-    localparam logic [39:0] DDR=40'h800000000,CACHE=DDR+1179783168;
+    localparam logic [39:0] DDR=40'h800000000,CACHE=DDR+1076318208;
     localparam logic [39:0] LIMIT=40'h880000000,CACHE_END=CACHE+314572800;
     localparam logic [39:0] K=CACHE_END+4096,V=CACHE_END+8192;
     integer ticks=0,commands=0,issued=0,pending=0,fail_at=-1;
@@ -126,15 +126,20 @@ module kv_cache_controller_tb;
         reset_all();
         for(integer l=0;l<30;l++) lookup(l,0,0,2);
         // Cover every layer and all 20-to-5 grouped-query mappings.
-        for(integer l=0;l<30;l++) begin
+        for(integer l=0;l<($test$plusargs("BOUNDED") ? 2 : 30);l++) begin
             append(l,0);
             for(integer h=0;h<20;h++) lookup(l,0,h,0);
             lookup(l,1,0,2);
             reject_append(l,0,2,K,V); reject_append(l,2,2,K,V);
         end
-        // Exhaust the full position range; no truncation or wrap at 4096.
-        for(integer p=1;p<4096;p++) begin append(29,p); lookup(29,p,p%20,0); end
-        for(integer h=0;h<20;h++) lookup(29,4095,h,0);
+        if($test$plusargs("BOUNDED")) begin
+            append(29,0);
+            for(integer h=0;h<20;h++) lookup(29,0,h,0);
+        end
+        // Full mode exhausts positions; bounded mode still checks the 4096 limit.
+        for(integer p=1;p<($test$plusargs("BOUNDED") ? 4 : 4096);p++) begin append(29,p); lookup(29,p,p%20,0); end
+        if(!$test$plusargs("BOUNDED"))
+            for(integer h=0;h<20;h++) lookup(29,4095,h,0);
         lookup(29,0,19,0); lookup(0,0,19,0); lookup(0,1,0,2);
         reject_append(29,4095,2,K,V); reject_append(29,4096,1,K,V);
         lookup(29,4096,0,1); lookup(29,8191,0,1);
