@@ -49,6 +49,14 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 Accepted board remains RC5. No RC6 board-throughput claim yet.
 
+**Next clock trial: `performance-rc6-250`**, based on the bank-valid candidate
+plus exact single-DSP QK scaling (`dc98f86`). PL and all four HP interfaces target
+250 MHz (16 GB/s aggregate raw interface capacity). One synthesis worker may
+run alongside the 200 MHz candidate's routing; implementation follows its board
+evaluation. Generated PL/PS clock constants agree. No routed timing or board
+acceptance is claimed. At 250 MHz, the existing 5%-period setup allowance is
+**0.20 ns maximum**, with nonnegative hold/pulse slack and exact board validation.
+
 **Active build: `performance-rc6-bank-valid`**, full synthesis and implementation
 in one run. It combines four-port streaming head, pipelined RMS, banked integer
 accumulation, six-row QK, registered winner selection, compact per-bin valid
