@@ -7,9 +7,9 @@ These archived receipts cover the committed RC7 four-engine softmax change at `5
 The runner entry-point commands are:
 
 ```sh
-python3 tools/sim_softmax_short.py
-python3 tools/sim_softmax_stage.py
-python3 tools/sim_grouped_attention.py --quick
+.venv/bin/python -m tools.sim_softmax_short
+.venv/bin/python -m tools.sim_softmax_stage
+.venv/bin/python -m tools.sim_grouped_attention --quick
 ```
 
 `sim_softmax_short.py` runs Vivado `xvlog`, `xelab softmax_row_tb -s softmax_short_sim`, and `xsim softmax_short_sim -runall` with 27 cases and 317 outputs. Every row is at most 32 score tokens. It checks equal and random rows, mixed exponential latency, numeric edge cases, marker faults, nonfinite inputs, output stalls, reset, and invalid descriptors against the host contract.
