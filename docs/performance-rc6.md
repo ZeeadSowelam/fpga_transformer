@@ -29,10 +29,16 @@ not full-design closure or measured chatbot speedups.
 Core synthesis passed with 92,675 LUT / 74,511 FF / 136 BRAM / 612 DSP; the
 4K×17 generation token array maps to two RAMB36 blocks. Compared with the prior
 quant-operand core, this is +1,044 LUT and +244 FF with unchanged BRAM/DSP.
-The 250 MHz full implementation remains in progress from frozen inputs; this
-core-only result is not timing closure or throughput evidence. See the
-[core synthesis receipt](results/rc6-matvec-check-synthesis-2026-10-07/README.md)
-and log `build/matvec-check-full.log`. No board result exists for this candidate.
+The full 250 MHz implementation completed route and bitstream generation,
+but failed the strict timing gate: post-route-physopt WNS −0.425 ns against
+the −0.20 ns allowance, WHS +0.009 ns, pulse-width +0.500 ns, with no
+unconstrained paths. The worst path is the softmax fused multiplier
+(`operand_b_reg[28]` → `product_reg[significand][41]`), 4.273 ns with 3.493 ns
+logic and 0.780 ns route delay. The generated bitstream was not exported or
+deployed; no board result exists. See the [core synthesis receipt]
+(results/rc6-matvec-check-synthesis-2026-10-07/README.md) and [full route
+receipt](results/rc6-matvec-check-route-2026-10-07/README.md). Root is reviewing
+final routed path families before the next architecture is fixed.
 
 The preceding `c7f9dc2` build completed bitstream generation but failed setup
 at −0.747 ns (hold +0.005 ns, pulse +0.500 ns). Its sampled critical families
