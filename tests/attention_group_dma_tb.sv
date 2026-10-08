@@ -161,6 +161,9 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
                     21:cmd_k_addr=40'hfffffffff0;
                 endcase
                 launch(); defaults(); // Poison live ports with a valid descriptor after invalid acceptance.
+                repeat(2) @(negedge clk); #1;
+                if(!busy || done || m_axi_arvalid || m_axi_awvalid)
+                    $fatal(1,"Invalid descriptor escaped staged validation");
                 finish(1,0,0);
             end
             if(mem.accepted_ar!=ar_before || mem.accepted_aw!=aw_before) $fatal(1,"Rejected attention descriptor issued AXI");
@@ -180,6 +183,25 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
                 endcase
             end
             launch(); finish(0,1,0);
+        end
+        // Single-query mode keeps its shorter Q/Y span and exact Q in-place alias.
+        ones(); active_heads=1; defaults(); canaries(); launch(); finish(0,1,1);
+        ones(); active_heads=1; defaults(); cmd_y_addr=Q; destination=Q; canaries();
+        launch(); finish(0,1,1);
+        // Abort in each newly separated descriptor phase, then reuse cleanly.
+        for(integer phase=0;phase<3;phase++) begin
+            ones(); launch();
+            case(phase)
+                0: if(dut.state!==dut.PREPARE) $fatal(1,"Missing PREPARE phase");
+                1: wait(dut.state==dut.VALIDATE);
+                2: wait(dut.state==dut.CHECK);
+            endcase
+            if(phase!=0) @(negedge clk);
+            #1; resetn=0;
+            repeat(3) @(negedge clk); #1;
+            if(busy || done || errors || m_axi_arvalid || m_axi_awvalid || m_axi_wvalid)
+                $fatal(1,"Attention DMA descriptor-phase reset failed");
+            resetn=1; ones(); launch(); finish(0,1,1);
         end
         // System-level reset also resets the AXI peer and abandons outstanding
         // traffic. This is not a claim of safe master-only reset on a live bus.
