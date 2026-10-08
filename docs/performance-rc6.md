@@ -20,12 +20,21 @@ selected memory-to-pair path into DSP input registers (2.309 ns to 1.660 ns
 for the column-selected path); standalone setup WNS improves +0.936 to +0.987 ns.
 These isolated results are not integrated timing signoff.
 
-The combined 250 MHz full build is now running from frozen RTL `812aa04`:
-`build/order-final-full.log` and `build/order-final-full-console.log`.
-Core synthesis passed with 93,079 LUT / 74,929 FF / 136 BRAM / 612 DSP:
-+236 LUT / +118 FF versus the preceding core, with token RAM still two RAMB36.
-See the [synthesis receipt](results/rc6-order-final-synthesis-2026-10-07/README.md).
-It has no full-route or board result yet. RC5 remains installed and accepted.
+The combined 250 MHz full build from frozen RTL `812aa04` completed route,
+post-route physical optimization, timing reports and local bitstream
+generation. It failed the final strict gate: WNS **−0.223 ns**, 0.023 ns
+outside the −0.20 ns allowance, with 2,244 setup-failing endpoints and TNS
+−164.641 ns in the outer gate report. Hold was **+0.001 ns** with no failing
+endpoints; pulse-width slack was **+0.500 ns**, and there were zero unconstrained
+internal endpoints. The implementation-run post-route report differs slightly
+in TNS/endpoint count (−164.449 ns / 2,240), while confirming the same WNS and
+path. The outer gate evaluated WNS −0.223 ns and WHS +0.001 ns. Its worst path
+runs from the MVM controller `busy_reg` to lane 3's radix-3 activation-memory
+`ENBWREN`, 3.695 ns data delay with 85.576% routing and four logic levels.
+Final utilization was 96,649 LUT / 83,813 FF / 136 BRAM / 612 DSP. The
+bitstream was not exported or deployed; RC5 remains the accepted board. See
+the [terminal route receipt](results/rc6-order-final-route-2026-10-07/README.md)
+and the [core synthesis receipt](results/rc6-order-final-synthesis-2026-10-07/README.md).
 
 ## Previous full implementation
 
