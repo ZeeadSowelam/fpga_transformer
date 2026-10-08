@@ -71,10 +71,43 @@ report_drc -file [file join $output drc-routed.rpt]
 set registers [all_registers]
 set inputs [remove_from_collection [all_inputs] [get_ports clk]]
 set outputs [all_outputs]
+set shifted_bin_cells [get_cells -hier -filter {NAME =~ *head/dot/shifted_bin_reg*}]
+set even_mem_cells [get_cells -hier -filter {NAME =~ *head/dot/operands*even_mem_reg* && REF_NAME =~ RAM*}]
+set odd_mem_cells [get_cells -hier -filter {NAME =~ *head/dot/operands*odd_mem_reg* && REF_NAME =~ RAM*}]
+if {![llength $shifted_bin_cells]} {error "No shifted_bin launch registers matched in synthesized head"}
+if {![llength $even_mem_cells]} {error "No distributed even_mem cells matched in synthesized head"}
+if {![llength $odd_mem_cells]} {error "No distributed odd_mem cells matched in synthesized head"}
+
+set even_setup_paths [get_timing_paths -from $shifted_bin_cells -to $even_mem_cells -max_paths 1 -delay_type max]
+set even_hold_paths [get_timing_paths -from $shifted_bin_cells -to $even_mem_cells -max_paths 1 -delay_type min]
+set odd_setup_paths [get_timing_paths -from $shifted_bin_cells -to $odd_mem_cells -max_paths 1 -delay_type max]
+set odd_hold_paths [get_timing_paths -from $shifted_bin_cells -to $odd_mem_cells -max_paths 1 -delay_type min]
+if {![llength $even_setup_paths] || ![llength $even_hold_paths]} {
+    error "No shifted_bin-to-even_mem setup/hold path matched"
+}
+if {![llength $odd_setup_paths] || ![llength $odd_hold_paths]} {
+    error "No shifted_bin-to-odd_mem setup/hold path matched"
+}
+set even_setup_slack [get_property SLACK [lindex $even_setup_paths 0]]
+set even_hold_slack [get_property SLACK [lindex $even_hold_paths 0]]
+set odd_setup_slack [get_property SLACK [lindex $odd_setup_paths 0]]
+set odd_hold_slack [get_property SLACK [lindex $odd_hold_paths 0]]
+set accumulator_ram_setup_nonnegative false
+set accumulator_ram_hold_nonnegative false
+if {$even_setup_slack >= 0.0 && $odd_setup_slack >= 0.0} {set accumulator_ram_setup_nonnegative true}
+if {$even_hold_slack >= 0.0 && $odd_hold_slack >= 0.0} {set accumulator_ram_hold_nonnegative true}
 report_timing -from $registers -to $registers -delay_type max -max_paths 50 -nworst 1 \
     -file [file join $output internal-reg-to-reg-setup.rpt]
 report_timing -from $registers -to $registers -delay_type min -max_paths 50 -nworst 1 \
     -file [file join $output internal-reg-to-reg-hold.rpt]
+report_timing -from $shifted_bin_cells -to $even_mem_cells -delay_type max -max_paths 20 -nworst 1 \
+    -file [file join $output shifted-bin-to-even-mem-setup.rpt]
+report_timing -from $shifted_bin_cells -to $even_mem_cells -delay_type min -max_paths 20 -nworst 1 \
+    -file [file join $output shifted-bin-to-even-mem-hold.rpt]
+report_timing -from $shifted_bin_cells -to $odd_mem_cells -delay_type max -max_paths 20 -nworst 1 \
+    -file [file join $output shifted-bin-to-odd-mem-setup.rpt]
+report_timing -from $shifted_bin_cells -to $odd_mem_cells -delay_type min -max_paths 20 -nworst 1 \
+    -file [file join $output shifted-bin-to-odd-mem-hold.rpt]
 report_timing -from $inputs -to $registers -delay_type max -max_paths 50 -nworst 1 \
     -file [file join $output input-to-reg.rpt]
 report_timing -from $registers -to $outputs -delay_type max -max_paths 50 -nworst 1 \
@@ -142,7 +175,25 @@ puts $result "  \"internal_register_to_register_setup_slack_ns\": $setup_json,"
 puts $result "  \"internal_register_to_register_hold_slack_ns\": $hold_json,"
 puts $result "  \"internal_setup_nonnegative\": $setup_ok,"
 puts $result "  \"internal_hold_nonnegative\": $hold_ok,"
-puts $result {  "reports": ["utilization-synth.rpt", "utilization-synth-hierarchical.rpt", "utilization-routed.rpt", "utilization-routed-hierarchical.rpt", "timing-summary-synth.rpt", "timing-summary-routed.rpt", "timing-coverage-routed.rpt", "internal-reg-to-reg-setup.rpt", "internal-reg-to-reg-hold.rpt", "input-to-reg.rpt", "reg-to-output.rpt", "input-to-output.rpt", "route-status.rpt", "drc-routed.rpt"],}
+puts $result "  \"shifted_bin_register_matches\": [llength $shifted_bin_cells],"
+puts $result "  \"distributed_even_mem_cell_matches\": [llength $even_mem_cells],"
+puts $result "  \"distributed_odd_mem_cell_matches\": [llength $odd_mem_cells],"
+puts $result "  \"shifted_bin_to_even_mem_setup_path_matches\": [llength $even_setup_paths],"
+puts $result "  \"shifted_bin_to_even_mem_hold_path_matches\": [llength $even_hold_paths],"
+puts $result "  \"shifted_bin_to_odd_mem_setup_path_matches\": [llength $odd_setup_paths],"
+puts $result "  \"shifted_bin_to_odd_mem_hold_path_matches\": [llength $odd_hold_paths],"
+puts $result "  \"shifted_bin_to_even_mem_setup_slack_ns\": $even_setup_slack,"
+puts $result "  \"shifted_bin_to_even_mem_hold_slack_ns\": $even_hold_slack,"
+puts $result "  \"shifted_bin_to_odd_mem_setup_slack_ns\": $odd_setup_slack,"
+puts $result "  \"shifted_bin_to_odd_mem_hold_slack_ns\": $odd_hold_slack,"
+puts $result "  \"accumulator_ram_setup_nonnegative\": $accumulator_ram_setup_nonnegative,"
+puts $result "  \"accumulator_ram_hold_nonnegative\": $accumulator_ram_hold_nonnegative,"
+puts $result {  "shifted_bin_to_even_mem_setup_and_hold_paths_found": true,}
+puts $result {  "shifted_bin_to_odd_mem_setup_and_hold_paths_found": true,}
+puts $result {  "memory_path_query_max_paths": 1,}
+puts $result {  "memory_path_scope": "Targeted shifted_bin register to distributed-RAM cell setup/hold paths; separate from register-to-register paths",}
+puts $result {  "register_to_register_scope": "all_registers endpoints only; distributed-RAM input endpoints are checked in the separate shifted_bin-to-memory reports",}
+puts $result {  "reports": ["utilization-synth.rpt", "utilization-synth-hierarchical.rpt", "utilization-routed.rpt", "utilization-routed-hierarchical.rpt", "timing-summary-synth.rpt", "timing-summary-routed.rpt", "timing-coverage-routed.rpt", "internal-reg-to-reg-setup.rpt", "internal-reg-to-reg-hold.rpt", "shifted-bin-to-even-mem-setup.rpt", "shifted-bin-to-even-mem-hold.rpt", "shifted-bin-to-odd-mem-setup.rpt", "shifted-bin-to-odd-mem-hold.rpt", "input-to-reg.rpt", "reg-to-output.rpt", "input-to-output.rpt", "route-status.rpt", "drc-routed.rpt"],}
 puts $result {  "checkpoint": "head_300_routed.dcp",}
 puts $result {  "claim_limit": "Out-of-context head feasibility only; not full-design timing, CDC, bitstream, or board acceptance",}
 puts $result "  \"source_sha256\": {"
