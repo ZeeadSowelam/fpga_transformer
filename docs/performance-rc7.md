@@ -19,9 +19,12 @@ less), trading some exp4 speed for lower resource and routing demand.
   This does not establish routed timing. See the [exp2 core synthesis
   receipt](results/rc7-exp2-full-synthesis-2026-10-07/README.md), including
   the matching 76-input manifest and source hash.
-Full build started 2026-10-07: `build/rc7-exp2-full-console.log`, project
-`build/control/project/bitnet_control.xpr`. Timing and board gains are pending.
-This is the single focused repair; keep or park after measuring its outcome.
+The full build completed route and bit generation on 2026-10-07. WNS is
+−0.161 ns (1,059 endpoints fail strict zero-slack setup), within the −0.20 ns
+allowance; hold is +0.001 ns, pulse slack +0.541 ns, and unconstrained
+endpoints are zero. Routing and bitgen passed, so exp2 is eligible for board
+testing within the allowance. It is not timing-closed or board-validated;
+export is still pending. See the [full-route receipt](results/rc7-exp2-route-2026-10-07/README.md).
 
 ## Completed trial: four exact softmax exponentials
 
