@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Identical rows through the original and cut pipelines, without stream stalls.
+// Identical rows through the baseline and four-engine pipelines, without stream stalls.
 module softmax_stage_tb;
     logic clk=0,resetn=0,cmd_valid=0,ack=0,in_valid=0,in_last=0,out_ready=1;
     always #5 clk=~clk;
@@ -61,13 +61,13 @@ module softmax_stage_tb;
             end
             if(b_cycle<0 || c_cycle<0 || b_busy || c_busy || received_b!=n || received_c!=n ||
                b_errors!==wanted[2:0] || c_errors!==wanted[2:0]) $fatal(1,"Row completion mismatch");
-            if(c_cycle-b_cycle!=((wanted&4) ? 0 : 3*n+15))
-                $fatal(1,"Row%0d latency delta%0d expected%0d",row,c_cycle-b_cycle,(wanted&4) ? 0 : 3*n+15);
+            if((wanted&4) && c_cycle!=b_cycle)
+                $fatal(1,"Poison bypass latency changed on row%0d",row);
             $fdisplay(file,"{\"row\":%0d,\"tokens\":%0d,\"baseline_cycles\":%0d,\"candidate_cycles\":%0d,\"added_cycles\":%0d,\"errors\":%0d}",row,n,b_cycle,c_cycle,c_cycle-b_cycle,wanted);
             base+=n;
         end
         $fclose(file);
-        $display("PASS: %0d short softmax rows / %0d exact baseline and host probabilities; finite overhead3*N+15, poison bypass unchanged",count,elements);
+        $display("PASS: %0d short softmax rows / %0d exact baseline and host probabilities; poison bypass unchanged",count,elements);
         $finish;
     end
 endmodule

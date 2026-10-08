@@ -18,7 +18,7 @@ module softmax_row_engine (
 );
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
-    typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,
+    typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,EXP_RETIRE,
         SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,FINISH_PREPARE_ROUND,PACK_RESULT,FINISH_ADD,SHIFT_ROUND,MUL_OPERANDS,ALIGN_ADD,MUL_SUM} state_t;
     state_t state,round_state;
     (* ram_style="block" *) logic [15:0] scores[0:4095];
@@ -27,6 +27,11 @@ module softmax_row_engine (
     logic [31:0] sum_a,sum_b;
     logic [31:0] lanes[0:15];
     logic [12:0] length,index;
+    logic [12:0] batch_start;
+    logic [1:0] dispatch_slot,retire_slot;
+    logic [2:0] batch_count;
+    logic [3:0] retire_lane;
+    logic [31:0] retired_value;
     logic [3:0] tree_index,half;
     logic poison;
     fp32_partial_t partial;
@@ -40,20 +45,33 @@ module softmax_row_engine (
     logic [31:0] probability_fp32;
     wire [31:0] rounded=fp32_pack_round(shifted_round);
     logic exp_ready,exp_valid,exp_error,divide_ready,divide_valid;
+    logic [3:0] exp_ready_lane,exp_valid_lane,exp_error_lane;
+    logic [31:0] exp_value_lane[0:3];
     logic [31:0] exp_value,divide_value;
-    fp32_exp_negative exponential (
-        .clk(clk),.resetn(resetn),.in_valid(state==EXP_REQ),.in_ready(exp_ready),
-        .in_value(shifted),.out_valid(exp_valid),.out_ready(state==EXP_WAIT),
-        .out_value(exp_value),.out_error(exp_error)
-    );
+    // A batch has at most four scores. Each engine holds its completed result
+    // until that score's turn to enter the original ordered sum path.
+    for (genvar engine=0;engine<4;engine++) begin : exponentials
+        fp32_exp_negative exponential (
+            .clk(clk),.resetn(resetn),
+            .in_valid(state==EXP_REQ && dispatch_slot==2'(engine)),
+            .in_ready(exp_ready_lane[engine]),.in_value(shifted),
+            .out_valid(exp_valid_lane[engine]),
+            .out_ready(state==EXP_WAIT && retire_slot==2'(engine)),
+            .out_value(exp_value_lane[engine]),.out_error(exp_error_lane[engine])
+        );
+    end
+    assign exp_ready=exp_ready_lane[dispatch_slot];
+    assign exp_valid=exp_valid_lane[retire_slot];
+    assign exp_error=exp_error_lane[retire_slot];
+    assign exp_value=exp_value_lane[retire_slot];
     fp32_divide divider (
         .clk(clk),.resetn(resetn),.in_valid(state==DIV_REQ),.in_ready(divide_ready),
         .in_a(32'h3f800000),.in_b(denominator),.out_valid(divide_valid),.out_value(divide_value)
     );
     // Preserve the synchronous RAM boundary when the multiplier is optimized.
     (* keep_hierarchy="yes" *) softmax_exponential_buffer exp_buffer (
-        .clk(clk), .write_enable(resetn && state==EXP_WAIT && exp_valid),
-        .address(index[11:0]), .write_data(exp_value), .read_data(exp_q)
+        .clk(clk), .write_enable(resetn && state==EXP_RETIRE),
+        .address(index[11:0]), .write_data(retired_value), .read_data(exp_q)
     );
     function automatic logic greater(input logic [15:0] a,b);
         if (a[15]!=b[15]) greater=!a[15];
@@ -73,6 +91,8 @@ module softmax_row_engine (
         if (!resetn) begin
             state<=IDLE; busy<=0; done<=0; errors<=0; poison<=0;
             length<=0; index<=0; maximum<=16'hff7f; shifted<=0;
+            batch_start<=0; dispatch_slot<=0; retire_slot<=0; batch_count<=0;
+            retire_lane<=0; retired_value<=0;
             sum_a<=0; sum_b<=0; denominator<=0; reciprocal<=0; tree_index<=0; half<=0; out_probability<=0;
             for (integer i=0;i<16;i++) lanes[i]<=0;
             ordered<='0; multiply_split<='0;
@@ -81,6 +101,7 @@ module softmax_row_engine (
             case(state)
                 IDLE: if (cmd_valid) begin
                     done<=0; errors<=0; poison<=0; index<=0; maximum<=16'hff7f;
+                    batch_start<=0; dispatch_slot<=0; retire_slot<=0; batch_count<=0;
                     for (integer i=0;i<16;i++) lanes[i]<=0;
                     if (cmd_length==0 || cmd_length>4096) begin done<=1; errors<=1; end
                     else begin length<=cmd_length; busy<=1; state<=LOAD; end
@@ -99,17 +120,37 @@ module softmax_row_engine (
                     round_state<=SUB_ROUND; state<=ADD_PART;
                 end
                 SUB_ROUND: begin shifted<=rounded; state<=EXP_REQ; end
-                EXP_REQ: if (exp_ready) state<=EXP_WAIT;
+                EXP_REQ: if (exp_ready) begin
+                    if (dispatch_slot==3 || index==length-1) begin
+                        batch_count<={1'b0,dispatch_slot}+3'd1;
+                        retire_slot<=0; index<=batch_start; state<=EXP_WAIT;
+                    end else begin
+                        dispatch_slot<=dispatch_slot+1'b1;
+                        index<=index+1'b1; state<=READ_SCORE;
+                    end
+                end
                 EXP_WAIT: if (exp_valid) begin
                     if (exp_error || exp_value[30:23]==255) errors[2]<=1;
-                    sum_a<=lanes[index[3:0]]; sum_b<=exp_value;
+                    retired_value<=exp_value;
+                    retire_lane<=index[3:0];
+                    state<=EXP_RETIRE;
+                end
+                EXP_RETIRE: begin
+                    sum_a<=lanes[retire_lane]; sum_b<=retired_value;
                     state<=SUM_PART;
                 end
                 SUM_PART: begin ordered<=fp32_order_add(sum_a,sum_b); round_state<=SUM_ROUND; state<=ALIGN_ADD; end
                 SUM_ROUND: begin
-                    lanes[index[3:0]]<=rounded;
+                    lanes[retire_lane]<=rounded;
                     if (index==length-1) begin tree_index<=0; half<=8; state<=TREE_PART; end
-                    else begin index<=index+1; state<=READ_SCORE; end
+                    else if ({1'b0,retire_slot}+3'd1<batch_count) begin
+                        retire_slot<=retire_slot+1'b1;
+                        index<=index+1'b1; state<=EXP_WAIT;
+                    end else begin
+                        batch_start<=index+1'b1;
+                        dispatch_slot<=0;
+                        index<=index+1'b1; state<=READ_SCORE;
+                    end
                 end
                 TREE_PART: begin
                     sum_a<=lanes[tree_index]; sum_b<=lanes[tree_index+half];

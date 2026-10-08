@@ -16,9 +16,11 @@ def main():
     output=ROOT/'build/softmax_short_sim'; output.mkdir(parents=True,exist_ok=True)
     (output/'results.json').unlink(missing_ok=True)
     rng=np.random.default_rng(61007)
-    rows=[(np.zeros(n,dtype=np.uint16),0,'equal') for n in (1,2,7,8,15,16,17,31,32)]
+    rows=[(np.zeros(n,dtype=np.uint16),0,'equal') for n in (1,2,3,4,5,7,8,15,16,17,31,32)]
     rows.extend((bf16_bits(rng.normal(size=n).astype(np.float32)),0,'random') for n in (3,16,17,32))
     rows.extend([
+        (np.array([0x3f80,0x4080,0xc2c8,0x4000,0x0000,0x4080,0xc2c8,0x3f80],
+                  dtype=np.uint16),0,'mixed_exp_latency'),
         (np.array([0x7f7f,0xff7f,0],dtype=np.uint16),0,'extreme'),
         (np.full(17,0xff7f,dtype=np.uint16),0,'equal_minimum'),
         (np.full(17,0x8000,dtype=np.uint16),0,'negative_zero'),

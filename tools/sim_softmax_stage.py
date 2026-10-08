@@ -18,7 +18,7 @@ def main():
     digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
     if any(digest(ROOT/p)!=h for p,h in receipt['sources'].items()): raise ValueError('Short fixture source provenance changed')
     for name in ('commands.hex','inputs.hex','outputs.hex'): shutil.copyfile(fixture/name,output/name)
-    baseline_ref='109afc7'
+    baseline_ref='52e7748'
     original=subprocess.check_output(['git','show',f'{baseline_ref}:rtl/softmax_row_engine.sv'],cwd=ROOT)
     baseline=output/'softmax_row_engine_baseline.sv'
     baseline.write_bytes(original.replace(b'module softmax_row_engine (',b'module softmax_row_engine_baseline (')
@@ -38,11 +38,15 @@ def main():
     if any(digest(ROOT/p)!=h for p,h in hashes.items()): raise SystemExit('Sources changed during simulation')
     measured=[json.loads(line) for line in (output/'latency.jsonl').read_text().splitlines()]
     if len(measured)!=receipt['rows']: raise ValueError('Missing row latency measurements')
+    for fixture_row,latency in zip(receipt['records'],measured):
+        if fixture_row['kind']=='random' and latency['tokens'] in (16,32):
+            if latency['candidate_cycles']*2>=latency['baseline_cycles']:
+                raise ValueError('Four-engine path did not halve the normal-row latency')
     record=dict(passed=True,rows=receipt['rows'],probabilities=receipt['probabilities'],max_input_tokens=32,
                 baseline_ref=baseline_ref,baseline_source_sha256=hashlib.sha256(original).hexdigest(),
                 sources=hashes,latency=measured,latency_sha256=digest(output/'latency.jsonl'),log_sha256=digest(output/'simulation.log'),
                 fixture_sha256={name:digest(output/name) for name in ('commands.hex','inputs.hex','outputs.hex')},
-                scope='Exact original/candidate BF16 output and host SLEEF/normalization equality for23 rows<=32tokens; no-stall row latency measured after final input beat. Separate short regression covers faults, stalls and reset. No long context or physical closure.')
+                scope='Exact baseline/candidate BF16 output and host SLEEF/normalization equality for rows <=32 tokens; no-stall row latency measured after final input beat. Separate short regression covers faults, stalls and reset. No long context or physical closure.')
     (output/'results.json').write_text(json.dumps(record,indent=2)+'\n')
 
 
