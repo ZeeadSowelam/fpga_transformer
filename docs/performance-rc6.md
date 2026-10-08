@@ -28,7 +28,12 @@ with 1,513 failing endpoints, so it is not timing signoff. The probe's whole-
 DMA worst path remains softmax reciprocal→split-multiply high product. See the
 [grouped-DMA OOC receipt](results/rc6-group-dma-check-ooc-2026-10-07/README.md).
 
-The 250 MHz full implementation is running from frozen inputs; log
+Core synthesis passed with 92,843 LUT / 74,811 FF / 136 BRAM / 612 DSP;
+`generation.tokens_reg` remains two RAMB36. Compared with the preceding
+matvec-check core, this is +168 LUT / +300 FF and unchanged BRAM/DSP. The
+250 MHz full implementation remains in progress from frozen inputs; core-only
+synthesis is not timing closure. See the [core synthesis
+receipt](results/rc6-group-dma-check-synthesis-2026-10-07/README.md) and log
 `build/group-dma-check-full.log`. The immediately preceding
 `performance-rc6-matvec-check` build completed route/bitstream generation but
 failed the strict gate at WNS −0.425 ns (−0.20 ns allowance), WHS +0.009 ns,
