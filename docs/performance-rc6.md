@@ -13,9 +13,19 @@ RTL changes. Four-port raw capacity is **15.68 GB/s**; the **14.25 GB/s useful
 whole-decode target is unchanged** and requires 90.88% of that ceiling.
 Board-spec generation/check and ten clock/timing-package tests pass. Actual
 MMCM ratio is verified as 100 MHz × 12.25 / 5 = 245 MHz. Core synthesis
-passed with 93,078 LUT / 74,931 FF / 136 BRAM / 612 DSP; full implementation
-is running. See the [synthesis receipt](results/rc6-245-synthesis-2026-10-07/README.md).
-Routed timing and board throughput still require verification.
+passed with 93,078 LUT / 74,931 FF / 136 BRAM / 612 DSP. The full
+implementation completed route and local bitstream generation. Its final
+strict gate **failed setup** at WNS **−0.125 ns**, TNS −44.426 ns across 941
+endpoints; hold was +0.006 ns, pulse-width slack +0.541 ns, and there were zero
+unconstrained internal endpoints. The WNS is within the separately selected
+−0.200 ns export allowance, but this remains a strict-gate failure and is not
+timing closure. The worst path is vector inverse output to AXI read-data,
+3.834 ns with 78.5% routing. Final utilization was 96,496 LUT / 83,925 FF /
+136 BRAM / 612 DSP. Root started export separately with the 0.20 ns allowance;
+this implementation receipt does not establish export/package completion or
+board validation. No RC6 board-throughput result exists, and the 14.25 GB/s
+target remains unverified. See the [terminal route receipt](results/rc6-245-route-2026-10-07/README.md)
+and [synthesis receipt](results/rc6-245-synthesis-2026-10-07/README.md).
 
 Parked alternatives if needed: register activation-cache commits (+1 load
 completion cycle, steady II1); distribute partition-count preparation across
