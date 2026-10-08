@@ -18,6 +18,7 @@ module softmax_row_engine (
 );
     import bitnet_fp32_pkg::*;
     import bitnet_float_pkg::fp32_to_bf16;
+    localparam integer EXP_ENGINES=2;
     typedef enum logic [4:0] {IDLE,LOAD,READ_SCORE,SUB_PART,SUB_ROUND,EXP_REQ,EXP_WAIT,EXP_RETIRE,
         SUM_PART,SUM_ROUND,TREE_PART,TREE_ADD,TREE_ROUND,DIV_REQ,DIV_WAIT,MUL_READ,MUL_PART,MUL_ROUND,EMIT,ADD_PART,PREPARE_ROUND,FINISH_PREPARE_ROUND,PACK_RESULT,FINISH_ADD,SHIFT_ROUND,MUL_OPERANDS,ALIGN_ADD,MUL_SUM} state_t;
     state_t state,round_state;
@@ -45,12 +46,12 @@ module softmax_row_engine (
     logic [31:0] probability_fp32;
     wire [31:0] rounded=fp32_pack_round(shifted_round);
     logic exp_ready,exp_valid,exp_error,divide_ready,divide_valid;
-    logic [3:0] exp_ready_lane,exp_valid_lane,exp_error_lane;
-    logic [31:0] exp_value_lane[0:3];
+    logic [EXP_ENGINES-1:0] exp_ready_lane,exp_valid_lane,exp_error_lane;
+    logic [31:0] exp_value_lane[0:EXP_ENGINES-1];
     logic [31:0] exp_value,divide_value;
-    // A batch has at most four scores. Each engine holds its completed result
+    // A batch has at most two scores. Each engine holds its completed result
     // until that score's turn to enter the original ordered sum path.
-    for (genvar engine=0;engine<4;engine++) begin : exponentials
+    for (genvar engine=0;engine<EXP_ENGINES;engine++) begin : exponentials
         fp32_exp_negative exponential (
             .clk(clk),.resetn(resetn),
             .in_valid(state==EXP_REQ && dispatch_slot==2'(engine)),
@@ -121,7 +122,7 @@ module softmax_row_engine (
                 end
                 SUB_ROUND: begin shifted<=rounded; state<=EXP_REQ; end
                 EXP_REQ: if (exp_ready) begin
-                    if (dispatch_slot==3 || index==length-1) begin
+                    if (dispatch_slot==EXP_ENGINES-1 || index==length-1) begin
                         batch_count<={1'b0,dispatch_slot}+3'd1;
                         retire_slot<=0; index<=batch_start; state<=EXP_WAIT;
                     end else begin
