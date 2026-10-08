@@ -75,19 +75,22 @@ Burst256 is parked on its separate branch: original setup −0.319 ns exceeded
 the allowance; its one incremental repair reached acceptable reported timing
 but bitgen rejected four partially routed nets. No burst256 image was deployed.
 
-After evaluating exp2, assess a faster weight-streaming clock domain if needed.
-The unrun `scripts/probe_head_300.tcl` is a bounded four-port head timing gate,
-including accumulator RAM-write paths; run it only after the full build ends.
-Probe matvec only if head passes, before investing in clock-crossing integration.
-The bounded integration review selects complete head/matvec engines, the small
-diagnostic DDR engine, physical-port ownership muxes and monitors as the fast
-domain (`rtl/bitnet_control.sv`); vector and attention need full AXI crossings.
-Keep MMIO/controllers slow. Reserve ownership when a command is accepted,
-transfer descriptors/results atomically, and release ownership only after AXI
-responses/converter queues drain. Use synchronized resets and coherent counter
-snapshots with explicit clock units. Engine-only clock changes are insufficient:
-raw asynchronous `busy` must never select an AXI owner. Do not implement this
-split before the head and matvec timing gates pass.
+The four-port 300 MHz head OOC gate has now been run and failed. The initial
+route completed, but its report script failed and exposed 740 input ports
+without delay constraints. A report-only recovery applied provisional 0 ns
+input delays after route: register-to-register setup is −0.307 ns, even/odd
+accumulator RAM setup is −0.277/−0.307 ns, and overall WHS is −0.130 ns. All
+43,256 routable nets were routed; this is still an OOC timing failure, not a
+full-design result. See the [head 300 MHz receipt](results/rc7-head-300-2026-10-08/README.md).
+No matvec 300 MHz probe or clock-domain crossing work is proceeding. The
+architecture choice remains open because several independent path groups are
+limiting: head accumulator RAM writes, controller split/pending logic, and
+existing broad datapaths. Revisit a faster weight-streaming domain only after
+selecting a specific bottleneck with evidence. Any future split would require
+complete head/matvec engines, physical-port ownership, synchronized resets,
+atomic descriptor/result transfer, and ownership release after AXI responses
+and converter queues drain; raw asynchronous `busy` must never select an AXI
+owner. Keep MMIO/controllers slow unless a measured need says otherwise.
 The current four 128-bit ports at 245 MHz cap raw delivery at 15.68 GB/s,
 leaving only 6.875 ms/output for nonweight work even with ideal weight delivery.
 Do not widen head arithmetic without evidence of consumer stalls.
