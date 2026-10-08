@@ -51,3 +51,19 @@ The archive includes the autonomous records and captures, before/after model
 verification receipts, profile and bandwidth report, build receipt, and
 firmware manifest. `SHA256SUMS` covers every archived file, including this
 README.
+
+## Last projection counter snapshot
+
+After profiling and model verification, two identical read-only idle snapshots
+reported 69,614 cycles, 223,588 read beats, 320 write beats, 14,552 summed
+reader-wait cycles, and **zero weight-consumer stall cycles**. The traffic is
+consistent with the final 2,560 × 6,912 down projection (222,720 weight beats,
+864 activation beats and four scale beats). Under that identification, useful
+weight throughput is **12.541 GB/s** over **284.139 μs**. This is one retained
+command, not a profile of every projection. Software descriptor registers were
+not used to identify it; they are not the internal layer command metadata.
+Summed lane waits cannot be subtracted directly from wall-clock cycles.
+
+The zero consumer-stall count argues against widening this matvec compute
+first. Separate activation preparation/startup from reader service gaps in
+the next bounded measurement. The read-only snapshot script is archived.
