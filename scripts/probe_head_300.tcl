@@ -24,7 +24,7 @@ foreach name $rtl_names {
 set xdc [file join $output head_300_constraints.xdc]
 set xdc_fd [open $xdc w]
 puts $xdc_fd {create_clock -name head_clk -period 3.333333333 [get_ports clk]}
-puts $xdc_fd {set head_inputs [remove_from_collection [all_inputs] [get_ports clk]]}
+puts $xdc_fd {set head_inputs [get_ports -filter {DIRECTION == IN && NAME != clk}]}
 puts $xdc_fd {set_input_delay -clock head_clk -min 0.000 $head_inputs}
 puts $xdc_fd {set_input_delay -clock head_clk -max 0.000 $head_inputs}
 puts $xdc_fd {set_output_delay -clock head_clk -min 0.000 [all_outputs]}
@@ -71,7 +71,7 @@ report_route_status -file [file join $output route-status.rpt]
 report_drc -file [file join $output drc-routed.rpt]
 
 set registers [all_registers]
-set inputs [remove_from_collection [all_inputs] [get_ports clk]]
+set inputs [get_ports -filter {DIRECTION == IN && NAME != clk}]
 set outputs [all_outputs]
 set shifted_bin_cells [get_cells -hier -filter {NAME =~ *head/dot/shifted_bin_reg*}]
 set even_mem_cells [get_cells -hier -filter {NAME =~ *head/dot/operands*even_mem_reg* && REF_NAME =~ RAM*}]
