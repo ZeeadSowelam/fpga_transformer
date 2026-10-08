@@ -1,0 +1,32 @@
+# RC7 four-exponential softmax bounded checks
+
+These archived receipts cover the committed RC7 four-engine softmax change at `51ede087cd497dbb31d151d5d644608a9e619d78` (branch `performance-rc7-exp4`). All four receipts report `passed: true`. Their recorded source hashes match the current worktree sources: 11/11 for the short softmax run, 8/8 for the stage comparison, and 20/20 for each grouped-attention run. This confirms the archived evidence corresponds to the checked-in source snapshot; it does not independently rerun the simulations.
+
+## Commands and scope
+
+The runner entry-point commands are:
+
+```sh
+python3 tools/sim_softmax_short.py
+python3 tools/sim_softmax_stage.py
+python3 tools/sim_grouped_attention.py --quick
+```
+
+`sim_softmax_short.py` runs Vivado `xvlog`, `xelab softmax_row_tb -s softmax_short_sim`, and `xsim softmax_short_sim -runall` with 27 cases and 317 outputs. Every row is at most 32 score tokens. It checks equal and random rows, mixed exponential latency, numeric edge cases, marker faults, nonfinite inputs, output stalls, reset, and invalid descriptors against the host contract.
+
+`sim_softmax_stage.py` recompiles the stage test with the parent baseline RTL fetched from `52e7748:rtl/softmax_row_engine.sv` and renamed as a separate module. It invokes `xvlog` on the current candidate and that baseline, then `xelab softmax_stage_tb -s softmax_stage_sim` and `xsim softmax_stage_sim -runall` for the same 27 rows / 317 outputs. The test has no output stalls and measures cycles after the final input beat while requiring exact baseline, candidate, and host probability equality. The original baseline source has SHA-256 `5d3f89862e18bc8f9c7e771fb0352d5171ab200f15390a445371455afb132b65`, matching the receipt's embedded-baseline hash. The archived copy is module-renamed for coexistence in the testbench and hashes to `9a9e3abbeaf3a869a169348b53e5037eaa051f0bd4f680965e034d389a4b78dd`.
+
+`sim_grouped_attention.py --quick` compiles and runs its bounded synthetic grouped-attention fixture twice, with `HEADS=2` and `HEADS=4`. Each run passes 15 commands, with at most 32 context tokens, including synthetic, causal, marker-error, and nonfinite cases. The receipts are separate because the runner loops over both head counts.
+
+## Stage cycle comparison
+
+All values are cycles from the archived no-stall stage comparison. They measure row-stage latency only, after the last input beat.
+
+| Row kind / tokens | Parent baseline `52e7748` | RC7 four-engine | Change |
+|---|---:|---:|---:|
+| Random / 16 | 2,957 | 1,138 | −1,819 (61.5% lower, 2.60× faster) |
+| Random / 32 | 5,917 | 2,122 | −3,795 (64.1% lower, 2.79× faster) |
+| Mixed exponential latency / 8 | 1,006 | 646 | −360 (35.8% lower, 1.56× faster) |
+| Equal / 32 | 1,050 | 1,082 | +32 (3.0% higher, +1 cycle/token) |
+
+The equal-input case is a small measured regression; the other listed cases improve. These are bounded simulation results, not timing or resource closure. No physical implementation, board validation, long-context run, or full chatbot acceptance is established by this archive.
