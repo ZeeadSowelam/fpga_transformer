@@ -11,9 +11,18 @@ calculation, registered LM-head finalizer operands, and removal of global
 reset from unobservable radix-ROM payload read enables. Arithmetic precision
 is unchanged. The order-add QK-like routed probe improved setup slack by
 0.324 ns; the head still accepts one beat/cycle despite ten extra finalizer
-cycles per row. Isolated exact tests passed. Combined verification and the
-remaining scoped timing probes are pending; this candidate has no full-route
-or board result yet. RC5 remains installed and accepted.
+cycles per row. Isolated and combined exact tests passed, including vector, grouped attention
+and DMA, shared four-port radix matvec, and parallel LM head; all 127 recorded
+source hashes match. See the [combined receipt](results/rc6-order-final-combined-2026-10-07/README.md).
+The radix probe confirms eight ROM primitives and no direct reset-to-ROM-enable
+path. The head synthesis comparison preserves RAM/DSP mapping and moves the
+selected memory-to-pair path into DSP input registers (2.309 ns to 1.660 ns
+for the column-selected path); standalone setup WNS improves +0.936 to +0.987 ns.
+These isolated results are not integrated timing signoff.
+
+The combined 250 MHz full build is now running from frozen RTL `812aa04`:
+`build/order-final-full.log` and `build/order-final-full-console.log`.
+It has no full-route or board result yet. RC5 remains installed and accepted.
 
 ## Previous full implementation
 
