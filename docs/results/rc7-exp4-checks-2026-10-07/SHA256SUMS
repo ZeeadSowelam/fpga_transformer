@@ -1,4 +1,4 @@
-9fb14f0ea0cab8365263928f2a6eab27dc4d2cbabbfd5074917b265533f377ec  README.md
+d579a43f0fae0e43faaf97369e7ebd27f16a116cccd6529a0f62f65c9f6fa138  README.md
 179aa8b01803d3e149e6095d662d9610fe1b9dc1951ee0d42085255a37a2d48a  grouped-attention-2-results.json
 6e9794342346ddb194bab92038910474dbdcce9e680e3a17f985dff8f8518278  grouped-attention-2-run.log
 0957205c32a0045e764e8be49beca9882ad33cb672726d9888e59d687daec06e  grouped-attention-4-results.json
@@ -9,3 +9,4 @@ ec998875585cd72129c3dc34956715b91c25bc538566296b1b44360be13ecbb9  softmax-short-
 045a042e69b1246d42f731e5b44a562ba2dd8e8ed273e0f9fc73a290392d9de3  softmax-stage-results.json
 5baf89fcd12fec10eeb40e00d1e93788c11465c1ae1cafdb9969adfd91c7f625  softmax-stage-simulation.log
 9a9e3abbeaf3a869a169348b53e5037eaa051f0bd4f680965e034d389a4b78dd  softmax_row_engine_baseline.sv
+36d1ede37420bbfffeb4052af43c52325763efeb2dd869f5a4707170528d532a  ../../../scripts/probe_softmax_exp4.tcl

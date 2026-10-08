@@ -30,3 +30,14 @@ All values are cycles from the archived no-stall stage comparison. They measure 
 | Equal / 32 | 1,050 | 1,082 | +32 (3.0% higher, +1 cycle/token) |
 
 The equal-input case is a small measured regression; the other listed cases improve. These are bounded simulation results, not timing or resource closure. No physical implementation, board validation, long-context run, or full chatbot acceptance is established by this archive.
+
+## Synthesis-only area probe
+
+After the active full build reaches a terminal state, run the following sequentially (one Vivado process at a time):
+
+```sh
+vivado -mode batch -source scripts/probe_softmax_exp4.tcl -tclargs baseline
+vivado -mode batch -source scripts/probe_softmax_exp4.tcl -tclargs candidate
+```
+
+The script independently synthesizes the archived parent RTL from `52e7748` and the RC7 candidate with the same FP packages, FMA, exponential, and divider sources. It uses two synthesis threads, part `xck26-sfvc784-2LV-c`, and a 4.081632653 ns (245 MHz) reporting clock. Each invocation writes a hierarchical utilization report, timing summary, constrained register-to-register paths, synthesis checkpoint, and JSON receipt under `build/softmax-exp4-probe/{baseline,candidate}/`. It performs synthesis only: no placement or routing. The unplaced timing report is diagnostic and does not establish timing acceptance or board timing closure.
