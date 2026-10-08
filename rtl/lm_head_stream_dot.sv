@@ -16,7 +16,7 @@ module lm_head_stream_dot (
     output logic [15:0] out_result,
     output logic [1:0] out_errors // row marker, operand/model range
 );
-    typedef enum logic [3:0] {FIN_IDLE,FIN_PAIR,FIN_HALF,FIN_COLUMN,
+    typedef enum logic [3:0] {FIN_IDLE,FIN_READ,FIN_PAIR,FIN_HALF,FIN_COLUMN,
                               FIN_FOLD,FIN_ROUND,FIN_WAIT,FIN_OUTPUT} fin_state_t;
     fin_state_t fin_state;
     logic [31:0] rows,accepted_rows,emitted_rows;
@@ -48,6 +48,7 @@ module lm_head_stream_dot (
     wire signed [41:0] even_base [0:7],odd_base [0:7];
     (* use_dsp="yes" *) wire signed [41:0] even_next [0:7],odd_next [0:7];
     wire signed [41:0] final_even [0:7],final_odd [0:7];
+    logic signed [41:0] final_operand [0:7];
     (* use_dsp="yes" *) logic signed [42:0] pairs [0:3];
     (* use_dsp="yes" *) logic signed [43:0] halves [0:1];
     (* use_dsp="yes" *) logic signed [44:0] columns [0:9];
@@ -128,6 +129,7 @@ module lm_head_stream_dot (
                 product[i]<=0; shift[i]<=0; product1[i]<=0; shift1[i]<=0;
                 shifted_product[i]<=0; shifted_bin[i]<=0;
                 sign0[i]<=0; sign1[i]<=0; sign2[i]<=0;
+                final_operand[i]<=0;
                 for(integer j=0;j<5;j++) begin
                     even_valid0[i][j]<=0; odd_valid0[i][j]<=0;
                     even_valid1[i][j]<=0; odd_valid1[i][j]<=0;
@@ -208,16 +210,18 @@ module lm_head_stream_dot (
             end
             case(fin_state)
                 FIN_IDLE: if(valid[3] && last_pipe[3]) begin
-                    final_bank<=write_bank; final_column<=0; fin_state<=FIN_PAIR;
+                    final_bank<=write_bank; final_column<=0; fin_state<=FIN_READ;
+                end
+                FIN_READ: begin
+                    for(integer i=0;i<8;i++)
+                        final_operand[i]<=final_column[0] ? final_odd[i] : final_even[i];
+                    if(final_column==0) begin final_marker<=accum_marker; final_bad<=accum_bad; end
+                    fin_state<=FIN_PAIR;
                 end
                 FIN_PAIR: begin
-                    for(integer i=0;i<4;i++) begin
-                        logic signed [41:0] left,right;
-                        left=final_column[0] ? final_odd[2*i] : final_even[2*i];
-                        right=final_column[0] ? final_odd[2*i+1] : final_even[2*i+1];
-                        pairs[i]<={left[41],left}+{right[41],right};
-                    end
-                    if(final_column==0) begin final_marker<=accum_marker; final_bad<=accum_bad; end
+                    for(integer i=0;i<4;i++)
+                        pairs[i]<={final_operand[2*i][41],final_operand[2*i]}+
+                                  {final_operand[2*i+1][41],final_operand[2*i+1]};
                     fin_state<=FIN_HALF;
                 end
                 FIN_HALF: begin
@@ -231,7 +235,7 @@ module lm_head_stream_dot (
                                            {halves[1][43],halves[1]};
                     if(final_column==9) begin
                         column_index<=0; carry<=0; fin_state<=FIN_FOLD;
-                    end else begin final_column<=final_column+1; fin_state<=FIN_PAIR; end
+                    end else begin final_column<=final_column+1; fin_state<=FIN_READ; end
                 end
                 FIN_FOLD: begin
                     assembled[column_index*32 +:32]<=folded[31:0];

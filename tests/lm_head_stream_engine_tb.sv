@@ -14,12 +14,18 @@ module lm_head_stream_engine_tb;
     localparam logic [127:0] ONES={8{16'h3f80}};
     lm_head_engine dut(.*);
     always @(posedge clk) if(resetn) begin
-        if(dut.dot.out_valid) finalizer_age=-1;
+        if(dut.dot.out_valid) begin
+            if(finalizer_age>=0)
+                $display("PROFILE: first_row=%0d product_row=%0d finalizer_cycles=%0d",
+                         first,completed_product_rows,finalizer_age);
+            finalizer_age=-1;
+        end
         else if(finalizer_age>=0) begin
             finalizer_age=finalizer_age+1;
             if(finalizer_age>60) $fatal(1,"serialized finalizer exceeded 60 clocks");
         end
-        if(dut.dot.fin_state==dut.dot.FIN_PAIR &&
+        if((dut.dot.fin_state==dut.dot.FIN_READ ||
+            dut.dot.fin_state==dut.dot.FIN_PAIR) &&
            dut.dot.final_bank===dut.dot.write_bank)
             $fatal(1,"finalizer read bank overlaps current write bank");
         if(dut.dot.valid[3] && dut.dot.first_pipe[3] &&
