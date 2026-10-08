@@ -18,6 +18,19 @@ The runner entry-point commands are:
 
 `sim_grouped_attention.py --quick` compiles and runs its bounded synthetic grouped-attention fixture twice, with `HEADS=2` and `HEADS=4`. Each run passes 15 commands, with at most 32 context tokens, including synthetic, causal, marker-error, and nonfinite cases. The receipts are separate because the runner loops over both head counts.
 
+## Matched grouped-attention comparison
+
+The archived RC6 order-final and RC7 exp4 grouped-attention receipts use identical fixture hashes and records for both head counts. Their source manifests also match except for `rtl/softmax_row_engine.sv`. `grouped-comparison.json` records both original receipt hashes, all 15 per-case cycle counts and ratios, the shared source hashes, and the verified fixture/record identity. These bounded quick fixtures include no 8-token context case.
+
+| 32-token case | RC6 order-final | RC7 exp4 | Change |
+|---|---:|---:|---:|
+| Synthetic, 2 heads | 20,557 cycles | 12,934 cycles | 37.1% lower; 1.589× speedup |
+| Synthetic, 4 heads | 32,929 cycles | 17,790 cycles | 46.0% lower; 1.851× speedup |
+| Causal at position 0, 2 heads | 10,798 cycles | 10,892 cycles | 0.9% higher; slight regression |
+| Causal at position 0, 4 heads | 13,505 cycles | 13,644 cycles | 1.0% higher; slight regression |
+
+Q/K/V beat counts and probability/output counts match case by case. The dense synthetic gain and flat causal result are complete grouped-attention timings; they do not isolate QK, weighted-V, softmax, or control time. These results remain bounded simulation evidence, not long-context or board validation.
+
 ## Stage cycle comparison
 
 All values are cycles from the archived no-stall stage comparison. They measure row-stage latency only, after the last input beat.
