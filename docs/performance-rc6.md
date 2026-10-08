@@ -5,48 +5,38 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
-`performance-rc6-matvec-check`, combined RTL `7f0ce46`, retains the earlier
-RC6 datapath changes and adds three measured-path fixes:
+`performance-rc6-group-dma-check`, combined RTL `e79d3ec`, integrates the
+exact shared FMA and prepared multiply split with grouped attention DMA.
+The DMA captures full-width descriptors, checks `ends`/bounds and overlap
+predicates, and registers admission decisions so live command addresses do not
+feed the launch decision. The 2-head production configuration retains one
+K/V stream per group and exact arithmetic.
 
-- Outer head controller: capture and validate full-width descriptors before
-  partitioning (+2 startup cycles); no child launch for invalid input.
-- Matvec DMA: register bounds/overlap predicates before admission (+1 startup
-  cycle); per-beat throughput and arithmetic are unchanged.
-- Exact shared FP32 round packing: parallel carry groups and independent
-  exponent overflow logic; identical output bits and no extra cycles.
+The combined bounded checks passed: grouped attention 15 commands at each
+HEADS=2/4 configuration; grouped attention DMA 52 commands at each setting;
+vector quick 33 commands/7,248 result beats including synthetic widths 2,048,
+2,560 and 6,912; and standalone FMA/exponential 2,957/222 cases. No model
+reference fixture was regenerated. See the [combined verification
+receipt](results/rc6-group-dma-combined-2026-10-07/README.md).
 
-All archived test source hashes match the combined tree: exact round-function
-comparison, short vector/softmax, head partition/parallel DMA, and matvec
-radix-3/four-port suites. No long-context test was run. Standalone setup slack
-is +0.383 ns for four-port head control and +0.375 ns for matvec DMA. Round-pack
-worst delay improves 2.409→1.666 ns in an identical registered-function probe
-(+32 LUT, unchanged FF/DSP/BRAM in that probe). These are unplaced estimates,
-not full-design closure or measured chatbot speedups.
+Candidate-only OOC synthesis used 19,960 LUT / 17,337 FF / 22 BRAM / 6 DSP.
+At 250 MHz, setup WNS is +0.323 ns; measured descriptor paths are address→ends
+1.005 ns, address→predicate 1.475 ns, ends→predicate 1.765 ns, and
+predicate→decision 1.901 ns. Live-address→decision has `NO_PATH` with 160
+source and 11 target cells. This is an unplaced probe, and hold WNS is −0.183 ns
+with 1,513 failing endpoints, so it is not timing signoff. The probe's whole-
+DMA worst path remains softmax reciprocal→split-multiply high product. See the
+[grouped-DMA OOC receipt](results/rc6-group-dma-check-ooc-2026-10-07/README.md).
 
-[Head evidence](results/rc6-head-partition-validate-ooc-2026-10-07/README.md),
-[matvec evidence](results/rc6-matvec-check-2026-10-07/receipt.md),
-[round-pack evidence](results/rc6-pack-round-2026-10-07/summary.json).
-Core synthesis passed with 92,675 LUT / 74,511 FF / 136 BRAM / 612 DSP; the
-4K×17 generation token array maps to two RAMB36 blocks. Compared with the prior
-quant-operand core, this is +1,044 LUT and +244 FF with unchanged BRAM/DSP.
-The full 250 MHz implementation completed route and bitstream generation,
-but failed the strict timing gate: post-route-physopt WNS −0.425 ns against
-the −0.20 ns allowance, WHS +0.009 ns, pulse-width +0.500 ns, with no
-unconstrained paths. The worst path is the softmax fused multiplier
-(`operand_b_reg[28]` → `product_reg[significand][41]`), 4.273 ns with 3.493 ns
-logic and 0.780 ns route delay. The generated bitstream was not exported or
-deployed; no board result exists. See the [core synthesis receipt]
-(results/rc6-matvec-check-synthesis-2026-10-07/README.md) and [full route
-receipt](results/rc6-matvec-check-route-2026-10-07/README.md). Root is reviewing
-final routed path families before the next architecture is fixed.
-
-The preceding `c7f9dc2` build completed bitstream generation but failed setup
-at −0.747 ns (hold +0.005 ns, pulse +0.500 ns). Its sampled critical families
-included vector rounding, matvec validation, reset fanout, vector multiplication
-and outer-head validation. The current changes address three of those families;
-remaining paths must be assessed after routing. RC5 remains the accepted board.
-[Final route](results/rc6-quant-operand-route-2026-10-07/README.md),
-[path families](results/rc6-quant-operand-path-probe-2026-10-07/README.md).
+The 250 MHz full implementation is running from frozen inputs; log
+`build/group-dma-check-full.log`. The immediately preceding
+`performance-rc6-matvec-check` build completed route/bitstream generation but
+failed the strict gate at WNS −0.425 ns (−0.20 ns allowance), WHS +0.009 ns,
+pulse-width +0.500 ns. Its worst path was softmax `operand_b_reg[28]` to
+`product_reg[significand][41]`, 4.273 ns (3.493 ns logic, 0.780 ns route). It
+was not exported or deployed. See its [full route
+receipt](results/rc6-matvec-check-route-2026-10-07/README.md). No RC6 board
+result exists; RC5 remains the accepted board.
 
 ## Goal and evidence
 
