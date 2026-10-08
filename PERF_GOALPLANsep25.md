@@ -8,9 +8,11 @@ Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
 to `main` first; then branch from that main commit for new performance trials.
 
 **Goal:** a working chatbot with its transformer fully in FPGA hardware,
-targeting **200 MHz or higher** and the highest measured tok/s. A tiny negative
-setup slack is acceptable within the board-validation allowance below; perfect
-worst-case setup closure is not required. Keep worst-case analysis enabled.
+targeting **200 MHz or higher** and the highest measured tok/s. Accept a tiny
+negative setup slack at the reported worst-case temperature/voltage corner
+within the allowance below, provided exact FPGA output and repeatable operation
+pass. Keep worst-case analysis enabled; do not spend extra development cycles
+chasing zero setup slack once these acceptance checks pass.
 Balance **FMAX, real DDR bandwidth, width, buffering and routing** to hide
 latency and minimize backpressure.
 

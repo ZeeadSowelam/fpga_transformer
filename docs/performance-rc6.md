@@ -21,11 +21,27 @@ unconstrained internal endpoints. The WNS is within the separately selected
 −0.200 ns export allowance, but this remains a strict-gate failure and is not
 timing closure. The worst path is vector inverse output to AXI read-data,
 3.834 ns with 78.5% routing. Final utilization was 96,496 LUT / 83,925 FF /
-136 BRAM / 612 DSP. Root started export separately with the 0.20 ns allowance;
-this implementation receipt does not establish export/package completion or
-board validation. No RC6 board-throughput result exists, and the 14.25 GB/s
-target remains unverified. See the [terminal route receipt](results/rc6-245-route-2026-10-07/README.md)
-and [synthesis receipt](results/rc6-245-synthesis-2026-10-07/README.md).
+136 BRAM / 612 DSP. Explicit export and packaging passed with the 0.20 ns
+allowance. The exact package is running on Kria: control/arithmetic smoke,
+five autonomous scenarios, three exact hidden captures, and full model
+readback before/after profiling all passed. This is **short board-validated,
+not timing-closed**, and does not establish operation at all temperatures.
+
+Matched decode is **9.286 tok/s at context 8** (+40.46% versus RC5) and
+**8.013 tok/s at context 32** (+44.90%). Whole-decode useful weight throughput
+is **9.976 / 8.609 GB/s**, or **52.50% / 45.31% of 19 GB/s**: the 75% goal
+remains unmet. All four HP counters pass validity checks; raw traffic is
+reported separately. [Board evidence](results/rc6-245-board-2026-10-07/README.md),
+[route](results/rc6-245-route-2026-10-07/README.md),
+[synthesis](results/rc6-245-synthesis-2026-10-07/README.md).
+
+Next bounded work: isolate weight-stage issue/service gaps before widening
+compute. Sampled head plus projections already cost ~88 ms/output, exceeding
+the 75.384 ms goal even without attention. Projection throughput is ~11 GB/s
+and has not scaled with the higher clock. Use stage-specific measurements to
+choose a burst/outstanding/buffering repair. Attention costs ~11 / 28 ms at
+contexts 8 / 32 and also needs improvement or overlap. Preserve this exact
+245 MHz baseline and RC5 rollback; test no more than 32 input tokens.
 
 Parked alternatives if needed: register activation-cache commits (+1 load
 completion cycle, steady II1); distribute partition-count preparation across
@@ -159,7 +175,7 @@ temperature qualification. Keep the working Vivado project and source hashes.
 
 ## Previous trials and retained changes
 
-Accepted board remains RC5; no RC6 board-throughput claim yet.
+Historical status for this trial: accepted board was RC5; no RC6 board-throughput claim yet.
 
 **Terminal full build: `performance-rc6-weight-buffer`, RTL `74ce7a3`, 250 MHz.**
 Core and top-level synthesis, placement, routing and bitstream generation passed.
@@ -227,9 +243,9 @@ candidate's −0.988 ns but exceeds the −0.20 ns allowance. Final utilization:
 sequencer state through live descriptor validation to layer FSM enable
 (4.539 ns, nine levels, 66% routing). It was not exported or deployed.
 [Final report](results/rc6-address-bf16-route-2026-10-07/receipt.md).
-No RC6 board-throughput claim exists.
+This historical trial had no RC6 board-throughput result.
 
-PL and all four HP interfaces target 250 MHz (16 GB/s raw capacity). Require
+That earlier trial targeted 250 MHz (16 GB/s raw capacity). Its gates required
 final setup no worse than -0.20 ns, nonnegative hold/pulse slack and exact
 board validation. Keep live build inputs frozen. After timing acceptance,
 run exact board fixtures, matched 8/32-input-token profiles and HP telemetry;

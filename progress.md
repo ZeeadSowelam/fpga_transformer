@@ -6,6 +6,19 @@ short board checks and offline launcher acceptance passed. The full
 transformer and generation scheduler run in PL; PS handles setup, tokenization
 and text I/O. Model: `microsoft/bitnet-b1.58-2B-4T`, ABI-2 radix-3 projections.
 
+## Current development baseline: RC6 at 245 MHz
+
+Exact generation, pause/resume, second prompt, three hidden-state captures and
+full model readback before/after profiling pass. Matched decode: **9.286 tok/s
+at context 8**, **8.013 tok/s at context 32** (+40.46% / +44.90% versus RC5).
+Useful whole-decode weight throughput: **9.976 / 8.609 GB/s**; the **14.25 GB/s
+goal is not reached**. Setup −0.125 ns, hold +0.006 ns: short board-validated,
+not timing-closed. RC6 fresh-install/product acceptance remains to be done.
+See [board evidence](docs/results/rc6-245-board-2026-10-07/README.md) and
+[next work](docs/performance-rc6.md). Active tree: `.cache/rc6-245-worktree`,
+branch `performance-rc6-245`; matching Vivado project:
+`build/control/project/bitnet_control.xpr` within that tree. RC5 remains rollback.
+
 ## Working product
 
 - Matched eight-token-prompt decode: **6.460 tok/s**, **0.608 s TTFT**,
