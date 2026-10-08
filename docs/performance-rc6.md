@@ -5,6 +5,18 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
+`performance-rc6-order-final`, RTL `812aa04`, combines three bounded fixes
+from the preceding routed critical paths: parallel FP32 exponent-distance
+calculation, registered LM-head finalizer operands, and removal of global
+reset from unobservable radix-ROM payload read enables. Arithmetic precision
+is unchanged. The order-add QK-like routed probe improved setup slack by
+0.324 ns; the head still accepts one beat/cycle despite ten extra finalizer
+cycles per row. Isolated exact tests passed. Combined verification and the
+remaining scoped timing probes are pending; this candidate has no full-route
+or board result yet. RC5 remains installed and accepted.
+
+## Previous full implementation
+
 `performance-rc6-group-dma-check`, combined RTL `e79d3ec`, integrates the
 exact shared FMA and prepared multiply split with grouped attention DMA.
 The DMA captures full-width descriptors, checks `ends`/bounds and overlap
