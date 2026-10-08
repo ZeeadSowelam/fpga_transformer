@@ -83,4 +83,14 @@ split before the head and matvec timing gates pass.
 The current four 128-bit ports at 245 MHz cap raw delivery at 15.68 GB/s,
 leaving only 6.875 ms/output for nonweight work even with ideal weight delivery.
 Do not widen head arithmetic without evidence of consumer stalls.
+An optimistic budget scales all RC6 weight-stage time by 245/300 and applies
+exp2's dense32 attention reduction to the entire attention category, retaining
+measured residual time. It yields only about **11.24 / 9.82 tok/s** at contexts
+8 / 32, still needing **13.6 / 26.5 ms** saved per output. These are sensitivity
+estimates, not predictions or board results; context8 attention scaling is
+especially unproven. DDR efficiency and clock-crossing overhead may worsen them.
+After the clock gate and fresh profiling, separate attention's QK, softmax and
+weighted-V costs before selecting its next change. Generic overlap cannot hide
+dependencies between layers or between LM-head selection and the next token;
+Q/K/V and gate/up concurrency also competes for the same four weight ports.
 One attempt and one focused repair per idea; no long tests or timing rabbit holes.
