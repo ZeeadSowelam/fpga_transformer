@@ -60,11 +60,16 @@ ordered arithmetic and all other datapaths, as tracked above.
 
 ## Next checks and decision
 
-After unattended OS upgrades have cleared, collect a clean matched RC6/exp2
-profile at contexts 8 and 32, decode 8, repeats 2. The first exp2 profile and
-bandwidth report are retained as raw evidence but are contaminated and cannot
-support a performance comparison. Make no speedup or promotion claim until a
-clean profile is available.
+A clean matched RC6/exp2 profile is complete at 245 MHz, contexts 8 and 32,
+eight decode tokens and two repeats. Mean throughput is 9.28693 → 9.47851
+tok/s at context 8 (+2.06%) and 8.02259 → 8.47245 tok/s at context 32
+(+5.61%). Useful-weight rates are 10.183 / 9.102 GB/s for exp2, below the
+14.25 GB/s target; token throughput also remains below 13.265 tok/s. All
+repeats returned identical output IDs across both designs. The first exp2
+profile remains preserved as contaminated and is excluded from comparison.
+The matched profile's host-command timing and approximate 1 ms stage samples,
+plus accepted-HP-beat scope, are documented in the [board receipt](results/rc7-exp2-board-2026-10-08/README.md).
+The modest gain is not target completion or promotion evidence by itself.
 
 The [RC6 head baseline](results/rc6-head-sample-2026-10-07/README.md) measures
 12.96–13.26 GB/s accepted interior HP reads, with no observed read backpressure
