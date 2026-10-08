@@ -13,6 +13,12 @@ order, memories, 64-beat bursts and 245 MHz clock stay the same.
 317 exact probabilities and 15 quick commands each at two/four attention heads.
 Production two-head dense32 takes 15,586 cycles versus RC6's 20,557 (24.2%
 less), trading some exp4 speed for lower resource and routing demand.
+- Core synthesis completed 2026-10-07 at 23:13:32 PDT: 94,883 LUT, 76,418 FF,
+  136 BRAM tiles, 614 DSP. This is +1,805 / +1,487 / 0 / +2 versus RC6 core
+  synthesis, and saves 3,530 LUT / 2,882 FF / 0 BRAM / 4 DSP versus exp4.
+  This does not establish routed timing. See the [exp2 core synthesis
+  receipt](results/rc7-exp2-full-synthesis-2026-10-07/README.md), including
+  the matching 76-input manifest and source hash.
 Full build started 2026-10-07: `build/rc7-exp2-full-console.log`, project
 `build/control/project/bitnet_control.xpr`. Timing and board gains are pending.
 This is the single focused repair; keep or park after measuring its outcome.
