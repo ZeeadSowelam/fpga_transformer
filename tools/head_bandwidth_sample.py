@@ -1,5 +1,6 @@
 """Sample interior per-port HP traffic during full-vocabulary head stages."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import threading
@@ -80,6 +81,8 @@ def interior_delta(samples):
     first, last = samples[0], samples[-1]
     if last['cycles'] < first['cycles']:
         raise ValueError('HP window counter reset or wrapped inside head stage')
+    if last['cycles'] == first['cycles']:
+        raise ValueError('No positive cycle interval between head-busy snapshots')
     deltas = []
     for port, (a, b) in enumerate(zip(first['ports'], last['ports'])):
         row = {'port': port}
@@ -99,6 +102,8 @@ def main():
     parser.add_argument('--transport', type=Path, default=ROOT / 'ps/token_transport')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--prompt-token', type=int, default=13)
+    parser.add_argument('--head-ports', type=int, choices=(1, 2, 4), default=4,
+                        help='Expected instantiated head DMA port count (default: 4)')
     parser.add_argument('--results', type=Path)
     args = parser.parse_args()
     if not 1 <= args.repeats <= 100 or not 0 <= args.prompt_token < 128256:
@@ -116,7 +121,9 @@ def main():
         capabilities = reader.read_u32(0x008)
         if not capabilities & 0x8000 or reader.read_u32(0x900) != 0x42575031:
             raise ValueError('Firmware does not expose physical HP telemetry')
-        head_ports = 2 if capabilities & 0x4000 else 1
+        if bool(capabilities & 0x4000) != (args.head_ports > 1):
+            raise ValueError('Expected head port count disagrees with firmware parallel-head capability')
+        head_ports = args.head_ports
         clock_hz = reader.read_u32(0x00c)
         sampler.start()
         sampler_started = True
@@ -166,6 +173,9 @@ def main():
                 head_completed_rows=head_rows, head_errors=head_errors, interior=interior))
         result = dict(passed=True, clock_hz=clock_hz, capabilities=capabilities,
             head_ports=head_ports, repeats=records, poll_interval_seconds=POLL_SECONDS,
+            source_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            transport_sha256=hashlib.sha256(args.transport.read_bytes()).hexdigest(),
+            boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
             scope='Per-port deltas between first and last snapshots wholly inside head_busy. '
                   'Interior values omit head-stage boundary traffic; generation telemetry covers the whole command.',
             limitations='Snapshots are sequential read-only MMIO at 1 ms cadence, not an atomic counter latch. '
