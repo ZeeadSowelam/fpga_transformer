@@ -145,7 +145,9 @@ package bitnet_fp32_pkg;
     endfunction
 
     function automatic fp32_round_input_t fp32_finish_prepare_round(input fp32_round_leading_t classified);
-        logic signed [12:0] leading, weight, exponent;
+        logic signed [6:0] offset, threshold;
+        logic signed [11:0] weight;
+        logic subnormal;
         begin
             fp32_finish_prepare_round='0;
             fp32_finish_prepare_round.sign=classified.partial.sign;
@@ -155,12 +157,13 @@ package bitnet_fp32_pkg;
                 fp32_finish_prepare_round.value=classified.partial.special
                     ? classified.partial.value : {classified.partial.sign,31'd0};
             end else begin
-                leading=13'(classified.leading);
-                weight=13'($signed(classified.partial.exponent));
-                exponent=weight+leading-13'sd23;
-                fp32_finish_prepare_round.exponent=exponent;
-                fp32_finish_prepare_round.subnormal=exponent<=0;
-                fp32_finish_prepare_round.shift=exponent<=0 ? 13'sd1-weight : leading-13'sd23;
+                weight=classified.partial.exponent;
+                offset=$signed({1'b0,classified.leading})-7'sd23;
+                threshold=7'sd23-$signed({1'b0,classified.leading});
+                subnormal=weight<=$signed({{5{threshold[6]}},threshold});
+                fp32_finish_prepare_round.exponent=13'(weight)+13'(offset);
+                fp32_finish_prepare_round.subnormal=subnormal;
+                fp32_finish_prepare_round.shift=subnormal ? 13'sd1-13'(weight) : 13'(offset);
             end
         end
     endfunction
