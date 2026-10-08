@@ -5,6 +5,18 @@ Goal: **14.25 GB/s useful whole-decode weight throughput**, at least
 Base: board-verified RC6 `52e7748`, 245 MHz, 64-beat bursts; RC5 product rollback.
 RC6 delivers 9.286 / 8.013 tok/s at contexts 8 / 32.
 
+## Active repair: two exact softmax exponentials
+
+RTL `b0d5bb4` reduces only the batch/engine count; arithmetic, retirement
+order, memories, 64-beat bursts and 245 MHz clock stay the same.
+[Short checks](results/rc7-exp2-checks-2026-10-07/README.md) pass: 27 rows,
+317 exact probabilities and 15 quick commands each at two/four attention heads.
+Production two-head dense32 takes 15,586 cycles versus RC6's 20,557 (24.2%
+less), trading some exp4 speed for lower resource and routing demand.
+Full build started 2026-10-07: `build/rc7-exp2-full-console.log`, project
+`build/control/project/bitnet_control.xpr`. Timing and board gains are pending.
+This is the single focused repair; keep or park after measuring its outcome.
+
 ## Completed trial: four exact softmax exponentials
 
 - RTL `51ede08`: dispatch batches of four scores; retire in original order.
@@ -31,8 +43,7 @@ slice payload clock-enable, and from the attention scores BRAM output to the
 softmax maximum register. Existing broad datapaths remain, so this does not
 isolate a single whole-design cause. One focused follow-up is selected: reduce
 the exact softmax exponential engine count from four to two, preserving the
-ordered arithmetic and all other datapaths. That exp2 candidate is being
-evaluated separately; it has no full-design timing or board result yet.
+ordered arithmetic and all other datapaths, as tracked above.
 
 ## Next checks and decision
 
@@ -51,6 +62,9 @@ the allowance; its one incremental repair reached acceptable reported timing
 but bitgen rejected four partially routed nets. No burst256 image was deployed.
 
 After evaluating exp2, assess a faster weight-streaming clock domain if needed.
+The unrun `scripts/probe_head_300.tcl` is a bounded four-port head timing gate,
+including accumulator RAM-write paths; run it only after the full build ends.
+Probe matvec only if head passes, before investing in clock-crossing integration.
 The current four 128-bit ports at 245 MHz cap raw delivery at 15.68 GB/s,
 leaving only 6.875 ms/output for nonweight work even with ideal weight delivery.
 Do not widen head arithmetic without evidence of consumer stalls.

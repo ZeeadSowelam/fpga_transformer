@@ -17,7 +17,7 @@ The stage comparison passed with exact probability equality against both the RC6
 
 The exp2 random rows are 1.64x faster at 16 tokens and 1.72x faster at 32 tokens than RC6. Equal 32-token rows take 32 more cycles than RC6. The exp4 values are from the existing archive and were not rerun.
 
-The grouped-attention quick fixture passed 15 commands at each of `HEADS=2` and `HEADS=4`, with context lengths up to 32. Q/K/V beat counts and output probabilities matched the fixture expectations. `grouped-comparison.json` confirms identical fixtures and records against archived RC7 exp4 receipts; the only source hash difference is `rtl/softmax_row_engine.sv`.
+The grouped-attention quick fixture passed 15 commands at each of `HEADS=2` and `HEADS=4`, with context lengths up to 32. Q/K/V beat counts and output vectors matched the fixture expectations. `grouped-comparison.json` confirms identical fixtures and records against archived RC7 exp4 receipts; the only source hash difference is `rtl/softmax_row_engine.sv`.
 
 | Grouped attention, 32 context tokens | RC7 exp4 archive | RC7 exp2 | Change |
 |---|---:|---:|---:|
