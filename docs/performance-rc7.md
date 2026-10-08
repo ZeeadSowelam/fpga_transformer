@@ -90,7 +90,11 @@ measured residual time. It yields only about **11.24 / 9.82 tok/s** at contexts
 estimates, not predictions or board results; context8 attention scaling is
 especially unproven. DDR efficiency and clock-crossing overhead may worsen them.
 After the clock gate and fresh profiling, separate attention's QK, softmax and
-weighted-V costs before selecting its next change. Generic overlap cannot hide
+weighted-V costs before selecting its next change. Existing MMIO cannot expose
+that breakdown: sampled layer stage 6 includes KV management, and grouped-DMA
+totals at 0x430–0x43c retain only the last child command. Substage measurement
+requires instrumentation in a future planned build; do not infer it from those
+totals or stale software descriptors. Generic overlap cannot hide
 dependencies between layers or between LM-head selection and the next token;
 Q/K/V and gate/up concurrency also competes for the same four weight ports.
 One attempt and one focused repair per idea; no long tests or timing rabbit holes.
