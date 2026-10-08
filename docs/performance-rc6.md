@@ -26,8 +26,13 @@ not full-design closure or measured chatbot speedups.
 [Head evidence](results/rc6-head-partition-validate-ooc-2026-10-07/README.md),
 [matvec evidence](results/rc6-matvec-check-2026-10-07/receipt.md),
 [round-pack evidence](results/rc6-pack-round-2026-10-07/summary.json).
-Full 250 MHz implementation is running from frozen inputs; log
-`build/matvec-check-full.log`. No board result exists for this candidate.
+Core synthesis passed with 92,675 LUT / 74,511 FF / 136 BRAM / 612 DSP; the
+4K×17 generation token array maps to two RAMB36 blocks. Compared with the prior
+quant-operand core, this is +1,044 LUT and +244 FF with unchanged BRAM/DSP.
+The 250 MHz full implementation remains in progress from frozen inputs; this
+core-only result is not timing closure or throughput evidence. See the
+[core synthesis receipt](results/rc6-matvec-check-synthesis-2026-10-07/README.md)
+and log `build/matvec-check-full.log`. No board result exists for this candidate.
 
 The preceding `c7f9dc2` build completed bitstream generation but failed setup
 at −0.747 ns (hold +0.005 ns, pulse +0.500 ns). Its sampled critical families
