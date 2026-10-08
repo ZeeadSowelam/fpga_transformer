@@ -71,6 +71,15 @@ After evaluating exp2, assess a faster weight-streaming clock domain if needed.
 The unrun `scripts/probe_head_300.tcl` is a bounded four-port head timing gate,
 including accumulator RAM-write paths; run it only after the full build ends.
 Probe matvec only if head passes, before investing in clock-crossing integration.
+The bounded integration review selects complete head/matvec engines, the small
+diagnostic DDR engine, physical-port ownership muxes and monitors as the fast
+domain (`rtl/bitnet_control.sv`); vector and attention need full AXI crossings.
+Keep MMIO/controllers slow. Reserve ownership when a command is accepted,
+transfer descriptors/results atomically, and release ownership only after AXI
+responses/converter queues drain. Use synchronized resets and coherent counter
+snapshots with explicit clock units. Engine-only clock changes are insufficient:
+raw asynchronous `busy` must never select an AXI owner. Do not implement this
+split before the head and matvec timing gates pass.
 The current four 128-bit ports at 245 MHz cap raw delivery at 15.68 GB/s,
 leaving only 6.875 ms/output for nonweight work even with ideal weight delivery.
 Do not widen head arithmetic without evidence of consumer stalls.
