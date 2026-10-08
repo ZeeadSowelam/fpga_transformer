@@ -22,6 +22,9 @@ These isolated results are not integrated timing signoff.
 
 The combined 250 MHz full build is now running from frozen RTL `812aa04`:
 `build/order-final-full.log` and `build/order-final-full-console.log`.
+Core synthesis passed with 93,079 LUT / 74,929 FF / 136 BRAM / 612 DSP:
++236 LUT / +118 FF versus the preceding core, with token RAM still two RAMB36.
+See the [synthesis receipt](results/rc6-order-final-synthesis-2026-10-07/README.md).
 It has no full-route or board result yet. RC5 remains installed and accepted.
 
 ## Previous full implementation
