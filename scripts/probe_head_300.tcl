@@ -59,6 +59,8 @@ opt_design
 place_design
 phys_opt_design
 route_design
+# Preserve the completed physical result before any report/query can fail.
+write_checkpoint -force [file join $output head_300_routed.dcp]
 
 report_utilization -file [file join $output utilization-routed.rpt]
 report_utilization -hierarchical -file [file join $output utilization-routed-hierarchical.rpt]
@@ -114,7 +116,6 @@ report_timing -from $registers -to $outputs -delay_type max -max_paths 50 -nwors
     -file [file join $output reg-to-output.rpt]
 report_timing -from $inputs -to $outputs -delay_type max -max_paths 50 -nworst 1 \
     -file [file join $output input-to-output.rpt]
-write_checkpoint -force [file join $output head_300_routed.dcp]
 
 proc first_resource {report expression} {
     set fd [open $report r]
