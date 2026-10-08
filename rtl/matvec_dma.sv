@@ -63,7 +63,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
 );
     import bitnet_board_pkg::*;
     import bitnet_model_pkg::*;
-    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN, PREPARE, SPANS, ENDS, VALIDATE} state_t;
+    typedef enum logic [3:0] {IDLE, SCALE_START, SCALE_READ, START, ACTIVATIONS, QUANTIZE, WEIGHT_START, WEIGHTS, DRAIN, PREPARE, SPANS, ENDS, VALIDATE, CHECK} state_t;
     state_t state;
     logic [39:0] activation_addr, weight_addr, result_addr, scale_addr;
     logic [15:0] columns, rows;
@@ -78,6 +78,13 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic rd_ready, rd_done, rd_error, wr_ready, wr_done, wr_error;
     logic [127:0] rd_data, packed_results;
     logic rd_valid, rd_take, rd_last, packed_valid, packed_last, wr_take;
+    // Registered weight occupancy breaks the reader's ready path through the
+    // core and decoder. Both slots carry the AXI last marker with the beat.
+    logic [128:0] weight_fifo[0:1];
+    logic [1:0] weight_fifo_count;
+    logic weight_fifo_read, weight_fifo_write;
+    logic weight_fifo_push, weight_fifo_pop, weight_buffer_valid, weight_buffer_last;
+    logic [127:0] weight_buffer_data;
     logic [128:0] result_fifo[0:1];
     logic [1:0] result_fifo_count;
     logic result_fifo_read, result_fifo_write, writer_take;
@@ -89,6 +96,15 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic [3:0] core_errors;
     logic signed [31:0] result_data;
     logic result_valid, result_last, result_ready;
+    // The core sees only registered occupancy. A full FIFO may incur one
+    // recovery bubble when its consumer pops, but steady occupancy one
+    // permits simultaneous push/pop and one result every cycle.
+    logic [32:0] core_result_fifo[0:1];
+    logic [1:0] core_result_count;
+    logic core_result_read,core_result_write;
+    logic core_result_push,core_result_pop,buffered_valid,buffered_last;
+    logic signed [31:0] buffered_data;
+    logic consumer_ready;
     logic [2:0] pack_count;
     logic scale_ready, scaled_valid, scaled_last, scaled_error, pack_ready;
     logic [15:0] scaled_data;
@@ -96,8 +112,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     logic [2:0] quant_errors;
     logic [127:0] quant_data;
     logic signed [8:0] quant_shift;
-    wire selected_valid=bf16_output ? scaled_valid : result_valid;
-    wire selected_last=bf16_output ? scaled_last : result_last;
+    wire selected_valid=bf16_output ? scaled_valid : buffered_valid;
+    wire selected_last=bf16_output ? scaled_last : buffered_last;
     logic core_finished, write_finished;
     // Valid DMA widths are multiples of 64: ceil(cols/80)=ceil(4*(cols/64)/5).
     // Narrow the divider and exclude low bits already rejected by validation.
@@ -106,23 +122,44 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     wire [31:0] new_result_bytes = (bf16_output ? ((32'(rows)+7)>>3) : ((32'(rows)+3)>>2)) << 4;
     wire [31:0] new_activation_bytes = {16'd0,columns} << (int16_mode || bf16_input);
     logic [40:0] activation_end,weight_end,result_end,scale_end;
-    wire valid_scale = !scale_from_ddr || (bf16_output && scale_addr[3:0]==0 &&
-                       {1'b0,scale_addr}>=DDR_BASE && scale_end<=DDR_BASE+MODEL_BYTES &&
-                       (result_end<={1'b0,scale_addr} || {1'b0,result_addr}>=scale_end));
-    wire valid_command = columns != 0 && columns <= FFN_DIM && columns[5:0] == 0 &&
-                         rows != 0 && rows <= FFN_DIM &&
-                         activation_addr[3:0] == 0 && weight_addr[3:0] == 0 && result_addr[3:0] == 0 &&
-                         {1'b0,activation_addr} >= DDR_BASE && activation_end <= DDR_LIMIT &&
-                         {1'b0,weight_addr} >= DDR_BASE && weight_end <= DDR_LIMIT &&
-                         {1'b0,result_addr} >= DDR_BASE && result_end <= DDR_LIMIT &&
-                         (result_end <= {1'b0,activation_addr} || {1'b0,result_addr} >= activation_end) &&
-                         (result_end <= {1'b0,weight_addr} || {1'b0,result_addr} >= weight_end) && valid_scale;
+    logic columns_ok,rows_ok,activation_align_ok,weight_align_ok,result_align_ok;
+    logic activation_range_ok,weight_range_ok,result_range_ok;
+    logic activation_disjoint_ok,weight_disjoint_ok;
+    logic scale_mode_ok,scale_align_ok,scale_range_ok,scale_disjoint_ok;
+    wire valid_command=columns_ok && rows_ok && activation_align_ok && weight_align_ok &&
+        result_align_ok && activation_range_ok && weight_range_ok && result_range_ok &&
+        activation_disjoint_ok && weight_disjoint_ok && scale_mode_ok && scale_align_ok &&
+        scale_range_ok && scale_disjoint_ok;
+    wire children_started=state==ACTIVATIONS || state==QUANTIZE || state==WEIGHT_START ||
+        state==WEIGHTS || state==DRAIN;
     wire start_fire = state == START && rd_ready && wr_ready && core_ready && (!bf16_input || quant_ready);
     wire weight_start = state == WEIGHT_START && rd_ready;
     wire scale_start = state == SCALE_START && rd_ready;
     assign cmd_ready = resetn && !busy;
     assign rd_take = state == SCALE_READ || (state == ACTIVATIONS ?
-                    (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_ready);
+                    (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_fifo_count != 2);
+    assign weight_buffer_valid = resetn && weight_fifo_count != 0 && (state == WEIGHTS || state == DRAIN);
+    assign {weight_buffer_last,weight_buffer_data} = weight_fifo[weight_fifo_read];
+    assign weight_fifo_push = state == WEIGHTS && rd_valid && rd_take;
+    assign weight_fifo_pop = weight_buffer_valid && weight_ready;
+    always_ff @(posedge clk) begin
+        if (!resetn || (cmd_valid && cmd_ready)) begin
+            weight_fifo_count <= 0;
+            weight_fifo_read <= 0;
+            weight_fifo_write <= 0;
+        end else begin
+            if (weight_fifo_push) begin
+                weight_fifo[weight_fifo_write] <= {rd_last,rd_data};
+                weight_fifo_write <= !weight_fifo_write;
+            end
+            if (weight_fifo_pop) weight_fifo_read <= !weight_fifo_read;
+            case ({weight_fifo_push,weight_fifo_pop})
+                2'b10: weight_fifo_count <= weight_fifo_count + 1'b1;
+                2'b01: weight_fifo_count <= weight_fifo_count - 1'b1;
+                default: ;
+            endcase
+        end
+    end
     // The packer's ready path ends at registered FIFO occupancy, regardless of
     // AXI write readiness. The second slot absorbs a stalled writer.
     assign wr_take = resetn && result_fifo_count != 2;
@@ -131,7 +168,30 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     assign fifo_push = packed_valid && wr_take;
     assign fifo_pop = writer_valid && writer_take;
     assign pack_ready = !packed_valid || wr_take;
-    assign result_ready = bf16_output ? scale_ready : pack_ready;
+    assign result_ready = resetn && core_result_count != 2;
+    assign buffered_valid = resetn && core_result_count != 0;
+    assign {buffered_last,buffered_data} = core_result_fifo[core_result_read];
+    assign consumer_ready = bf16_output ? scale_ready : pack_ready;
+    assign core_result_push = result_valid && result_ready;
+    assign core_result_pop = buffered_valid && consumer_ready;
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            core_result_count <= 0;
+            core_result_read <= 0;
+            core_result_write <= 0;
+        end else begin
+            if (core_result_push) begin
+                core_result_fifo[core_result_write] <= {result_last,result_data};
+                core_result_write <= !core_result_write;
+            end
+            if (core_result_pop) core_result_read <= !core_result_read;
+            case ({core_result_push,core_result_pop})
+                2'b10: core_result_count <= core_result_count + 1'b1;
+                2'b01: core_result_count <= core_result_count - 1'b1;
+                default: ;
+            endcase
+        end
+    end
     always_ff @(posedge clk) begin
         if (!resetn) begin
             result_fifo_count <= 0;
@@ -152,8 +212,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     end
 
     bf16_projection_scale scaler (
-        .clk(clk),.resetn(resetn),.in_valid(result_valid && bf16_output),.in_ready(scale_ready),
-        .in_sum(result_data),.in_shift(bf16_input ? quant_shift : shift),.in_weight_scale(weight_scale),.in_last(result_last),.in_error(1'b0),
+        .clk(clk),.resetn(resetn),.in_valid(buffered_valid && bf16_output),.in_ready(scale_ready),
+        .in_sum(buffered_data),.in_shift(bf16_input ? quant_shift : shift),.in_weight_scale(weight_scale),.in_last(buffered_last),.in_error(1'b0),
         .out_valid(scaled_valid),.out_ready(bf16_output && pack_ready),.out_value(scaled_data),
         .out_last(scaled_last),.out_error(scaled_error)
     );
@@ -185,8 +245,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
         .activation_last(bf16_input ? quant_last : rd_last), .activation_ready(activation_ready),
-        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
-        .weight_last(rd_last), .weight_ready(weight_ready),
+        .weight_data(weight_buffer_data), .weight_valid(weight_buffer_valid),
+        .weight_last(weight_buffer_last), .weight_ready(weight_ready),
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
     end else begin : baseline_path
@@ -195,8 +255,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
         .activation_last(bf16_input ? quant_last : rd_last), .activation_ready(activation_ready),
-        .weight_data(rd_data), .weight_valid(rd_valid && state == WEIGHTS),
-        .weight_last(rd_last), .weight_ready(weight_ready),
+        .weight_data(weight_buffer_data), .weight_valid(weight_buffer_valid),
+        .weight_last(weight_buffer_last), .weight_ready(weight_ready),
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
     end
@@ -262,6 +322,10 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
             cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
             packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
             core_finished <= 0; write_finished <= 0;
+            columns_ok<=0; rows_ok<=0; activation_align_ok<=0; weight_align_ok<=0; result_align_ok<=0;
+            activation_range_ok<=0; weight_range_ok<=0; result_range_ok<=0;
+            activation_disjoint_ok<=0; weight_disjoint_ok<=0;
+            scale_mode_ok<=0; scale_align_ok<=0; scale_range_ok<=0; scale_disjoint_ok<=0;
         end else begin
             if (ack) done <= 0;
             if (cmd_valid && cmd_ready) begin
@@ -281,8 +345,8 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                     if (pack_count == 0) packed_results <= {112'd0,scaled_data};
                     else packed_results[pack_count*16 +: 16] <= scaled_data;
                 end else begin
-                    if (pack_count == 0) packed_results <= {96'd0,result_data};
-                    else packed_results[pack_count[1:0]*32 +: 32] <= result_data;
+                    if (pack_count == 0) packed_results <= {96'd0,buffered_data};
+                    else packed_results[pack_count[1:0]*32 +: 32] <= buffered_data;
                 end
                 if (pack_count == (bf16_output ? 7 : 3) || selected_last) begin
                     packed_valid <= 1; packed_last <= selected_last; pack_count <= 0;
@@ -290,11 +354,14 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
             end
             if (busy) begin
                 cycles <= cycles + 1;
-                if (quant_done) begin quant_finished <= 1; errors[8] <= |quant_errors; end
+                if ((state==ACTIVATIONS || state==QUANTIZE) && quant_done) begin
+                    quant_finished <= 1; errors[8] <= |quant_errors;
+                end
                 if (bf16_output && scaled_valid && pack_ready && scaled_error) errors[7] <= 1;
-                if (state == WEIGHTS && rd_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
-                if (core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
-                if (wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
+                // Count core-side weight backpressure after the AXI handoff.
+                if (weight_buffer_valid && !weight_ready) compute_stalls <= compute_stalls + 1;
+                if (children_started && core_done) begin core_finished <= 1; errors[6:3] <= core_errors; end
+                if (children_started && wr_done) begin write_finished <= 1; errors[2] <= wr_error; write_beats <= wr_beats; end
                 case (state)
                     PREPARE: begin
                         weight_stride<=new_stride; result_bytes<=new_result_bytes;
@@ -309,6 +376,25 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                         state<=VALIDATE;
                     end
                     VALIDATE: begin
+                        columns_ok<=columns!=0 && columns<=FFN_DIM && columns[5:0]==0;
+                        rows_ok<=rows!=0 && rows<=FFN_DIM;
+                        activation_align_ok<=activation_addr[3:0]==0;
+                        weight_align_ok<=weight_addr[3:0]==0;
+                        result_align_ok<=result_addr[3:0]==0;
+                        activation_range_ok<={1'b0,activation_addr}>=DDR_BASE && activation_end<=DDR_LIMIT;
+                        weight_range_ok<={1'b0,weight_addr}>=DDR_BASE && weight_end<=DDR_LIMIT;
+                        result_range_ok<={1'b0,result_addr}>=DDR_BASE && result_end<=DDR_LIMIT;
+                        activation_disjoint_ok<=result_end<={1'b0,activation_addr} || {1'b0,result_addr}>=activation_end;
+                        weight_disjoint_ok<=result_end<={1'b0,weight_addr} || {1'b0,result_addr}>=weight_end;
+                        scale_mode_ok<=!scale_from_ddr || bf16_output;
+                        scale_align_ok<=!scale_from_ddr || scale_addr[3:0]==0;
+                        scale_range_ok<=!scale_from_ddr || ({1'b0,scale_addr}>=DDR_BASE &&
+                                         scale_end<=DDR_BASE+MODEL_BYTES);
+                        scale_disjoint_ok<=!scale_from_ddr || (result_end<={1'b0,scale_addr} ||
+                                            {1'b0,result_addr}>=scale_end);
+                        state<=CHECK;
+                    end
+                    CHECK: begin
                         if(valid_command) state<=scale_from_ddr ? SCALE_START : START;
                         else begin done<=1; errors<=1; busy<=0; state<=IDLE; end
                     end
@@ -335,7 +421,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
                         errors[1] <= errors[1] || rd_error;
                         read_beats <= read_beats + rd_beats; read_wait <= read_wait + rd_wait; state <= DRAIN;
                     end
-                    DRAIN: if ((core_finished || core_done) && (write_finished || wr_done)) begin
+                    DRAIN: if (weight_fifo_count == 0 && (core_finished || core_done) && (write_finished || wr_done)) begin
                         busy <= 0; done <= 1; state <= IDLE;
                     end
                     default: ;

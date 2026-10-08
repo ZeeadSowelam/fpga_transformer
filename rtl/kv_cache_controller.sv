@@ -37,6 +37,8 @@ module kv_cache_controller (
     localparam integer Q_PER_KV=N_HEADS/N_KV_HEADS;
     localparam logic [40:0] CACHE_BASE=DDR_BASE+KV_OFFSET;
     localparam logic [40:0] CACHE_LIMIT=CACHE_BASE+KV_BYTES;
+    initial if(N_LAYERS!=30 || N_KV_HEADS!=5 || HEAD_DIM!=128 || MAX_CONTEXT_LEN!=4096)
+        $fatal(1,"Update KV slot address mapping for changed model dimensions");
 
     typedef enum logic [2:0] {IDLE,PREPARE,ISSUE,WAIT_COPY,FINISH} state_t;
     state_t state;
@@ -58,8 +60,16 @@ module kv_cache_controller (
         end
     endfunction
     function automatic logic [39:0] head_address(
-        input logic [5:0] l,input logic value,input logic [5:0] h);
-        head_address=CACHE_BASE+l*LAYER_STRIDE+value*VALUE_STRIDE+h*HEAD_STRIDE;
+        input logic [5:0] l,input logic value,input logic [5:0] h,input logic [12:0] p);
+        logic [8:0] layer_slots,slot;
+        begin
+            // Valid descriptors bound l<30, h<5, p<4096. One slot is a
+            // 4096*256-byte head; compute its 0..299 index before the wide
+            // cache-base addition. The base itself is not slot aligned.
+            layer_slots=({3'd0,l}<<3)+({3'd0,l}<<1);
+            slot=layer_slots+(value ? 9'd5 : 9'd0)+{3'd0,h};
+            head_address=CACHE_BASE+{12'd0,slot,p[11:0],8'd0};
+        end
     endfunction
 
     assign cmd_ready=state==IDLE;
@@ -92,8 +102,8 @@ module kv_cache_controller (
                         if(cmd_q_head>=N_HEADS) errors<=1;
                         else if(cmd_position>=valid_tokens[cmd_layer]) errors<=2;
                         else begin
-                            lookup_k_addr<=head_address(cmd_layer,0,cmd_q_head/Q_PER_KV);
-                            lookup_v_addr<=head_address(cmd_layer,1,cmd_q_head/Q_PER_KV);
+                            lookup_k_addr<=head_address(cmd_layer,0,cmd_q_head/Q_PER_KV,13'd0);
+                            lookup_v_addr<=head_address(cmd_layer,1,cmd_q_head/Q_PER_KV,13'd0);
                             lookup_tokens<=cmd_position+1;
                             lookup_valid<=1;
                         end
@@ -110,7 +120,7 @@ module kv_cache_controller (
                 end
                 PREPARE: begin
                     copy_src_addr<=(is_value ? v_addr : k_addr)+head*HEAD_BYTES;
-                    copy_dst_addr<=head_address(layer,is_value,{3'b0,head})+position*HEAD_BYTES;
+                    copy_dst_addr<=head_address(layer,is_value,{3'b0,head},position);
                     state<=ISSUE;
                 end
                 ISSUE: if(copy_cmd_ready) state<=WAIT_COPY;

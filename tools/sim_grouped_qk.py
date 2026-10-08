@@ -15,7 +15,9 @@ from tools.qk_contract import qk_sum
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reference-root',type=Path,required=True)
+    parser.add_argument('--max-tokens',type=int,default=4096)
     args=parser.parse_args()
+    if not 1 <= args.max_tokens <= 4096: parser.error('--max-tokens must be 1..4096')
     reference=args.reference_root/'build/reference/layer0_norm'
     receipt=json.loads((reference/'results.json').read_text())
     if not receipt['passed'] or sha256(reference/'layer_vectors.npz')!=receipt['vectors_sha256']:
@@ -29,11 +31,13 @@ def main():
     hashes={p:sha256(ROOT/p) for p in tracked}
     for group in (2,4):
         rng=np.random.default_rng(24096);cases=[]
-        for n in (1,2,3,5,17,128,511,512,513,4096):
+        for n in (1,2,3,5,6,7,8,11,12,13,17,31,32,128,511,512,513,4096):
+            if n>args.max_tokens: continue
             q=bf16_bits(rng.normal(size=(group,128)).astype(np.float32));k=bf16_bits(rng.normal(size=(n,128)).astype(np.float32))
             cases.append((q,k,n-1,0,'synthetic'))
             if n in (17,4096):cases.append((q,k,0,0,'causal'))
         for flag in (1,2):
+            if args.max_tokens<5: continue
             cases.append((np.full((group,128),0x3f80,dtype=np.uint16),np.full((5,128),0x3f80,dtype=np.uint16),4,flag,'marker'))
         for operand in ('q','k'):
             q=np.full((group,128),0x3f80,dtype=np.uint16);k=np.full((2,128),0x3f80,dtype=np.uint16)
@@ -41,6 +45,7 @@ def main():
             else:k[-1,7]=0x7fc1
             cases.append((q,k,0,0,'nonfinite'))
         for kv in range(5):
+            if args.max_tokens<5: continue
             for first in range(kv*4,kv*4+4,group):
                 for pos in (0,4):cases.append((real_q[first:first+group,pos],real_k[kv],pos,0,'checkpoint'))
         out=ROOT/f'build/grouped-qk-{group}';out.mkdir(parents=True,exist_ok=True)

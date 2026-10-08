@@ -14,6 +14,7 @@ from tools.model_spec import ROOT
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ownership-only',action='store_true')
+    parser.add_argument('--bounded',action='store_true',help='Use a short layer/position sweep in controller tests')
     parser.add_argument('--shared-quant',action='store_true')
     parser.add_argument('--mvm-ports',type=int,choices=(2,4),default=2)
     parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
@@ -64,7 +65,7 @@ def main():
     if args.control:
         sources += ['rtl/quantized_activation_fanout.sv','rtl/bf16_shared_quantizer.sv','rtl/matvec_partition_controller.sv',
                     'rtl/matvec_parallel_dma.sv','tests/axi_multiport_test_memory.sv']
-        sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/lm_head_partition_controller.sv', 'rtl/lm_head_parallel_dma.sv', 'rtl/generation_controller.sv', 'rtl/bitnet_control.sv']
+        sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/lm_head_partition_controller.sv', 'rtl/lm_head_parallel_dma.sv', 'rtl/generation_controller.sv', 'rtl/axi_bandwidth_monitor.sv', 'rtl/bitnet_control.sv']
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
@@ -74,7 +75,8 @@ def main():
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
-                    ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else [])]]:
+                    ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),
+                     *(['-testplusarg','BOUNDED'] if args.bounded and not args.dma else [])]]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         print(result.stdout, end='', flush=True)
@@ -98,7 +100,8 @@ def main():
                     raise SystemExit('Missing per-command measurements')
     if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
-    record = dict(passed=True, shared_quant=args.shared_quant, mvm_ports=args.mvm_ports, group_heads=args.group_heads, commands=int(completed[1]),
+    record = dict(passed=True, shared_quant=args.shared_quant, mvm_ports=args.mvm_ports, group_heads=args.group_heads,
+                  bounded=args.bounded and not args.dma, commands=int(completed[1]),
                   scope=('Standalone four-port projection conflict rejection against vector/attention, real DMA and drain; no layer numerical validation or physical deployment' if args.ownership_only else
                          'Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'
                          if args.control else 'Complete resident layer-0 with actual vector/matvec/attention DMA engines; not physical deployment'

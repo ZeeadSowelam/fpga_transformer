@@ -5,12 +5,18 @@ transformer, KV cache management, LM head, argmax and token scheduling run in
 FPGA programmable logic. The ARM processing system handles initialization,
 tokenization and text I/O.
 
-The selected release is **RC4 at 200 MHz**: **6.460 decode tokens/s**,
-**0.608 s first-token latency**, measured with an eight-token prompt. Exact
-short outputs and hidden states, model readback, and packaged chat/reset/quit
-passed. Routed setup is **−0.208 ns**, hold **+0.010 ns**: a documented
-board-validated setup exception, **not timing closure across all conditions**.
-[Acceptance and raw measurements](docs/results/rc4-board-2026-09-25/README.md).
+`main` now tracks the best short-board-verified implementation: **RC7 exp2 at
+245 MHz**, delivering **9.479 / 8.472 decode tokens/s** at contexts 8 / 32.
+Exact tokens, hidden states, pause/resume and model integrity passed; matched
+RC6 comparison improved +2.06% / +5.61%. Setup −0.161 ns, hold +0.001 ns:
+board-validated under the documented allowance, **not timing-closed**.
+[Board evidence](docs/results/rc7-exp2-board-2026-10-08/README.md).
+
+The packaged offline product remains RC5 (`~/bitnet-v1-rc5/chat.sh`); RC7's
+fresh-install/launcher acceptance is pending. RC4's former main state is retained
+as `rc4-main-before-rc7-exp2`. Every stable new best is promoted and pushed to
+`main`; the next experiment branches from that commit. Useful whole-decode
+weight throughput is 10.183 / 9.102 GB/s, below the 14.25 GB/s goal.
 
 ## Set up from a fresh clone and board
 

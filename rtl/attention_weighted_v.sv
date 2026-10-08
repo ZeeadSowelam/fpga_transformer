@@ -73,8 +73,8 @@ module attention_weighted_v (
                 total_operand<=0; converted_output<=0;
             end
             else begin
-                if (issue) product_partial<=fp32_mul_partial({probability,16'd0},
-                    {word[(word_group*4+b)*16+:16],16'd0});
+                if (issue) product_partial<=bf16_mul_partial(probability,
+                    word[(word_group*4+b)*16+:16]);
                 if (valid[0]) begin
                     product_round<=fp32_prepare_round(product_partial);
                     previous<=first ? 32'd0 : accumulator_read;

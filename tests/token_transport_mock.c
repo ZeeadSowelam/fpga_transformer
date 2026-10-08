@@ -18,9 +18,17 @@ uint32_t wait_irq_timeout(int timeout_ms) {
     return 1;
 }
 uint32_t rd(unsigned offset) {
+    if(getenv("MOCK_BANDWIDTH")) {
+        if(offset==0x900) return 0x42575031;
+        if(offset==0x904) return 777;
+        if(offset==0x908) return 2;
+        if(offset>=0x920 && offset<0x9a0 && (offset-0x920)%0x20<20)
+            return 100*(1+(offset-0x920)/0x20)+(offset-0x920)%0x20/4;
+    }
+    if(offset>=0x900 && offset<0x9a0) fail("Unadvertised bandwidth register read");
     switch(offset) {
         case 0:return 0x424e5431;
-        case 8:return 16383;
+        case 8:return getenv("MOCK_BANDWIDTH") ? 0xffff : 16383;
         case 12:return 100000000;
         case 0x720:return 22500000;
         case 0x804:return (appended ? 256:0)|(done ? 2:0)|(available ? 8:0);

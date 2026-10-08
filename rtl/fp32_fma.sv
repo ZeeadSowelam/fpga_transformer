@@ -12,11 +12,12 @@ module fp32_fma (
 );
     import bitnet_fp32_pkg::*;
     typedef enum logic [3:0] {
-        IDLE, MULTIPLY, NORMALIZE_DETECT, NORMALIZE_SHIFT, ALIGN_ORDER, ALIGN_SHIFT,
+        IDLE, MULTIPLY, MULTIPLY_SUM, NORMALIZE_DETECT, NORMALIZE_SHIFT, ALIGN_ORDER, ALIGN_SHIFT,
         ADD, ROUND_PREPARE, ROUND_EXPONENT, ROUND_FINISH, EMIT
     } state_t;
     state_t state;
     fp32_partial_t product, sum;
+    fp32_mul_split_t split_product;
     fp32_round_leading_t classified;
     fp32_round_input_t prepared;
     logic [31:0] operand_a, operand_b, addend;
@@ -149,7 +150,7 @@ module fp32_fma (
     always_ff @(posedge clk) begin
         if (!resetn) begin
             state<=IDLE;
-            product<='0; operand_a<=0; operand_b<=0; addend<=0;
+            product<='0; split_product<='0; operand_a<=0; operand_b<=0; addend<=0;
             detected<='0; normalized<='0;
             ordered<='0; aligned<='0; sum<='0; prepared<='0; out_value<=0;
         end else case (state)
@@ -158,7 +159,11 @@ module fp32_fma (
                 state<=MULTIPLY;
             end
             MULTIPLY: begin
-                product<=fp32_mul_partial(operand_a,operand_b);
+                split_product<=fp32_split_mul_partial(operand_a,operand_b);
+                state<=MULTIPLY_SUM;
+            end
+            MULTIPLY_SUM: begin
+                product<=fp32_finish_split_mul(split_product);
                 state<=NORMALIZE_DETECT;
             end
             NORMALIZE_DETECT: begin

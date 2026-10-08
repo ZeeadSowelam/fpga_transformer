@@ -23,28 +23,29 @@ module bf16_rope_pair (
     logic [31:0] product_fp32[0:3],sum_fp32[0:1];
     fp32_shift_round_t product_shifted[0:3],sum_shifted[0:1];
     fp32_add_input_t sum_aligned[0:1];
+    fp32_add_ordered_t sum_ordered[0:1];
     logic [15:0] low_operand, high_operand, cos_operand, sin_operand;
-    logic [12:0] valid, last;
-    wire advance=!valid[12] || out_ready;
+    logic [13:0] valid, last;
+    wire advance=!valid[13] || out_ready;
     assign in_ready=resetn && advance;
-    assign out_valid=resetn && valid[12];
-    assign out_last=last[12];
+    assign out_valid=resetn && valid[13];
+    assign out_last=last[13];
     assign out_error=out_low[14:7]==255 || out_high[14:7]==255;
     always_ff @(posedge clk) begin
         if (!resetn) begin
             valid<=0; last<=0; out_low<=0; out_high<=0;
         end else if (advance) begin
-            valid<={valid[11:0],in_valid};
-            last<={last[11:0],in_last};
+            valid<={valid[12:0],in_valid};
+            last<={last[12:0],in_last};
             if (in_valid) begin
                 low_operand<=in_low; high_operand<=in_high;
                 cos_operand<=in_cos; sin_operand<=in_sin;
             end
             if (valid[0]) begin
-                products[0]<=fp32_mul_partial({low_operand,16'd0},{cos_operand,16'd0});
-                products[1]<=fp32_mul_partial({~high_operand[15],high_operand[14:0],16'd0},{sin_operand,16'd0});
-                products[2]<=fp32_mul_partial({high_operand,16'd0},{cos_operand,16'd0});
-                products[3]<=fp32_mul_partial({low_operand,16'd0},{sin_operand,16'd0});
+                products[0]<=bf16_mul_partial(low_operand,cos_operand);
+                products[1]<=bf16_mul_partial({~high_operand[15],high_operand[14:0]},sin_operand);
+                products[2]<=bf16_mul_partial(high_operand,cos_operand);
+                products[3]<=bf16_mul_partial(low_operand,sin_operand);
             end
             if (valid[1]) for (integer i=0;i<4;i++) product_classified[i]<=fp32_classify_round(products[i]);
             if (valid[2]) for (integer i=0;i<4;i++) product_prepared[i]<=fp32_finish_prepare_round(product_classified[i]);
@@ -52,14 +53,15 @@ module bf16_rope_pair (
             if (valid[4]) for (integer i=0;i<4;i++) product_fp32[i]<=fp32_pack_round(product_shifted[i]);
             if (valid[5]) for (integer i=0;i<4;i++) rounded[i]<=fp32_to_bf16(product_fp32[i]);
             if (valid[6]) begin
-                sum_aligned[0]<=fp32_prepare_add({rounded[0],16'd0},{rounded[1],16'd0});
-                sum_aligned[1]<=fp32_prepare_add({rounded[2],16'd0},{rounded[3],16'd0});
+                sum_ordered[0]<=fp32_order_add({rounded[0],16'd0},{rounded[1],16'd0});
+                sum_ordered[1]<=fp32_order_add({rounded[2],16'd0},{rounded[3],16'd0});
             end
-            if (valid[7]) for (integer i=0;i<2;i++) sums[i]<=fp32_finish_add(sum_aligned[i]);
-            if (valid[8]) for (integer i=0;i<2;i++) sum_prepared[i]<=fp32_prepare_round(sums[i]);
-            if (valid[9]) for (integer i=0;i<2;i++) sum_shifted[i]<=fp32_shift_round(sum_prepared[i]);
-            if (valid[10]) for (integer i=0;i<2;i++) sum_fp32[i]<=fp32_pack_round(sum_shifted[i]);
-            if (valid[11]) begin
+            if (valid[7]) for (integer i=0;i<2;i++) sum_aligned[i]<=fp32_align_add(sum_ordered[i]);
+            if (valid[8]) for (integer i=0;i<2;i++) sums[i]<=fp32_finish_add(sum_aligned[i]);
+            if (valid[9]) for (integer i=0;i<2;i++) sum_prepared[i]<=fp32_prepare_round(sums[i]);
+            if (valid[10]) for (integer i=0;i<2;i++) sum_shifted[i]<=fp32_shift_round(sum_prepared[i]);
+            if (valid[11]) for (integer i=0;i<2;i++) sum_fp32[i]<=fp32_pack_round(sum_shifted[i]);
+            if (valid[12]) begin
                 out_low<=fp32_to_bf16(sum_fp32[0]);
                 out_high<=fp32_to_bf16(sum_fp32[1]);
             end

@@ -57,7 +57,8 @@ module ddr_test_engine #(
     import bitnet_board_pkg::*;
     logic [1:0] operation;
     logic [39:0] address;
-    logic [31:0] length, seed, word_index;
+    logic [31:0] length, word_index;
+    logic [31:0] pattern_words [0:3];
     logic rd_start, wr_start, rd_ready, wr_ready, rd_done, wr_done, rd_error, wr_error;
     logic [127:0] rd_data, wr_data;
     logic rd_valid, wr_take;
@@ -71,7 +72,7 @@ module ddr_test_engine #(
     wire finished = operation == 2 ? wr_done : rd_done;
     assign cmd_ready = resetn && !busy;
     always_comb begin
-        for (int lane=0; lane<4; lane++) wr_data[lane*32 +: 32] = seed + word_index + lane;
+        for (int lane=0; lane<4; lane++) wr_data[lane*32 +: 32] = pattern_words[lane];
     end
     axi_read_stream #(.OUTSTANDING(OUTSTANDING), .BURST_BEATS(BURST_BEATS)) reader (
         .clk(clk), .resetn(resetn), .cmd_valid(rd_start), .cmd_ready(rd_ready),
@@ -126,7 +127,8 @@ module ddr_test_engine #(
     always_ff @(posedge clk) begin
         if (!resetn) begin
             busy <= 0; done <= 0; errors <= 0;
-            operation <= 0; address <= 0; length <= 0; seed <= 0; word_index <= 0;
+            operation <= 0; address <= 0; length <= 0; word_index <= 0;
+            for (int lane=0; lane<4; lane++) pattern_words[lane] <= 0;
             rd_start <= 0; wr_start <= 0;
             cycles <= 0; beats <= 0; address_stalls <= 0; data_stalls <= 0; memory_wait <= 0;
             mismatches <= 0; checksum <= 0;
@@ -134,7 +136,8 @@ module ddr_test_engine #(
             rd_start <= 0; wr_start <= 0;
             if (ack) done <= 0;
             if (cmd_valid && cmd_ready) begin
-                operation <= cmd_op; address <= cmd_addr; length <= cmd_bytes; seed <= cmd_seed;
+                operation <= cmd_op; address <= cmd_addr; length <= cmd_bytes;
+                for (int lane=0; lane<4; lane++) pattern_words[lane] <= cmd_seed + 32'(lane);
                 errors <= 0; done <= 0; word_index <= 0; mismatches <= 0; checksum <= 0;
                 cycles <= 0; beats <= 0; address_stalls <= 0; data_stalls <= 0; memory_wait <= 0;
                 if (valid_command) begin
@@ -146,6 +149,7 @@ module ddr_test_engine #(
             if (busy) begin
                 if (transfer) begin
                     word_index <= word_index + 4;
+                    for (int lane=0; lane<4; lane++) pattern_words[lane] <= pattern_words[lane] + 32'd4;
                     if (operation != 2) begin
                         checksum <= checksum ^ rd_data[31:0] ^ rd_data[63:32] ^ rd_data[95:64] ^ rd_data[127:96];
                         if (operation == 1 && rd_data != wr_data) begin

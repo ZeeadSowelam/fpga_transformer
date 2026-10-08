@@ -51,10 +51,9 @@ module attention_group_dma #(parameter integer HEADS=2) (
     import bitnet_board_pkg::*;
     localparam integer QUERY_BYTES=256*HEADS;
     initial if(HEADS!=2 && HEADS!=4) $fatal(1,"Grouped DMA supports two or four queries");
-    typedef enum logic [3:0] {IDLE,PREPARE,START,Q_READ,K_START,K_READ,V_START,V_READ,DRAIN} state_t;
+    typedef enum logic [3:0] {IDLE,PREPARE,VALIDATE,CHECK,START,Q_READ,K_START,K_READ,V_START,V_READ,DRAIN} state_t;
     state_t state;
     logic single_mode;
-    wire [31:0] new_query_bytes=cmd_single ? 32'd256 : 32'(QUERY_BYTES);
     wire [31:0] query_bytes=single_mode ? 32'd256 : 32'(QUERY_BYTES);
     logic [39:0] q_addr,k_addr,v_addr,y_addr;
     logic [12:0] tokens,position;
@@ -68,20 +67,13 @@ module attention_group_dma #(parameter integer HEADS=2) (
     logic [1:0] core_head;
     logic core_finished,write_finished;
     wire [31:0] new_bytes={11'd0,cmd_tokens,8'd0};
-    wire [40:0] q_end={1'b0,cmd_q_addr}+{9'd0,new_query_bytes};
-    wire [40:0] k_end={1'b0,cmd_k_addr}+{9'd0,new_bytes};
-    wire [40:0] v_end={1'b0,cmd_v_addr}+{9'd0,new_bytes};
-    wire [40:0] y_end={1'b0,cmd_y_addr}+{9'd0,new_query_bytes};
-    wire valid_command=cmd_tokens!=0 && cmd_tokens<=4096 && cmd_position<cmd_tokens &&
-        cmd_q_addr[3:0]==0 && cmd_k_addr[3:0]==0 && cmd_v_addr[3:0]==0 && cmd_y_addr[3:0]==0 &&
-        {1'b0,cmd_q_addr}>=DDR_BASE && q_end<=DDR_LIMIT &&
-        {1'b0,cmd_k_addr}>=DDR_BASE && k_end<=DDR_LIMIT &&
-        {1'b0,cmd_v_addr}>=DDR_BASE && v_end<=DDR_LIMIT &&
-        {1'b0,cmd_y_addr}>=DDR_BASE && y_end<=DDR_LIMIT &&
-        // Preserve cached K/V across commands. Q may be replaced in place.
-        (y_end<={1'b0,cmd_k_addr} || {1'b0,cmd_y_addr}>=k_end) &&
-        (y_end<={1'b0,cmd_v_addr} || {1'b0,cmd_y_addr}>=v_end) &&
-        (cmd_y_addr==cmd_q_addr || y_end<={1'b0,cmd_q_addr} || {1'b0,cmd_y_addr}>=q_end);
+    logic [40:0] q_end,k_end,v_end,y_end;
+    logic tokens_ok,position_ok,q_align_ok,k_align_ok,v_align_ok,y_align_ok;
+    logic q_range_ok,k_range_ok,v_range_ok,y_range_ok;
+    logic y_k_disjoint_ok,y_v_disjoint_ok,y_q_alias_ok;
+    wire valid_command=tokens_ok && position_ok && q_align_ok && k_align_ok &&
+        v_align_ok && y_align_ok && q_range_ok && k_range_ok && v_range_ok &&
+        y_range_ok && y_k_disjoint_ok && y_v_disjoint_ok && y_q_alias_ok;
     wire start_fire=state==START && core_ready && rd_ready && wr_ready;
     wire start_k=state==K_START && rd_ready;
     wire start_v=state==V_START && rd_ready && core_v_ready;
@@ -90,7 +82,8 @@ module attention_group_dma #(parameter integer HEADS=2) (
                    state==V_READ && core_v_ready;
     attention_group_head #(.HEADS(HEADS)) core (
         .clk(clk),.resetn(resetn),.cmd_single(single_mode),.cmd_valid(start_fire),.cmd_ready(core_ready),
-        .cmd_tokens(tokens),.cmd_position(position),.ack(ack || state==PREPARE),
+        .cmd_tokens(tokens),.cmd_position(position),
+        .ack(ack || state==PREPARE || state==VALIDATE || state==CHECK),
         .busy(),.done(core_done),.errors(core_errors),
         .q_data(rd_data),.k_data(rd_data),.v_data(rd_data),
         .q_valid(rd_valid && state==Q_READ),.q_last(rd_last),.q_ready(core_q_ready),
@@ -152,6 +145,10 @@ module attention_group_dma #(parameter integer HEADS=2) (
         if (!resetn) begin
             state<=IDLE; single_mode<=0; busy<=0; done<=0; errors<=0;
             q_addr<=0; k_addr<=0; v_addr<=0; y_addr<=0; tokens<=0; position<=0; cache_bytes<=0;
+            q_end<=0; k_end<=0; v_end<=0; y_end<=0;
+            tokens_ok<=0; position_ok<=0; q_align_ok<=0; k_align_ok<=0; v_align_ok<=0; y_align_ok<=0;
+            q_range_ok<=0; k_range_ok<=0; v_range_ok<=0; y_range_ok<=0;
+            y_k_disjoint_ok<=0; y_v_disjoint_ok<=0; y_q_alias_ok<=0;
             core_finished<=0; write_finished<=0; cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
         end else begin
             if (ack) done<=0;
@@ -161,19 +158,44 @@ module attention_group_dma #(parameter integer HEADS=2) (
                 tokens<=cmd_tokens; position<=cmd_position; cache_bytes<=new_bytes;
                 done<=0; errors<=0; core_finished<=0; write_finished<=0;
                 cycles<=0; read_beats<=0; write_beats<=0; read_wait<=0;
-                if (valid_command) begin busy<=1; state<=PREPARE; end
-                else begin done<=1; errors<=1; end
+                busy<=1; state<=PREPARE;
             end
             if (busy) begin
                 cycles<=cycles+1;
                 // Ignore sticky status from the previous command until every
                 // child has accepted this command, even if software omitted ACK.
-                if (state!=PREPARE && state!=START) begin
+                if (state==Q_READ || state==K_START || state==K_READ ||
+                    state==V_START || state==V_READ || state==DRAIN) begin
                     if (core_done) begin core_finished<=1; errors[3:1]<=core_errors; end
                     if (wr_done) begin write_finished<=1; errors[5]<=wr_error; write_beats<=wr_beats; end
                 end
                 case(state)
-                    PREPARE: state<=START;
+                    PREPARE: begin
+                        q_end<={1'b0,q_addr}+{9'd0,query_bytes};
+                        k_end<={1'b0,k_addr}+{9'd0,cache_bytes};
+                        v_end<={1'b0,v_addr}+{9'd0,cache_bytes};
+                        y_end<={1'b0,y_addr}+{9'd0,query_bytes};
+                        state<=VALIDATE;
+                    end
+                    VALIDATE: begin
+                        tokens_ok<=tokens!=0 && tokens<=4096;
+                        position_ok<=position<tokens;
+                        q_align_ok<=q_addr[3:0]==0; k_align_ok<=k_addr[3:0]==0;
+                        v_align_ok<=v_addr[3:0]==0; y_align_ok<=y_addr[3:0]==0;
+                        q_range_ok<={1'b0,q_addr}>=DDR_BASE && q_end<=DDR_LIMIT;
+                        k_range_ok<={1'b0,k_addr}>=DDR_BASE && k_end<=DDR_LIMIT;
+                        v_range_ok<={1'b0,v_addr}>=DDR_BASE && v_end<=DDR_LIMIT;
+                        y_range_ok<={1'b0,y_addr}>=DDR_BASE && y_end<=DDR_LIMIT;
+                        // Cached K/V cannot be overwritten. Q permits exact in-place replacement.
+                        y_k_disjoint_ok<=y_end<={1'b0,k_addr} || {1'b0,y_addr}>=k_end;
+                        y_v_disjoint_ok<=y_end<={1'b0,v_addr} || {1'b0,y_addr}>=v_end;
+                        y_q_alias_ok<=y_addr==q_addr || y_end<={1'b0,q_addr} || {1'b0,y_addr}>=q_end;
+                        state<=CHECK;
+                    end
+                    CHECK: if (valid_command) state<=START;
+                           else begin
+                               busy<=0; done<=1; errors<=1; cycles<=0; state<=IDLE;
+                           end
                     START: if (start_fire) state<=Q_READ;
                     Q_READ: if (rd_done) begin
                         errors[4]<=errors[4] || rd_error; read_beats<=rd_beats; read_wait<=rd_wait; state<=K_START;
@@ -197,4 +219,3 @@ module attention_group_dma #(parameter integer HEADS=2) (
         end
     end
 endmodule
-

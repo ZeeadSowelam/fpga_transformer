@@ -1,4 +1,23 @@
-# RC4 offline release
+# Release status: RC5 candidate and stable RC4
+
+## RC5 burst64 candidate on `performance-rc5`
+
+RC5 is the selected performance candidate on its separate branch; `main` remains
+stable RC4. Matched short board comparisons measured **6.6109645 tok/s** at 8
+input tokens (+2.3836%) and **5.5302132 tok/s** at 32 (+2.0877%). Exact-token
+checks, three hidden captures, and full model readback passed. Timing is setup
+**−0.132 ns**, hold **+0.001 ns**, pulse width **+1.000 ns** at 200 MHz: short
+board-validated under the documented allowance, **not timing-closed**.
+
+The archive and fresh-directory installation passed on the configured board
+in `~/bitnet-v1-rc5`, including cold model load/readback, warm reuse, chat,
+reset/quit and statistics. Run `cd ~/bitnet-v1-rc5 && ./chat.sh`.
+Cold model validation took 173.681 s; warm model reuse took 0.055 s.
+This does not qualify a freshly flashed OS or operation across temperatures. The matching host Vivado project is
+`.cache/performance-rc5-worktree/build/control/project/bitnet_control.xpr`.
+[RC5 board evidence and manifest](results/rc5-burst64-2026-10-07/README.md).
+
+## Stable RC4 offline release
 
 RC4 is accepted at **200 MHz** under the user's small setup-margin allowance:
 setup **-0.208 ns**, hold **+0.010 ns**. It is board-validated, not timing-closed.

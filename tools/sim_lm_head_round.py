@@ -16,6 +16,32 @@ def main():
     values=[0,1,-1,(1<<314)-1,-(1<<314)]
     for v in [(1<<36)-1,1<<36,(1<<36)+1]:
         values.extend([v,-v])
+    # Exercise both sides of every 16-bit leading-group boundary, including
+    # the partially padded top group and signed 315-bit endpoint.
+    for boundary in range(16,315,16):
+        for bit in (boundary-1,boundary,boundary+1):
+            for delta in (-1,0,1):
+                value=(1<<bit)+delta
+                if 0<=value<(1<<314): values.extend((value,-value))
+        if boundary>=48:
+            shift=boundary-7
+            halfway=(1<<boundary)+(1<<(shift-1))
+            for delta in (-1,0,1):
+                values.extend((halfway+delta,-(halfway+delta)))
+    # Guard-group boundaries are eight positions below the leading bit.
+    # Exercise exact tie, its neighbors, and an odd retained significand at
+    # t=16*k-1, 16*k, 16*k+1 (guard position t=shift-1).
+    for group in range(3,20):
+        for guard in (16*group-1,16*group,16*group+1):
+            leading=guard+8
+            base=1<<leading
+            half=1<<guard
+            for value in (base+half-1,base+half,base+half+1,
+                          base+(1<<(guard+1))+half):
+                values.extend((value,-value))
+    for value in ((1<<35)-1,1<<35,(1<<35)+1,(1<<37)-1,
+                  1<<37,(1<<37)+1,(1<<314)-2):
+        values.extend((value,-value))
     # Probe around rounding midpoints throughout the representable BF16 range.
     for exponent in range(-133,128):
         for significand in [1,127,128,129,254,255]:

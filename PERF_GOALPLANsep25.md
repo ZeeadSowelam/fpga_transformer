@@ -1,7 +1,12 @@
 # Fast FPGA chatbot performance plan
 
-Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
-to `main` first; then branch from that main commit for new performance trials.
+Current round: [RC7 exact softmax and bandwidth](docs/performance-rc7.md), targeting
+**75% or higher of the 19 GB/s DDR reference** with exact short board output.
+RC7 exp2 at 245 MHz is the verified best development image; RC5 is the packaged rollback.
+
+**Promote each stable new best to `main`, push it, then branch the next experiment
+from that exact main commit.** Require exact short board checks and repeatable
+matched performance gains. Preserve previous verified images and release tags.
 
 **Goal:** a working chatbot with its transformer fully in FPGA hardware,
 targeting **200 MHz or higher** and the highest measured tok/s. Accept a tiny
@@ -20,15 +25,13 @@ latency and minimize backpressure.
 - Improve attention/KV access; try tiled prefill to reduce TTFT.
 - Target **200 MHz or higher**; trade clocks against width, area and routing
   to maximize measured tok/s, not frequency alone.
-  Treat 200 MHz as the floor, not a ceiling; accept tiny negative setup slack
-  under the board-validation allowance below rather than prolonging timing work.
 - Improve packing/layout when bandwidth savings outweigh decoding costs.
 
 Prioritize measured bottlenecks and payoff; these are experiments, not requirements.
 
 ## Fast and lean
 
-- Branch from the best verified state; preserve RC3 rollback.
+- Branch from the current verified `main`; preserve packaged rollback images.
 - **Time crunch: no rabbit holes.** Time-box each idea: one attempt, one focused
   repair, then keep, park or reject. Try the next promising architecture promptly.
 - Brief checks, then FPGA debugging; no long simulations.
@@ -59,12 +62,11 @@ project and concise documentation; then pause.
 
 Current results: [progress.md](progress.md).
 
-## Current status — 2026-09-25
+## Current status — 2026-10-07
 
-RC4 reaches 200 MHz with exact short board output and hidden-state checks.
-Matched decode: **6.460 tok/s (+76.6%)**; TTFT **0.608 s**. Setup -0.208 ns,
-hold +0.010 ns: board-validated under the explicit small-margin allowance.
-Fresh offline installation, full model readback, chat/reset/quit and statistics
-passed. RC4 delivery is complete; new trials belong on the next performance branch.
-Future work only after resuming: measure attention/KV and DDR stalls, then
-time-box width/clock/prefetch trials. Preserve RC3 rollback and RC4 evidence.
+RC6 at 245 MHz delivers **9.286 / 8.013 tok/s** at 8 / 32 input tokens,
+with exact short board tokens and hidden states. Useful whole-decode weight
+throughput is **52.5% / 45.3%** of 19 GB/s; the goal remains unmet.
+RC7 two-engine exact softmax is building; four-engine softmax and burst256
+failed their implementation gates. Next: evaluate exp2, then the bounded
+300 MHz head feasibility gate. Details and evidence: [RC7](docs/performance-rc7.md).

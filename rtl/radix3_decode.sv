@@ -28,7 +28,9 @@ module radix3_decode (
             end
         end
         always_ff @(posedge clk) begin
-            if (in_ready && in_valid) begin
+            // ROM payload is unreset and only consumed with out_valid. Keep
+            // global reset off its read enables; valid state still resets.
+            if (in_valid && (!out_valid || out_ready)) begin
                 a<=table_data[in_data[(bank*2)*8+:8]];
                 b<=table_data[in_data[(bank*2+1)*8+:8]];
             end

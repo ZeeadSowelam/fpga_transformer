@@ -145,7 +145,9 @@ package bitnet_fp32_pkg;
     endfunction
 
     function automatic fp32_round_input_t fp32_finish_prepare_round(input fp32_round_leading_t classified);
-        logic signed [12:0] leading, weight, exponent;
+        logic signed [6:0] offset, threshold;
+        logic signed [11:0] weight;
+        logic subnormal;
         begin
             fp32_finish_prepare_round='0;
             fp32_finish_prepare_round.sign=classified.partial.sign;
@@ -155,12 +157,13 @@ package bitnet_fp32_pkg;
                 fp32_finish_prepare_round.value=classified.partial.special
                     ? classified.partial.value : {classified.partial.sign,31'd0};
             end else begin
-                leading=13'(classified.leading);
-                weight=13'($signed(classified.partial.exponent));
-                exponent=weight+leading-13'sd23;
-                fp32_finish_prepare_round.exponent=exponent;
-                fp32_finish_prepare_round.subnormal=exponent<=0;
-                fp32_finish_prepare_round.shift=exponent<=0 ? 13'sd1-weight : leading-13'sd23;
+                weight=classified.partial.exponent;
+                offset=$signed({1'b0,classified.leading})-7'sd23;
+                threshold=7'sd23-$signed({1'b0,classified.leading});
+                subnormal=weight<=$signed({{5{threshold[6]}},threshold});
+                fp32_finish_prepare_round.exponent=13'(weight)+13'(offset);
+                fp32_finish_prepare_round.subnormal=subnormal;
+                fp32_finish_prepare_round.shift=subnormal ? 13'sd1-13'(weight) : 13'(offset);
             end
         end
     endfunction
@@ -181,16 +184,29 @@ package bitnet_fp32_pkg;
 
     function automatic logic [31:0] fp32_pack_round(input fp32_shift_round_t shifted);
         logic [24:0] rounded;
-        logic signed [12:0] exponent;
+        logic normalize, overflow;
+        logic [7:0] exponent;
         begin
-            rounded=shifted.retained+{24'd0,shifted.increment};
-            exponent=$signed(shifted.exponent);
+            // Each short increment uses a carry from the original lower bits,
+            // so no group waits for another group's adder result.
+            rounded[4:0]=shifted.retained[4:0]+{4'd0,shifted.increment};
+            rounded[9:5]=shifted.retained[9:5]+{4'd0,shifted.increment && (&shifted.retained[4:0])};
+            rounded[14:10]=shifted.retained[14:10]+{4'd0,shifted.increment && (&shifted.retained[9:0])};
+            rounded[19:15]=shifted.retained[19:15]+{4'd0,shifted.increment && (&shifted.retained[14:0])};
+            rounded[23:20]=shifted.retained[23:20]+{3'd0,shifted.increment && (&shifted.retained[19:0])};
+            normalize=shifted.retained[24] ^ (shifted.increment && (&shifted.retained[23:0]));
+            rounded[24]=normalize;
+            exponent=shifted.exponent[7:0]+{7'd0,normalize};
+            // Preserve the original signed 13-bit increment, including the
+            // positive maximum wrapping to -4096 before the overflow test.
+            overflow=($signed(shifted.exponent)>=13'sd255
+                      && !(normalize && shifted.exponent==13'sd4095))
+                     || (normalize && shifted.exponent==13'sd254);
             if(shifted.special) fp32_pack_round=shifted.value;
             else if(shifted.subnormal) fp32_pack_round={shifted.sign,7'd0,rounded[23:0]};
             else begin
-                if(rounded[24]) begin rounded=rounded>>1;exponent=exponent+13'sd1;end
-                fp32_pack_round=exponent>=255 ? {shifted.sign,8'hff,23'd0}
-                    : {shifted.sign,8'(exponent),rounded[22:0]};
+                fp32_pack_round=overflow ? {shifted.sign,8'hff,23'd0}
+                    : {shifted.sign,exponent,normalize ? rounded[23:1] : rounded[22:0]};
             end
         end
     endfunction
@@ -234,8 +250,10 @@ package bitnet_fp32_pkg;
     // that case discards nothing, so three extra bits round correctly.
     function automatic fp32_add_ordered_t fp32_order_add(input logic [31:0] a, b);
         logic [31:0] major, minor;
-        logic [8:0] major_exponent, minor_exponent;
-        logic [8:0] exponent_delta;
+        logic [8:0] major_exponent;
+        logic [8:0] a_exponent, b_exponent;
+        logic [8:0] delta_ab, delta_ba;
+        logic [4:0] distance_ab, distance_ba;
         begin
             fp32_order_add='0;
             if (fp32_is_nan(a) || fp32_is_nan(b)) begin
@@ -258,10 +276,14 @@ package bitnet_fp32_pkg;
             else begin
                 major=b[30:0]>a[30:0] ? b : a;
                 minor=b[30:0]>a[30:0] ? a : b;
+                a_exponent=a[30:23]==0 ? 9'd1 : {1'b0,a[30:23]};
+                b_exponent=b[30:23]==0 ? 9'd1 : {1'b0,b[30:23]};
+                delta_ab=a_exponent-b_exponent;
+                delta_ba=b_exponent-a_exponent;
+                distance_ab=delta_ab>9'd31 ? 5'd31 : delta_ab[4:0];
+                distance_ba=delta_ba>9'd31 ? 5'd31 : delta_ba[4:0];
                 major_exponent=major[30:23]==0 ? 9'd1 : {1'b0,major[30:23]};
-                minor_exponent=minor[30:23]==0 ? 9'd1 : {1'b0,minor[30:23]};
-                exponent_delta=major_exponent-minor_exponent;
-                fp32_order_add.distance=exponent_delta>9'd31 ? 5'd31 : exponent_delta[4:0];
+                fp32_order_add.distance=delta_ab[8] ? distance_ba : distance_ab;
                 fp32_order_add.major_sign=major[31];
                 fp32_order_add.same_sign=major[31]==minor[31];
                 fp32_order_add.zero_sign=a[31] && b[31];
@@ -330,6 +352,80 @@ package bitnet_fp32_pkg;
                 fp32_mul_partial='{special:1'b0,value:32'd0,sign:a[31]^b[31],
                                    exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
                                    significand:{4'd0,product}};
+            end
+        end
+    endfunction
+
+    // Exact 24x24 multiplication split for a register before the full-width
+    // sum. Only the caller that registers these terms selects this pipeline.
+    typedef struct packed {
+        fp32_partial_t partial;
+        logic [40:0] low_product;
+        logic [30:0] high_product;
+    } fp32_mul_split_t;
+
+    function automatic fp32_mul_split_t fp32_split_mul_partial(input logic [31:0] a,b);
+        logic [8:0] a_exponent,b_exponent;
+        logic [23:0] a_significand,b_significand;
+        logic [40:0] low_product;
+        logic [30:0] high_product;
+        begin
+            fp32_split_mul_partial='0;
+            if (fp32_is_nan(a) || fp32_is_nan(b))
+                fp32_split_mul_partial.partial=fp32_special(FP32_QNAN);
+            else if (fp32_is_inf(a))
+                fp32_split_mul_partial.partial=fp32_special(b[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else if (fp32_is_inf(b))
+                fp32_split_mul_partial.partial=fp32_special(a[30:0]==0 ? FP32_QNAN : {a[31]^b[31],31'h7f800000});
+            else begin
+                a_exponent=a[30:23]==0 ? 9'd1 : {1'b0,a[30:23]};
+                b_exponent=b[30:23]==0 ? 9'd1 : {1'b0,b[30:23]};
+                a_significand={a[30:23]!=0,a[22:0]};
+                b_significand={b[30:23]!=0,b[22:0]};
+                low_product={17'd0,a_significand}*{24'd0,b_significand[16:0]};
+                high_product={7'd0,a_significand}*{24'd0,b_significand[23:17]};
+                fp32_split_mul_partial.partial='{special:1'b0,value:32'd0,sign:a[31]^b[31],
+                    exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
+                    significand:52'd0};
+                fp32_split_mul_partial.low_product=low_product;
+                fp32_split_mul_partial.high_product=high_product;
+            end
+        end
+    endfunction
+
+    function automatic fp32_partial_t fp32_finish_split_mul(input fp32_mul_split_t split);
+        logic [47:0] high_shifted,product;
+        begin
+            high_shifted={17'd0,split.high_product}<<17;
+            product={7'd0,split.low_product}+high_shifted;
+            fp32_finish_split_mul=split.partial;
+            if (!split.partial.special) fp32_finish_split_mul.significand={4'd0,product};
+        end
+    endfunction
+
+    // Exact specialization of fp32_mul_partial({a,16'd0},{b,16'd0}).
+    // BF16 inputs have sixteen zero fraction bits, so the 24x24
+    // significand product is precisely an 8x8 product followed by 32 zeros.
+    function automatic fp32_partial_t bf16_mul_partial(input logic [15:0] a, b);
+        logic [8:0] a_exponent,b_exponent;
+        logic [7:0] a_significand,b_significand;
+        logic [15:0] product;
+        begin
+            if ((a[14:7]==255 && a[6:0]!=0) || (b[14:7]==255 && b[6:0]!=0))
+                bf16_mul_partial=fp32_special(FP32_QNAN);
+            else if (a[14:7]==255)
+                bf16_mul_partial=fp32_special(b[14:0]==0 ? FP32_QNAN : {a[15]^b[15],31'h7f800000});
+            else if (b[14:7]==255)
+                bf16_mul_partial=fp32_special(a[14:0]==0 ? FP32_QNAN : {a[15]^b[15],31'h7f800000});
+            else begin
+                a_exponent=a[14:7]==0 ? 9'd1 : {1'b0,a[14:7]};
+                b_exponent=b[14:7]==0 ? 9'd1 : {1'b0,b[14:7]};
+                a_significand={a[14:7]!=0,a[6:0]};
+                b_significand={b[14:7]!=0,b[6:0]};
+                product=a_significand*b_significand;
+                bf16_mul_partial='{special:1'b0,value:32'd0,sign:a[15]^b[15],
+                                   exponent:$signed({3'd0,a_exponent})+$signed({3'd0,b_exponent})-12'sd150,
+                                   significand:{4'd0,product,32'd0}};
             end
         end
     endfunction

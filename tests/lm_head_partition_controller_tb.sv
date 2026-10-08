@@ -129,7 +129,11 @@ module lm_head_partition_controller_tb;
                 7: cmd_rows=32'h10000000;
                 8: cmd_first_row=32'h10000000;
             endcase
-            start0=accepts[0]; start1=accepts[1]; launch(); finish();
+            start0=accepts[0]; start1=accepts[1]; launch();
+            cmd_first_row=123; cmd_rows=19; cmd_hidden_addr=expected_x;
+            cmd_logits_addr=expected_y; cmd_capture=0;
+            finish();
+            if(cycles!==2) $fatal(1,"invalid descriptor validation cadence");
             if(errors!==1 || selected_token!==32'hffffffff || accepts[0]!=start0 || accepts[1]!=start1)
                 $fatal(1,"invalid descriptor launched child");
         end

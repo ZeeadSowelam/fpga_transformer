@@ -1,4 +1,8 @@
-# Traffic bounds for the ABI-2 candidate
+# Historical ABI-2 traffic bounds
+
+The port counts/clocks below describe the early 100 MHz candidate, not RC5/RC6.
+For current architecture and the whole-DDR utilization target, see
+[RC6 plan](performance-rc6.md); the weight-byte accounting remains applicable.
 
 These are analytical bounds, not measured chatbot performance. Values derive
 from `tools.model_spec.layout(abi_version=2)` and the pinned model configuration.

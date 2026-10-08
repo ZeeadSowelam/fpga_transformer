@@ -37,6 +37,19 @@ def main():
     add(128255,unit,constant([0xbf80]))
     add(11,unit,constant([0xc000,0xbf80,0xbf80])) # all negative
     add(17,np.full(2560,0x7f7f,dtype=np.uint16),constant([0xbf80,0x3f80,0x3f80]))
+    boundary_hidden=np.full(2560,0x507f,dtype=np.uint16) # exponent 160: shifts 159/160
+    boundary_weights=np.zeros((4,2560),dtype=np.uint16)
+    boundary_weights[0,:]=0x30ff # exponent 97, repeated split across bins 4/5
+    boundary_weights[1,:]=0x317f # exponent 98, exact bin boundary
+    boundary_weights[3,::2]=0x30ff
+    boundary_weights[3,1::2]=0xb0ff # opposite signs cancel in the same bins
+    add(101,boundary_hidden,boundary_weights) # zero row tests stale-bin masking
+    upper_hidden=np.full(2560,0x7f7f,dtype=np.uint16) # largest finite exponent
+    upper_weights=np.zeros((3,2560),dtype=np.uint16)
+    upper_weights[0,::2]=0x417f # maximum legal weight exponent; bins 8/9
+    upper_weights[0,1::2]=0xc17f
+    upper_weights[2,:]=0x417f
+    add(107,upper_hidden,upper_weights)
     tiny=np.zeros(2560,dtype=np.uint16); tiny[0]=1
     add(33,tiny,constant([0xb080,0x3080,0])) # -0 and +0 are equal
     add(7,unit,constant([0x3f80,0x4000]),hbad=1)
@@ -78,10 +91,10 @@ def main():
             if errors&1: continue
             write_vector(f,x)
             for row,value in zip(w,logits): f.write(f'{value:04x}\n'); write_vector(f,row)
-    sources=['rtl/bitnet_model_pkg.sv','rtl/lm_head_round.sv','rtl/lm_head_dot.sv','rtl/lm_head_engine.sv',
+    sources=['rtl/bitnet_model_pkg.sv','rtl/lm_head_round.sv','rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv','rtl/lm_head_engine.sv',
              'tests/lm_head_engine_tb.sv','tools/sim_lm_head_engine.py','tools/lm_head_audit.py']
     hashes={p:sha256(ROOT/p) for p in sources}; match=None
-    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:5]]],
+    for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources[:6]]],
                     ['xelab','lm_head_engine_tb','-s','head_engine_sim','--timescale','1ns/1ps'],
                     ['xsim','head_engine_sim','-runall']]:
         r=subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0],*command[1:]],cwd=out,

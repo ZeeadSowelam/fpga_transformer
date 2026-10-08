@@ -62,7 +62,7 @@ module lm_head_engine_tb;
                     repeat(7) begin
                         if(logit_data!==expected_value || logit_index!==first+row ||
                            logit_last!==(row==n-1) || completed_rows!==32'(row) ||
-                           !busy || done || hidden_ready || weight_ready || selected_token!==32'hffffffff)
+                           !busy || done || hidden_ready || selected_token!==32'hffffffff)
                             $fatal(1,"case %d row %d logit/order/backpressure error: %h expected %h",commands,row,logit_data,expected_value);
                         tick();
                     end

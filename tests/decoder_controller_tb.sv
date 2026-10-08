@@ -25,7 +25,7 @@ module decoder_controller_tb;
     logic [39:0] vec_a_addr,vec_b_addr,vec_y_addr;
     logic [6:0] vec_result_errors=0;
     decoder_controller dut(.*);
-    localparam logic [39:0] W=40'h859121000,A=W+'h40000,B=W+'h42000,Y=W+'h44000;
+    localparam logic [39:0] W=40'h852e75000,A=W+'h40000,B=W+'h42000,Y=W+'h44000;
     integer ticks=0,commands=0,pending=0,kind=0,issued=0,pulses=0;
     integer expected_token,expected_position,expected_valid=0;
     integer peer_prefix[0:29];
@@ -102,7 +102,7 @@ module decoder_controller_tb;
             if(vec_cmd_valid && vec_cmd_ready) begin
                 if(expected_clear || issued!=31 || vec_done || vec_op!=4 || vec_length!=2560 ||
                    vec_epsilon!==32'h3727c5ac || vec_a_addr!==A ||
-                   vec_b_addr!==40'h800000000+1179774976 || vec_y_addr!==Y || result_addr!==Y)
+                   vec_b_addr!==40'h800000000+1076310016 || vec_y_addr!==Y || result_addr!==Y)
                     $fatal(1,"Bad final norm dispatch");
                 kind<=2; pending<=2+ticks%5; pending_error<=failing_stage==31 ? injected : 0; issued++;
             end
@@ -151,7 +151,7 @@ module decoder_controller_tb;
         seed_stale=1; @(negedge clk); #1; seed_stale=0;
         run(0,0,1,2); run(0,128256,0,1); run(0,-1,0,1);
         run(0,0,4096,1); run(0,0,8191,1);
-        for(integer p=0;p<4096;p++) run(0,(p*31)%128256,p,0);
+        for(integer p=0;p<($test$plusargs("BOUNDED") ? 2 : 4096);p++) run(0,(p*31)%128256,p,0);
         run(0,0,4096,1); run(0,0,4095,2);
         run(1,-1,8191,0); run(0,128255,0,0);
         // Every layer failure can leave a partial model-wide KV commit.

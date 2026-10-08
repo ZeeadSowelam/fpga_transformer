@@ -77,7 +77,7 @@ def main():
             write_vector(f,padded)
     rtl=['rtl/bitnet_board_pkg.sv','rtl/bitnet_model_pkg.sv','rtl/bitnet_layer_pkg.sv',
          'rtl/axi_read_stream.sv','rtl/axi_write_stream.sv','rtl/lm_head_round.sv',
-         'rtl/lm_head_dot.sv','rtl/lm_head_engine.sv','rtl/lm_head_dma.sv',
+         'rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv','rtl/lm_head_engine.sv','rtl/lm_head_dma.sv',
          'rtl/lm_head_partition_controller.sv','rtl/lm_head_parallel_dma.sv',
          'tests/axi_test_memory.sv','tests/lm_head_parallel_dma_tb.sv']
     sources=rtl+['tools/sim_lm_head_parallel_dma.py','tools/lm_head_audit.py']

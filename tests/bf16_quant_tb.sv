@@ -56,14 +56,36 @@ module bf16_quant_tb #(parameter integer PARAMS=0);
         wait(result_index==count); @(negedge clk); #1;
         if (source_index!=count || out_valid) $fatal(1,"Undrained quantizer");
         active=0; out_ready=0; in_valid=1; inputs=vectors[123][57:0];
-        repeat(6) @(negedge clk); #1; in_valid=0;
+        repeat(6) @(negedge clk); #1;
+        if (!PARAMS && out_valid) $fatal(1,"Quantizer operand-stage latency was not seven cycles");
+        if (!PARAMS) begin @(negedge clk); #1; end
+        in_valid=0;
         if (!out_valid || in_ready || outputs!==vectors[123][107:58]) $fatal(1,"Quantizer reset setup failed");
         resetn=0; repeat(3) @(negedge clk); #1;
         if (out_valid || in_ready) $fatal(1,"Quantizer reset failed");
         resetn=1; in_valid=1; inputs=vectors[127][57:0];
         @(negedge clk); #1; in_valid=0;
-        repeat(6) @(negedge clk); #1;
+        repeat(PARAMS ? 6 : 5) @(negedge clk); #1;
+        if (!PARAMS) begin
+            if (out_valid) $fatal(1,"Quantizer reset recovery latency was not seven cycles");
+            @(negedge clk); #1;
+        end
         if (!out_valid || outputs!==vectors[127][107:58]) $fatal(1,"Quantizer reset recovery failed");
+        if (!PARAMS) begin
+            out_ready=1;
+            @(negedge clk); #1;
+            if (out_valid) $fatal(1,"Quantizer recovery output did not drain");
+            for (int c=0;c<24;c++) begin
+                if (c!=0) begin @(negedge clk); #1; end
+                if (out_valid !== (c>=7 && c<23)) $fatal(1,"Quantizer continuous latency cycle %0d",c);
+                if (c>=7 && c<23 && outputs!==vectors[200+c-7][107:58])
+                    $fatal(1,"Quantizer continuous output order cycle %0d",c);
+                if (c<16) begin
+                    if (!in_ready) $fatal(1,"Quantizer lost one-per-cycle input cadence");
+                    in_valid=1; inputs=vectors[200+c][57:0];
+                end else in_valid=0;
+            end
+        end
         $display("PASS: %0d quantizer cases, params=%0d, backpressure, tags and full-pipeline reset",count,PARAMS);
         $finish;
     end

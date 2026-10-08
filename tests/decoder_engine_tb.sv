@@ -114,7 +114,7 @@ module decoder_engine_tb;
         .attn_done(attn_done),
         .attn_result_errors(attn_result_errors)
     );
-    localparam logic [39:0] SCRATCH=40'h859121000,CACHE=40'h846521000;
+    localparam logic [39:0] SCRATCH=40'h852e75000,CACHE=40'h840275000;
     localparam logic [39:0] X=SCRATCH+40'h40000,Y=SCRATCH+40'h42000,W=SCRATCH;
     integer ticks=0,commands=0,pending=0,kind=0,peer_stage=0;
     integer phase=0,token=0,fail_phase=-1,fail_layer=-1,issued_embed=0,issued_norm=0;
@@ -192,7 +192,7 @@ module decoder_engine_tb;
                         $fatal(1,"Bad integrated embedding command");
                     issued_embed++; fail_pending=fail_phase==0;
                 end else if(phase==2) begin
-                    if(vec_op!=4 || vec_length!=2560 || vec_a_addr!==X || vec_b_addr!==40'h800000000+1179774976 ||
+                    if(vec_op!=4 || vec_length!=2560 || vec_a_addr!==X || vec_b_addr!==40'h800000000+1076310016 ||
                        vec_y_addr!==SCRATCH+'h44000 || vec_epsilon!==32'h3727c5ac)
                         $fatal(1,"Bad integrated final norm");
                     issued_norm++; fail_pending=fail_phase==2;

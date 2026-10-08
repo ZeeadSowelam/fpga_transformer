@@ -46,7 +46,7 @@ def main():
             (out / 'run.log').write_text(''.join(logs))
             if run.returncode or 'Fatal:' in log or 'FATAL' in log:
                 raise RuntimeError(f'{command[0]} failed')
-            expected = f'PASS: {receipt["commands"] + 32} grouped attention DMA commands at {heads} heads'
+            expected = f'PASS: {receipt["commands"] + 37} grouped attention DMA commands at {heads} heads'
             if command[0] == 'xsim' and expected not in log:
                 raise RuntimeError('Grouped DMA simulation incomplete')
         if any(sha256(ROOT / p) != digest for p, digest in hashes.items()):
@@ -60,7 +60,7 @@ def main():
         if len(profiles) != receipt['commands']:
             raise ValueError('Missing grouped DMA profiles')
         result = dict(passed=True, heads=heads, fixture_commands=receipt['commands'],
-                      extra_completed_commands=32, profiles=profiles, sources=hashes,
+                      extra_completed_commands=37, profiles=profiles, sources=hashes,
                       fixture_sha256=receipt['fixture_sha256'],
                       arithmetic_receipt_sha256=sha256(fixtures / 'results.json'),
                       scope='Grouped AXI DMA with exact BF16 output, one K/V read per group, '
