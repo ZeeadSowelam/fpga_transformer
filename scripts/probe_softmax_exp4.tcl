@@ -39,6 +39,7 @@ set synthesis_elapsed [expr {[clock seconds] - $synthesis_start}]
 # This 4.081632653 ns clock represents 245 MHz. Unplaced synthesis timing is
 # diagnostic only; constrained register-to-register paths are reported below.
 create_clock -name clk -period 4.081632653 [get_ports clk]
+report_utilization -file [file join $output utilization.rpt]
 report_utilization -hierarchical -file [file join $output utilization_hierarchical.rpt]
 report_timing_summary -delay_type max -max_paths 20 -nworst 1 -report_unconstrained \
     -file [file join $output timing_summary.rpt]
@@ -47,7 +48,16 @@ report_timing -from $registers -to $registers -delay_type max -max_paths 20 -nwo
     -file [file join $output register_to_register_paths.rpt]
 write_checkpoint -force [file join $output ${top}_synth.dcp]
 
-# Extract the first (top-level total) resource rows from report_utilization.
+# Return a repository-relative path without relying on newer Tcl file subcommands.
+proc relative_to_root {root path} {
+    set root [file normalize $root]
+    set path [file normalize $path]
+    set prefix "$root/"
+    if {[string first $prefix $path] != 0} {error "Path is outside the repository root: $path"}
+    return [string range $path [string length $prefix] end]
+}
+
+# Parse the flat report; the separate hierarchical report is retained for inspection.
 proc first_resource {report expression} {
     set channel [open $report r]
     set value ""
@@ -58,19 +68,19 @@ proc first_resource {report expression} {
     if {$value eq ""} {error "Could not parse utilization row from $report: $expression"}
     return $value
 }
-set utilization_file [file join $output utilization_hierarchical.rpt]
+set utilization_file [file join $output utilization.rpt]
 set lut [first_resource $utilization_file {^\|\s*CLB LUTs\*?\s*\|\s*([0-9]+)}]
 set registers_used [first_resource $utilization_file {^\|\s*CLB Registers\s*\|\s*([0-9]+)}]
 set bram36 [first_resource $utilization_file {^\|\s*RAMB36/FIFO\*?\s*\|\s*([0-9]+)}]
 set bram18 [first_resource $utilization_file {^\|\s*RAMB18\s*\|\s*([0-9]+)}]
 set dsp [first_resource $utilization_file {^\|\s*DSPs\s*\|\s*([0-9]+)}]
-set bram36_equivalent [expr {$bram36 + ($bram18 + 1) / 2}]
+set bram36_equivalent [expr {double($bram36) + double($bram18) / 2.0}]
 
 set paths [get_timing_paths -from $registers -to $registers -max_paths 1 -delay_type max]
 set setup_slack "null"
 if {[llength $paths] > 0} {set setup_slack [get_property SLACK [lindex $paths 0]]}
 set source_hashes [dict create]
-foreach source $sources {dict set source_hashes [file relative $root $source] [lindex [exec sha256sum $source] 0]}
+foreach source $sources {dict set source_hashes [relative_to_root $root $source] [lindex [exec sha256sum $source] 0]}
 set baseline_json null
 if {$variant eq "baseline"} {set baseline_json "\"$baseline_ref\""}
 set result [open [file join $output result.json] w]
@@ -84,7 +94,7 @@ puts $result "  \"threads\": 2,"
 puts $result "  \"synthesis_elapsed_seconds\": $synthesis_elapsed,"
 puts $result "  \"utilization\": {\"lut\": $lut, \"registers\": $registers_used, \"bram36\": $bram36, \"bram18\": $bram18, \"bram36_equivalent\": $bram36_equivalent, \"dsp\": $dsp},"
 puts $result "  \"worst_register_to_register_setup_slack_ns\": $setup_slack,"
-puts $result "  \"reports\": \[\"utilization_hierarchical.rpt\", \"timing_summary.rpt\", \"register_to_register_paths.rpt\"\],"
+puts $result "  \"reports\": \[\"utilization.rpt\", \"utilization_hierarchical.rpt\", \"timing_summary.rpt\", \"register_to_register_paths.rpt\"\],"
 puts $result "  \"checkpoint\": \"${top}_synth.dcp\","
 puts $result "  \"source_sha256\": {"
 set source_entries [dict size $source_hashes]
