@@ -250,8 +250,10 @@ package bitnet_fp32_pkg;
     // that case discards nothing, so three extra bits round correctly.
     function automatic fp32_add_ordered_t fp32_order_add(input logic [31:0] a, b);
         logic [31:0] major, minor;
-        logic [8:0] major_exponent, minor_exponent;
-        logic [8:0] exponent_delta;
+        logic [8:0] major_exponent;
+        logic [8:0] a_exponent, b_exponent;
+        logic [8:0] delta_ab, delta_ba;
+        logic [4:0] distance_ab, distance_ba;
         begin
             fp32_order_add='0;
             if (fp32_is_nan(a) || fp32_is_nan(b)) begin
@@ -274,10 +276,14 @@ package bitnet_fp32_pkg;
             else begin
                 major=b[30:0]>a[30:0] ? b : a;
                 minor=b[30:0]>a[30:0] ? a : b;
+                a_exponent=a[30:23]==0 ? 9'd1 : {1'b0,a[30:23]};
+                b_exponent=b[30:23]==0 ? 9'd1 : {1'b0,b[30:23]};
+                delta_ab=a_exponent-b_exponent;
+                delta_ba=b_exponent-a_exponent;
+                distance_ab=delta_ab>9'd31 ? 5'd31 : delta_ab[4:0];
+                distance_ba=delta_ba>9'd31 ? 5'd31 : delta_ba[4:0];
                 major_exponent=major[30:23]==0 ? 9'd1 : {1'b0,major[30:23]};
-                minor_exponent=minor[30:23]==0 ? 9'd1 : {1'b0,minor[30:23]};
-                exponent_delta=major_exponent-minor_exponent;
-                fp32_order_add.distance=exponent_delta>9'd31 ? 5'd31 : exponent_delta[4:0];
+                fp32_order_add.distance=delta_ab[8] ? distance_ba : distance_ab;
                 fp32_order_add.major_sign=major[31];
                 fp32_order_add.same_sign=major[31]==minor[31];
                 fp32_order_add.zero_sign=a[31] && b[31];
