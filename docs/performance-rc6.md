@@ -12,7 +12,10 @@ path families; a small clock tradeoff is the next bounded trial before more
 RTL changes. Four-port raw capacity is **15.68 GB/s**; the **14.25 GB/s useful
 whole-decode target is unchanged** and requires 90.88% of that ceiling.
 Board-spec generation/check and ten clock/timing-package tests pass. Actual
-MMCM ratio, routed timing and board throughput still require verification.
+MMCM ratio is verified as 100 MHz × 12.25 / 5 = 245 MHz. Core synthesis
+passed with 93,078 LUT / 74,931 FF / 136 BRAM / 612 DSP; full implementation
+is running. See the [synthesis receipt](results/rc6-245-synthesis-2026-10-07/README.md).
+Routed timing and board throughput still require verification.
 
 Parked alternatives if needed: register activation-cache commits (+1 load
 completion cycle, steady II1); distribute partition-count preparation across
