@@ -31,10 +31,16 @@ DMA worst path remains softmax reciprocal→split-multiply high product. See the
 Core synthesis passed with 92,843 LUT / 74,811 FF / 136 BRAM / 612 DSP;
 `generation.tokens_reg` remains two RAMB36. Compared with the preceding
 matvec-check core, this is +168 LUT / +300 FF and unchanged BRAM/DSP. The
-250 MHz full implementation remains in progress from frozen inputs; core-only
-synthesis is not timing closure. See the [core synthesis
-receipt](results/rc6-group-dma-check-synthesis-2026-10-07/README.md) and log
-`build/group-dma-check-full.log`. The immediately preceding
+250 MHz full implementation completed route and local bitstream generation,
+but the final strict timing gate failed at WNS −0.340 ns against the −0.20 ns
+allowance. TNS was −527.815 ns over 4,791 endpoints; WHS was 0.000 ns with no
+hold failures, and pulse-width slack was +0.500 ns. The worst post-route-
+physopt path is QK `lane_reg[5][1]` to `sum_ordered_reg[distance][1]`, 4.386 ns
+data delay with 41.5% logic and 58.5% route. Final utilization was 96,369 LUT /
+83,839 FF / 136 BRAM / 612 DSP. The bitstream was not exported or deployed.
+See the [full route receipt](results/rc6-group-dma-check-route-2026-10-07/README.md),
+[core synthesis receipt](results/rc6-group-dma-check-synthesis-2026-10-07/README.md),
+and log `build/group-dma-check-full.log`. The immediately preceding
 `performance-rc6-matvec-check` build completed route/bitstream generation but
 failed the strict gate at WNS −0.425 ns (−0.20 ns allowance), WHS +0.009 ns,
 pulse-width +0.500 ns. Its worst path was softmax `operand_b_reg[28]` to
