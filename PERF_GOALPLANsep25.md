@@ -1,8 +1,8 @@
 # Fast FPGA chatbot performance plan
 
-Current round: [RC6 memory-fed decode](docs/performance-rc6.md), targeting
+Current round: [RC7 exact softmax and bandwidth](docs/performance-rc7.md), targeting
 **75% or higher of the 19 GB/s DDR reference** with exact short board output.
-RC5 is the rollback; four-port head is an intermediate experiment.
+RC6 at 245 MHz is the verified development baseline; RC5 is the product rollback.
 
 Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
 to `main` first; then branch from that main commit for new performance trials.
