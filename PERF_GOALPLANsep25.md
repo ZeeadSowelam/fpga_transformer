@@ -4,8 +4,8 @@ Current round: [RC7 exact softmax and bandwidth](docs/performance-rc7.md), targe
 **75% or higher of the 19 GB/s DDR reference** with exact short board output.
 RC6 at 245 MHz is the verified development baseline; RC5 is the product rollback.
 
-Updated 2026-10-07: promote the accepted RC4 product and fresh-install setup
-to `main` first; then branch from that main commit for new performance trials.
+RC4 product/setup is on `main`; current performance trials branch from the
+board-verified RC6 state. Preserve the release and measured rollback images.
 
 **Goal:** a working chatbot with its transformer fully in FPGA hardware,
 targeting **200 MHz or higher** and the highest measured tok/s. Accept a tiny
@@ -61,12 +61,11 @@ project and concise documentation; then pause.
 
 Current results: [progress.md](progress.md).
 
-## Current status — 2026-09-25
+## Current status — 2026-10-07
 
-RC4 reaches 200 MHz with exact short board output and hidden-state checks.
-Matched decode: **6.460 tok/s (+76.6%)**; TTFT **0.608 s**. Setup -0.208 ns,
-hold +0.010 ns: board-validated under the explicit small-margin allowance.
-Fresh offline installation, full model readback, chat/reset/quit and statistics
-passed. RC4 delivery is complete; new trials belong on the next performance branch.
-Future work only after resuming: measure attention/KV and DDR stalls, then
-time-box width/clock/prefetch trials. Preserve RC3 rollback and RC4 evidence.
+RC6 at 245 MHz delivers **9.286 / 8.013 tok/s** at 8 / 32 input tokens,
+with exact short board tokens and hidden states. Useful whole-decode weight
+throughput is **52.5% / 45.3%** of 19 GB/s; the goal remains unmet.
+RC7 two-engine exact softmax is building; four-engine softmax and burst256
+failed their implementation gates. Next: evaluate exp2, then the bounded
+300 MHz head feasibility gate. Details and evidence: [RC7](docs/performance-rc7.md).
