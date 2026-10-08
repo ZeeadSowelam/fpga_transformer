@@ -5,5 +5,5 @@
   "fit_config": "conf-smk-k26-revA-sck-kv-g-revB",
   "control_base": 2751463424,
   "control_bytes": 65536,
-  "pl_clock_hz": 250000000
+  "pl_clock_hz": 245000000
 }

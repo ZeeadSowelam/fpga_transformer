@@ -5,6 +5,21 @@ installations and bitstreams. Main stays stable.
 
 ## Current candidate
 
+`performance-rc6-245` tests the exact order-final compute RTL at **245 MHz**.
+Only the board clock setting and generated PL/PS/Tcl constants change. The
+250 MHz result missed its setup allowance by 0.023 ns across several unrelated
+path families; a small clock tradeoff is the next bounded trial before more
+RTL changes. Four-port raw capacity is **15.68 GB/s**; the **14.25 GB/s useful
+whole-decode target is unchanged** and requires 90.88% of that ceiling.
+Board-spec generation/check and ten clock/timing-package tests pass. Actual
+MMCM ratio, routed timing and board throughput still require verification.
+
+Parked alternatives if needed: register activation-cache commits (+1 load
+completion cycle, steady II1); distribute partition-count preparation across
+existing descriptor stages (no extra cycles). Neither has been implemented.
+
+## Previous 250 MHz candidate
+
 `performance-rc6-order-final`, RTL `812aa04`, combines three bounded fixes
 from the preceding routed critical paths: parallel FP32 exponent-distance
 calculation, registered LM-head finalizer operands, and removal of global
