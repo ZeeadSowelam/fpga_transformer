@@ -1,0 +1,59 @@
+{
+  "base_commit": "0c4b128",
+  "rtl_files_changed": [
+    "rtl/radix3_decode.sv"
+  ],
+  "change": "Remove resetn only from ROM payload read enable: in_valid && (!out_valid || out_ready). External in_ready and synchronous out_valid/out_last reset unchanged; ROM contents and unreset payload registers unchanged.",
+  "proof": {
+    "normal_operation": "For resetn=1, new enable is exactly old in_ready && in_valid. Decoder ready/valid, output payload/last/error and stall holding are identical after every active edge.",
+    "reset": "External in_ready remains0, so no input is accepted during reset. The synchronous reset clears out_valid/out_last after each active reset edge. ROM payload may update while invalid; subsequent accepted input overwrites it on the same edge that sets out_valid, so no stale payload becomes valid.",
+    "consumer_audit": "Only RTL consumer is radix3_matvec. stage_codes/stage_activations/stage_last capture requires decoded_valid (lines81-85); decoded_error and padding_error latch requires decoded_valid && stage_ready (line138) inside the reset-qualified block. Thus changed invalid payload and invalid out_error are unobservable in child state/errors.",
+    "invalid_payload_difference": "Deliberate: payload codes/error may differ while out_valid=0 during reset; only valid-qualified data/error/last are compared. out_valid/out_last retain synchronous reset semantics, not an asynchronous assertion behavior.",
+    "latency_cycles": 1,
+    "initiation_interval_cycles": 1,
+    "added_latency_cycles": 0
+  },
+  "tests": {
+    "exhaustive_bytes": 256,
+    "positions": 16,
+    "random_stall_reset_cycles": 1024,
+    "accepted": 698,
+    "retired": 692,
+    "reset_flushed": 6,
+    "reset_clocks": 18,
+    "invalid_payload_difference_cycles": 7,
+    "protocol": "Exact baseline/candidate handshake and valid-qualified outputs against independent scalar scoreboard; continuous one-beat/clock, blocked and empty reset, input-valid high during reset, immediate deassert with output-ready0/1, back-to-back post-reset input.",
+    "shared4": "58 bounded actual multiport DMA commands, seven synthetic fixture matrices, CPU-reference row sums, padding, canaries, bounds, per-port faults and reset; maximum29 matrix rows, full2560 dimensions retained. No sequence inputs or checkpoint/context corpus."
+  },
+  "commands": [
+    ".venv/bin/python -m tools.sim_radix3_reset",
+    ".venv/bin/python -m tools.sim_radix3_matvec --parallel-dma --shared-quant --ports 4 --quick"
+  ],
+  "ooc": {
+    "status": "Prepared candidate-only2-thread4ns probe; waiting root resource release after order-add OOC"
+  },
+  "excluded": [
+    "ROM table changes",
+    "Protocol changes",
+    "Other RTL modules",
+    "Removing valid/control reset",
+    "Long-context simulation",
+    "Full build",
+    "Board operations",
+    "docs/performance-rc6.md edits"
+  ],
+  "source_sha256": {
+    "rtl/radix3_decode.sv": "c57c1a9dd02950e7df87ec262fde1954825e752b5e57d01a1f177fdb4ce4f84e",
+    "rtl/radix3_matvec.sv": "4356e00f501a399a29f7937ef6c6e1e505d6e071767f52a786e869ca8226e77e",
+    "tests/radix3_reset_tb.sv": "d419c74224094af3cd82a7df96215514873d1ad79163b52149ea16a6606c5636",
+    "tools/sim_radix3_reset.py": "bff87547f102421d5d6d90eccb45ec6f7fe2e50822d63626cbb3c419d2c10ef8",
+    "tools/probe_radix3_reset.tcl": "4ba693b21496570830c4f8ee4fec5c1c108fb9c652c680928552f81553d12c27"
+  },
+  "artifact_sha256": {
+    "exact-results.json": "6772e290f7f128dc1e0821558f0fd7bd5c49acdaccdf029ebc6f942871d81e72",
+    "exact-simulation.log": "009e53026f6f331936514a3d929d074c82eb998cfebddf02177d32da7be04f14",
+    "original-radix3_decode.sv": "59c82639e76a327f213de5d93e24876e4ec4093c5e76c0c028c2dc03db8e4742",
+    "shared4-results.json": "439ea6da8a54bb68f0e0bbcc8f953cf2fbcf773bc9b904f046b83534794500d3",
+    "shared4-simulation.log": "647e7d422c305ef2c6fda30acd2b0dbdd108e91ac1f699c4f103e24b1fc7a67d"
+  }
+}
