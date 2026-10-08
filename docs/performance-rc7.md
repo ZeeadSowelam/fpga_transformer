@@ -23,8 +23,12 @@ The full build completed route and bit generation on 2026-10-07. WNS is
 −0.161 ns (1,059 endpoints fail strict zero-slack setup), within the −0.20 ns
 allowance; hold is +0.001 ns, pulse slack +0.541 ns, and unconstrained
 endpoints are zero. Routing and bitgen passed, so exp2 is eligible for board
-testing within the allowance. It is not timing-closed or board-validated;
-export is still pending. See the [full-route receipt](results/rc7-exp2-route-2026-10-07/README.md).
+testing within the allowance. Export, package, deployment, and smoke passed.
+Board correctness passed all five exact token segments and three exact hidden
+captures; full model verification passed before and after. The design is not
+timing-closed, and its first performance profile was contaminated by active OS
+upgrades. See the [full-route receipt](results/rc7-exp2-route-2026-10-07/README.md)
+and [board receipt](results/rc7-exp2-board-2026-10-08/README.md).
 
 ## Completed trial: four exact softmax exponentials
 
@@ -56,10 +60,11 @@ ordered arithmetic and all other datapaths, as tracked above.
 
 ## Next checks and decision
 
-Accept setup no worse than −0.20 ns at 245 MHz, nonnegative hold/pulse and
-zero unconstrained endpoints; require valid routing and bitstream DRC.
-Then exact short autonomous tokens/hidden state, model integrity, matched
-8/32-input profiles and the three one-token head-bandwidth samples.
+After unattended OS upgrades have cleared, collect a clean matched RC6/exp2
+profile at contexts 8 and 32, decode 8, repeats 2. The first exp2 profile and
+bandwidth report are retained as raw evidence but are contaminated and cannot
+support a performance comparison. Make no speedup or promotion claim until a
+clean profile is available.
 
 The [RC6 head baseline](results/rc6-head-sample-2026-10-07/README.md) measures
 12.96–13.26 GB/s accepted interior HP reads, with no observed read backpressure

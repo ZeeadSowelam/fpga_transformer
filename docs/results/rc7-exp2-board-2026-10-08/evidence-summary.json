@@ -1,0 +1,48 @@
+{
+  "date": "2026-10-08",
+  "candidate": "RC7 exp2 exact softmax, two engines",
+  "rtl_commit": "b0d5bb4",
+  "board_clock_hz": 245000000,
+  "deployment": {
+    "export": "passed",
+    "package": "passed",
+    "push": "passed",
+    "deploy": "passed",
+    "smoke": "passed",
+    "firmware_manifest_sha256": "1b5bc98fb0f0505560b7d0b6f5d358539d8e5687d0a09dbded8f63f0260a0a9e",
+    "build_receipt_sha256": "eb7808d810426415cc9960102b2a8700ed55b6594016aff69f32ef59bfdf9b22"
+  },
+  "autonomous_board_check": {
+    "passed": true,
+    "token_segments": 5,
+    "segment_lengths": [8, 4, 4, 3, 4],
+    "errors": 0,
+    "hidden_errors": 0,
+    "hidden_state_bytes_verified_before_and_after": 1076318208,
+    "hidden_captures": 3,
+    "each_capture_bytes": 5120,
+    "capture_sha256": "f619b8f6ed8b17983c7fd6a858a61ccafc4e6db085a14f3d6b640d543bd289c8",
+    "boot_id": "8585327c-e55d-47ba-b5ca-ae77b0dc720b"
+  },
+  "performance_profile": {
+    "raw_files": [
+      "rc7-exp2-profile-contended.json",
+      "rc7-exp2-bandwidth-contended.json",
+      "rc7-exp2-bandwidth-console.log",
+      "rc7-exp2-contention.txt"
+    ],
+    "contexts": [8, 32],
+    "repeats_per_context": 2,
+    "decode_tokens_per_case": 8,
+    "collector_passed": true,
+    "valid_for_performance_comparison": false,
+    "contamination": "Unattended OS upgrades were active during collection; PIDs 74136 and 85207 are recorded in the contention log.",
+    "clean_matched_rc6_comparison": "pending",
+    "speedup_or_promotion_claim": "none"
+  },
+  "archived_file_sha256": {
+    "autonomous-results.json": "3e7f9394a7b01712190a5b95e1c7ef58f7ba2b290d94222f658d1d12a5ad968b",
+    "firmware-manifest.json": "1b5bc98fb0f0505560b7d0b6f5d358539d8e5687d0a09dbded8f63f0260a0a9e",
+    "build-receipt.json": "eb7808d810426415cc9960102b2a8700ed55b6594016aff69f32ef59bfdf9b22"
+  }
+}
