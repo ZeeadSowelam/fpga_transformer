@@ -15,7 +15,11 @@ RC6 delivers 9.286 / 8.013 tok/s at contexts 8 / 32.
 - [Standalone synthesis](results/rc7-exp4-synthesis-2026-10-07/README.md):
   +5,357 LUTs, +4,367 registers, +6 DSPs, no extra BRAM.
   This is not full-design timing or a measured chatbot speedup.
-- Full build started 2026-10-07 after the burst repair terminated:
+- Full `system_control_0` synthesis completed 2026-10-07 at 22:20:29 PDT:
+  98,413 LUT, 79,300 FF, 136 BRAM tiles, 618 DSP (+5,335 / +4,369 / 0 / +6
+  versus RC6 245 MHz). The core synthesis receipt includes the 76 frozen
+  inputs: [exp4 core synthesis](results/rc7-exp4-full-synthesis-2026-10-07/README.md).
+- The full build started after the burst repair terminated and remains live:
   `build/rc7-exp4-full-console.log`, project `build/control/project/bitnet_control.xpr`.
   Final timing and board results are pending. Do not restart a live run.
 
