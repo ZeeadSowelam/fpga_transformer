@@ -648,6 +648,128 @@ depends on the logit margin distribution. If the top-2 margin is usually wider t
 error bound, it's a handful. The way to find out is an offline Python study with
 `tools/lm_head_full_audit.py`-style references on real hidden states, before any RTL.
 
+## LM head port scaling: what has to change (session 2, Item 2, analysis only)
+
+Read: `lm_head_partition_controller.sv` (202 lines), `lm_head_parallel_dma.sv` (158),
+`lm_head_engine.sv` (123), plus `lm_head_dma.sv` and the `bitnet_control.sv` head mux.
+Nothing was implemented. The guard-only experiment below is a diagnostic.
+
+### Exactly what assumes <=4 ports
+
+| where | what | effect at PORTS>4 |
+|---|---|---|
+| `lm_head_partition_controller.sv:60` | `$fatal` unless 2..4 | elaboration stops |
+| `:54-57` | `winner_enabled[3:0]`, `winner_tokens/winner_logits[0:3]`, `pair_token/pair_logit[0:1]`, `pair_valid[1:0]` | the reduction only has 4 inputs |
+| `:81-83` | `for(i=0;i<4;i++)` clears the winner inputs | fixed 4 |
+| `:92` | `winner_*[i]=...` inside `for(i<PORTS)` | for i>=4 the writes are out of range and **silently dropped** (no sim error) |
+| `:109` | pair reset loop `i<2` | fixed |
+| `:172-187` FINISH_PAIR | two fixed comparisons, (0,1) and (2,3) | lanes >=4 never compared |
+| `:188-197` FINISH | final (pair0, pair1) compare | fixed 2->1 |
+| `:37`, `:151` | `split_remainder` is `logic [2:0]`, assigned `3'((rows>>3)%PORTS)` | correct up to PORTS=8. At 16/32 the remainder is truncated mod 8. **Not a wrong answer**, because the last lane takes `saved_rows-partition_cursor` (`:75`), so every row is still covered once, in order. But up to 7x8 rows pile onto the last lane (load imbalance). Production `rows=128256` gives 16032 groups of 8, and 16032 % {8,16,32} = 0, so the decode command is unaffected |
+| `:29` | state enum is `logic [2:0]` with all 8 encodings used | a new REDUCE state needs 4 bits (trivial) |
+| `:2` | comment "two to four" | — |
+| `bitnet_control.sv:405` | `lm_head_parallel_dma #(.PORTS(4))` | instantiation |
+| `bitnet_control.sv:235-939` (`hc_axi_*[4]`) | head lanes 0..3 hard-mapped to `m_axi`, `mvm_axi`, `vec_axi`, `attn_axi` (e.g. `:618`, `:856`) | the same `[4]` top-level mux the matvec has. Rewrite both together |
+
+**Generic as written, no change needed:**
+- `lm_head_parallel_dma.sv`: all ports are `[PORTS]`, and the lanes are a `for genvar`
+  (`:97`).
+- `lm_head_engine.sv` and `lm_head_dma.sv`: no notion of port count.
+- In the controller: the partition loop (`:61-79`), the counter/error sums (`:84-91`),
+  PARTITION (`:153-160`) and RUN (`:161-171`).
+
+**Diagnostic (xsim, guard-only copy at `build/experiments/head_guard/`):** with only `:60`
+widened, the parameterized multiport TB **fails at PORTS=8 and 16**, on the case where
+the last partition holds the winner (33 rows, `right_wins=1`): `selected_token` 100
+(lane 0) instead of 132 (lane PORTS-1, logit 0x4000), with `errors=0`. That's a silent
+wrong argmax, exactly the `:92` truncation. PORTS=4 passes with the same copy.
+
+### Does the row split generalize? Yes, except one register width
+
+The `PORTS!=2` path (`:71-76`) is generic. `split_quotient=(rows>>3)/PORTS`. Lane `i`
+gets `(quotient + (i<remainder))*8` rows at a running offset, and the last lane gets
+whatever is left, including the `rows%8` tail. Partitions are contiguous and ascending
+in lane index, so **lane order is row order**. The argmax tie rule depends on that.
+Enabled lanes aren't always a prefix: at 4 ports, 20 rows gives lanes {0,1,3}, because lane 3
+takes the tail. The reduction therefore has to carry per-input valid bits, as the
+current pair tree already does. The `PORTS==2` branch (`:64-70`) keeps the accepted
+two-port split, and nothing on the scaling path uses it.
+
+Fixes:
+1. `split_remainder` becomes `$clog2(PORTS)` bits.
+2. `partition_cursor` (`:72,76`) is a combinational chain of PORTS 17-bit adds feeding
+   PARTITION. The already-worst LM head OOC path (`split_quotient -> pending[3]`, 13
+   levels, Item 3) would get ~4-8x deeper at 16-32 ports. Use the closed form
+   `offset[i] = 8*(i*quotient + min(i,remainder))` (constant multiplies), or spread
+   PARTITION over a few cycles. The divide by a power-of-2 PORTS is a shift. Non-power-of-2
+   PORTS (e.g. 12) gives a constant divide in PREPARE, which is registered.
+
+### An N-way argmax that preserves the tie rule exactly
+
+The current rule (`:173-185`), with left = the lower lane index:
+`take L if L.valid && (!R.valid || !greater(R.logit, L.logit)), else R`. `valid = L.valid || R.valid`.
+`greater()` (`:95-99`) is strict and treats +0/-0 as equal, so on a tie the left value *and its bit
+pattern* win. Within a lane, `lm_head_engine.sv:104` only replaces on strictly greater,
+so the earliest row wins inside a lane too. Lanes are in ascending row order, and the result
+is the **earliest global index among the maxima**. That operator is associative over *adjacent*
+segments, so any reduction that only ever combines a left neighbour with its right neighbour
+preserves the result bit for bit. Two ways to build it:
+
+| option | structure | latency | cost | timing |
+|---|---|---|---|---|
+| **A. sequential scan (recommended)** | REDUCE state, i=0..N-1: `best <= take(best, lane[i])`, with `best` starting invalid. Or shift the existing `tokens[]/logits[]/enabled` registers down one per cycle and compare against the head, which avoids an N:1 mux | N cycles (32 cycles = 131 ns at 245 MHz, against a ~28-50 ms token) | 1 comparator, 1x49-bit best register, reuses the existing per-lane regs. ~100-200 LUT | one 16-bit compare + mux per cycle, independent of N |
+| B. registered binary tree | `$clog2(N)` levels, one register stage per level. Pair (2k,2k+1) at every level. Pad to a power of 2 with `valid=0` leaves | 4 levels at 16, 5 at 32 | N-1 comparators + 49-bit regs per node, ~2-3k LUT / ~1.5k FF at 32 | one compare per stage |
+
+Both preserve the tie rule, as long as the pairing stays in index order and padding uses
+`valid=0` (never logit 0). Option A is smaller and easier to verify, and its N-cycle
+latency is irrelevant at token scale, so it's what I'd build. `errors!=0` must still
+suppress the selection (`:190`), as now.
+
+### RTL work estimate (honest)
+
+| piece | hours |
+|---|---|
+| Controller: guard, remainder width, closed-form offsets, REDUCE scan replacing FINISH_PAIR/FINISH | 4-6 |
+| Extend `lm_head_partition_multiport_tb.sv` (out-of-tree first): winner in every lane position, ties across every lane boundary, a gap lane, error injection for lanes >=4 (it uses `4'(1<<i)`, which is 0 for i>=4), rows 64..127 for remainder balance | 3-4 |
+| N-port copy of `lm_head_parallel_dma_tb.sv` (hard-wired to 2 memories). Same mechanical expansion as the matvec `gen_tb.py` | 1-2 |
+| OOC synth at 16, then fix whatever the partition/reduction timing turns out to be | 2-4 |
+| **LM head alone** | **~10-16** |
+| Its share of the `bitnet_control` `[4]` -> per-channel ownership mux rewrite (shared with matvec, vec, attn), plus a control-level integration sim | +10-15 |
+
+The integration figure is the soft one. I haven't run the control-level sims
+(`tools/sim_layer --control ...`) on this machine, and they may have the same Linux-path and
+`torch` dependencies as the LM head driver did.
+
+## LM head simulation status (session 2, Item 3)
+
+All xsim, Vivado 2025.2, out-of-tree Windows runners in `build/experiments/sim_head/`. No
+`tests/` file was edited.
+
+| harness | DUT | PORTS | result |
+|---|---|---|---|
+| `tests/lm_head_partition_controller_tb.sv` (`tools/sim_lm_head_partition.py`) | controller, mocked children | 2 (not parameterized) | PASS, 96 commands |
+| `tests/lm_head_partition_multiport_tb.sv` (`tools/sim_lm_head_partition_select.py`) | controller, mocked children | 3 | PASS, 50 |
+| same | same | **4, control, and the highest the RTL allows** | **PASS, 51** (the counts match the driver's expected 96/50/51) |
+| `tests/lm_head_parallel_dma_tb.sv` (`tools/sim_lm_head_parallel_dma.py`) | full datapath: 2 real `lm_head_dma` lanes, exact dot, AXI models | 2 (hard-wired) | PASS, 53 commands (exact logits and argmax, faults, reset). Synthetic cases only; the `--reference-root` checkpoint cases need `torch` and the model, which aren't here |
+| multiport TB + guard-only controller copy | diagnostic | 8, 16 | FAIL as predicted (wrong winner, see Item 2) |
+
+The Windows copy of the DMA driver (`sim_lm_head_parallel_dma_win.py`, generated by
+`make_win_driver.py`) changes only the xsim invocation, and stubs `tools.layer_reference`
+because it imports torch. The test logic is the same.
+
+**Could the harness test a larger N once the controller is parameterized?**
+- **Controller level: yes, today.** `lm_head_partition_multiport_tb.sv` is already
+  `#(parameter PORTS)`, computes its expected split independently, and already catches the
+  winner-tree bug at 8/16. Before trusting it at N>4, it needs: error injection for lanes
+  >=4 (`inject_errors[i]=4'(1<<i)` is 0 there, so lanes 4+ never get a fault); winner and
+  tie cases at every lane position, not just "last lane wins" and lane-0 ties; and row counts
+  where `(rows>>3)%PORTS >= 8`, or the remainder-width bug stays invisible. That's about 3-4 h,
+  counted in Item 2.
+- **Datapath level: not as written.** The DMA TB is hard-wired to 2 memories, the same way
+  the matvec TB was hard-wired to 4. The `gen_tb.py` approach from session 2 Item 1 (expand
+  arrays, instances and repeated per-memory expressions, then check that the N=original
+  output is unchanged) carries over directly.
+
 ## Phase 2 recommendation (Item 6, 2026-11-04)
 
 **Status: a plan built from OOC synthesis numbers and the KV260 board profile.
