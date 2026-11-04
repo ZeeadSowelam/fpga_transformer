@@ -482,10 +482,13 @@ copy by absolute path.
 | `radix3_matvec` stock | 3,374 | 3,190 | 22 | 128 | +1.799 | yes |
 | `radix3_matvec` LUT dot | 4,785 | 4,862 | 22 | **0** | +1.776 | yes |
 | `matvec_parallel_dma` P=16 stock ² | 99,124 (25.6%) | 79,189 | 364 (60.7%) | 2,085 (78.3%) | +0.891 | yes, DSP-tight |
+| `matvec_parallel_dma` P=12 LUT dot ⁵ | 89,951 (23.3%) | 79,962 | 276 (46.0%) | **29 (1.1%)** | +0.900 | yes |
 | `matvec_parallel_dma` P=16 LUT dot ² | 119,645 (30.9%) | 106,002 | 364 (60.7%) | **37 (1.4%)** | +0.891 | yes |
 | `matvec_parallel_dma` P=32 LUT dot ² | 261,602 (67.6%) | 256,733 | **716 (119%)** | **99 (3.7%)** | +0.875 | **no: BRAM +116** |
 
 ² Uses the widened PORTS guard copy (`build/experiments/ports_guard/`), as before.
+⁵ Session 2: uses `build/experiments/ports_guard_any/` (guard `1..32`), since 12 isn't in
+the power-of-2 copy's set. xsim-verified at PORTS=12.
 Function at PORTS>4 was later verified in xsim (session 2, Item 1).
 
 The stock radix3_matvec rerun matched the earlier number exactly (+1.799). That also
@@ -770,13 +773,105 @@ because it imports torch. The test logic is the same.
   arrays, instances and repeated per-memory expressions, then check that the N=original
   output is unchanged) carries over directly.
 
-## Phase 2 recommendation (Item 6, 2026-11-04)
+## Phase 2 recommendation (Item 6, revised in session 2, 2026-11-04)
 
-**Status: a plan built from OOC synthesis numbers and the KV260 board profile.
-Nothing here is placed, routed or measured on a U55C.** Per the team's rules, none of the
-tok/s figures below count as performance claims. They size the work.
+**Status: a plan built from OOC synthesis numbers, xsim results and the KV260 board
+profile. Nothing here is placed, routed or measured on a U55C.** Per the team's rules,
+none of the tok/s figures below count as performance claims. They size the work.
 
-### Recommended target
+**Revision:** the recommendation is now **16 lanes, everything in SLR0**. The original
+32-lane / two-SLR plan is kept below as the stretch goal for after a routed baseline exists.
+
+### Recommended target: 16 matvec lanes + 16 LM head ports, all in SLR0
+
+| decision | recommendation |
+|---|---|
+| matvec lanes | **16**, one per HBM pseudo-channel (HBM[0..15]). Verified in xsim at PORTS=16 (session 2 Item 1) |
+| ternary multiply | **LUT** (`use_dsp="no"`). 2,085 -> 37 DSP at 16 lanes |
+| activation buffers | **unchanged**: private BRAM per lane. URAM pairing (Item 2) isn't needed |
+| LM head ports | **16**, sharing each channel's AXI master with its matvec lane, time-multiplexed as `bitnet_control` does today |
+| LM head format | bf16 table (exact). The exact two-pass argmax stays Phase 3 |
+| clock | 245 MHz until a routed baseline exists |
+| placement | **everything in SLR0**, next to the HBM. No SLR crossings on any datapath |
+
+**SLR0 budget check** (all OOC synthesis, U55C, module sums; budget 386,880 LUT / 600 BRAM /
+2,664 DSP):
+
+| block | source | LUT | BRAM | DSP |
+|---|---|---|---|---|
+| `matvec_parallel_dma` P=16, LUT dot | measured, Item 1 | 119,645 | 364 | 37 |
+| `lm_head_parallel_dma` x16 ports | linear from measured P=2/P=4 (6,654 LUT, 2 BRAM, 15 DSP per port, ~0 fixed) | 106,464 | 32 | 240 |
+| `attention_group_dma` | measured, Item 3 | 21,838 | 22 | 8 |
+| vector DMA + core | Item 7 full-design split | 13,700 | 4.5 | 4 |
+| controllers + glue | Item 7 (decoder 2.4k, DDR test 1.4k, BW mon 0.6k, generation 0.5k, glue 0.2k/7.5) | ~5,100 | ~7.5 | ~17 |
+| **total** | | **~266,700 (68.9%)** | **~430 (71.7%)** | **~306 (11.5%)** |
+
+**Checking the request's arithmetic:** confirmed. The request had LM head 16 ports at ~106,800 LUT.
+The measured slope gives 106,464, so the total is ~266.7k rather than ~267k. 69% LUT and
+72% BRAM both stand. Three corrections to the reasoning:
+1. **"No 32-way broadcast tree" is true, but a 16-way one remains.** The shared quantizer
+   still fans out to 16 lanes, and `quantized_activation_fanout.sv:22-27` still ANDs 16
+   `out_ready`s. It's half the width, and all of it is in one SLR. It was the worst OOC path
+   at 4 lanes, so it still needs watching in the placed run.
+2. **"The only RTL change carried over from the sweep is `use_dsp="no"`" isn't quite
+   right.** The sweep also relied on widening the matvec PORTS guard
+   (`matvec_partition_controller.sv:63`). That's a one-line change, and xsim now covers it.
+   Independent of the sweep, 16 ports still needs the LM head controller generalization
+   (session 2 Item 2: the winner tree is wrong above 4 ports, ~10-16 h) and the
+   `bitnet_control` `[4]` -> per-channel mux rewrite, plus the wrapper/package items below.
+3. **The sum leaves out the HBM interconnect.** `v++` inserts per-port logic between each
+   kernel `m_axi` and its HBM pseudo-channel: the HBM switch/RAMA path, plus a clock-domain
+   crossing and a 128->256-bit width converter when the kernel isn't at the HBM AXI clock and
+   width. It lands in SLR0 and isn't in any OOC number here. My estimate is **~1-2k LUT per
+   port, ~16-32k for 16** (not measured). That puts LUT at ~73-77%. The platform's own
+   SLR0 shell footprint should also be confirmed against `platforminfo` for
+   `xilinx_u55c_gen3x16_xdma`, to check that 386,880 really is what's left.
+
+**What 16-in-SLR0 avoids** relative to the 32-lane plan:
+- no SLR0->SLR1 crossing for the head (~6.4k SLLs);
+- no URAM activation rework (Item 2);
+- half the fanout and controller dispatch width;
+- roughly half the hardware: matvec + head go from ~475k LUT to ~226k.
+
+**Risk, stated plainly:** ~69-77% LUT and ~72% BRAM in a *single* SLR is routing-tight,
+especially with 16 HBM ports converging at the bottom edge and ~76-80% of the worst OOC
+paths already being route delay. It may not close at 245 MHz without pblocks and pipelining
+of the dispatch/fanout paths. There's no headroom left to grow attention or vector into.
+
+### Fallback: 12 lanes
+
+| block | source | LUT | BRAM | DSP |
+|---|---|---|---|---|
+| `matvec_parallel_dma` P=12, LUT dot | **measured** this session (OOC synth, U55C, `ports_guard_any` + `lutdot_attr`, FF 79,962, WNS +0.900 ns, worst path controller DISPATCH `partition_rows -> child_rows[3]`, 13 levels, same family as P=16/32) | 89,951 | 276 | 29 |
+| `lm_head_parallel_dma` x12 | linear | 79,848 | 24 | 180 |
+| attention + vector + controllers | as above | 40,638 | 34 | 29 |
+| **total** | | **~210,400 (54.4%)** | **~334 (55.7%)** | **~238 (8.9%)** |
+
+That's before the ~12-24k of HBM interconnect (-> ~57-60% LUT). That's about 15 points of LUT and BRAM headroom over 16 lanes, for ~4 tok/s less (below). 12 lanes use 12 of the 32 channels. The
+non-power-of-2 split (a constant divide by 12) passed xsim at PORTS=12 (302 controller cases +
+90 DMA commands, same harness as Item 1).
+
+### Throughput at each option (same model as below)
+
+| config | ctx 8 ms | ctx 8 tok/s | ctx 32 tok/s | SLR0 LUT / BRAM (OOC, excl. HBM interconnect) |
+|---|---|---|---|---|
+| 12 / 12 (fallback) | 46.7 | ~21 | ~17 | 54% / 56% |
+| **16 / 16 (recommended)** | **39.4** | **~25** | **~19** | 69% / 72% |
+| 16 / 16 + exact two-pass int8 head | 33.1 | ~30 | ~21 | + head screen table, small |
+| 32 / 32 (stretch, two SLRs) | 28.4 | ~35 | ~24 | doesn't fit one SLR |
+
+So 32 lanes buys ~25 -> ~35 tok/s at ctx 8 (~19 -> ~24 at ctx 32) for roughly twice the
+matvec+head hardware, a second SLR and the URAM rework. That confirms the request's claim. The
+model is `T = F + 88 ms x 4/N` (F = 17.4 ms at ctx 8, 30.8 ms at ctx 32), back-solved
+from the table below. The fixed term F dominates sooner as N grows, which is why the curve
+flattens.
+
+### Stretch goal: 32 lanes across two SLRs (the original Item 6 analysis)
+
+Keep this for after a routed 16-lane baseline exists. The analysis below is unchanged from
+the overnight run.
+
+#### 32-lane target
 
 | decision | recommendation | why |
 |---|---|---|
@@ -795,7 +890,7 @@ weights per channel**. Partition the 128,256-row embedding table the same way: 4
 scratch and a second (e.g. int8) head table fit easily. `tools/pack_model.py` has to emit
 per-channel images instead of one contiguous one.
 
-### SLR floorplan (all 32 HBM channels attach at the bottom of SLR0)
+#### 32-lane SLR floorplan (all 32 HBM channels attach at the bottom of SLR0)
 
 | SLR | contents | est. resources (OOC synth, module sums) |
 |---|---|---|
@@ -820,10 +915,13 @@ Why this split:
      across SLR0;
   3. the LM head controller's `split_quotient -> pending` path.
 
-### RTL changes this needs (beyond the inventory's constants)
+### RTL changes needed (beyond the inventory's constants)
 
-1. `matvec_partition_controller.sv:63` and `lm_head_partition_controller.sv:60`: widen
-   the PORTS guards. The LM head winner tree (fixed 4->2->1) becomes a log2(32) tree.
+The 16-lane plan needs 1, 2, 3, 5 and 6 (at N=16). Only the 32-lane plan needs 4.
+
+1. `matvec_partition_controller.sv:63`: widen the PORTS guard (xsim-verified to 32).
+   `lm_head_partition_controller.sv`: guard, remainder width, closed-form offsets, and an
+   N-way reduction replacing the fixed 4->2->1 winner tree (session 2 Item 2).
 2. `bitnet_control.sv`: replace the hard `[4]` `mv_axi_*`/`hc_axi_*` muxes with
    per-channel ownership muxes, N=32.
 3. `ternary_dot.sv`: parameterize the DSP style (it's a KV260 vs U55C choice), e.g.
@@ -848,12 +946,14 @@ latency/compute-bound and get no help from more ports.
 |---|---|---|---|
 | today (board, KV260) | 105.5 | 9.48 | 8.47 |
 | RTL limits as-is: 26 matvec / 4 head | 73.6 | ~13.6 | ~11.5 |
-| 16 matvec / 16 head | 39.4 | ~25 | ~19 |
-| **32 matvec / 32 head (recommended)** | **28.4** | **~35** | **~24** |
-| + exact two-pass int8 head (Phase 3) | 25.3 | ~40 | ~26 |
+| 12 matvec / 12 head (fallback) | 46.7 | ~21 | ~17 |
+| **16 matvec / 16 head (recommended)** | **39.4** | **~25** | **~19** |
+| 32 matvec / 32 head (stretch) | 28.4 | ~35 | ~24 |
+| 32/32 + exact two-pass int8 head (Phase 3) | 25.3 | ~40 | ~26 |
 | raw stream ceiling, 32 x 128 b x 245 MHz, zero non-weight time | 8.6 | ~116 | ~116 |
 
-**Bandwidth reached** at the recommended point: weight streaming runs at ~98 GB/s while
+**Bandwidth reached** at 16/16: ~49 GB/s while streaming (1.076 GB in ~22 ms), raw
+ceiling 16 x 3.92 = 62.7 GB/s. At the 32-lane point: weight streaming runs at ~98 GB/s while
 active (1.076 GB in ~11 ms). Averaged over the whole token it's ~38 GB/s. The kernel's raw
 ceiling of 125 GB/s is **~27% of the U55C's 460 GB/s HBM peak**, because each 128-bit lane
 at 245 MHz (3.92 GB/s) uses ~27% of its 14.4 GB/s pseudo-channel. The HBM is not the limit.
