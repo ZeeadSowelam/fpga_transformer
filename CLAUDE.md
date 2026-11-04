@@ -533,6 +533,115 @@ depends on the logit margin distribution. If the top-2 margin is usually wider t
 error bound, it's a handful. The way to find out is an offline Python study with
 `tools/lm_head_full_audit.py`-style references on real hidden states, before any RTL.
 
+## Phase 2 recommendation (Item 6, 2026-11-04)
+
+**Status: a plan built from OOC synthesis numbers and the KV260 board profile.
+Nothing here is placed, routed or measured on a U55C.** Per the team's rules, none of the
+tok/s figures below count as performance claims. They size the work.
+
+### Recommended target
+
+| decision | recommendation | why |
+|---|---|---|
+| matvec lanes | **32**, one per HBM pseudo-channel | 32 x 128-bit x 245 MHz = 125 GB/s of weight delivery, vs 15.7 today |
+| ternary multiply | **LUT** (`use_dsp="no"`, Item 1) | Removes the DSP wall (2,085 -> 37 DSP at 16 lanes) for +1.4k LUT/lane and no synth timing loss |
+| activation buffers | **private per *pair*, in URAM** (Item 2, option b) | Frees ~576 RAMB36 at 32 lanes for 288 of SLR0's 320 URAM. Keeps lanes independent, so no lockstep broadcast is needed. BRAM sharing doesn't work (TDP ports are 36 bits) |
+| LM head ports | **32**, sharing each HBM channel's AXI master with the matvec lane (time-multiplexed, as `bitnet_control` already does with 4) | The head is 48% of today's token. Leaving it at 4 ports caps the whole design at ~13 tok/s |
+| LM head format | keep the **bf16 table** for exactness. Phase 3: exact two-pass argmax (int8 screen + bf16 recompute of candidates, Item 5) | Halves LM-head bytes without breaking bit-exact verification |
+| clock | stay at **245 MHz** first | U55C OOC slack is +0.88-1.2 ns everywhere (~300 MHz in synth), but routed 3-SLR designs lose a lot. Try a clock bump only after a routed baseline |
+
+**Weight layout:** partition every matrix by **rows** across the 32 channels, the same way
+`matvec_partition_controller` already splits rows across lanes. Lane *i* streams only from
+channel *i*, sequentially, in 1 KiB bursts. That's 417.5 MB / 32 = **13.0 MB of ternary
+weights per channel**. Partition the 128,256-row embedding table the same way: 4,008 rows
+= **20.5 MB per channel**. That's ~34 MB used of 512 MB per channel, so the KV cache,
+scratch and a second (e.g. int8) head table fit easily. `tools/pack_model.py` has to emit
+per-channel images instead of one contiguous one.
+
+### SLR floorplan (all 32 HBM channels attach at the bottom of SLR0)
+
+| SLR | contents | est. resources (OOC synth, module sums) |
+|---|---|---|
+| **SLR0** | 32 matvec lanes (LUT dot, URAM pairs), shared quantizer + fanout, partition controller, 32 per-channel AXI masters + mux | ~262k LUT (68%), ~140 BRAM (23%), 288 URAM (90%), ~100 DSP (4%) |
+| **SLR1** | 32 LM head lanes (~6.65k LUT, 2 BRAM, 15 DSP each), head controller + winner tree | ~213k LUT, ~64 BRAM, ~480 DSP |
+| **SLR1/2** | `attention_group_dma` (21.8k LUT), `vector_dma`/`bf16_vector_core` (6k+), softmax, KV cache, layer/decoder/generation/embedding controllers, AXI-Lite control | ~40-60k LUT + controllers (Item 7 should size these) |
+
+Why this split:
+- **matvec + LM head do not fit SLR0 together.** That's ~475k LUT against 386,880. Of the
+  two big streaming engines, the matvec goes in SLR0 because its lanes are BRAM/URAM-heavy,
+  and URAM/BRAM columns sit next to the HBM.
+- **The head lanes sit one SLR away.** Their 32 read channels cross SLR0->SLR1 at ~200
+  wires each (128 data + AR/R control), **~6.4k SLLs**. *Confirm against the U55C's
+  per-boundary SLL count and Vitis' auto-pipelining in a placed run.*
+- The low-bandwidth engines (attention: KV reads, vector: 5-14 KB vectors) need only a few
+  masters, so they can cross two SLRs cheaply.
+- The **critical-path risks** for a placed run, all *needs placed run*:
+  1. the matvec controller's per-lane dispatch arithmetic (already the worst OOC path at
+     16-32 lanes; pipeline the DISPATCH state);
+  2. the quantized-activation fanout's all-lanes `out_ready` AND
+     (`quantized_activation_fanout.sv:22-27`), which needs a registered broadcast tree
+     across SLR0;
+  3. the LM head controller's `split_quotient -> pending` path.
+
+### RTL changes this needs (beyond the inventory's constants)
+
+1. `matvec_partition_controller.sv:63` and `lm_head_partition_controller.sv:60`: widen
+   the PORTS guards. The LM head winner tree (fixed 4->2->1) becomes a log2(32) tree.
+2. `bitnet_control.sv`: replace the hard `[4]` `mv_axi_*`/`hc_axi_*` muxes with
+   per-channel ownership muxes, N=32.
+3. `ternary_dot.sv`: parameterize the DSP style (it's a KV260 vs U55C choice), e.g.
+   `parameter string MUL_STYLE`.
+4. `radix3_matvec.sv`: pair-shared URAM activation memory with a 2-lane wrapper, and add
+   read latency to the stage pipeline.
+5. `bitnet_control_wrapper.v`: Vitis RTL-kernel ports (`ap_clk`, `ap_rst_n`,
+   `s_axi_control`, 64-bit `m_axi_gmemN`) and `kernel.xml`.
+6. Regenerate `bitnet_board_pkg` for HBM (`DDR_BASE/LIMIT` become an HBM window, scratch
+   moves into one channel).
+
+### Estimated throughput
+
+Method: take the RC7 board profile at contexts 8 and 32
+(`docs/results/rc7-exp2-board-2026-10-08/rc7-exp2-profile-clean.json`, approximate 1 ms
+MMIO stage samples). Scale **projection** time by 4/N_matvec and **head** time by
+4/N_head, assuming the same per-port efficiency (the board shows ~71% for projection and
+~84% for the head). Hold **attention, "other" and unknown time fixed.** Those are
+latency/compute-bound and get no help from more ports.
+
+| config | ctx 8 ms/token | ctx 8 tok/s | ctx 32 tok/s |
+|---|---|---|---|
+| today (board, KV260) | 105.5 | 9.48 | 8.47 |
+| RTL limits as-is: 26 matvec / 4 head | 73.6 | ~13.6 | ~11.5 |
+| 16 matvec / 16 head | 39.4 | ~25 | ~19 |
+| **32 matvec / 32 head (recommended)** | **28.4** | **~35** | **~24** |
+| + exact two-pass int8 head (Phase 3) | 25.3 | ~40 | ~26 |
+| raw stream ceiling, 32 x 128 b x 245 MHz, zero non-weight time | 8.6 | ~116 | ~116 |
+
+**Bandwidth reached** at the recommended point: weight streaming runs at ~98 GB/s while
+active (1.076 GB in ~11 ms). Averaged over the whole token it's ~38 GB/s, which is **~27% of
+the U55C's 460 GB/s HBM peak per lane at 128 bits**. The HBM is not the limit. 128-bit lanes
+at 245 MHz each use ~27% of a 14.4 GB/s pseudo-channel.
+
+**The real conclusion: after the port scaling, the token is ~60% attention + "other"
+(~17 ms at ctx 8, ~31 ms at ctx 32), and those don't scale with ports.** Past ~35 tok/s,
+the next levers aren't memory:
+- faster or parallel attention, which grows with context (21 ms at ctx 32);
+- the vector/norm/residual stages ("other", 7-9 ms);
+- the clock;
+- only then, wider (256-bit) lanes to use more of each pseudo-channel.
+
+The ~17 ms fixed term is the least certain number here. It comes from KV260 MMIO occupancy
+sampling at 1 ms granularity, and it includes stage edges and host-command overhead that a
+U55C/XRT flow will change, in either direction.
+
+Assumptions:
+- per-port efficiency carries over from the KV260 DDR4 to HBM. HBM with long sequential
+  per-channel streams is likely *better*, but it's unmeasured;
+- no new stalls from 32-way fanout;
+- the matvec per-command fixed overhead (activation broadcast of 320-864 beats, ~1.3-3.5
+  µs) stays small next to the per-lane compute. It's ~20% for the small k/v projections at
+  32 lanes, which is included only roughly;
+- the SLR crossing adds latency, not throughput loss.
+
 ## Kria-specific inventory (Item 4, 2026-11-04)
 
 The full per-file table (all 298 files in `rtl/ boards/ ps/ scripts/ tools/`) is
