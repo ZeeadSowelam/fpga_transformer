@@ -3,7 +3,7 @@
 // vector, compute int32 row sums, and write them back. The final 128-bit output
 // beat is zero-padded. Completion waits for computation and every AXI response.
 // Response errors drain normally; reset requires fabric reset/quiescence.
-module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
+module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter string MUL_STYLE="dsp") (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -240,7 +240,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
     end
 
     if (RADIX3) begin : radix3_path
-    radix3_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
+    radix3_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM), .MUL_STYLE(MUL_STYLE)) core (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),
@@ -250,7 +250,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0) (
         .result_data(result_data), .result_valid(result_valid), .result_last(result_last), .result_ready(result_ready)
     );
     end else begin : baseline_path
-    ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM)) core (
+    ternary_matvec #(.MAX_COLS(FFN_DIM), .MAX_ROWS(FFN_DIM), .MUL_STYLE(MUL_STYLE)) core (
         .clk(clk), .resetn(resetn), .cmd_valid(start_fire), .cmd_ready(core_ready),
         .cmd_cols(columns), .cmd_rows(rows), .cmd_int16(int16_mode || bf16_input), .busy(core_busy), .done(core_done), .errors(core_errors),
         .activation_data(bf16_input ? quant_data : rd_data), .activation_valid(bf16_input ? quant_valid : rd_valid && state == ACTIVATIONS),

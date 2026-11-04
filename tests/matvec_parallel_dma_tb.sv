@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2, SHARED_QUANT=0);
+module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2, SHARED_QUANT=0, LUT_MUL=0);
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,busy,done,ack=0;
@@ -55,7 +55,7 @@ module matvec_parallel_dma_tb #(parameter RADIX3=1, PORTS=2, SHARED_QUANT=0);
     wire [1:0] fault1=fault_target==4 ? 2'd2 : fault_target>=0 && fault_target!=1 ? 2'd0 : fault;
     wire [1:0] fault2=fault_target==4 ? 2'd1 : fault_target>=0 && fault_target!=2 ? 2'd0 : fault;
     wire [1:0] fault3=fault_target==4 ? 2'd2 : fault_target>=0 && fault_target!=3 ? 2'd0 : fault;
-    matvec_parallel_dma #(.RADIX3(RADIX3),.PORTS(PORTS),.SHARED_QUANT(SHARED_QUANT)) dut(
+    matvec_parallel_dma #(.RADIX3(RADIX3),.PORTS(PORTS),.SHARED_QUANT(SHARED_QUANT),.MUL_STYLE(LUT_MUL ? "lut" : "dsp")) dut(
         .m_axi_araddr(m_axi_araddr[0:PORTS-1]),
         .m_axi_arlen(m_axi_arlen[0:PORTS-1]),
         .m_axi_arsize(m_axi_arsize[0:PORTS-1]),

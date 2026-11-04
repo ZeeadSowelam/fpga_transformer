@@ -89,7 +89,7 @@ if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebui
 set elapsed [expr {[clock seconds] - $start}]
 
 set tag "${top}-[string map {: _ / _} $part]"
-if {$generics ne ""} { append tag "-[string map {{ } _ = {}} $generics]" }
+if {$generics ne ""} { append tag "-[string map {{ } _ = {} \" {}} $generics]" }
 if {[info exists ::env(PROBE_TAG)] && $::env(PROBE_TAG) ne ""} { append tag "-$::env(PROBE_TAG)" }
 report_utilization -hierarchical -file [file join $outdir "util-$tag.rpt"]
 

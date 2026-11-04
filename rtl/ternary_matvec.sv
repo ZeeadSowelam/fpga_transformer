@@ -5,7 +5,8 @@
 // The result stream contains one signed int32 sum per row. Scaling is separate.
 module ternary_matvec #(
     parameter integer MAX_COLS = 6912,
-    parameter integer MAX_ROWS = 6912
+    parameter integer MAX_ROWS = 6912,
+    parameter string MUL_STYLE="dsp" // see ternary_dot
 ) (
     input logic clk, resetn,
     input logic cmd_valid,
@@ -81,7 +82,7 @@ module ternary_matvec #(
             held_weights <= weight_data;
         end
     end
-    ternary_dot #(.LANES(64), .ACT_W(16)) dot (
+    ternary_dot #(.LANES(64), .ACT_W(16), .MUL_STYLE(MUL_STYLE)) dot (
         .clk(clk), .resetn(resetn), .in_valid(stage_valid), .in_ready(dot_ready),
         .in_activations(cached_activations), .in_weights(held_weights), .in_last(stage_last),
         .out_valid(result_valid), .out_ready(result_ready), .out_sum(result_data), .out_error(dot_error)

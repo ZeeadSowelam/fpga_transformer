@@ -4,7 +4,8 @@
 // Integer row sums retain the baseline's exact arithmetic; scaling stays outside.
 module radix3_matvec #(
     parameter integer MAX_COLS=6912,
-    parameter integer MAX_ROWS=6912
+    parameter integer MAX_ROWS=6912,
+    parameter string MUL_STYLE="dsp" // see ternary_dot
 ) (
     input logic clk,resetn,cmd_valid,
     output logic cmd_ready,
@@ -91,7 +92,7 @@ module radix3_matvec #(
     end
     // Unused upper lanes are constants and synthesize away; preserve the proven
     // power-of-two reduction topology without reassociating floating operations.
-    ternary_dot #(.LANES(128),.ACT_W(16)) dot(
+    ternary_dot #(.LANES(128),.ACT_W(16),.MUL_STYLE(MUL_STYLE)) dot(
         .clk(clk),.resetn(resetn),.in_valid(stage_valid),.in_ready(dot_ready),
         .in_activations({768'd0,stage_activations}),.in_weights({{48{2'd1}},stage_codes}),
         .in_last(stage_last),.out_valid(result_valid),.out_ready(result_ready),

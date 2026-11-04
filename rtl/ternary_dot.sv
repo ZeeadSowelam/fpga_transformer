@@ -10,7 +10,13 @@
 module ternary_dot #(
     parameter integer LANES = 16,
     parameter integer ACT_W = 8,
-    parameter integer ACC_W = 32
+    parameter integer ACC_W = 32,
+    // Where the ternary multiply and the first two adder levels are mapped.
+    // "dsp" (default, KV260): product and reduction levels 0-1 in DSP48s,
+    //   because the KV260 is LUT-bound. This is the board-validated build.
+    // "lut" (U55C): everything in LUTs. SLR0 on the U55C is DSP-bound at
+    //   ~20 matvec lanes with "dsp", and has LUT headroom.
+    parameter string MUL_STYLE = "dsp"
 ) (
     input  logic clk,
     input  logic resetn,
@@ -28,6 +34,8 @@ module ternary_dot #(
     // reassociating a wide DSP sum into a long combinational cascade.
     localparam integer SUM_W = ACT_W + 1 + $clog2(LANES);
     localparam integer LEVELS = $clog2(LANES);
+    localparam PRODUCT_DSP = MUL_STYLE=="lut" ? "no" : "yes";
+    initial if (MUL_STYLE!="dsp" && MUL_STYLE!="lut") $fatal(1,"ternary_dot MUL_STYLE must be \"dsp\" or \"lut\"");
     logic [LEVELS:0] valid_pipe, last_pipe, error_pipe, ready_pipe;
     logic signed [SUM_W-1:0] products [0:LANES-1];
     logic [LANES-1:0] bad_code;
@@ -56,9 +64,9 @@ module ternary_dot #(
             endcase
         end
         // The signed product includes the extra bit needed for -MIN_INT.
-        // Map this registered product to a DSP multiplier instead of a wide
-        // LUT negation/zero-selection network.
-        (* use_dsp="no" *) wire signed [ACT_W+1:0] product = activation * factor;
+        // With MUL_STYLE="dsp", map this registered product to a DSP multiplier
+        // instead of a wide LUT negation/zero-selection network.
+        (* use_dsp=PRODUCT_DSP *) wire signed [ACT_W+1:0] product = activation * factor;
         assign products[lane] = product;
     end
     assign ready_pipe[LEVELS] = !valid_pipe[LEVELS] || accumulate_ready;
@@ -67,7 +75,8 @@ module ternary_dot #(
         localparam integer COUNT = LANES >> level;
         // Reserve DSPs for products and the first adder level. The next
         // registered level remains exact in LUTs, freeing DSPs for HP3.
-        localparam DSP_STYLE = "no";
+        // MUL_STYLE="lut" keeps every level in LUTs.
+        localparam DSP_STYLE = MUL_STYLE=="lut" ? "no" : level<2 ? "yes" : "no";
         (* use_dsp=DSP_STYLE *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
         if (level<LEVELS) assign ready_pipe[level] = !valid_pipe[level] || ready_pipe[level+1];
         for (genvar node=0; node<COUNT; node++) begin : nodes
