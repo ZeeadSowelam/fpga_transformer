@@ -1132,15 +1132,57 @@ resource/timing table. Done: `ternary_matvec`, `radix3_matvec`, `matvec_parallel
 Phase 1 is **complete**, including `bitnet_control` (Item 7). The overnight run of
 2026-11-04 (Items 1-7) is recorded in the sections above.
 
-Next concrete steps, in order:
-1. A placed run of one HBM-shaped slice: e.g. 8 matvec lanes with the LUT dot on the
-   U55C, with pblocks, to test the SLR0 assumptions in Item 6 (fanout, URAM column pull,
-   controller dispatch).
-2. An offline Python study of the exact two-pass LM-head argmax (Item 5): how many
-   candidates survive an int8 screen on real hidden states.
-3. An xsim check of `fp32_fma.sv:202` (`Synth 8-11495`) under Vivado 2025.2.
+Session 2 (2026-11-04) settled the matvec question: 16 lanes work in xsim. It also scoped
+the LM head, and moved the target to 16 lanes in SLR0. The remaining work, ordered by what
+blocks what:
 
-Then Phase 2, the HBM port count and weight layout design.
+**Can start now, needs nothing else:**
+1. **Placed + routed OOC run of `matvec_parallel_dma` P=16, LUT dot, pblocked to SLR0,
+   245 MHz** (and P=12 for the fallback). Use the existing out-of-tree copies
+   (`ports_guard`/`ports_guard_any` + `lutdot_attr`). This is the first real test of the
+   16-way fanout and DISPATCH paths, and of BRAM density at 364 tiles in one SLR. It's
+   module-level, so it's Vivado on Windows and needs no Vitis.
+2. LM head controller generalization (session 2 Item 2: remainder width, closed-form
+   offsets, N-way scan reduction), out-of-tree first, together with the extended multiport TB
+   and the N-port DMA TB. ~10-16 h.
+
+**Can run in parallel with 1-2 (independent of the RTL):**
+- the exact two-pass argmax study (Item 5). It needs the checkpoint and `torch`, and this
+  machine has neither;
+- the `fp32_fma.sv:202` xsim check;
+- the full-checkpoint matvec fixtures at PORTS=16 (they also need the checkpoint);
+- confirm the SLR0 user budget against the U55C platform (`platforminfo` on
+  `xilinx_u55c_gen3x16_xdma`), and measure the per-port HBM interconnect cost. That
+  decides whether the 69% LUT estimate is really ~75%.
+
+**Prerequisites for a placed run of the 16-port LM head** (module level): 2. A guard-only copy
+isn't a sound placement target: lanes >=4 lose their argmax path, so synthesis is free
+to trim logic a working design keeps.
+
+**Prerequisites for a placed run of the whole 16-lane kernel** (the real Phase 2
+milestone), all of them:
+- a. step 2 (the LM head controller);
+- b. the `bitnet_control.sv` `[4]` mux -> 16 per-channel ownership muxes (matvec, head, vec,
+  attn, DDR test), plus `ternary_dot` `MUL_STYLE` and the matvec guard as real (not copied)
+  RTL changes. Branch from `main` per the team's process;
+- c. regenerate `bitnet_board_pkg` from a U55C/HBM `memory.json`. Otherwise every engine's
+  range check rejects HBM addresses (inventory, Item 4);
+- d. the Vitis RTL-kernel wrapper + `kernel.xml` + `package_xo`, and a
+  `--connectivity.sp` mapping lane *i* -> `HBM[i]`;
+- e. **a Linux machine with Vitis 2025.2 and the U55C platform installed.** As far as I
+  know the Alveo `v++ --link` flow isn't supported on Windows (this repo's board flow is
+  already Linux-only). This could be the long pole, so check it early.
+- a, b and c can proceed in parallel. d depends on b's port list. e is independent.
+
+**Not needed for a placed run, but needed before the board:**
+- per-channel weight images from `tools/pack_model.py` (row-partitioned, ~26 MB of ternary
+  plus ~41 MB of embedding per channel at 16 lanes);
+- XRT host code replacing `ps/` (inventory: 22 REWRITE files);
+- the board `tools/board_*` runners on XRT.
+
+**Deferred until a routed 16-lane baseline exists:** the 32-lane stretch goal (URAM
+activation pairs, the second SLR for the head, SLL budget), a clock increase, and the
+Phase 3 two-pass head.
 
 ## Conventions
 
