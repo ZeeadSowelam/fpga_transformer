@@ -58,8 +58,14 @@ if {[catch {create_project -in_memory -part $part} err]} {
 # scripts/synth_matvec_parallel.tcl).
 cd $outdir
 foreach src $sources {
-    set path [file join $root rtl $src]
-    if {![file exists $path]} { set path [file join $root tests $src] }
+    # An absolute path is used as given (e.g. a patched out-of-tree copy);
+    # bare names are looked up in rtl/ then tests/.
+    if {[file pathtype $src] eq "absolute"} {
+        set path $src
+    } else {
+        set path [file join $root rtl $src]
+        if {![file exists $path]} { set path [file join $root tests $src] }
+    }
     if {![file exists $path]} {
         puts "PROBE FAIL: source not found in rtl/ or tests/: $src"
         exit 1
@@ -104,9 +110,14 @@ set dsps  [probe_util $util {DSPs}]
 set wns "n/a"
 if {[llength [get_ports -quiet $clk_port]] == 1} {
     create_clock -period $period -name probe [get_ports $clk_port]
-    set_false_path -from [all_inputs] -to [all_registers]
-    set_false_path -from [all_registers] -to [all_outputs]
+    # Unconstrained I/O in OOC: cut port paths. Naming only the ports (not
+    # all_registers) keeps the object count small on large designs.
+    set_false_path -from [get_ports -filter "DIRECTION == IN && NAME != $clk_port"]
+    set_false_path -to [all_outputs]
     report_timing_summary -max_paths 1 -file [file join $outdir "timing-$tag.rpt"]
+    # Worst 20 endpoints, one path each, so path families can be tracked
+    # across parameter sweeps even when they are not the single worst path.
+    report_timing -max_paths 20 -nworst 1 -path_type summary -file [file join $outdir "paths-$tag.rpt"]
     set paths [get_timing_paths -quiet -max_paths 1 -setup]
     if {[llength $paths] == 1} { set wns [get_property SLACK $paths] }
 } else {

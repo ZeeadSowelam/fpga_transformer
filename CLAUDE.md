@@ -207,6 +207,86 @@ RTL synthesizes clean on the U55C with zero errors and zero warnings, so it is p
 `radix3_decode` has ~1.2 GHz of headroom and costs 8 of the U55C's 4,032 BRAMs, so the
 decoder is nowhere near a scaling limit.
 
+## Phase 2 prep: `matvec_parallel_dma` port scaling on U55C
+
+`RADIX3=1 SHARED_QUANT=1`, `xcu55c-fsvh2892-2L-e`, 245 MHz, OOC synthesis, `PROBE_THREADS=2`,
+one run at a time. Percentages are of the **SLR0** user budget (386,880 LUT / 600 BRAM
+tiles / 2,664 DSP). On the U55C all 32 HBM pseudo-channels attach to SLR0.
+
+| PORTS | LUT | FF | BRAM tiles | DSP | WNS | fits SLR0? | worst path |
+|---|---|---|---|---|---|---|---|
+| 4 | 25,765 (6.7%) | 21,149 | 100 (16.7%) | 525 (19.7%) | +0.935 | yes | lane -> shared quantizer BRAM CE |
+| 8 ² | 50,144 (13.0%) | 40,492 | 188 (31.3%) | 1,045 (39.2%) | +0.899 | yes | controller dispatch (`partition_rows` -> `child_rows`) |
+| 16 ² | 99,124 (25.6%) | 79,189 | 364 (60.7%) | 2,085 (78.3%) | +0.891 | yes, DSP-tight | controller dispatch |
+| 32 ² | 196,096 (50.7%) | 156,620 | **716 (119%)** | **4,195 (157%)** | +0.884 | **no**: +116 BRAM, +1,531 DSP | controller dispatch (now via a DSP multiply) |
+
+² **Unsupported configuration.** `matvec_partition_controller.sv:63` does
+`$fatal` unless `PORTS` is 1, 2 or 4 (`Synth 8-6058` at PORTS=8). These rows were produced
+from an out-of-tree copy of that file with only the guard widened to {1,2,4,8,16,32}.
+`rtl/` is unmodified. The rest of the partitioning is written generically (the PORTS!=2
+branch is `((output_beats+PORTS-1)/PORTS)*lanes`), but **function at PORTS>4 is
+unverified**. These are area and timing numbers only. To reproduce, copy the file, replace
+line 63, and pass the copy's absolute path to `probe_part.tcl` in place of
+`matvec_partition_controller.sv`.
+
+**Scaling is linear.** The per-lane cost is 22 BRAM tiles, 130 DSP, ~6.1k LUT and ~4.9k FF.
+The fixed part is ~12 BRAM and ~5 DSP (the shared quantizer and reader). So the module
+alone hits SLR0's DSP limit at ~**20 lanes** ((2664-5)/130) and its BRAM limit at ~26 lanes.
+That is before anything else in `bitnet_control` (LM head, attention, vector core) claims
+SLR0 resources.
+
+Both per-lane costs are design choices, not inherent:
+- **BRAM:** every lane keeps a *private copy of the same activation vector*
+  (`radix3_matvec.sv:27`, `logic [1279:0] activation_memory[0:86]`). The 1280-bit width
+  costs 18 RAMB36s, and the depth is 87 of 512, so each is ~17% full. A single shared or
+  broadcast activation buffer would remove most of the per-lane BRAM.
+- **DSP:** `ternary_dot.sv:58-61` deliberately maps the x{-1,0,+1} product to a DSP
+  "instead of a wide LUT negation/zero-selection network" (a KV260 LUT-pressure choice).
+  On the U55C, SLR0 has LUT headroom (50% at 32 lanes) but not DSP headroom. A LUT
+  variant of this path would trade the wall that binds for one that doesn't.
+
+**Timing:** WNS falls only 51 ps from 4 to 32 lanes in synthesis. The worst path switches at
+PORTS=8 from lane->quantizer fanout to the controller's DISPATCH arithmetic
+(`i*partition_rows` compare/subtract chains, 8 CARRY8s deep, replicated per lane). At 8
+lanes the two families are within 32 ps (controller 0.899, quantizer 0.931). At 16 and 32,
+all 20 worst endpoints are in the controller. Treat this flatness with suspicion: OOC
+synthesis doesn't model the physical spread of ~200k LUTs or SLR crossings. In a placed
+32-lane design the shared quantizer and controller fan out over most of SLR0, and route
+delay (already 57-80% of these paths) will grow. The controller path is easy to pipeline
+because the DISPATCH state can be split. The quantizer fanout needs a broadcast tree.
+
+### MVM_PORTS: independent AXI masters, not multiplexed lanes
+
+`matvec_parallel_dma` exposes **PORTS independent AXI4 masters**, one per lane, declared as
+unpacked arrays (`matvec_parallel_dma.sv:20-54`):
+
+```systemverilog
+output logic [39:0] m_axi_araddr [PORTS],
+...
+input logic [127:0] m_axi_rdata [PORTS],
+...
+output logic [127:0] m_axi_wdata [PORTS],
+```
+
+Lane `p` drives `m_axi_*[p]` directly (`matvec_parallel_dma.sv:140-180`). The only sharing
+is that the shared quantizer's activation read borrows port 0 (`prep_owner && p==0`).
+
+`bitnet_control` then maps those four masters onto its four top-level masters, and
+**time-shares** them with the other engines (`bitnet_control.sv:236-389, 618-714`):
+
+| mvm lane | top-level master | when |
+|---|---|---|
+| `mv_axi_*[0]` | `mvm_axi` | always, unless LM head (`hc_busy`) owns it |
+| `mv_axi_*[1]` | `m_axi` | `mvm_busy` (otherwise DDR test / control) |
+| `mv_axi_*[2]` | `vec_axi` | `wide_mvm = MVM_PORTS==4 && mvm_busy` |
+| `mv_axi_*[3]` | `attn_axi` | `wide_mvm` |
+
+So MVM_PORTS=4 means four physically separate AXI masters, each one also used by the LM
+head, vector or attention engine when matvec is idle. The `mv_axi_*` arrays are
+hard-sized `[4]`, so the top level caps it at 4 independently of the controller guard.
+For HBM, the matvec engine already has the right shape: N lanes give N independent
+masters. Two things need rewriting: the `[4]` top-level mux, and the controller guard.
+
 ## Next
 
 Phase 1: run `probe_part.tcl` on every significant module against both parts and build the
