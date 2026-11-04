@@ -79,11 +79,21 @@ set elapsed [expr {[clock seconds] - $start}]
 set tag "${top}-[string map {: _ / _} $part]"
 report_utilization -hierarchical -file [file join $outdir "util-$tag.rpt"]
 
-# Top-level resource counts, read back from the design rather than the report.
-set luts  [llength [get_cells -quiet -hier -filter {PRIMITIVE_SUBGROUP == LUT  || PRIMITIVE_GROUP == LUT}]]
-set regs  [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == REGISTER || PRIMITIVE_SUBGROUP == SDR}]]
-set brams [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == BLOCKRAM}]]
-set dsps  [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == ARITHMETIC}]]
+# Top-level resource counts, parsed from Vivado's own utilization summary.
+# Counting netlist cells directly is wrong: after synthesis each DSP48E2 is
+# expanded into 9 sub-primitives (DSP_ALU, DSP_M_DATA, ...), LUT6_2 halves are
+# counted separately, and RAMB36/RAMB18 get lumped together.
+# BRAM is reported in RAMB36-equivalent tiles (a RAMB18 counts as 0.5).
+set util [report_utilization -return_string]
+proc probe_util {util label} {
+    if {[regexp -line "^\\|\\s*${label}\\s*\\|\\s*(\[0-9.\]+)" $util -> value]} { return $value }
+    return "?"
+}
+set luts  [probe_util $util {CLB LUTs\*?}]
+set regs  [probe_util $util {CLB Registers}]
+set brams [probe_util $util {Block RAM Tile}]
+set urams [probe_util $util {URAM}]
+set dsps  [probe_util $util {DSPs}]
 
 set wns "n/a"
 if {[llength [get_ports -quiet $clk_port]] == 1} {
@@ -103,7 +113,8 @@ puts "  part     $part"
 puts "  top      $top"
 puts "  LUT      $luts"
 puts "  FF       $regs"
-puts "  BRAM     $brams"
+puts "  BRAM     $brams (RAMB36 tiles)"
+puts "  URAM     $urams"
 puts "  DSP      $dsps"
 puts "  WNS      $wns ns at ${period}ns"
 puts "  synth    ${elapsed}s"

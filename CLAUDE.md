@@ -96,7 +96,7 @@ Gets written: Vitis kernel packaging (`kernel.xml`, `package_xo`), HBM connectiv
 
 ## Tools I added
 
-`scripts/probe_part.tcl` (local, uncommitted) — out-of-context synthesis of one module
+`scripts/probe_part.tcl` (committed on `u55c-port`) — out-of-context synthesis of one module
 against any part. Prints LUT/FF/BRAM/DSP and setup slack. Creates no project, touches no
 build directory the board flow uses.
 
@@ -116,11 +116,52 @@ source scripts/probe_part.tcl
 Env overrides: `PROBE_PERIOD_NS` (default 4.082 = 245 MHz), `PROBE_CLK_PORT` (default `clk`),
 `PROBE_THREADS` (default 4).
 
+## Probe dependency lists
+
+Full source lists for `probe_part.tcl`, so they don't need rederiving. Order matters for
+packages (they must come before their importers).
+
+- `ternary_matvec`: `ternary_matvec.sv ternary_dot.sv`
+- `radix3_matvec`: `radix3_matvec.sv radix3_decode.sv ternary_dot.sv`
+- `matvec_parallel_dma`: `bitnet_board_pkg.sv bitnet_model_pkg.sv bitnet_float_pkg.sv
+  ternary_dot.sv ternary_matvec.sv radix3_decode.sv radix3_matvec.sv bf16_quant_params.sv
+  bf16_quant_element.sv bf16_quantizer.sv quantized_activation_fanout.sv
+  bf16_shared_quantizer.sv bf16_mul.sv bf16_projection_scale.sv axi_read_stream.sv
+  axi_write_stream.sv matvec_dma.sv matvec_partition_controller.sv matvec_parallel_dma.sv
+  quant_scale.mem quant_coeff.mem` (same set as `scripts/synth_matvec_parallel.tcl`)
+
+**Port note:** `matvec_dma` and `matvec_partition_controller` (both under
+`matvec_parallel_dma`) import `bitnet_board_pkg`, which is generated with KV260 constants:
+`PL_CLOCK_HZ = 245000000`, `DDR_BASE`/`DDR_LIMIT`/`SCRATCH_BASE` in the Kria PS address map.
+It synthesizes on the U55C, but these must be replaced (HBM address map, kernel clock) for
+the port. They are not just informational: `matvec_dma.sv:384-392` and
+`matvec_partition_controller.sv:68-74` reject any command whose activation/weight/result/
+scale range falls outside `DDR_BASE..DDR_LIMIT` (a 2 GB window at `0x8_0000_0000`). With
+the Kria constants, every U55C HBM address would come back as a range error.
+
+Run probes one at a time with `PROBE_THREADS=2`. Two parallel Vivado runs exhausted memory
+on this machine.
+
 ## Results so far
+
+Out-of-context synthesis estimates only, not placed and routed. BRAM is in RAMB36-equivalent
+tiles (Kria has 144, U55C has 2,016).
 
 | module | part | LUT | FF | BRAM | DSP | WNS @245MHz |
 |---|---|---|---|---|---|---|
-| `radix3_decode` | `xcu55c-fsvh2892-2L-e` | 6 | 2 | 8 | 0 | +3.241 ns |
+| `radix3_decode` | `xcu55c-fsvh2892-2L-e` | 6 | 2 | 4 (8 x RAMB18) | 0 | +3.241 ns |
+| `ternary_matvec` | `xck26-sfvc784-2LV-c` | 1,283 | 1,924 | 14.5 | 64 | +0.616 ns |
+| `ternary_matvec` | `xcu55c-fsvh2892-2L-e` | 1,276 | 1,924 | 14.5 | 64 | +1.413 ns |
+
+**`ternary_matvec`:** same structure on both parts. FF, BRAM and DSP counts are identical, and
+LUTs differ by 7 (synthesis noise). The critical path is the same on both: activation BRAM
+-> DSP adder in `ternary_dot`'s reduction tree, 5 DSP-internal levels. The U55C has *more*
+slack, because the KV260's `-2LV` speed grade runs at low voltage (0.72 V) and the U55C is
+`-2L`, so its DSP path is faster (2.69 vs 3.50 ns). Nothing device-specific shows up.
+
+Probe-script bug fixed (see `probe_part.tcl` history): the old version counted netlist cells
+and reported DSP=576 for this module. Each DSP48E2 expands to 9 sub-cells after synthesis,
+and 64 x 9 = 576. Counts now come from `report_utilization`.
 
 RTL synthesizes clean on the U55C with zero errors and zero warnings, so it is portable.
 `radix3_decode` has ~1.2 GHz of headroom and costs 8 of the U55C's 4,032 BRAMs, so the
