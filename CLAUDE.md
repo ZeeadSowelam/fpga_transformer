@@ -181,6 +181,8 @@ tiles (Kria has 144, U55C has 2,016).
 | `bf16_vector_core` ³ | `xcu55c-fsvh2892-2L-e` | 6,015 | 5,296 | 4 | 2 | +0.916 ns |
 | `softmax_row_engine` ³ | `xck26-sfvc784-2LV-c` | 5,597 | 4,534 | 6 | 6 | +0.409 ns |
 | `softmax_row_engine` ³ | `xcu55c-fsvh2892-2L-e` | 5,597 | 4,534 | 6 | 6 | +1.198 ns |
+| **`bitnet_control`** ⁴ | `xck26-sfvc784-2LV-c` | 94,903 (81%) | 76,429 (33%) | 136 (94%) | 614 (49%) | +0.205 ns |
+| **`bitnet_control`** ⁴ | `xcu55c-fsvh2892-2L-e` | 94,822 (7.3%) | 76,389 (2.9%) | 136.5 (6.8%) | 614 (6.8%) | +0.935 ns |
 
 ¹ Production config, `PROBE_GENERICS="RADIX3=1 PORTS=4 SHARED_QUANT=1"`, matching
 `bitnet_control_wrapper.v` (`MVM_PORTS(4), SHARED_QUANT(1)`). The module defaults
@@ -190,6 +192,34 @@ tiles (Kria has 144, U55C has 2,016).
 (`bitnet_control.sv:405`), `attention_group_dma HEADS=2` (`GROUP_HEADS=2` via the wrapper),
 `bf16_vector_core` and `softmax_row_engine` at their defaults (`vector_dma` instantiates
 the core with its default `MAX_LEN=6912`).
+
+⁴ Item 7 (2026-11-04), full design, OOC synthesis only. The exact 65-file list from
+`scripts/create_control_project.tcl` line 17 (including `bitnet_control_wrapper.v` and the 4
+`.mem` files), generics `GROUP_HEADS=2 MVM_PORTS=4 SHARED_QUANT=1`, `PROBE_THREADS=2`.
+Percentages are of the whole device (KV260: 117,120 LUT / 144 BRAM / 1,248 DSP; U55C:
+1,303,680 LUT / 2,016 BRAM / 9,024 DSP). It didn't run out of memory: peak was 6.4 GB (Kria)
+and 6.9 GB (U55C), with ~3.2 min of synthesis each.
+
+**Item 7 findings (full design):**
+- **The full design synthesizes cleanly on the U55C with zero errors**, and comes out the
+  same as on the Kria. Per-engine LUT/FF/BRAM/DSP match within 0.1%. Full-design slack is
+  +0.935 vs +0.205 ns. The worst path is the same on both parts, and the same one the
+  standalone `matvec_parallel_dma` showed: `mvm/lane[1].dma/state_reg` -> shared quantizer
+  BRAM `REGCEB` (10 LUT levels).
+- Next-worst families: on the Kria, `vec/core` multiply operand registers (+0.303). On the
+  U55C, AXI-Lite `awaddr_reg` -> `generation` controller clock enables (+1.058).
+- Per-engine split of the full design (U55C, LUT/BRAM/DSP): matvec 25.9k/92.5/525, LM head
+  27.8k/8/60, grouped attention 21.9k/22/8, vector DMA 13.7k/4.5/4, decoder engine 2.4k,
+  DDR test 1.4k, bandwidth monitor 0.6k, generation 0.5k, top-level glue 0.2k/7.5. **The
+  controllers are small.** The SLR1/2 contents in Item 6 come to ~45k LUT of engines plus
+  ~5k of control, before the 32-lane head.
+- On the Kria, synthesis warned `Synth 8-5835 Resources of type BRAM have been
+  overutilized. Used = 305, Available = 288 [RAMB18]. Will try to implement using LUT-RAM`.
+  The final count is 136 tiles (94%), only one RAMB18 less than the U55C's 136.5 (in
+  `vector_dma`), so the spill was minimal. It does confirm the KV260 is BRAM-bound at this
+  design size. The U55C shows no such warning.
+- The matvec inside the full design uses 92.5 BRAM tiles vs 100 standalone on *both* parts.
+  So that's cross-boundary optimization in the flattened design, not a spill.
 
 **Item 3 findings:**
 - **All four are identical on both parts**, with *exactly* equal LUT/FF/BRAM/DSP counts. The
@@ -792,9 +822,16 @@ What it adds up to:
 
 Phase 1: run `probe_part.tcl` on every significant module against both parts and build the
 resource/timing table. Done: `ternary_matvec`, `radix3_matvec`, `matvec_parallel_dma`.
-Remaining: `bitnet_control` (slow; its source list is the full list in
-`scripts/create_control_project.tcl` line 17, with production generics
-`GROUP_HEADS=2 MVM_PORTS=4 SHARED_QUANT=1`).
+Phase 1 is **complete**, including `bitnet_control` (Item 7). The overnight run of
+2026-11-04 (Items 1-7) is recorded in the sections above.
+
+Next concrete steps, in order:
+1. A placed run of one HBM-shaped slice: e.g. 8 matvec lanes with the LUT dot on the
+   U55C, with pblocks, to test the SLR0 assumptions in Item 6 (fanout, URAM column pull,
+   controller dispatch).
+2. An offline Python study of the exact two-pass LM-head argmax (Item 5): how many
+   candidates survive an int8 screen on real hidden states.
+3. An xsim check of `fp32_fma.sv:202` (`Synth 8-11495`) under Vivado 2025.2.
 
 Then Phase 2, the HBM port count and weight layout design.
 
