@@ -287,6 +287,69 @@ hard-sized `[4]`, so the top level caps it at 4 independently of the controller 
 For HBM, the matvec engine already has the right shape: N lanes give N independent
 masters. Two things need rewriting: the `[4]` top-level mux, and the controller guard.
 
+## Can the activation buffer be shared? (Item 2, analysis only, 2026-11-04)
+
+Production path: RADIX3=1, so each lane's core is `radix3_matvec`. `layer_controller.sv:119`
+issues `mv_bf16_input=1`, so `matvec_dma.sv:245` runs the core with `cmd_int16=1`.
+
+**1. Do all lanes see the same data? Yes, all of it.** `matvec_partition_controller.sv`
+splits a matvec by *rows only*. In DISPATCH, each lane gets its own `child_weight_addr[i]`,
+`child_result_addr[i]` and `child_rows[i]`, but a single shared `child_activation_addr` and
+`child_cols`. Every lane caches the *entire* activation vector (up to 6912 columns). With
+SHARED_QUANT=1 the vector is quantized once, and `quantized_activation_fanout.sv` broadcasts
+each 128-bit beat to all lanes. A beat retires only when every enabled lane has taken it
+(`retired`/`retire_beat`/`in_ready`, lines 22-27). So **the load phase is already
+lockstep**, and it's the AND across all lanes' `out_ready` that formed the PORTS=4 critical
+path.
+
+**2. Read pattern per lane, compute phase** (`radix3_matvec.sv`):
+- Storage: `logic [1279:0] activation_memory[0:CACHE_WORDS-1]` with `CACHE_WORDS =
+  (6912+79)/80 = 87` (lines 25-27). One word holds 80 int16 activations. They're assembled
+  from ten 128-bit beats (int16) or five (int8, sign-extended to 16 bits at lines 55-57)
+  and written once per word (line 69).
+- Read: `if(weight_fire) cached_activations<=activation_memory[column_chunk]` (line 70).
+  That's **one full 1280-bit word per accepted weight beat**, which is every cycle at full
+  rate. Each 16-byte radix3 weight beat carries 80 trits and needs 80 activations
+  (lines 94-96).
+- Address: `column_chunk` steps 0..`chunks-1` within a row and wraps for the next row
+  (lines 132-135). So every lane walks the *same address sequence* (0,1,..,86,0,1,..), once
+  per row.
+- Simultaneity: **lanes are not synchronized during compute.** `weight_fire` depends on
+  each lane's own weight stream (`weight_valid && decoder_ready`, line 53), which comes from
+  that lane's own AXI master. At a given cycle, lanes sit at different `column_chunk` values.
+- Writes and reads never overlap. The partition controller only completes when all lanes
+  finish (`(finished & enabled)==enabled`), so the next load can't start under another
+  lane's compute.
+
+**3. Could one buffer serve N lanes?**
+
+| option | how | BRAM per lane | catch |
+|---|---|---|---|
+| (a) BRAM shared by 2 lanes (two read ports) | each lane uses one port of a true-dual-port BRAM | **18 (no saving)** | A RAMB36 port is at most 72 bits wide in simple dual-port mode but **36 bits per port in true dual-port**. 1280 bits on each of two ports needs 1280/36 = 36 RAMB36 for 2 lanes. Width-bound, so the depth doesn't help |
+| (b) **URAM shared by 2 lanes** | URAM288 has two ports and each stays **72 bits wide**. 18 URAM give 2 x 1280 bits/cycle | **0** (18 URAM per pair) | 87 of 4096 deep (2% fill), but URAM is otherwise unused. Read latency 1-2 cycles plus output regs. Both lanes of a pair load in lockstep through the fanout, so one port writes during load |
+| (c) one buffer, lockstep broadcast | all lanes advance `column_chunk` together. One read per cycle fans out through a pipelined register tree | ~2 (a per-lane weight FIFO absorbs channel jitter) + one shared 18 | Throughput becomes the *slowest* HBM channel each cycle. A 1280-bit x 32-way broadcast is ~10-15k FFs and heavy routing across SLR0. It changes lane independence, so it's a real RTL change |
+| (d) narrower storage | store int8 levels and expand on read | — | Doesn't work: production values are exact 15-bit-magnitude coefficients from `bf16_quant_element`'s bank ROM, not int8. Expanding would need 80 ROM lookups per lane per cycle |
+
+**4. URAM fit: yes, for (b).** The constraint is *width x lanes*, not capacity. Each
+1280-bit read port needs 1280/72 = 18 URAMs, and each URAM has 2 full-width ports, so
+**18 URAM per 2 lanes**:
+
+| lanes | URAM (of 320 in SLR0) | RAMB36 freed |
+|---|---|---|
+| 16 | 144 (45%) | 288 |
+| 32 | 288 (90%) | 576 |
+
+At 32 lanes that brings the matvec BRAM from 716 down to ~140 tiles. That's the 4 decoder
+ROM tiles per lane (already dual-read, `radix3_decode.sv:34-35`, so not shareable) plus
+~12 fixed. It moves the module from 119% of SLR0 BRAM to ~23%.
+**Feasible. Not implemented, per the instruction.** Sketch:
+`(* ram_style="ultra" *)` on a pair-shared `activation_memory` in a new two-lane wrapper.
+Port A takes writes from the (lockstep) load plus lane 0's reads, and port B takes lane 1's
+reads. Add a pipeline register on the read for URAM latency, plus the matching
+`stage_valid` delay. Things that need a placed run: URAMs sit in a few dedicated columns,
+so 16 pairs x 18 URAM pull lanes toward those columns, and URAM cascade/latency could
+shift the critical path.
+
 ## Kria-specific inventory (Item 4, 2026-11-04)
 
 The full per-file table (all 298 files in `rtl/ boards/ ps/ scripts/ tools/`) is
