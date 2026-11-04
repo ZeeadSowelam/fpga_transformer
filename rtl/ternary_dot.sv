@@ -58,7 +58,7 @@ module ternary_dot #(
         // The signed product includes the extra bit needed for -MIN_INT.
         // Map this registered product to a DSP multiplier instead of a wide
         // LUT negation/zero-selection network.
-        (* use_dsp="yes" *) wire signed [ACT_W+1:0] product = activation * factor;
+        (* use_dsp="no" *) wire signed [ACT_W+1:0] product = activation * factor;
         assign products[lane] = product;
     end
     assign ready_pipe[LEVELS] = !valid_pipe[LEVELS] || accumulate_ready;
@@ -67,7 +67,7 @@ module ternary_dot #(
         localparam integer COUNT = LANES >> level;
         // Reserve DSPs for products and the first adder level. The next
         // registered level remains exact in LUTs, freeing DSPs for HP3.
-        localparam DSP_STYLE = level<2 ? "yes" : "no";
+        localparam DSP_STYLE = "no";
         (* use_dsp=DSP_STYLE *) logic signed [SUM_W-1:0] sums [0:COUNT-1];
         if (level<LEVELS) assign ready_pipe[level] = !valid_pipe[level] || ready_pipe[level+1];
         for (genvar node=0; node<COUNT; node++) begin : nodes

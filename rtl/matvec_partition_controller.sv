@@ -60,7 +60,7 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
             end
         end
     end
-    initial if(PORTS!=1 && PORTS!=2 && PORTS!=4) $fatal(1,"PORTS must be 1, 2 or 4");
+    initial if(PORTS<1 || PORTS>32) $fatal(1,"PORTS must be 1 to 32");
     wire [31:0] result_bytes_next=output_beats<<4;
     logic [40:0] ae,we,re,se;
     wire valid_command=command.cols!=0 && command.cols<=FFN_DIM && command.cols[5:0]==0 && command.rows!=0 && command.rows<=FFN_DIM &&
