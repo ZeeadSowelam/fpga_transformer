@@ -617,9 +617,9 @@ latency/compute-bound and get no help from more ports.
 | raw stream ceiling, 32 x 128 b x 245 MHz, zero non-weight time | 8.6 | ~116 | ~116 |
 
 **Bandwidth reached** at the recommended point: weight streaming runs at ~98 GB/s while
-active (1.076 GB in ~11 ms). Averaged over the whole token it's ~38 GB/s, which is **~27% of
-the U55C's 460 GB/s HBM peak per lane at 128 bits**. The HBM is not the limit. 128-bit lanes
-at 245 MHz each use ~27% of a 14.4 GB/s pseudo-channel.
+active (1.076 GB in ~11 ms). Averaged over the whole token it's ~38 GB/s. The kernel's raw
+ceiling of 125 GB/s is **~27% of the U55C's 460 GB/s HBM peak**, because each 128-bit lane
+at 245 MHz (3.92 GB/s) uses ~27% of its 14.4 GB/s pseudo-channel. The HBM is not the limit.
 
 **The real conclusion: after the port scaling, the token is ~60% attention + "other"
 (~17 ms at ctx 8, ~31 ms at ctx 32), and those don't scale with ports.** Past ~35 tok/s,
