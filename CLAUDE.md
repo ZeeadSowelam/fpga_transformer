@@ -287,6 +287,70 @@ hard-sized `[4]`, so the top level caps it at 4 independently of the controller 
 For HBM, the matvec engine already has the right shape: N lanes give N independent
 masters. Two things need rewriting: the `[4]` top-level mux, and the controller guard.
 
+## Trading DSPs for LUTs in `ternary_dot` (Item 1, 2026-11-04)
+
+**All numbers here are OOC synthesis estimates** (`xcu55c-fsvh2892-2L-e`, 245 MHz,
+`PROBE_THREADS=2`, one run at a time). None are placed or routed.
+
+**Variant.** `build/experiments/lutdot_attr/ternary_dot.sv` is an out-of-tree copy (build/
+is gitignored, so here is the full diff against `rtl/ternary_dot.sv`, which is unmodified):
+
+```diff
+-        (* use_dsp="yes" *) wire signed [ACT_W+1:0] product = activation * factor;
++        (* use_dsp="no" *) wire signed [ACT_W+1:0] product = activation * factor;
+-        localparam DSP_STYLE = level<2 ? "yes" : "no";
++        localparam DSP_STYLE = "no"; // EXPERIMENT lutdot_attr: all LUT
+```
+
+Both lines matter. The stock DSPs come from the product (line 61) *and* from reduction
+levels 0-1 (line 70). **The cheap attribute version is enough: synthesis infers zero DSPs
+in the dot.** I also built the explicit negate/zero-select version
+(`build/experiments/lutdot_explicit/`: sign-extend, then `+a / -a / 0` mux, no `*`). On
+radix3_matvec it came out *worse* (4,965 LUT vs 4,785) with identical timing, so the
+attribute version is the one carried forward. Run with `PROBE_TAG=lutattr`, passing the
+copy by absolute path.
+
+| config (U55C, OOC synth) | LUT | FF | BRAM | DSP | WNS | fits SLR0? |
+|---|---|---|---|---|---|---|
+| `radix3_matvec` stock | 3,374 | 3,190 | 22 | 128 | +1.799 | yes |
+| `radix3_matvec` LUT dot | 4,785 | 4,862 | 22 | **0** | +1.776 | yes |
+| `matvec_parallel_dma` P=16 stock ² | 99,124 (25.6%) | 79,189 | 364 (60.7%) | 2,085 (78.3%) | +0.891 | yes, DSP-tight |
+| `matvec_parallel_dma` P=16 LUT dot ² | 119,645 (30.9%) | 106,002 | 364 (60.7%) | **37 (1.4%)** | +0.891 | yes |
+| `matvec_parallel_dma` P=32 LUT dot ² | 261,602 (67.6%) | 256,733 | **716 (119%)** | **99 (3.7%)** | +0.875 | **no: BRAM +116** |
+
+² Uses the widened PORTS guard copy (`build/experiments/ports_guard/`), as before.
+Function at PORTS>4 is unverified.
+
+The stock radix3_matvec rerun matched the earlier number exactly (+1.799). That also
+confirms the `set_false_path` rewrite in `probe_part.tcl` didn't change timing.
+
+**Cost per lane:** the LUT dot adds ~1,400 LUT and ~1,700 FF per lane and removes 128 DSPs
+(a lane goes from 130 DSP to 2). At P=16 a `matvec_dma` lane is 6,866 LUT (stock 5,522).
+At P=32 the average lane is 7,625 LUT: synthesis replicates more fanout logic as the
+design grows. The controller (10.1k LUT at P=32) and shared quantizer (7.2k) also grow
+with lane count.
+
+**Timing:** unchanged. The dot's LUT adder paths are not in the top 20 of radix3_matvec
+(all top-20 endpoints are the activation-load write path at +1.776). In
+matvec_parallel_dma, all top-20 endpoints at P=16 and P=32 are still the controller's
+dispatch arithmetic. In synthesis, WNS at P=32 is +0.875 vs +0.884 stock.
+
+**Answer: how many lanes fit in SLR0 with the LUT multiply?** (module alone, OOC synth)
+
+| limit | stock dot | LUT dot | LUT dot + URAM activations (Item 2) |
+|---|---|---|---|
+| DSP (2,664) | ~20 lanes (130/lane) | not binding (~2-3/lane) | not binding |
+| BRAM (600) | ~26 lanes (22/lane) | **~26 lanes (22/lane)** | ~147 (4/lane) |
+| LUT (386,880) | ~60 | ~48 (~7.6k/lane at scale) | ~48 |
+| URAM (320) | — | — | ~35 (9/lane, 18 per pair) |
+| **binding** | **DSP, ~20** | **BRAM, ~26** | **URAM, ~34 (17 pairs); 32 fits at ~68% LUT** |
+
+So the LUT multiply alone buys ~20 -> ~26 lanes, and the next wall is the per-lane
+activation BRAM. **32 lanes needs both the LUT dot and URAM activation sharing.** The cost
+of the LUT dot at 32 lanes is +65k LUT (+17% of SLR0) and +100k FF, for no timing loss in
+synthesis. These are module-alone numbers. The rest of `bitnet_control` either competes
+for SLR0 or has to sit in SLR1/2 (see Item 6).
+
 ## Can the activation buffer be shared? (Item 2, analysis only, 2026-11-04)
 
 Production path: RADIX3=1, so each lane's core is `radix3_matvec`. `layer_controller.sv:119`
