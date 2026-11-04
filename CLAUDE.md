@@ -154,6 +154,12 @@ tiles (Kria has 144, U55C has 2,016).
 | `ternary_matvec` | `xcu55c-fsvh2892-2L-e` | 1,276 | 1,924 | 14.5 | 64 | +1.413 ns |
 | `radix3_matvec` | `xck26-sfvc784-2LV-c` | 3,387 | 3,190 | 22 | 128 | +1.073 ns |
 | `radix3_matvec` | `xcu55c-fsvh2892-2L-e` | 3,374 | 3,190 | 22 | 128 | +1.799 ns |
+| `matvec_parallel_dma` ¹ | `xck26-sfvc784-2LV-c` | 25,817 (22%) | 21,149 | 100 (69%) | 525 (42%) | +0.205 ns |
+| `matvec_parallel_dma` ¹ | `xcu55c-fsvh2892-2L-e` | 25,765 (2.0%) | 21,149 | 100 (5.0%) | 525 (5.8%) | +0.935 ns |
+
+¹ Production config, `PROBE_GENERICS="RADIX3=1 PORTS=4 SHARED_QUANT=1"`, matching
+`bitnet_control_wrapper.v` (`MVM_PORTS(4), SHARED_QUANT(1)`). The module defaults
+(`PORTS=2, SHARED_QUANT=0`) are *not* what ships.
 
 **`ternary_matvec`:** same structure on both parts. FF, BRAM and DSP counts are identical, and
 LUTs differ by 7 (synthesis noise). The critical path is the same on both: activation BRAM
@@ -171,6 +177,28 @@ Both paths exist on both parts. Which one is worst just depends on how each part
 model weights BRAM clock-to-out against LUT/carry delay. The U55C again has more slack
 everywhere.
 
+**`matvec_parallel_dma`:** same structure on both parts. Every submodule has identical
+FF/BRAM/DSP counts, and each `matvec_dma` lane is ~13 LUTs smaller on the U55C. Both parts
+have the same worst path: `lane[3].dma/state_reg` -> shared quantizer BRAM `REGCEB`, with
+10 LUT levels and **76-80% of the delay in routing**. That is cross-lane control fanout
+(lane handshakes gating the shared activation quantizer), not datapath. Warnings are
+identical on both parts and benign: trimmed upper bits of 48-bit byte counters, and the
+unused `rresp[0]`/`bresp[0]`.
+
+Flags for the port, all from this module:
+- **No device-specific logic found** in any of the three modules. Timing is better on the
+  U55C every time, never worse.
+- **The critical path is the one that scales badly.** It runs from the lanes to the
+  shared quantizer, so it grows with `PORTS`. Going from 4 lanes toward ~32 HBM channels
+  widens exactly this fanout. It is also mostly route delay, which OOC synthesis only
+  estimates.
+- **SLRs are invisible here.** The U55C has 3 SLRs and the KV260 is monolithic. A shared
+  quantizer feeding lanes spread over several SLRs pays SLL crossings that this probe
+  cannot see. That needs a placed run with pblocks.
+- On the Kria, BRAM (69%) is the binding resource for this module alone. On the U55C,
+  4 lanes use 5%, so lane count is not resource-limited there.
+- The KV260 `+0.205 ns` is a synthesis estimate. The team's routed `main` is at -0.161 ns.
+
 Probe-script bug fixed (see `probe_part.tcl` history): the old version counted netlist cells
 and reported DSP=576 for this module. Each DSP48E2 expands to 9 sub-cells after synthesis,
 and 64 x 9 = 576. Counts now come from `report_utilization`.
@@ -182,9 +210,10 @@ decoder is nowhere near a scaling limit.
 ## Next
 
 Phase 1: run `probe_part.tcl` on every significant module against both parts and build the
-resource/timing table. Ladder: `ternary_matvec`, `radix3_matvec`, `matvec_parallel_dma`,
-then `bitnet_control` (slow). Missing-module errors are expected; append the needed source
-and rerun.
+resource/timing table. Done: `ternary_matvec`, `radix3_matvec`, `matvec_parallel_dma`.
+Remaining: `bitnet_control` (slow; its source list is the full list in
+`scripts/create_control_project.tcl` line 17, with production generics
+`GROUP_HEADS=2 MVM_PORTS=4 SHARED_QUANT=1`).
 
 Then Phase 2, the HBM port count and weight layout design.
 
