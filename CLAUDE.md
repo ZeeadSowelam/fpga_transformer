@@ -350,6 +350,73 @@ reads. Add a pipeline register on the read for URAM latency, plus the matching
 so 16 pairs x 18 URAM pull lanes toward those columns, and URAM cascade/latency could
 shift the critical path.
 
+## LM head memory path (Item 5, analysis only, 2026-11-04)
+
+**Per-token stream.** During generation, `bitnet_control.sv:406-409` issues the head with
+`cmd_first_row=0`, `cmd_rows=128256` and `cmd_capture=0` (logits are not written out; only
+the argmax token comes back). `lm_head_parallel_dma #(.PORTS(4))` (`bitnet_control.sv:405`)
+hands the command to `lm_head_partition_controller`:
+- **Split:** with `rows>8` and no overlap, `saved_split=1` (`lm_head_partition_controller.sv:143`).
+  `split_quotient=(rows>>3)/PORTS` and `split_remainder` give each port a *contiguous* row
+  range in multiples of 8 (lines 150-151, partition math at 72-76). For 128,256 rows that's
+  16,032 groups of 8 / 4 = **32,064 rows per port, 164.2 MB each**.
+- **Per port** (`lm_head_dma.sv`): first read the 5,120 B hidden vector from scratch
+  (`HIDDEN_START`, line 100: `cmd_bytes = 5120`). Then **one contiguous read** of
+  `rows*5120` bytes starting at `DDR_BASE + EMBEDDING_OFFSET + first_row*5120` (lines
+  184-185). It's fully sequential: row r+1 directly follows row r, with no stride.
+- **AXI shape:** `axi_read_stream #(.BURST_BEATS(64))` (`lm_head_dma.sv:97`), so INCR bursts
+  of 64 x 16 B = **1 KiB**, `OUTSTANDING=8` (default), ID 0. Bursts are cut at 4 KiB
+  boundaries (`axi_read_stream.sv:48-50`). Data is 128-bit.
+- **Ports:** head lane 0..3 maps to `m_axi`, `mvm_axi`, `vec_axi`, `attn_axi` while
+  `hc_busy` (`bitnet_control.sv:237-238, 618, 856`). The head takes **all four** masters,
+  so nothing else overlaps it.
+- **Rate:** each lane's `lm_head_stream_dot` takes one 128-bit beat per cycle (8 bf16
+  weights x 8 bf16 hidden values), 320 beats per row (`lm_head_stream_dot.sv:2`,
+  `lm_head_engine.sv:33` caches the hidden vector as `[127:0] cache[0:319]`). At 4 x 16 B x
+  245 MHz = 15.68 GB/s, 656.7 MB takes **41.9 ms/token, ~40% of the 105.5 ms token at 9.479
+  tok/s**. This is arithmetic, not a measurement.
+
+**Where bf16 is baked in** (what changes for int8/int4 storage):
+
+| place | assumption |
+|---|---|
+| `lm_head_dma.sv:184-185` | row stride `first_row*5120` and `rows*5120` bytes (2560 x 2 B) |
+| `lm_head_partition_controller.sv:135` | hidden length `41'd5120` (DESC_PREP) |
+| `lm_head_stream_dot.sv:2, 76-82` | 8 lanes per 128-bit beat and 320 beats per row. `bad_code` checks the bf16 exponent `b[14:7]` against 97..130 (a model-range assertion) |
+| `lm_head_stream_dot.sv:172-180` | splits a/b into bf16 sign, exponent `[14:7]` and mantissa `{e!=0,[6:0]}`, then takes an exact 8x8 mantissa product and an exponent-derived shift |
+| `lm_head_round.sv` | exact 315-bit accumulator x 2^-170 rounded to **bf16** (the logit format the argmax compares) |
+| `lm_head_engine.sv:52-55`, `lm_head_partition_controller.sv` `greater()` | argmax compares bf16 sign-magnitude logits, earliest index wins ties |
+| `embedding_controller.sv:52` | the *input* embedding lookup reads the **same table** (`DDR_BASE+EMBEDDING_OFFSET+token*ROW_BYTES`), because embeddings are tied |
+
+For int8/int4 the stride and beat count change (2560 B or 1280 B per row; 160 or 80
+beats). The dot core becomes an integer MAC: int8 x bf16 hidden needs a per-row (or
+per-group) scale applied after the integer sum, which is simpler hardware than the current
+exact-float path. Each 128-bit beat would carry 16 or 32 weights, so for the same bytes/s
+the dot needs 2-4x the lanes. The input embedding lookup either keeps a bf16 copy (an extra
+657 MB, trivial in 16 GB of HBM, and read only 5 KB/token) or dequantizes.
+
+**Does argmax need all 128,256 logits?** As written, yes. Each lane computes every row's
+exact logit and keeps a running best (`lm_head_engine.sv:104-105`), and the 4 lane winners
+go through a fixed 4->2->1 pair tree (`lm_head_partition_controller.sv` FINISH_PAIR). There's
+no early exit: a later row can always win. **But the structure allows an *exact* two-pass
+scheme**, which matters because the verification here is bit-exact token matching:
+1. Pass 1 streams a **quantized** copy (int8: 328 MB, int4: 164 MB) and computes approximate
+   logits plus a *rigorous* error bound per row (from the per-row scale and ||h||_1, which
+   is cheap and exact).
+2. Keep every row whose upper bound >= the best row's lower bound. That candidate set is
+   provably a superset of the true argmax, after allowing for bf16 rounding of the final
+   logit.
+3. Pass 2 recomputes only the candidates **exactly from the bf16 table**, using the existing
+   `lm_head_stream_dot`, at 5 KB per candidate.
+
+The result is identical to the full bf16 argmax, so it doesn't break bit-exact verification.
+LM-head traffic falls from 657 MB to ~328 MB (int8) or ~164 MB (int4), plus 5 KB per
+candidate. That's **-30% or -46% of total per-token traffic** (the levers named in "Key
+facts"), *without* the lossy-model problem. Unknown: how many candidates survive, which
+depends on the logit margin distribution. If the top-2 margin is usually wider than the int8
+error bound, it's a handful. The way to find out is an offline Python study with
+`tools/lm_head_full_audit.py`-style references on real hidden states, before any RTL.
+
 ## Kria-specific inventory (Item 4, 2026-11-04)
 
 The full per-file table (all 298 files in `rtl/ boards/ ps/ scripts/ tools/`) is
