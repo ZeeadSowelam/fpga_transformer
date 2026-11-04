@@ -130,6 +130,23 @@ packages (they must come before their importers).
   axi_write_stream.sv matvec_dma.sv matvec_partition_controller.sv matvec_parallel_dma.sv
   quant_scale.mem quant_coeff.mem` (same set as `scripts/synth_matvec_parallel.tcl`)
 
+- `lm_head_parallel_dma` (`PORTS=4`): `bitnet_board_pkg.sv bitnet_model_pkg.sv
+  bitnet_layer_pkg.sv axi_read_stream.sv axi_write_stream.sv lm_head_round.sv
+  lm_head_stream_dot.sv lm_head_engine.sv lm_head_dma.sv lm_head_partition_controller.sv
+  lm_head_parallel_dma.sv` (`lm_head_dot.sv` is not instantiated on this path)
+- `attention_group_dma` (`HEADS=2`): `bitnet_board_pkg.sv bitnet_model_pkg.sv
+  bitnet_float_pkg.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_fma.sv fp32_exp_negative.sv
+  bf16_attention_score.sv attention_qk_engine.sv softmax_row_engine.sv attention_weighted_v.sv
+  attention_group_qk.sv attention_group_v.sv attention_group_head.sv axi_read_stream.sv
+  axi_write_stream.sv attention_group_dma.sv`
+- `bf16_vector_core`: `bitnet_float_pkg.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv
+  fp32_cascade_sum.sv bf16_vector_core.sv`
+- `softmax_row_engine`: `bitnet_float_pkg.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_fma.sv
+  fp32_exp_negative.sv softmax_row_engine.sv`
+
+All four synthesized on the first try with these lists, with no missing modules. The order
+follows `create_control_project.tcl` line 17.
+
 **Port note:** `matvec_dma` and `matvec_partition_controller` (both under
 `matvec_parallel_dma`) import `bitnet_board_pkg`, which is generated with KV260 constants:
 `PL_CLOCK_HZ = 245000000`, `DDR_BASE`/`DDR_LIMIT`/`SCRATCH_BASE` in the Kria PS address map.
@@ -156,10 +173,45 @@ tiles (Kria has 144, U55C has 2,016).
 | `radix3_matvec` | `xcu55c-fsvh2892-2L-e` | 3,374 | 3,190 | 22 | 128 | +1.799 ns |
 | `matvec_parallel_dma` ¹ | `xck26-sfvc784-2LV-c` | 25,817 (22%) | 21,149 | 100 (69%) | 525 (42%) | +0.205 ns |
 | `matvec_parallel_dma` ¹ | `xcu55c-fsvh2892-2L-e` | 25,765 (2.0%) | 21,149 | 100 (5.0%) | 525 (5.8%) | +0.935 ns |
+| `lm_head_parallel_dma` ³ | `xck26-sfvc784-2LV-c` | 26,702 | 17,984 | 8 | 60 | +0.448 ns |
+| `lm_head_parallel_dma` ³ | `xcu55c-fsvh2892-2L-e` | 26,702 | 17,984 | 8 | 60 | +1.182 ns |
+| `attention_group_dma` ³ | `xck26-sfvc784-2LV-c` | 21,838 | 18,827 | 22 | 8 | +0.426 ns |
+| `attention_group_dma` ³ | `xcu55c-fsvh2892-2L-e` | 21,838 | 18,827 | 22 | 8 | +1.198 ns |
+| `bf16_vector_core` ³ | `xck26-sfvc784-2LV-c` | 6,015 | 5,296 | 4 | 2 | +0.234 ns |
+| `bf16_vector_core` ³ | `xcu55c-fsvh2892-2L-e` | 6,015 | 5,296 | 4 | 2 | +0.916 ns |
+| `softmax_row_engine` ³ | `xck26-sfvc784-2LV-c` | 5,597 | 4,534 | 6 | 6 | +0.409 ns |
+| `softmax_row_engine` ³ | `xcu55c-fsvh2892-2L-e` | 5,597 | 4,534 | 6 | 6 | +1.198 ns |
 
 ¹ Production config, `PROBE_GENERICS="RADIX3=1 PORTS=4 SHARED_QUANT=1"`, matching
 `bitnet_control_wrapper.v` (`MVM_PORTS(4), SHARED_QUANT(1)`). The module defaults
 (`PORTS=2, SHARED_QUANT=0`) are *not* what ships.
+
+³ Item 3 (2026-11-04), OOC synthesis, production generics: `lm_head_parallel_dma PORTS=4`
+(`bitnet_control.sv:405`), `attention_group_dma HEADS=2` (`GROUP_HEADS=2` via the wrapper),
+`bf16_vector_core` and `softmax_row_engine` at their defaults (`vector_dma` instantiates
+the core with its default `MAX_LEN=6912`).
+
+**Item 3 findings:**
+- **All four are identical on both parts**, with *exactly* equal LUT/FF/BRAM/DSP counts. The
+  U55C has more slack each time (+0.7 to +0.8 ns). Nothing device-specific shows up.
+- `lm_head_parallel_dma`: worst path on both parts is the controller's
+  `split_quotient` -> `pending[3]` (13 levels, divide-derived partition math), the same
+  pattern as the matvec controller. On the Kria `softmax_row_engine` is DSP-bound
+  (reciprocal -> multiply). On the U55C its worst path flips to the exp unit's CARRY chain,
+  which is also the worst path inside `attention_group_dma` on both parts.
+- **LM head port count:** `PORTS=4` per production. Each port is one independent
+  **128-bit** AXI master (`lm_head_dma.sv:17-51`), read with 1 KiB bursts. It's sweepable
+  only over **2..4**: `lm_head_partition_controller.sv:60`
+  `$fatal(1,"LM head needs two to four ports")`, and the FINISH_PAIR winner tree is
+  hard-wired for 4. Swept PORTS=2 on the U55C: 13,394 LUT / 9,260 FF / 4 BRAM / 30 DSP,
+  +1.552 ns. **Exactly linear: ~6.65k LUT, ~4.4k FF, 2 BRAM, 15 DSP per head port**,
+  essentially no fixed cost. Thirty-two head ports would be ~213k LUT and 480 DSP, which
+  only fits SLR0 *with* the matvec lanes if the matvec uses the LUT dot (see Item 6).
+- Warnings: only the benign trims seen before, plus one in `softmax_row_engine` /
+  `attention_group_dma`: `Synth 8-11495 assignment pattern cannot be used in static casting`
+  at `fp32_fma.sv:202` (`fp32_partial_t'('{...})`). It's the same on both parts. The team's
+  board results are bit-exact, so it's most likely benign, but it's worth one xsim
+  regression of `fp32_fma` under Vivado 2025.2 to confirm.
 
 **`ternary_matvec`:** same structure on both parts. FF, BRAM and DSP counts are identical, and
 LUTs differ by 7 (synthesis noise). The critical path is the same on both: activation BRAM
