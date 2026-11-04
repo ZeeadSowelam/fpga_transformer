@@ -71,7 +71,7 @@ that stays ahead of compute.
 
 Memory ceiling at 1.076 GB/token: ~13 tok/s on KV260, ~427 tok/s on U55C.
 
-## RTL map (67 files in `rtl/`)
+## RTL map (66 files in `rtl/`)
 
 - **Orchestration** (state machines, no math): `generation_controller`, `decoder_controller`,
   `decoder_engine`, `layer_controller`, `embedding_controller`,
@@ -286,6 +286,152 @@ head, vector or attention engine when matvec is idle. The `mv_axi_*` arrays are
 hard-sized `[4]`, so the top level caps it at 4 independently of the controller guard.
 For HBM, the matvec engine already has the right shape: N lanes give N independent
 masters. Two things need rewriting: the `[4]` top-level mux, and the controller guard.
+
+## Kria-specific inventory (Item 4, 2026-11-04)
+
+The full per-file table (all 298 files in `rtl/ boards/ ps/ scripts/ tools/`) is
+**`docs/u55c_port_inventory.md`**. The summary and every file that needs work are below.
+
+*Assumption:* the request said "a table in CLAUDE.md". A 298-row table would add ~30 KB to
+every session's context, so CLAUDE.md carries the summary and non-portable rows, and the
+complete table lives in `docs/`. Nothing is omitted, just split.
+
+| class | files | meaning |
+|---|---|---|
+| PORTABLE | 180 | works on the U55C unchanged |
+| CONSTANTS | 63 | works, but holds KV260 values that need replacing |
+| REWRITE | 51 | PS/board/Linux specific, must be replaced for Vitis/XRT |
+| DELETE | 4 | no U55C equivalent |
+
+What it adds up to:
+- **RTL needs no rewrites below the wrapper.** `rtl/` has 66 files: 50 PORTABLE, 15 CONSTANTS,
+  and 1 REWRITE (the wrapper). All 15 CONSTANTS files pull `DDR_*`/`SCRATCH_*`/`PL_CLOCK_HZ` from `bitnet_board_pkg`, so regenerating that one
+  package (via `tools/gen_board_spec.py` with a U55C memory spec) fixes them all. The
+  structural limits are separate: the matvec `[4]` mux in `bitnet_control.sv`, the PORTS
+  guards at `matvec_partition_controller.sv:63` and `lm_head_partition_controller.sv:60`,
+  and `bitnet_control_wrapper.v`'s non-Vitis port names.
+- **All of `ps/` is REWRITE** (except `model_config.h`): UIO + reserved-memory `mmap`
+  becomes XRT.
+- **The build flow is REWRITE:** the `create_control_project.tcl` / `build_control.tcl`
+  block design flow becomes `package_xo` + `v++ --link`. The 23 OOC probe/synth/route scripts
+  only need the part string changed.
+- **`tools/`**: the xsim sims and reference models carry over. The `board_*` / SSH / UIO
+  runners need an XRT backend.
+
+**`rtl/`**: 50 PORTABLE. Everything else:
+
+| file | class | reason |
+|---|---|---|
+| `attention_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 71,72,73,74. Wrong values reject every HBM address |
+| `attention_group_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 185,186,187,188. Wrong values reject every HBM address |
+| `bitnet_board_pkg.sv` | CONSTANTS | Generated KV260 address map and 245 MHz clock, lines 3,4,5,6,7. Regenerate for the U55C via `tools/gen_board_spec.py` |
+| `bitnet_control.sv` | CONSTANTS | Reads back `PL_CLOCK_HZ` at line 1262. The `mv_axi_*[4]` port mux (236-389, 618-714) caps matvec at 4 masters, so it needs rewriting for >4 HBM ports |
+| `bitnet_control_wrapper.v` | REWRITE | The Vitis kernel boundary, but its ports are `clk`/`resetn`/`s_axi_*`/40-bit `m_axi_*`. XRT RTL kernels need `ap_clk`, `ap_rst_n`, `s_axi_control` and 64-bit `m_axi_<bundle>`, plus `kernel.xml`. It's a thin rename/pad layer |
+| `ddr_test_engine.sv` | CONSTANTS | DDR self-test engine, range-checked against the KV260 window at lines 69,70. A candidate for DELETE in the kernel |
+| `decoder_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 51,52,53,81,88. Wrong values reject every HBM address |
+| `embedding_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 32,33,52. Wrong values reject every HBM address |
+| `kv_cache_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 38,58. Wrong values reject every HBM address |
+| `layer_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 79,80,81,183. Wrong values reject every HBM address |
+| `lm_head_dma.sv` | CONSTANTS | Scratch window checks and `DDR_BASE+EMBEDDING_OFFSET` table address at lines 76,77,78,79,184. The 5120 B row stride is hard-coded bf16 (see Item 5) |
+| `lm_head_partition_controller.sv` | CONSTANTS | KV260 scratch window checks at lines 44,45,46,47. Line 60 `$fatal` limits PORTS to 2..4, and the winner tree is fixed at 4 |
+| `matvec_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 384,385,386,391,392. Wrong values reject every HBM address |
+| `matvec_partition_controller.sv` | CONSTANTS | KV260 DDR window checks at lines 68,69,70,74. The `$fatal` at line 63 also limits PORTS to 1/2/4 |
+| `multihead_attention_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 40,63,65. Wrong values reject every HBM address |
+| `vector_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 85,86,202,203. Wrong values reject every HBM address |
+
+**`boards/`**: 0 PORTABLE. Everything else:
+
+| file | class | reason |
+|---|---|---|
+| `kv260/board_config.tcl` | DELETE | KV260 board/PS config (245 MHz, DDR base 0x8_0000_0000). The Vitis platform `xilinx_u55c_gen3x16_xdma` replaces it |
+| `kv260/memory.json` | DELETE | KV260 reserved-DDR map that feeds `gen_board_spec.py`. A new `boards/u55c/memory.json` (HBM layout) replaces it |
+| `kv260/pl_clock.xdc` | DELETE | PL clock constraint. Vitis sets the kernel clock via `v++ --kernel_frequency` |
+
+**`ps/`**: 1 PORTABLE (`model_config.h`). Everything else:
+
+| file | class | reason |
+|---|---|---|
+| `Makefile` | REWRITE | Builds the aarch64 UIO binaries. Replace with an XRT host build (x86, `-lxrt_coreutil`) |
+| `attention_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `board_config.h` | REWRITE | KV260 scratch base/size and PL clock (lines 5,6,7,8,9). On U55C these come from XRT buffer objects |
+| `control_smoke.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `ddr_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `decoder_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `generation_backpressure.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `generation_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `head_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `layer_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `layer_probe.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `layer_sequence_probe.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `matvec_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `model_load.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `model_memory.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `model_memory.h` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `port_bandwidth_bench.c` | REWRITE | HP0/HP1 per-port bandwidth bench, Zynq-specific. Rewrite as a per-HBM-channel bench |
+| `reserved_memory.c` | REWRITE | `mmap` of the reserved DDR window at `DDR_BASE`. Replaced by `xrt::bo` HBM allocations |
+| `reserved_memory.h` | REWRITE | Reserved-memory API header |
+| `token_transport.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+| `uio_control.c` | REWRITE | Opens `/sys/class/uio` and `mmap`s the AXI-Lite window. XRT `xrt::ip`/`xrt::kernel` replaces it |
+| `uio_control.h` | REWRITE | UIO API header |
+| `vector_bench.c` | REWRITE | PS-side C on Linux UIO + reserved-memory `mmap`. Becomes XRT host code (`xrt::kernel`, `xrt::bo`) |
+
+**`scripts/`**: 7 PORTABLE (`README.md`, `probe_part.tcl`, `run_order_add_probe.sh`, `run_round_prepare_probe.sh`, `sv_wrapper.py`, `synth_limits.tcl`, `test_sv_wrapper.py`). Everything else:
+
+| file | class | reason |
+|---|---|---|
+| `board_probe.sh` | DELETE | Runs on the Kria: `xmutil`, `/dev/`, `/sys/class`, device tree. `xbutil examine` replaces it |
+| `build_control.tcl` | REWRITE | Runs the KV260 BD implementation flow and reads `board_config`. Replaced by `v++ -l` |
+| `check_module_timing.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 13,19. Swap the part |
+| `create_control_project.tcl` | REWRITE | Builds the Zynq block design (PS, SmartConnects, `S_AXI_HP*`, clk_wiz). Replaced by `package_xo` + `v++ --link` with HBM `--connectivity.sp`. Also Unix-only (`exec env -u`) |
+| `export_control_candidate.tcl` | REWRITE | Exports a KV260 bitstream/firmware candidate. Becomes `.xclbin` packaging |
+| `open_control_project.sh` | REWRITE | Opens the KV260 BD project |
+| `order_add_probe.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 12,15. Swap the part |
+| `probe_control.sh` | CONSTANTS | OOC synthesis of all of control. Includes `bitnet_board_pkg` (line 10), so it works once the pkg is regenerated |
+| `probe_head_300.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 11,50,166. Swap the part (also reads `bitnet_board_pkg`) |
+| `probe_softmax_exp4.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 15,36,91. Swap the part |
+| `probe_synth.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 8. Swap the part |
+| `report_head_300_checkpoint.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 125. Swap the part |
+| `resume_control.tcl` | REWRITE | Resumes KV260 BD implementation runs |
+| `round_prepare_probe.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 12,15. Swap the part |
+| `route_fma_frequency.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 8,15. Swap the part |
+| `route_head_sign.tcl` | CONSTANTS | Routes a saved KV260 checkpoint. The part is inherited from the `.dcp`, so it needs re-running from a U55C synth checkpoint |
+| `route_head_signed_columns.tcl` | CONSTANTS | Routes a saved KV260 checkpoint. The part is inherited from the `.dcp`, so it needs re-running from a U55C synth checkpoint |
+| `route_projection_checkpoint.tcl` | CONSTANTS | Routes a saved KV260 checkpoint. The part is inherited from the `.dcp`, so it needs re-running from a U55C synth checkpoint |
+| `synth_dot.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 7,10. Swap the part |
+| `synth_generation.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 5. Swap the part |
+| `synth_grouped_attention.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 11. Swap the part |
+| `synth_grouped_qk.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 11. Swap the part |
+| `synth_grouped_v.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 11. Swap the part |
+| `synth_head_signed_columns.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 6. Swap the part |
+| `synth_matvec_parallel.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 14,22. Swap the part (also reads `bitnet_board_pkg`) |
+| `synth_parallel_head.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 8. Swap the part (also reads `bitnet_board_pkg`) |
+| `synth_radix3.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 7,10. Swap the part |
+| `synth_radix3_matvec.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 6,10. Swap the part |
+| `synth_shared.tcl` | CONSTANTS | OOC/route timing script with `xck26` hard-coded at line 7,10. Swap the part |
+
+**`tools/`**: 122 PORTABLE (mostly `sim_*` xsim drivers, reference models, fixtures, audits). Non-portable, grouped:
+
+| files | class | reason |
+|---|---|---|
+| `probe_add_align.tcl`, `probe_address_bf16.tcl`, `probe_ddr_pattern.tcl`, `probe_divide_stages.tcl`, `probe_fp32_fma_stage.tcl`, `probe_fp32_pack_round.tcl`, `probe_generation_append.tcl`, `probe_group_dma_check.tcl`, `probe_head_partition_validate.tcl`, `probe_layer_validate.tcl`, `probe_lm_head_final_read.tcl`, `probe_lm_head_validate.tcl`, `probe_matvec_check.tcl`, `probe_matvec_result.tcl`, `probe_qk_query.tcl`, `probe_quant_operand.tcl`, `probe_radix3_reset.tcl`, `probe_rope_round_stage.tcl`, `probe_round_groups.tcl`, `probe_softmax_stage.tcl` | CONSTANTS | Module timing probe with `xck26` hard-coded (lines in the full inventory). Swap the part |
+| `sim_lm_head_dma.py`, `sim_lm_head_parallel_dma.py` | CONSTANTS | xsim testbench driver. Hard-codes the KV260 `0x800000000` base (lines in the full inventory) |
+| `gen_board_spec.py` | CONSTANTS | Generates `bitnet_board_pkg.sv` from `boards/kv260/memory.json`. KV260 hard-coded at lines 14,15,19,25,30,31,36,37,41. Point it at a U55C spec |
+| `port_bandwidth_report.py` | CONSTANTS | Analysis keyed to the HP0-HP3 port names  hp0(17)). Rename to HBM channels |
+| `run_head4_ownership.py` | CONSTANTS | Analysis keyed to the HP0-HP3 port names ). Rename to HBM channels |
+| `board_attention.py`, `board_decoder.py`, `board_head.py`, `board_layer.py`, `board_matvec.py`, `board_model.py`, `board_vector.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR . Port to XRT host calls |
+| `control_build.py`, `prepare_release_assets.py`, `release_bundle.py` | REWRITE | KV260 release/bitstream bookkeeping ). Becomes `.xclbin`-based |
+| `board_generation.py`, `full_context_acceptance.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR ). Port to XRT host calls |
+| `board_deploy.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  xmutil(6) pl_clock_hz(2) /sys/class(2)). Port to XRT host calls |
+| `board_memory.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  kv260(3) devicetree(1) device(1)). Port to XRT host calls |
+| `board_model_cache.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  kria(1)). Port to XRT host calls |
+| `context_hidden_capture.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  board_config(2) scratch_base(1) ddr_base(1)). Port to XRT host calls |
+| `control_clock.py` | REWRITE | KV260 release/bitstream bookkeeping . Becomes `.xclbin`-based |
+| `generation_profile.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  /sys/class(1)). Port to XRT host calls |
+| `kria_control.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  kria(3) ssh(2) reserved_memory(2)). Port to XRT host calls |
+| `package_control.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  uio(2) dtbo(2) xmutil(1)). Port to XRT host calls |
+| `sim_decoder_bench.py` | REWRITE | Simulates the PS UIO bench flow |
+| `stage_sampling.py` | REWRITE | Talks to the Kria over SSH/UIO/`mmap` or the reserved DDR  mmap(5) /sys/class(1)). Port to XRT host calls |
+
 
 ## Next
 
