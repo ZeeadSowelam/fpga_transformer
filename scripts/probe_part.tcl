@@ -50,6 +50,10 @@ if {[catch {create_project -in_memory -part $part} err]} {
     exit 1
 }
 
+# $readmemh paths are resolved against the working directory, so .mem sources
+# are copied into build/probe/ and synthesis runs from there (same approach as
+# scripts/synth_matvec_parallel.tcl).
+cd $outdir
 foreach src $sources {
     set path [file join $root rtl $src]
     if {![file exists $path]} { set path [file join $root tests $src] }
@@ -57,7 +61,11 @@ foreach src $sources {
         puts "PROBE FAIL: source not found in rtl/ or tests/: $src"
         exit 1
     }
-    read_verilog -sv $path
+    if {[file extension $src] eq ".mem"} {
+        file copy -force $path [file join $outdir [file tail $src]]
+    } else {
+        read_verilog -sv $path
+    }
 }
 
 set start [clock seconds]
