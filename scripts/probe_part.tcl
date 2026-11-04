@@ -17,6 +17,7 @@
 #   PROBE_PERIOD_NS  target clock period, default 4.082 (245 MHz, the KV260 clock)
 #   PROBE_CLK_PORT   name of the clock port, default clk
 #   PROBE_THREADS    synthesis threads, default 4
+#   PROBE_GENERICS   top-level parameter overrides, e.g. "PORTS=4 SHARED_QUANT=1"
 
 set root [file normalize [file join [file dirname [info script]] ..]]
 
@@ -31,6 +32,7 @@ set sources [lrange $argv 2 end]
 set period   [expr {[info exists ::env(PROBE_PERIOD_NS)] ? $::env(PROBE_PERIOD_NS) : 4.082}]
 set clk_port [expr {[info exists ::env(PROBE_CLK_PORT)]  ? $::env(PROBE_CLK_PORT)  : "clk"}]
 set threads  [expr {[info exists ::env(PROBE_THREADS)]   ? $::env(PROBE_THREADS)   : 4}]
+set generics [expr {[info exists ::env(PROBE_GENERICS)]  ? $::env(PROBE_GENERICS)  : ""}]
 
 set outdir [file join $root build probe]
 file mkdir $outdir
@@ -40,6 +42,7 @@ set_param synth.maxThreads   $threads
 
 puts "============================================================"
 puts "PROBE part=$part top=$top period=${period}ns ([format %.1f [expr {1000.0/$period}]] MHz)"
+if {$generics ne ""} { puts "PROBE generics: $generics" }
 puts "============================================================"
 
 if {[catch {create_project -in_memory -part $part} err]} {
@@ -69,7 +72,9 @@ foreach src $sources {
 }
 
 set start [clock seconds]
-if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebuilt} err]} {
+set generic_args {}
+if {$generics ne ""} { set generic_args [list -generic $generics] }
+if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebuilt {*}$generic_args} err]} {
     puts "PROBE FAIL: synthesis of $top errored on $part"
     puts "  $err"
     exit 1
@@ -77,6 +82,7 @@ if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebui
 set elapsed [expr {[clock seconds] - $start}]
 
 set tag "${top}-[string map {: _ / _} $part]"
+if {$generics ne ""} { append tag "-[string map {{ } _ = {}} $generics]" }
 report_utilization -hierarchical -file [file join $outdir "util-$tag.rpt"]
 
 # Top-level resource counts, parsed from Vivado's own utilization summary.

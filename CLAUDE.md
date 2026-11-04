@@ -152,12 +152,24 @@ tiles (Kria has 144, U55C has 2,016).
 | `radix3_decode` | `xcu55c-fsvh2892-2L-e` | 6 | 2 | 4 (8 x RAMB18) | 0 | +3.241 ns |
 | `ternary_matvec` | `xck26-sfvc784-2LV-c` | 1,283 | 1,924 | 14.5 | 64 | +0.616 ns |
 | `ternary_matvec` | `xcu55c-fsvh2892-2L-e` | 1,276 | 1,924 | 14.5 | 64 | +1.413 ns |
+| `radix3_matvec` | `xck26-sfvc784-2LV-c` | 3,387 | 3,190 | 22 | 128 | +1.073 ns |
+| `radix3_matvec` | `xcu55c-fsvh2892-2L-e` | 3,374 | 3,190 | 22 | 128 | +1.799 ns |
 
 **`ternary_matvec`:** same structure on both parts. FF, BRAM and DSP counts are identical, and
 LUTs differ by 7 (synthesis noise). The critical path is the same on both: activation BRAM
 -> DSP adder in `ternary_dot`'s reduction tree, 5 DSP-internal levels. The U55C has *more*
 slack, because the KV260's `-2LV` speed grade runs at low voltage (0.72 V) and the U55C is
 `-2L`, so its DSP path is faster (2.69 vs 3.50 ns). Nothing device-specific shows up.
+
+**`radix3_matvec`:** same structure on both parts. FF/BRAM/DSP are identical (18 RAMB36 +
+8 RAMB18 from the decoder ROM banks, 128 DSPs for the 128-lane `ternary_dot`), and LUTs
+differ by 13. The worst path is *different* on each part, but neither is device-specific:
+- Kria: decoder ROM (`rom_bank[4]`, RAMB18) -> `errors_reg[3]`, 5 LUT levels, 2.94 ns
+- U55C: `load_beats_reg` -> activation BRAM write enable, 2 CARRY8 + 4 LUT, 1.83 ns
+
+Both paths exist on both parts. Which one is worst just depends on how each part's delay
+model weights BRAM clock-to-out against LUT/carry delay. The U55C again has more slack
+everywhere.
 
 Probe-script bug fixed (see `probe_part.tcl` history): the old version counted netlist cells
 and reported DSP=576 for this module. Each DSP48E2 expands to 9 sub-cells after synthesis,
