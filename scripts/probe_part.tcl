@@ -1,0 +1,103 @@
+# Out-of-context synthesis of a single module against a chosen part.
+#
+# Reads only from rtl/ and tests/, writes only to build/probe/. It creates no
+# project, instantiates no block design, and does not touch any build directory
+# the board flow uses. Safe to run while other work is in progress.
+#
+# Usage:
+#   vivado -mode batch -source scripts/probe_part.tcl -tclargs <part> <top> <src.sv> [src.sv ...]
+#
+# Examples:
+#   vivado -mode batch -source scripts/probe_part.tcl -tclargs \
+#       xck26-sfvc784-2LV-c radix3_decode radix3_decode.sv
+#   vivado -mode batch -source scripts/probe_part.tcl -tclargs \
+#       xcu55c-fsvh2892-2L-e radix3_decode radix3_decode.sv
+#
+# Environment overrides:
+#   PROBE_PERIOD_NS  target clock period, default 4.082 (245 MHz, the KV260 clock)
+#   PROBE_CLK_PORT   name of the clock port, default clk
+#   PROBE_THREADS    synthesis threads, default 4
+
+set root [file normalize [file join [file dirname [info script]] ..]]
+
+if {[llength $argv] < 3} {
+    puts "ERROR: need <part> <top> <source.sv> \[more sources...\]"
+    exit 1
+}
+set part    [lindex $argv 0]
+set top     [lindex $argv 1]
+set sources [lrange $argv 2 end]
+
+set period   [expr {[info exists ::env(PROBE_PERIOD_NS)] ? $::env(PROBE_PERIOD_NS) : 4.082}]
+set clk_port [expr {[info exists ::env(PROBE_CLK_PORT)]  ? $::env(PROBE_CLK_PORT)  : "clk"}]
+set threads  [expr {[info exists ::env(PROBE_THREADS)]   ? $::env(PROBE_THREADS)   : 4}]
+
+set outdir [file join $root build probe]
+file mkdir $outdir
+
+set_param general.maxThreads $threads
+set_param synth.maxThreads   $threads
+
+puts "============================================================"
+puts "PROBE part=$part top=$top period=${period}ns ([format %.1f [expr {1000.0/$period}]] MHz)"
+puts "============================================================"
+
+if {[catch {create_project -in_memory -part $part} err]} {
+    puts "PROBE FAIL: cannot target part $part"
+    puts "  $err"
+    puts "  If the part is unknown, the device family is not installed."
+    puts "  If this is a licensing error, the part needs an Alveo/Enterprise license."
+    exit 1
+}
+
+foreach src $sources {
+    set path [file join $root rtl $src]
+    if {![file exists $path]} { set path [file join $root tests $src] }
+    if {![file exists $path]} {
+        puts "PROBE FAIL: source not found in rtl/ or tests/: $src"
+        exit 1
+    }
+    read_verilog -sv $path
+}
+
+set start [clock seconds]
+if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebuilt} err]} {
+    puts "PROBE FAIL: synthesis of $top errored on $part"
+    puts "  $err"
+    exit 1
+}
+set elapsed [expr {[clock seconds] - $start}]
+
+set tag "${top}-[string map {: _ / _} $part]"
+report_utilization -hierarchical -file [file join $outdir "util-$tag.rpt"]
+
+# Top-level resource counts, read back from the design rather than the report.
+set luts  [llength [get_cells -quiet -hier -filter {PRIMITIVE_SUBGROUP == LUT  || PRIMITIVE_GROUP == LUT}]]
+set regs  [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == REGISTER || PRIMITIVE_SUBGROUP == SDR}]]
+set brams [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == BLOCKRAM}]]
+set dsps  [llength [get_cells -quiet -hier -filter {PRIMITIVE_GROUP == ARITHMETIC}]]
+
+set wns "n/a"
+if {[llength [get_ports -quiet $clk_port]] == 1} {
+    create_clock -period $period -name probe [get_ports $clk_port]
+    set_false_path -from [all_inputs] -to [all_registers]
+    set_false_path -from [all_registers] -to [all_outputs]
+    report_timing_summary -max_paths 1 -file [file join $outdir "timing-$tag.rpt"]
+    set paths [get_timing_paths -quiet -max_paths 1 -setup]
+    if {[llength $paths] == 1} { set wns [get_property SLACK $paths] }
+} else {
+    puts "NOTE: no port named '$clk_port'; skipping timing. Set PROBE_CLK_PORT to override."
+}
+
+puts "============================================================"
+puts "PROBE RESULT"
+puts "  part     $part"
+puts "  top      $top"
+puts "  LUT      $luts"
+puts "  FF       $regs"
+puts "  BRAM     $brams"
+puts "  DSP      $dsps"
+puts "  WNS      $wns ns at ${period}ns"
+puts "  synth    ${elapsed}s"
+puts "  reports  [file join $outdir util-$tag.rpt]"
+puts "============================================================"
