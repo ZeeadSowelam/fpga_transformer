@@ -306,8 +306,9 @@ tiles / 2,664 DSP). On the U55C all 32 HBM pseudo-channels attach to SLR0.
 `$fatal` unless `PORTS` is 1, 2 or 4 (`Synth 8-6058` at PORTS=8). These rows were produced
 from an out-of-tree copy of that file with only the guard widened to {1,2,4,8,16,32}.
 `rtl/` is unmodified. The rest of the partitioning is written generically (the PORTS!=2
-branch is `((output_beats+PORTS-1)/PORTS)*lanes`), but **function at PORTS>4 is
-unverified**. These are area and timing numbers only. To reproduce, copy the file, replace
+branch is `((output_beats+PORTS-1)/PORTS)*lanes`). *Update (session 2):* function at
+PORTS=8/16/32 was verified in xsim with this same copy. See "Does matvec partitioning
+work above 4 lanes?" below. To reproduce, copy the file, replace
 line 63, and pass the copy's absolute path to `probe_part.tcl` in place of
 `matvec_partition_controller.sv`.
 
@@ -369,6 +370,90 @@ hard-sized `[4]`, so the top level caps it at 4 independently of the controller 
 For HBM, the matvec engine already has the right shape: N lanes give N independent
 masters. Two things need rewriting: the `[4]` top-level mux, and the controller guard.
 
+## Does matvec partitioning work above 4 lanes? (session 2, Item 1, 2026-11-04)
+
+**Yes, in simulation: PORTS=8, 16 and 32 pass the team's own testbenches unmodified in
+what they check.** These are xsim results (Vivado 2025.2 xsim, behavioural RTL), not
+synthesis and not hardware.
+
+### Existing coverage
+
+| harness | DUT | what it checks | PORTS |
+|---|---|---|---|
+| `tools/sim_matvec_partition.py` + `tests/matvec_partition_controller_tb.sv` | `matvec_partition_controller` alone, synthetic children (staggered `done`, per-lane counters/errors) | every row covered **exactly once**, per-lane `child_rows`, weight offset `i*left*((cols+79)/80)*16`, result offset, descriptor fan-out, counter sums, error union, no early completion with an unlaunched peer, 13 rejected descriptors, reset with pending ownership. Rows 1-33, 640, 2560, 6912 in int32 and bf16 output, plus every column width 64..6912 | **already parameterized**. The driver's argparse limits it to `choices=(1,2,4)`; the TB itself has no 4-port assumption. Its expected split is computed independently (a `while` loop, not the RTL formula) |
+| `tools/sim_radix3_matvec.py --parallel-dma [--shared-quant] --ports N` + `tests/matvec_parallel_dma_tb.sv` | full `matvec_parallel_dma`: real `matvec_dma` lanes, `radix3_matvec`, shared quantizer + fanout, one `axi_test_memory` per lane with random stalls | exact results against a numpy reference per row, owner-only writes ("Child crossed partition"), zero padding, canaries, beat counters, per-lane scale/AXI-read/AXI-write faults with healthy peers draining, invalid descriptors issue no AXI, reset mid-load and mid-quantize | **hard-wired to 4 memories** (`[4]` arrays, `mem0..mem3`, 4-way `peer_beat` case). Driver allows `(2,4)` |
+
+There's no checkpoint here (`.cache/model` is absent), so all DMA runs use the driver's
+`--quick` synthetic fixtures. That's the same as the team's bounded four-port runs
+(commit f86c926). The full-checkpoint fixture set wasn't run at any PORTS, including 4.
+
+### Out-of-tree harness (`build/experiments/sim_nports/`, gitignored)
+
+- `run_partition.py <N> [controller.sv]`: the controller TB with any PORTS. Windows
+  `.bat` invocation, generics quoted for cmd.
+- `gen_tb.py <stock_tb> <N> <out>`: mechanically expands the stock DMA TB to N memories:
+  `[4]` arrays become `[N]`, and `fault*`/`mem*` instances, `peer_beat` and every repeated
+  `mem0..mem3` expression become `0..N-1`. At N=4 the output is semantically identical
+  to stock (two diffs: a joined line, and the sentinel below). One real 4-port
+  assumption had to be fixed: **`fault_target==4` is the stock "all lanes fault" sentinel,
+  and it collides with lane 4 at PORTS>4**, so it becomes `1000`. For N>16 the
+  `expected[0:127]` buffer is widened to 512.
+- `matvec_vectors_n.py`: copy of `tools/matvec_vectors.py` with one change: the last quick
+  case (`bf16_input_final`, 25x2560) takes its row count from `FINAL_ROWS`. The
+  per-lane fault loops `$fatal` unless that last case spans **every** partition, so it
+  needs `rows > 8*(N-1)`: 25 (N=4, stock), 61 (8), 125 (16), 253 (32).
+- `run_dma.py <N> <tb.sv> [controller.sv]`: imports `tools.sim_radix3_matvec.vectors`
+  and runs xvlog/xelab/xsim with `RADIX3=1 SHARED_QUANT=1 PORTS=N` (production config).
+
+To reproduce: `python -I build/experiments/sim_nports/run_dma.py 4 tests/matvec_parallel_dma_tb.sv`,
+and `FINAL_ROWS=125 python -I .../run_dma.py 16 .../tb16.sv build/experiments/ports_guard/matvec_partition_controller.sv`.
+
+### Results (xsim)
+
+| run | controller | controller TB | full DMA TB |
+|---|---|---|---|
+| a) PORTS=4, control | stock `rtl/` | PASS, 302 cases | PASS, 58 commands (stock TB); generated N=4 TB also PASS, 58 |
+| b) PORTS=8 | widened-guard copy | PASS, 302 | PASS, 74 commands, 61-row final case |
+| c) PORTS=16 | widened-guard copy | PASS, 302 | PASS, 106 commands, 125-row final case |
+| extra: PORTS=32 | widened-guard copy | PASS, 302 | PASS, 170 commands, 253-row final case (2 min) |
+| negative control, PORTS=16 | guard copy + mutant: lanes >=4 get `weight_addr+16` | **FAIL** at 4.7 µs, "Wrong weight offset" | **FAIL** on the first 125-row command (`errors=040`, core error from misaligned trits) |
+
+The control passed, so the harness is sound. The mutant shows that both TBs really do
+check lanes 4 and up, so the PASSes aren't vacuous. **No divergence at any PORTS.**
+
+### Why it works: the RTL has no 4-specific logic beyond the guard
+
+The partition math is `matvec_partition_controller.sv:46-50` (`partition_rows_next`) and
+the DISPATCH loop at 121-133. (Lines 66-75, which the request named, are the descriptor
+*validity* check, `valid_command`. It doesn't depend on PORTS.)
+- `PORTS==2` is a special case: half the rows, rounded up to whole output beats. Every other
+  PORTS uses `((output_beats+PORTS-1)/PORTS)*lanes`, i.e. ceil(beats/PORTS) beats per lane.
+  So PORTS=4 already runs the generic branch, and 8/16/32 run the same code. The 2-port
+  branch is the only special case, and it isn't on the scaling path.
+- DISPATCH: `enabled[i]=i*partition_rows<rows`, `child_rows[i]` = the remainder for the
+  last active lane, and offsets `i*partition_weight_bytes` and `i*partition_rows*(2|4)`.
+  All are generic in `i`, with 32-bit products, which max out at 31 x 6912 x 1392 B ≈ 298 MB for 32 lanes.
+- `matvec_parallel_dma.sv` is a `for genvar` over PORTS. The prep reader borrows port 0
+  at any N. `bf16_shared_quantizer`/`quantized_activation_fanout` are `[PORTS-1:0]`
+  vectors with no `$fatal`.
+- Lanes beyond the last partition (e.g. 15 of 16 lanes idle on a 1-row command) get
+  `child_rows=0` and are never launched. That's exercised: the 1- and 9-row quick cases
+  run at every N.
+
+### What this doesn't cover
+
+- `bitnet_control.sv`'s `mv_axi_*[4]` mux (it caps the integrated design at 4, separately
+  from the controller guard). That's an RTL change, not a bug.
+- The checkpoint fixtures, and DMA-level row counts above 253. Large row counts (640, 2560,
+  6912) are covered by the controller TB's split/offset checks, not end to end.
+- Timing, placement, and the cost of the all-lanes `out_ready` AND at 16 lanes. That's a
+  placed-run question.
+
+**Verdict: 16-lane matvec is a real option.** It isn't a fixable bug or a redesign. The only
+change `matvec_parallel_dma` needs is the `$fatal` guard at
+`matvec_partition_controller.sv:63`, so the area/timing numbers from the overnight
+sweep describe a design that works in simulation.
+
 ## Trading DSPs for LUTs in `ternary_dot` (Item 1, 2026-11-04)
 
 **All numbers here are OOC synthesis estimates** (`xcu55c-fsvh2892-2L-e`, 245 MHz,
@@ -401,7 +486,7 @@ copy by absolute path.
 | `matvec_parallel_dma` P=32 LUT dot ² | 261,602 (67.6%) | 256,733 | **716 (119%)** | **99 (3.7%)** | +0.875 | **no: BRAM +116** |
 
 ² Uses the widened PORTS guard copy (`build/experiments/ports_guard/`), as before.
-Function at PORTS>4 is unverified.
+Function at PORTS>4 was later verified in xsim (session 2, Item 1).
 
 The stock radix3_matvec rerun matched the earlier number exactly (+1.799). That also
 confirms the `set_false_path` rewrite in `probe_part.tcl` didn't change timing.
