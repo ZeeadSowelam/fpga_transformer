@@ -19,6 +19,9 @@
 #   PROBE_THREADS    synthesis threads, default 4
 #   PROBE_GENERICS   top-level parameter overrides, e.g. "PORTS=4 SHARED_QUANT=1"
 #   PROBE_TAG        suffix for report names, to keep variant runs apart
+#   PROBE_IMPL       1 = also run opt/place/phys_opt/route after synthesis (off by default)
+#   PROBE_PBLOCK     pblock range for PROBE_IMPL, default SLR0 (all cells constrained)
+#   PROBE_WATCH      cell-name patterns; PROBE_IMPL reports the worst path through each
 
 set root [file normalize [file join [file dirname [info script]] ..]]
 
@@ -34,6 +37,8 @@ set period   [expr {[info exists ::env(PROBE_PERIOD_NS)] ? $::env(PROBE_PERIOD_N
 set clk_port [expr {[info exists ::env(PROBE_CLK_PORT)]  ? $::env(PROBE_CLK_PORT)  : "clk"}]
 set threads  [expr {[info exists ::env(PROBE_THREADS)]   ? $::env(PROBE_THREADS)   : 4}]
 set generics [expr {[info exists ::env(PROBE_GENERICS)]  ? $::env(PROBE_GENERICS)  : ""}]
+set impl     [expr {[info exists ::env(PROBE_IMPL)] && $::env(PROBE_IMPL) eq "1"}]
+set pblock_range [expr {[info exists ::env(PROBE_PBLOCK)] ? $::env(PROBE_PBLOCK) : "SLR0"}]
 
 set outdir [file join $root build probe]
 file mkdir $outdir
@@ -128,6 +133,7 @@ if {[llength [get_ports -quiet $clk_port]] == 1} {
 
 puts "============================================================"
 puts "PROBE RESULT"
+if {$impl} { puts "  (synthesis estimate below; post-route results follow)" }
 puts "  part     $part"
 puts "  top      $top"
 puts "  LUT      $luts"
@@ -138,4 +144,96 @@ puts "  DSP      $dsps"
 puts "  WNS      $wns ns at ${period}ns"
 puts "  synth    ${elapsed}s"
 puts "  reports  [file join $outdir util-$tag.rpt]"
+puts "============================================================"
+
+# ---------------------------------------------------------------------------
+# Optional OOC implementation (PROBE_IMPL=1): opt, place, phys_opt, route,
+# with every cell in a pblock (default SLR0). Off by default, so the
+# synthesis-only flow above is unchanged.
+# ---------------------------------------------------------------------------
+if {!$impl} { return }
+if {$wns eq "n/a"} { puts "PROBE FAIL: implementation needs the clock port"; exit 1 }
+
+proc probe_summary {rpt} {
+    # Design-level WNS / TNS / failing endpoints from report_timing_summary.
+    if {[regexp {WNS\(ns\)\s+TNS\(ns\)\s+TNS Failing Endpoints[^\n]*\n[ -]+\n\s*(-?[0-9.]+)\s+(-?[0-9.]+)\s+([0-9]+)} $rpt -> w t f]} {
+        return [list $w $t $f]
+    }
+    return [list ? ? ?]
+}
+proc probe_path_line {p} {
+    if {$p eq ""} { return "none" }
+    set dly [get_property DATAPATH_DELAY $p]
+    set lg  [get_property DATAPATH_LOGIC_DELAY $p]
+    set nt  [get_property DATAPATH_NET_DELAY $p]
+    set pct [expr {$dly > 0 ? round(100.0*$nt/$dly) : 0}]
+    return "slack [get_property SLACK $p]  [get_property STARTPOINT_PIN $p] -> [get_property ENDPOINT_PIN $p]  levels [get_property LOGIC_LEVELS $p]  delay ${dly} (logic $lg, route $nt = ${pct}%)"
+}
+
+# Drive the OOC clock from a real global buffer site inside the pblock's SLR,
+# so the clock tree is routed and skew is modelled.
+set clk_site ""
+foreach s [get_sites -quiet -filter {SITE_TYPE == BUFGCE}] {
+    if {[catch {get_slrs -of_objects $s} slr] == 0 && $slr eq $pblock_range} { lappend clk_sites $s }
+}
+if {[info exists clk_sites]} {
+    set clk_site [lindex $clk_sites [expr {[llength $clk_sites]/2}]]
+    set_property HD.CLK_SRC $clk_site [get_ports $clk_port]
+}
+puts "PROBE impl: pblock $pblock_range, clock source [expr {$clk_site eq "" ? "none" : $clk_site}]"
+
+create_pblock probe_pb
+resize_pblock probe_pb -add $pblock_range
+# Top-level cells cover the whole hierarchy; adding nested cells too would
+# re-add children of cells already in the pblock.
+add_cells_to_pblock probe_pb [get_cells] -clear_locs
+
+set istart [clock seconds]
+foreach {step cmd} {opt {opt_design} place {place_design} physopt {phys_opt_design} route {route_design}} {
+    set t0 [clock seconds]
+    if {[catch {eval $cmd} err]} {
+        puts "PROBE FAIL: $step errored"
+        puts "  $err"
+        write_checkpoint -force [file join $outdir "impl-$tag-$step-failed.dcp"]
+        exit 1
+    }
+    puts "PROBE impl: $step done in [expr {[clock seconds]-$t0}]s"
+}
+set ielapsed [expr {[clock seconds] - $istart}]
+
+write_checkpoint -force [file join $outdir "impl-$tag.dcp"]
+report_utilization -hierarchical -file [file join $outdir "impl-util-$tag.rpt"]
+report_utilization -pblocks [get_pblocks probe_pb] -file [file join $outdir "impl-util-pblock-$tag.rpt"]
+set irpt [report_timing_summary -max_paths 10 -return_string]
+set fh [open [file join $outdir "impl-timing-$tag.rpt"] w]; puts $fh $irpt; close $fh
+report_timing -max_paths 100 -nworst 1 -path_type summary -file [file join $outdir "impl-paths-$tag.rpt"]
+report_route_status -file [file join $outdir "impl-route-$tag.rpt"]
+
+set iutil [report_utilization -return_string]
+lassign [probe_summary $irpt] iwns itns ifail
+set worst [get_timing_paths -quiet -max_paths 1 -setup]
+
+puts "============================================================"
+puts "PROBE IMPL RESULT (post-route, pblock $pblock_range)"
+puts "  LUT      [probe_util $iutil {CLB LUTs\*?}]"
+puts "  FF       [probe_util $iutil {CLB Registers}]"
+puts "  BRAM     [probe_util $iutil {Block RAM Tile}] (RAMB36 tiles)"
+puts "  URAM     [probe_util $iutil {URAM}]"
+puts "  DSP      [probe_util $iutil {DSPs}]"
+puts "  WNS      $iwns ns"
+puts "  TNS      $itns ns"
+puts "  failing  $ifail endpoints"
+puts "  worst    [probe_path_line $worst]"
+# PROBE_WATCH: space-separated cell-name patterns. For each, report the worst
+# setup path through any matching cell, to track a known suspect path family.
+if {[info exists ::env(PROBE_WATCH)]} {
+    foreach pat $::env(PROBE_WATCH) {
+        set cells [get_cells -quiet -hier -filter "NAME =~ $pat"]
+        if {[llength $cells] == 0} { puts "  watch    $pat: no cells match"; continue }
+        set p [get_timing_paths -quiet -max_paths 1 -setup -through $cells]
+        puts "  watch    $pat ([llength $cells] cells): [probe_path_line $p]"
+    }
+}
+puts "  impl     ${ielapsed}s"
+puts "  reports  [file join $outdir impl-*-$tag.rpt]"
 puts "============================================================"
