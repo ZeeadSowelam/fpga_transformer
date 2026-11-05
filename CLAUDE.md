@@ -456,6 +456,23 @@ sweep describe a design that works in simulation.
 
 ## Trading DSPs for LUTs in `ternary_dot` (Item 1, 2026-11-04)
 
+**Session 3: now a real parameter in `rtl/`** (commit b07909e). `ternary_dot` has
+`parameter string MUL_STYLE = "dsp"`, threaded through `radix3_matvec`, `ternary_matvec`,
+`matvec_dma`, `matvec_parallel_dma` and `bitnet_control` (all default `"dsp"`; the wrapper
+doesn't set it). `"dsp"` is `main`'s mapping. `"lut"` is the experiment below. Any other
+value `$fatal`s. Re-measured, OOC synth, `radix3_matvec`:
+
+| part | MUL_STYLE | LUT | FF | BRAM | DSP | WNS |
+|---|---|---|---|---|---|---|
+| `xck26-sfvc784-2LV-c` | default | 3,387 | 3,190 | 22 | 128 | +1.073 (identical to pre-branch) |
+| `xcu55c-fsvh2892-2L-e` | default | 3,374 | 3,190 | 22 | 128 | +1.799 (identical to pre-branch) |
+| `xcu55c-fsvh2892-2L-e` | `"lut"` | 4,785 | 4,862 | 22 | 0 | +1.776 (identical to the `lutdot_attr` copy) |
+
+xsim, `matvec_parallel_dma_tb` (new `LUT_MUL` 0/1 generic) at PORTS=4 and 16 under both
+settings: PASS 58 / 106. The `xelab` log confirms the override reaches `ternary_dot`. To pass
+the string to `probe_part.tcl`, use `PROBE_GENERICS='MUL_STYLE="lut"'`; the script now strips
+quotes from the report filename.
+
 **All numbers here are OOC synthesis estimates** (`xcu55c-fsvh2892-2L-e`, 245 MHz,
 `PROBE_THREADS=2`, one run at a time). None are placed or routed.
 
@@ -651,13 +668,63 @@ depends on the logit margin distribution. If the top-2 margin is usually wider t
 error bound, it's a handful. The way to find out is an offline Python study with
 `tools/lm_head_full_audit.py`-style references on real hidden states, before any RTL.
 
-## LM head port scaling: what has to change (session 2, Item 2, analysis only)
+## LM head port scaling (scoped in session 2 Item 2; implemented and measured in session 3)
+
+### Status (session 3, 2026-11-04): works in xsim to 16 ports; timing fails above 4
+
+**Done, in `rtl/` on `u55c-port`** (commit 29ff823, controller rewrite by Zeead):
+- The fixed 4->2->1 winner tree (FINISH_PAIR + FINISH compare) is replaced by a **REDUCE**
+  state. It scans lanes 0..PORTS-1, one per cycle, and keeps a running best. A lane replaces
+  the best only on a strictly greater logit, and disabled lanes are skipped. That is option A
+  below. The enum still fits 3 bits because REDUCE takes FINISH_PAIR's encoding.
+- `split_remainder` is now `$clog2(PORTS)` bits.
+- The guard allows 2..32.
+- REDUCE takes PORTS cycles where FINISH_PAIR took 1, so `cycles` grows by PORTS-1 per
+  command. No testbench asserts an exact count on a command that reaches REDUCE. The only
+  exact check is `cycles==2` on rejected descriptors.
+
+**Not done: the closed-form offsets (fix 2 below).** `partition_cursor` is still a
+combinational chain of PORTS adds feeding PARTITION, and it is now the timing blocker.
+
+**Verification (xsim, Vivado 2025.2, all against `rtl/`):** see "LM head simulation status"
+below. Every port count passes, including the extended multiport TB at 2/3/4/8/16.
+
+**Measured: OOC synthesis, `xcu55c-fsvh2892-2L-e`, 245 MHz, `PROBE_THREADS=2`**
+(source list as in "Probe dependency lists"):
+
+| PORTS | LUT | FF | BRAM | DSP | WNS | failing endpoints | worst path |
+|---|---|---|---|---|---|---|---|
+| 4 (pre-rewrite, Item 3) | 26,702 | 17,984 | 8 | 60 | +1.182 | 0 | `split_quotient -> pending[3]`, 13 levels |
+| 4 | 26,589 | 17,965 | 8 | 60 | +1.189 | 0 | `split_quotient -> pending[3]`, 13 levels (4 CARRY8) |
+| 8 | 52,840 | 35,292 | 16 | 120 | **-0.199** | 1 | `split_quotient -> pending[7]`, 22 levels (8 CARRY8) |
+| 16 | 105,169 | 69,830 | 32 | 240 | **-2.851** | 340 (TNS -374.8) | `split_quotient -> pending[15]`, 38 levels (16 CARRY8), 6.9 ns, 67% route |
+
+**Area scales linearly, slightly better than extrapolated.** It works out to 6,548 LUT,
+4,322 FF, 2 BRAM and 15 DSP per port, with a ~400 LUT fixed part. 16 ports measured
+105,169 LUT against the 106,464 extrapolation (-1.2%). BRAM and DSP match it exactly. The
+REDUCE rewrite is 113 LUT smaller than the pair tree at 4 ports.
+
+**Timing scales worse than linear. This is the flag.** Logic depth on the worst path goes
+13 -> 22 -> 38 levels: one CARRY8 add per port, plus compare logic. WNS falls from +1.19
+to -0.20 to -2.85 ns. At 16 ports the head would run at ~145 MHz in synthesis alone, before
+any placement. Every top-20 endpoint at P=8 and P=16 is in the controller, sourced from
+`split_quotient` and ending at the last lane's `pending`/`enabled`/`child_rows`/
+`child_logits_addr`. That is the PARTITION offset chain, not REDUCE, and not the datapath.
+REDUCE doesn't show up in any top-20 list. The fix is the one already scoped: closed-form
+`offset[i] = 8*(i*quotient + min(i,remainder))` (constant multiplies, no chain), or a
+registered or multi-cycle PARTITION. Either one cuts the path to O(1) in PORTS. This is
+**required before any placed 16-port run**, and the area figures above may move slightly
+once it's in.
+
+### Original analysis (session 2, before the rewrite)
+
+Line numbers below refer to the pre-rewrite file.
 
 Read: `lm_head_partition_controller.sv` (202 lines), `lm_head_parallel_dma.sv` (158),
 `lm_head_engine.sv` (123), plus `lm_head_dma.sv` and the `bitnet_control.sv` head mux.
-Nothing was implemented. The guard-only experiment below is a diagnostic.
+Nothing was implemented at that point. The guard-only experiment below is a diagnostic.
 
-### Exactly what assumes <=4 ports
+### Exactly what assumed <=4 ports
 
 | where | what | effect at PORTS>4 |
 |---|---|---|
@@ -743,7 +810,55 @@ The integration figure is the soft one. I haven't run the control-level sims
 (`tools/sim_layer --control ...`) on this machine, and they may have the same Linux-path and
 `torch` dependencies as the LM head driver did.
 
-## LM head simulation status (session 2, Item 3)
+## LM head simulation status (session 2 Item 3, updated session 3)
+
+### Session 3: real `rtl/` controller, extended multiport TB
+
+All xsim, Vivado 2025.2, runner `build/experiments/sim_head/run_head.py`, against
+`rtl/lm_head_partition_controller.sv` (no copies).
+
+| harness | PORTS | result |
+|---|---|---|
+| `tests/lm_head_partition_controller_tb.sv` (two-port, unchanged) | 2 | PASS, 96 |
+| `tests/lm_head_partition_multiport_tb.sv`, before extension | 3 / 4 / 8 / 16 | PASS, 50 / 51 / 55 / 63 (8 and 16 failed with the guard-only copy) |
+| `tests/lm_head_partition_multiport_tb.sv`, **extended** (commit 49fa28c) | 2 / 3 / 4 / 8 / 16 | **PASS, 58 / 67 / 76 / 112 / 184** |
+| `tests/lm_head_parallel_dma_tb.sv` (real `lm_head_dma` lanes, synthetic cases) | 2 | PASS, 53 |
+
+What the extension added to `tests/lm_head_partition_multiport_tb.sv`:
+- The expected argmax now comes from an independent reference scan (signed-integer key,
+  +0 == -0, strict greater, ascending lane order), not special-cased per mode. The
+  expected split also models the PORTS=2 path, so the multiport TB runs at 2 as well.
+- Fault injection uses `4'(1<<(i%4))`, which is nonzero for every lane. A second fault
+  loop runs with every lane active (`16*PORTS+3` rows).
+- The winner in every lane position, with losers that rise with lane index.
+- Exact ties across every adjacent boundary, three ways: equal positive values; -0 then +0;
+  and +0 then -0 (the left lane's bit pattern must survive).
+- Every split remainder 0..PORTS-1 (`8*(PORTS+r)+5` rows). At PORTS=16 that covers
+  remainders 8..15, the only cases that exercise the `split_remainder` width. At PORTS<=8,
+  a remainder >=8 can't happen.
+- Enabled-set gaps for every k in 1..PORTS-2 (`8*k+3` rows: lanes 0..k-1 plus the last
+  lane). All active logits are negative, so a disabled lane's cleared +0 would win if the
+  reduction didn't skip it. A tie across the gap is also included.
+- `tools/sim_lm_head_partition_select.py` now runs 2/3/4/8/16 and expects
+  96/67/76/112/184. It's still the Linux driver and wasn't run here.
+
+**Mutation check** (P=16, out-of-tree copies in `build/experiments/head_mutants/`):
+
+| mutant | extended TB | pre-extension TB |
+|---|---|---|
+| `split_remainder` back to 3 bits (faithful to the old code) | **FAIL** (partition mismatch) | pass |
+| REDUCE ignores `enabled` | **FAIL** (gap case, `rows=11`) | pass |
+| faults from lanes >=4 dropped (only the error OR) | **FAIL** | pass |
+| lanes 4..14 take ties to the later lane | **FAIL** | FAIL (only via the 128,256-row case) |
+
+Each bug the extension targets is now caught, and three of the four got past the old TB.
+The first remainder mutant also truncated `i` in the compare, which the old code never did,
+so the old TB caught it for the wrong reason. The faithful version above fixes that.
+
+Still not covered: the datapath TB (`lm_head_parallel_dma_tb.sv`) is hard-wired to 2
+memories, so no end-to-end LM head sim runs above 2 ports yet.
+
+### Session 2 (pre-rewrite)
 
 All xsim, Vivado 2025.2, out-of-tree Windows runners in `build/experiments/sim_head/`. No
 `tests/` file was edited.
@@ -787,7 +902,7 @@ none of the tok/s figures below count as performance claims. They size the work.
 | decision | recommendation |
 |---|---|
 | matvec lanes | **16**, one per HBM pseudo-channel (HBM[0..15]). Verified in xsim at PORTS=16 (session 2 Item 1) |
-| ternary multiply | **LUT** (`use_dsp="no"`). 2,085 -> 37 DSP at 16 lanes |
+| ternary multiply | **LUT**: `MUL_STYLE="lut"` (now a real parameter, default `"dsp"` for the KV260). 2,085 -> 37 DSP at 16 lanes |
 | activation buffers | **unchanged**: private BRAM per lane. URAM pairing (Item 2) isn't needed |
 | LM head ports | **16**, sharing each channel's AXI master with its matvec lane, time-multiplexed as `bitnet_control` does today |
 | LM head format | bf16 table (exact). The exact two-pass argmax stays Phase 3 |
@@ -800,13 +915,20 @@ none of the tok/s figures below count as performance claims. They size the work.
 | block | source | LUT | BRAM | DSP |
 |---|---|---|---|---|
 | `matvec_parallel_dma` P=16, LUT dot | measured, Item 1 | 119,645 | 364 | 37 |
-| `lm_head_parallel_dma` x16 ports | linear from measured P=2/P=4 (6,654 LUT, 2 BRAM, 15 DSP per port, ~0 fixed) | 106,464 | 32 | 240 |
+| `lm_head_parallel_dma` P=16 | **measured**, session 3 (OOC synth, REDUCE controller in `rtl/`; was 106,464 extrapolated). **WNS -2.851 ns**, see the LM head section | 105,169 | 32 | 240 |
 | `attention_group_dma` | measured, Item 3 | 21,838 | 22 | 8 |
 | vector DMA + core | Item 7 full-design split | 13,700 | 4.5 | 4 |
 | controllers + glue | Item 7 (decoder 2.4k, DDR test 1.4k, BW mon 0.6k, generation 0.5k, glue 0.2k/7.5) | ~5,100 | ~7.5 | ~17 |
-| **total** | | **~266,700 (68.9%)** | **~430 (71.7%)** | **~306 (11.5%)** |
+| **total** | | **~265,450 (68.6%)** | **~430 (71.7%)** | **~306 (11.5%)** |
 
-**Checking the request's arithmetic:** confirmed. The request had LM head 16 ports at ~106,800 LUT.
+**Session 3 update:** with the LM head measured at 16 ports, **the ~69% LUT / ~72% BRAM
+estimate holds** (68.6% / 71.7%). The head came in 1,295 LUT under the linear
+extrapolation, and BRAM and DSP matched exactly. Area isn't the problem. The head's
+**timing** is: the 16-port head misses 245 MHz by 2.85 ns in synthesis, because of the
+PARTITION offset chain. That has to be fixed (closed-form offsets) before the budget
+means anything for a placed run.
+
+**Checking the request's arithmetic (session 2):** confirmed. The request had LM head 16 ports at ~106,800 LUT.
 The measured slope gives 106,464, so the total is ~266.7k rather than ~267k. 69% LUT and
 72% BRAM both stand. Three corrections to the reasoning:
 1. **"No 32-way broadcast tree" is true, but a 16-way one remains.** The shared quantizer
@@ -843,9 +965,9 @@ of the dispatch/fanout paths. There's no headroom left to grow attention or vect
 | block | source | LUT | BRAM | DSP |
 |---|---|---|---|---|
 | `matvec_parallel_dma` P=12, LUT dot | **measured** this session (OOC synth, U55C, `ports_guard_any` + `lutdot_attr`, FF 79,962, WNS +0.900 ns, worst path controller DISPATCH `partition_rows -> child_rows[3]`, 13 levels, same family as P=16/32) | 89,951 | 276 | 29 |
-| `lm_head_parallel_dma` x12 | linear | 79,848 | 24 | 180 |
+| `lm_head_parallel_dma` x12 | interpolated from measured P=8/P=16 (session 3) | ~78,970 | 24 | 180 |
 | attention + vector + controllers | as above | 40,638 | 34 | 29 |
-| **total** | | **~210,400 (54.4%)** | **~334 (55.7%)** | **~238 (8.9%)** |
+| **total** | | **~209,560 (54.2%)** | **~334 (55.7%)** | **~238 (8.9%)** |
 
 That's before the ~12-24k of HBM interconnect (-> ~57-60% LUT). That's about 15 points of LUT and BRAM headroom over 16 lanes, for ~4 tok/s less (below). 12 lanes use 12 of the 32 channels. The
 non-power-of-2 split (a constant divide by 12) passed xsim at PORTS=12 (302 controller cases +
@@ -919,13 +1041,14 @@ Why this split:
 
 The 16-lane plan needs 1, 2, 3, 5 and 6 (at N=16). Only the 32-lane plan needs 4.
 
-1. `matvec_partition_controller.sv:63`: widen the PORTS guard (xsim-verified to 32).
-   `lm_head_partition_controller.sv`: guard, remainder width, closed-form offsets, and an
-   N-way reduction replacing the fixed 4->2->1 winner tree (session 2 Item 2).
+1. **Done, session 3:** `matvec_partition_controller.sv:63` guard widened to 1..32.
+   `lm_head_partition_controller.sv` has the guard (2..32), remainder width and REDUCE
+   scan. **Still open: closed-form offsets** (the timing blocker at 8+ ports).
 2. `bitnet_control.sv`: replace the hard `[4]` `mv_axi_*`/`hc_axi_*` muxes with
    per-channel ownership muxes, N=32.
-3. `ternary_dot.sv`: parameterize the DSP style (it's a KV260 vs U55C choice), e.g.
-   `parameter string MUL_STYLE`.
+3. **Done, session 3:** `ternary_dot.sv` `parameter string MUL_STYLE="dsp"|"lut"`, threaded
+   through `radix3_matvec`, `ternary_matvec`, `matvec_dma`, `matvec_parallel_dma` and
+   `bitnet_control`. The default `"dsp"` reproduces `main`.
 4. `radix3_matvec.sv`: pair-shared URAM activation memory with a 2-lane wrapper, and add
    read latency to the stage pipeline.
 5. `bitnet_control_wrapper.v`: Vitis RTL-kernel ports (`ap_clk`, `ap_rst_n`,
@@ -1025,9 +1148,9 @@ What it adds up to:
 | `kv_cache_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 38,58. Wrong values reject every HBM address |
 | `layer_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 79,80,81,183. Wrong values reject every HBM address |
 | `lm_head_dma.sv` | CONSTANTS | Scratch window checks and `DDR_BASE+EMBEDDING_OFFSET` table address at lines 76,77,78,79,184. The 5120 B row stride is hard-coded bf16 (see Item 5) |
-| `lm_head_partition_controller.sv` | CONSTANTS | KV260 scratch window checks at lines 44,45,46,47. Line 60 `$fatal` limits PORTS to 2..4, and the winner tree is fixed at 4 |
+| `lm_head_partition_controller.sv` | CONSTANTS | KV260 scratch window checks (the `descriptor_ok` wire). Session 3: guard 2..32, with a REDUCE scan in place of the 4-input winner tree. The PARTITION offset chain fails timing at 8+ ports |
 | `matvec_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 384,385,386,391,392. Wrong values reject every HBM address |
-| `matvec_partition_controller.sv` | CONSTANTS | KV260 DDR window checks at lines 68,69,70,74. The `$fatal` at line 63 also limits PORTS to 1/2/4 |
+| `matvec_partition_controller.sv` | CONSTANTS | KV260 DDR window checks at lines 68,69,70,74. Session 3: the line 63 guard now allows PORTS 1..32 |
 | `multihead_attention_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 40,63,65. Wrong values reject every HBM address |
 | `vector_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 85,86,202,203. Wrong values reject every HBM address |
 
@@ -1133,20 +1256,36 @@ Phase 1 is **complete**, including `bitnet_control` (Item 7). The overnight run 
 2026-11-04 (Items 1-7) is recorded in the sections above.
 
 Session 2 (2026-11-04) settled the matvec question: 16 lanes work in xsim. It also scoped
-the LM head, and moved the target to 16 lanes in SLR0. The remaining work, ordered by what
-blocks what:
+the LM head, and moved the target to 16 lanes in SLR0.
+
+Session 3 (2026-11-04), all on `u55c-port`:
+- the matvec PORTS guard (1..32) and `ternary_dot` `MUL_STYLE` are real RTL changes.
+  `"dsp"` reproduces `main` exactly;
+- the LM head controller has a REDUCE scan, a `$clog2(PORTS)` remainder and a 2..32
+  guard;
+- the extended multiport TB passes at 2/3/4/8/16, and mutants show it catches each
+  targeted bug;
+- the LM head was measured at 4/8/16 ports. Area is linear, and the SLR0 budget holds at
+  68.6% LUT / 71.7% BRAM. **Timing is not linear**: -2.85 ns at 16 ports, from the
+  PARTITION offset chain.
+
+The remaining work, ordered by what blocks what:
 
 **Can start now, needs nothing else:**
-1. **Placed + routed OOC run of `matvec_parallel_dma` P=16, LUT dot, pblocked to SLR0,
-   245 MHz** (and P=12 for the fallback). Use the existing out-of-tree copies
-   (`ports_guard`/`ports_guard_any` + `lutdot_attr`). This is the first real test of the
-   16-way fanout and DISPATCH paths, and of BRAM density at 364 tiles in one SLR. It's
-   module-level, so it's Vivado on Windows and needs no Vitis.
-2. LM head controller generalization (session 2 Item 2: remainder width, closed-form
-   offsets, N-way scan reduction), out-of-tree first, together with the extended multiport TB
-   and the N-port DMA TB. ~10-16 h.
+1. **LM head closed-form partition offsets** (`offset[i] = 8*(i*quotient +
+   min(i,remainder))`, or a registered/multi-cycle PARTITION). It's a small change: the
+   extended TB already checks every offset, so re-run it at 2/3/4/8/16, then re-synth at
+   P=16 to confirm WNS > 0. It blocks any placed run of the head. ~2-4 h.
+2. **Placed + routed OOC run of `matvec_parallel_dma` P=16, `MUL_STYLE="lut"`, pblocked to
+   SLR0, 245 MHz** (and P=12 for the fallback). No out-of-tree copies are needed any more:
+   use `rtl/` with `PROBE_GENERICS='RADIX3=1 PORTS=16 SHARED_QUANT=1 MUL_STYLE="lut"'`.
+   This is the first real test of the 16-way fanout and DISPATCH paths, and of BRAM density
+   at 364 tiles in one SLR. It's module-level, so it's Vivado on Windows and needs no Vitis.
+3. An N-port copy of `lm_head_parallel_dma_tb.sv` (hard-wired to 2 memories), built the
+   same way as the matvec `gen_tb.py`. Right now nothing tests the head end to end above
+   2 ports. ~1-2 h.
 
-**Can run in parallel with 1-2 (independent of the RTL):**
+**Can run in parallel with 1-3 (independent of the RTL):**
 - the exact two-pass argmax study (Item 5). It needs the checkpoint and `torch`, and this
   machine has neither;
 - the `fp32_fma.sv:202` xsim check;
@@ -1155,16 +1294,17 @@ blocks what:
   `xilinx_u55c_gen3x16_xdma`), and measure the per-port HBM interconnect cost. That
   decides whether the 69% LUT estimate is really ~75%.
 
-**Prerequisites for a placed run of the 16-port LM head** (module level): 2. A guard-only copy
-isn't a sound placement target: lanes >=4 lose their argmax path, so synthesis is free
-to trim logic a working design keeps.
+**Prerequisites for a placed run of the 16-port LM head** (module level): step 1. The
+argmax is now correct at 16 ports, but the PARTITION chain is 38 logic levels deep (-2.85 ns
+in synthesis alone). A placed run before that fix would only re-measure a known failure.
 
 **Prerequisites for a placed run of the whole 16-lane kernel** (the real Phase 2
 milestone), all of them:
-- a. step 2 (the LM head controller);
+- a. step 1 (LM head offsets). The rest of the LM head controller is done;
 - b. the `bitnet_control.sv` `[4]` mux -> 16 per-channel ownership muxes (matvec, head, vec,
-  attn, DDR test), plus `ternary_dot` `MUL_STYLE` and the matvec guard as real (not copied)
-  RTL changes. Branch from `main` per the team's process;
+  attn, DDR test). `MUL_STYLE` and the matvec guard are already in `rtl/` (session 3), and
+  `bitnet_control` already exposes `MUL_STYLE`. `bitnet_control.sv:196` still `$fatal`s
+  unless `MVM_PORTS` is 2 or 4;
 - c. regenerate `bitnet_board_pkg` from a U55C/HBM `memory.json`. Otherwise every engine's
   range check rejects HBM addresses (inventory, Item 4);
 - d. the Vitis RTL-kernel wrapper + `kernel.xml` + `package_xo`, and a
