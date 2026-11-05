@@ -56,7 +56,7 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
     wire overlap=child_capture && {1'b0,saved_logits_addr}<hidden_end &&
                                 {1'b0,child_hidden_addr}<logits_end;
     logic [ROW_W-1:0] offsets[PORTS], partitions[PORTS];
-    logic [ROW_W-1:0] partition_cursor,quota;
+    logic [ROW_W-1:0] quota;
     logic [PORTS-1:0] active;
     logic [31:0] sum_reads,sum_writes,sum_counts;
     // Running champion for the REDUCE scan, replacing the fixed four-input
@@ -69,7 +69,7 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
     logic [2:0] new_engine_errors;
     initial if(PORTS<2 || PORTS>32) $fatal(1,"LM head needs two to thirty-two ports");
     always_comb begin
-        partition_cursor=0;quota=0;
+        quota=0;
         for(integer i=0;i<PORTS;i++) begin
             if(PORTS==2) begin
                 // Preserve the accepted two-port split exactly.
@@ -79,11 +79,23 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                     partitions[i]=(i==PORTS-1 || saved_rows-offsets[i]<split_chunk) ?
                         saved_rows-offsets[i] : split_chunk;
             end else begin
-                offsets[i]=partition_cursor;
+                // Lane j<PORTS-1 takes 8*(quotient+(j<remainder)) rows, so the
+                // rows before lane i sum to 8*(i*quotient+min(i,remainder)).
+                // Computing that closed form per lane replaces a running sum
+                // whose carry chain grew by one adder per port.
                 quota=(split_quotient+ROW_W'(REM_W'(i)<split_remainder))<<3;
-                if(!saved_split) partitions[i]=i==0 ? saved_rows : 0;
-                else partitions[i]=i==PORTS-1 ? saved_rows-partition_cursor : quota;
-                partition_cursor+=partitions[i];
+                if(!saved_split) begin
+                    // Lane 0 takes everything. Later lanes keep the offset the
+                    // running sum gave them (saved_rows), with no rows.
+                    offsets[i]=i==0 ? 0 : saved_rows;
+                    partitions[i]=i==0 ? saved_rows : 0;
+                end else begin
+                    offsets[i]=(ROW_W'(i)*split_quotient+
+                                (ROW_W'(i)<ROW_W'(split_remainder) ? ROW_W'(i) : ROW_W'(split_remainder)))<<3;
+                    // offsets[PORTS-1]=8*((rows>>3)-quotient) <= rows, so the
+                    // last lane's 8*quotient+rows%8 can't underflow.
+                    partitions[i]=i==PORTS-1 ? saved_rows-offsets[i] : quota;
+                end
             end
             active[i]=partitions[i]!=0;
         end
