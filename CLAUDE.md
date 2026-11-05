@@ -919,6 +919,157 @@ because it imports torch. The test logic is the same.
   arrays, instances and repeated per-memory expressions, then check that the N=original
   output is unchanged) carries over directly.
 
+## `bitnet_control.sv` port ownership: what changes at 16 channels (session 4, analysis only)
+
+I read all 1,418 lines of `bitnet_control.sv`, plus the AXI-facing parts of
+`matvec_parallel_dma`, `matvec_partition_controller`, `matvec_dma`, `lm_head_dma`,
+`embedding_controller`, `layer_controller` and `decoder_engine`. Nothing was changed. Line
+numbers are for `u55c-port` (one line later than `main` from line 5 on, because of the
+`MUL_STYLE` parameter).
+
+### Who owns which port today
+
+There are four physical masters. Each one is a priority mux, written out by hand for every
+AXI field:
+
+| top-level master | priority order (first true wins) | lines |
+|---|---|---|
+| `m_axi` (HP0) | head lane 0 if `hc_busy`, else matvec lane 1 if `mvm_busy`, else DDR test | 236-343 (`m_axi_*`), 519-544 (DDR test readies) |
+| `mvm_axi` (HP1) | head lane 1 if `hc_busy`, else matvec lane 0 | 236-343 |
+| `vec_axi` (HP2) | head lane 2 if `hc_busy`, else matvec lane 2 if `wide_mvm`, else `vector_dma` | 857-940 |
+| `attn_axi` (HP3) | head lane 3 if `hc_busy`, else matvec lane 3 if `wide_mvm`, else attention | 617-724 |
+
+`wide_mvm = MVM_PORTS==4 && mvm_busy` (line 196). Engines that make no AXI accesses:
+- **Embedding:** `embedding_controller` asks `vector_dma` for a copy (`decoder_engine.sv:260-274`).
+- **KV cache and multihead copies:** go through `vector_dma` as well (`layer_controller.sv:146`).
+- **Activation reads:** the matvec's shared quantizer borrows matvec port 0
+  (`matvec_parallel_dma.sv:144-170`, `prep_owner && p==0`).
+
+Command and ack gating, which decide who may start:
+
+| rule | where | what it protects against |
+|---|---|---|
+| response gating: every `*ready`/`rvalid`/`bvalid` going back into an engine is ANDed with that engine's ownership term (e.g. `hc_axi_rvalid[0]=m_axi_rvalid && hc_busy`, `mv_axi_rvalid[1]=... && mvm_busy && !hc_busy`, DDR test `&& !hc_busy && !mvm_busy`) | 273-371, 519-544, 671-724, 877-938 | **A response is delivered only to the current owner.** All engines use ID 0, so without this an idle engine would see another engine's R/B beats. It relies on each engine draining all outstanding transactions before `busy` drops, because the mux switches on `busy`, not per transaction |
+| direct matvec start needs `!hc_busy && !gc_owned && !ddr_busy`, and at 4 ports `!vec_busy && !attn_busy` | 561 | in 4-port mode the matvec takes HP2/HP3 from vector and attention. Starting while either is mid-transfer would cut that transfer off its port |
+| direct vector/attention start needs `!wide_mvm && !hc_busy && !gc_owned` | 942, 755, 801 | the reverse: don't start on a port that's lent to the matvec or head |
+| DDR test start needs `!parent_busy && !mvm_busy` | 504 | HP0 is lent to the matvec and the head |
+| `head_available` needs every engine idle; `layer_available` and `gc_available` the same (with `gc_append`, `gc_pop_pending` and an in-flight token read for generation) | 989-1005 | the head takes **all four** ports, so nothing else may be in flight. The layer and generation controllers own every engine for their whole command |
+| the parent `ack` terms OR in `layer_accept || decoder_accept || head_accept || gc_accept` | 506, 568, 758/804, 946, 1010, 1024, 1039 | accepting a parent command clears the children's stale `done`, so a new owner doesn't inherit an old completion |
+| IRQ sources are masked by `!parent_busy` etc. | 850-852 | child completions inside a parent command don't raise host IRQs |
+| `decoder_engine.engines_idle` | 1022 | the decoder waits for all engines before it starts |
+
+Inside a layer, `layer_controller` issues **one engine at a time** (ISSUE state:
+`vec_cmd_valid` or `mv_cmd_valid`, never both, `layer_controller.sv:141-148`), and generation
+runs decoder then head in sequence. So the **matvec and the head never overlap**, and neither
+do the matvec and vector/attention. The time-sharing is safe by protocol; the mux priority is
+only a backstop.
+
+### What line 197's `$fatal` guards: load-bearing, not a style guard
+
+`initial if(MVM_PORTS!=2 && MVM_PORTS!=4) $fatal`. The muxes above wire matvec lanes 0/1 to
+HP1/HP0 always, and lanes 2/3 to HP2/HP3 only when `MVM_PORTS==4`. So:
+- `MVM_PORTS=3`: lane 2's requests would go out on no port (`wide_mvm` is false), so the
+  first matvec command would **hang**;
+- `MVM_PORTS>4`: `mv_axi_*[0:MVM_PORTS-1]` slices off the end of the `[4]` arrays, so it
+  fails to elaborate;
+- `MVM_PORTS=1`: probably works, but nobody tested it.
+
+The guard lists exactly the configurations the hand-written mux supports. Don't widen it
+without the mux rewrite. The rewrite replaces it with a check against the channel count.
+Other places hard-wired to 4:
+- `lm_head_parallel_dma #(.PORTS(4))` at line 372;
+- the bandwidth monitor's port vectors (222-228) and its MMIO map (`0x0920`..`0x098c`,
+  lines 1393+). `axi_bandwidth_monitor` itself is already `#(PORTS)`.
+
+### What "16 per-channel masters" should mean
+
+**Keep the time-sharing between matvec and head, and give vector and attention their own
+masters.** Per channel *i* in 0..N-1, one 2:1 mux: head lane *i* if `hc_busy`, else matvec
+lane *i*. It's the same priority and response-gating rule as today, written once in a
+`for genvar`. On the KV260, vector and attention had to lend their HP ports because only
+four existed. At 16 that reason is gone: they move 5-14 KB per command, so a dedicated
+master each costs nothing in bandwidth. That removes `wide_mvm`, its start interlocks (561,
+755, 801, 942) and the 3:1 muxes.
+
+| option | masters | HBM ports used | cost |
+|---|---|---|---|
+| **A. shared matvec/head per channel + dedicated vec + attn (recommended)** | 16 + 2 | 18 of 32, no sharing at the HBM | one generic 2:1 mux per channel. The protocol already guarantees exclusion |
+| B. fixed owner per engine lane | 16 + 16 + 2 | 34 > 32 HBM ports, so v++ inserts SmartConnects to share ports | fabric interconnect per shared port, in the SLR0 we're already filling, for traffic that never overlaps |
+| C. keep today's lending (vec/attn lend to wide matvec) | 16 | 16 | keeps the most complex logic for no gain |
+
+The DDR test engine has no role in an XRT kernel. Drop it (Item 4 already marked it a
+candidate for DELETE) or put it on a 19th master for HBM bring-up. Keep the KV260 build by
+gating the old 4-port mapping on a parameter. Two top-level mux generators in one file is
+the main source of risk in this rewrite.
+
+### Bigger than the mux: weights need a per-channel layout
+
+This isn't in any earlier estimate. Today `matvec_partition_controller.sv:127` and the head's
+`lm_head_dma.sv:184-185` give lane *i* a **contiguous slice of one big matrix**
+(`weight_addr + i*partition_weight_bytes`). On HBM, consecutive slices land in the same one
+or two 512 MB pseudo-channels, so all 16 lanes would stream from one PC (~14 GB/s), not 16.
+The point of 16 channels is that lane *i* reads PC *i*. That means:
+- `tools/pack_model.py` emits **per-channel images**: channel *i* holds lane *i*'s rows of
+  every matrix (and its 8,016 embedding rows), at the **same offset in every channel**;
+- both partition controllers compute `child_weight_addr[i] = channel_base(i) + matrix_offset`
+  (a constant stride of 512 MB, i.e. `i<<29`), in place of `weight_addr + i*slice_bytes`;
+- `layer_controller`/`bitnet_layer_pkg` emit per-channel matrix offsets (a new generated
+  table), not the contiguous-image ones;
+- **the input embedding lookup** (`embedding_controller.sv:52`, `token*5120` into the same
+  table) can't use the split head table without a token-to-channel divide. Keep a second,
+  contiguous bf16 copy for it (657 MB across two PCs, read 5 KB per token), with its own
+  offset constant. Today the two are tied (`EMBEDDING_OFFSET`).
+
+The partition math (which rows each lane gets) doesn't change, so the xsim results hold.
+Only the address formula and the image layout change.
+
+### The scratch problem
+
+Per token, these touch scratch (the 16 MB window at `SCRATCH_BASE`) from more than one lane:
+
+| traffic | who | size |
+|---|---|---|
+| LM head hidden vector | **every** head lane reads it (`lm_head_dma` HIDDEN_START) | 5,120 B x 16 |
+| matvec results | **every** matvec lane writes its row slice (`child_result_addr[i]`, `matvec_partition_controller.sv:127`) | 2-4 B x rows, split across lanes |
+| matvec scale | every lane reads 16 B when `scale_from_ddr` | 16 B x 16 |
+| matvec activations | only port 0 (shared quantizer), then broadcast on chip | 5-14 KB |
+| KV cache, vector, attention | their own masters | small |
+
+So it's both the head's hidden read and the matvec's scattered result writes, and the
+consumer (`vector_dma`) then reads the whole result vector.
+
+| option | how | cost | verdict |
+|---|---|---|---|
+| **A. global addressing through the HBM switch** | `--connectivity.sp kernel.m_axi_chN:HBM[0:31]` on every port. The U55C HBM's hardened switch lets any port reach any PC. Heavy weight streams stay local (lane *i* -> PC *i*), and only scratch/KV crosses the switch | **No RTL change** for scratch. Lateral switch bandwidth is limited, but the crossing traffic is a few hundred KB per token against 1 GB of local streaming. Needs measuring: does enabling the full range slow the local streams? Also needs a deterministic base address (see below) | **Recommended for the first build** |
+| B. replicate scratch per channel | each lane reads and writes its own PC's copy | the hidden vector needs a 16-way replicate write after every producer. Matvec results land in 16 PCs and the consumer must **gather** them, which needs global access anyway. New replicate/gather stages in `layer_controller`. Large RTL change | doesn't remove the need for A |
+| C. funnel scratch through one port | the head reads the hidden once and broadcasts it on chip, as the matvec's shared quantizer already does. Matvec lanes send result slices to one gathering writer. Scale is read once | ~200-300 LUT broadcast in `lm_head_parallel_dma` (the quantizer fanout pattern), a 16:1 result-write arbiter in `matvec_parallel_dma`, and test updates. Every lane port then needs exactly one PC, so there's no switch dependency | **Fallback**, if A's measured local bandwidth suffers |
+
+**Base addresses:** the RTL range-checks and offsets come from compile-time `DDR_BASE`/
+`SCRATCH_BASE`/`KV_OFFSET` (15 CONSTANTS files). XRT hands out buffer addresses at run
+time, but a buffer the size of a whole PC (512 MB) bound to that PC has to start at the
+PC's base. So allocating whole-PC buffers keeps the addresses deterministic, and the
+constants stay constants. **Verify this on the Vitis machine first.** If it doesn't hold,
+`DDR_BASE` becomes a register loaded through `s_axi_control`, which touches all 15 files.
+
+### Revised hour estimate (replaces the "+10-15" integration line)
+
+| piece | hours |
+|---|---|
+| `bitnet_control.sv`: generic per-channel 2:1 mux (`for genvar`), dedicated vec/attn masters, head `PORTS=N`, bandwidth monitor N + MMIO, guard at 197, plus a parameter keeping the KV260 4-port mapping | 12-16 |
+| Per-channel weight addressing in both partition controllers (channel stride) + TB updates (the TBs already check every offset; their expected formula changes) | 6-10 |
+| Layer-pkg per-channel offset table + separate input-embedding table (`embedding_controller`, layer pkg) | 3-5 |
+| `tools/pack_model.py` per-channel images + a matching reference in the sims | 4-6 |
+| `bitnet_board_pkg` for HBM (whole-PC windows, scratch in one PC) | 2-3 |
+| Control-level xsim at N=16. `bitnet_control_tb`, `layer_control_dma_tb`, `bitnet_bandwidth_mmio_tb` and `head4_ownership_tb` are 4-port; expand like `gen_tb.py` | 8-12 |
+| Vitis wrapper (18 `m_axi`, `ap_clk`, `s_axi_control`), `kernel.xml`, `package_xo`, connectivity (Linux) | 8-12 |
+| Scratch option A: no RTL. Measuring it (local-stream bandwidth with the switch enabled) | in the board bring-up |
+| **total to a linkable 16-channel kernel** | **~43-64** |
+| if A fails and C is needed | +8-12 |
+
+That's about 3-4x the earlier "+10-15 h" integration line. The difference is the per-channel
+weight layout, which the earlier plan didn't account for, and keeping the KV260 build alive
+in the same file.
+
 ## Phase 2 recommendation (Item 6, revised in session 2, 2026-11-04)
 
 **Status: a plan built from OOC synthesis numbers, xsim results and the KV260 board
