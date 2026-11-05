@@ -988,6 +988,67 @@ first sweep. On the routed checkpoint (`build/probe/fanout_and.tcl`):
   it fans one control bit out to 16 lanes' BRAMs across SLR0;
 - Vivado replicated the broadcast logic on its own (6,265 cells match `*fanout*`).
 
+### `lm_head_parallel_dma` P=16: closes, with a little more margin
+
+`rtl/` as-is (REDUCE + closed-form offsets), `PROBE_GENERICS="PORTS=16"`. Synth 1.8 min,
+then opt 1, place 14, phys_opt 1 and route 7 min. Route: 0 errors.
+
+| | synthesis estimate | post-route | % of SLR0 user budget | % of physical SLR0 (OOC) |
+|---|---|---|---|---|
+| LUT | 105,349 | **92,159** | 23.8% | 21.0% |
+| FF | 69,854 | 69,852 | — | 7.9% |
+| BRAM tiles | 32 | 32 | 5.3% | 4.8% |
+| DSP | 240 | 240 | 9.0% | 8.3% |
+| WNS | +1.424 | **+0.118** | | |
+| TNS / failing endpoints | 0 / 0 | **0 / 0** | | |
+| worst path | `launched[14] -> read_beats[31]`, 13 levels | **`lane[11].dma/read_beats[3] -> controller/read_beats[31]`**, 13 levels, 3.629 ns = 1.517 logic + 2.112 route (58% route) | | |
+
+**Where the synthesis estimate was optimistic:**
+- **Timing, by 1.31 ns**, more than the matvec's 0.88. The placer's own estimate was
+  already down to +0.103 before routing.
+- **The beat-counter sum survived routing and is now the worst path**, the family synthesis
+  flagged at +1.42. Post-route top-100 families:
+
+  | family | paths | worst slack |
+  |---|---|---|
+  | `lane.dma/read_beats -> controller/read_beats` (beat-counter sum) | 19 | +0.118 |
+  | `controller/saved_rows -> controller/child_first_row` (PARTITION) | 14 | +0.245 |
+  | `controller/launched -> controller/write_beats` (beat-counter sum) | 8 | +0.284 |
+  | `controller/saved_rows -> controller/child_logits_addr` (PARTITION) | 24 | +0.290 |
+  | `controller/saved_logits_addr -> controller/child_logits_addr` (PARTITION) | 27 | +0.305 |
+  | `lane.dma/head/dot/busy -> .../shifted_bin` (datapath, first appearance) | 1 | +0.378 |
+
+  The closed-form PARTITION paths are now second, at +0.25-0.31 ns. They are no longer a
+  chain, but they're still 16-way-wide compares and adds that fan out across SLR0.
+- **LUT was *pessimistic*, by 12.5%** (105,349 -> 92,159). Nothing was removed (`opt_design`
+  deleted 54 cells). The post-route number counts LUT *sites*, after the placer and
+  phys_opt packed pairs of small LUTs into LUT6_2 (phys_opt alone combined 2,535). The
+  head's narrow mantissa/exponent logic packs well, and the matvec's wide adder trees don't
+  (-0.6%). Post-route is the real site usage.
+
+**Both modules end on the same family: the beat-counter sums.** In both controllers the
+read/write/stall counters of PORTS lanes are added in one combinational cycle. They're
+statistics only, so registering them (a per-lane stage, then a 2-cycle sum, or a sum only
+at completion) costs nothing functionally and is the first fix to make before the joint
+placed run. PARTITION/DISPATCH pipelining comes next.
+
+### What the two placed runs say about SLR0 together
+
+They were placed and routed **separately**. Summing them is an area check, not a timing one:
+
+| block | source | LUT | BRAM | DSP |
+|---|---|---|---|---|
+| `matvec_parallel_dma` P=16, LUT dot | **post-route** | 118,923 | 364 | 37 |
+| `lm_head_parallel_dma` P=16 | **post-route** | 92,159 | 32 | 240 |
+| attention + vector + controllers + glue | synthesis (Items 3, 7) | 40,638 | 34 | 29 |
+| **total** | | **~251,720 (65.1% of 386,880)** | **~430 (71.7%)** | **~306 (11.5%)** |
+
+This is 3.6 points of LUT below the synthesis-based 68.7%. BRAM doesn't move. The HBM
+interconnect (~16-32k LUT, estimated) is still missing. The two engines alone each close
+with only 15-118 ps of margin. Put into one SLR0 together, they compete for the same
+routing around the HBM edge, so **expect the joint run to fail timing until the counter
+sums are registered.**
+
 The fanout is the most route-dominated path in the design, so it's the one to watch once
 the matvec shares SLR0 with the head, but it isn't the limiter.
 
@@ -1180,6 +1241,10 @@ estimate holds** (68.7% / 71.7%). The head came in ~1,100 LUT under the linear
 extrapolation, and BRAM and DSP matched exactly. Its timing problem (the PARTITION offset
 chain, -2.85 ns) is fixed by the closed-form offsets. The 16-port head now has +1.42 ns
 of synthesis slack, so the head is no longer what blocks a placed run.
+
+**Session 4 update (post-route):** both engines were placed and routed alone in SLR0. With
+their post-route LUT counts, the total is **~251,720 LUT (65.1%)**. BRAM stays at 71.7% and
+DSP at 11.5%. See "First placed-and-routed runs".
 
 **Checking the request's arithmetic (session 2):** confirmed. The request had LM head 16 ports at ~106,800 LUT.
 The measured slope gives 106,464, so the total is ~266.7k rather than ~267k. 69% LUT and
@@ -1524,22 +1589,32 @@ Session 3 (2026-11-04), all on `u55c-port`:
   The next chain in line is the beat-counter sum (`launched -> read_beats`), which is fine
   at 16.
 
+Session 4 (2026-11-04):
+- `probe_part.tcl` has an opt-in place-and-route mode (`PROBE_IMPL=1`);
+- the matvec P=16 (`"lut"`) and the LM head P=16 each **close post-route in SLR0 at
+  245 MHz, separately**: +0.015 and +0.118 ns, 0 failing endpoints. In both, the worst
+  path is the beat-counter sum. The quantizer fanout isn't failing (+0.72 ns on the AND);
+- `bitnet_control.sv` is scoped (section above): ~43-64 h to a linkable 16-channel kernel.
+  The main new item is a per-channel weight layout.
+
 The remaining work, ordered by what blocks what:
 
 **Can start now, needs nothing else:**
-1. **Placed + routed OOC run of `lm_head_parallel_dma` P=16, pblocked to SLR0, 245 MHz.**
-   It's the first placed check of the head. Watch the beat-counter sum and the
-   per-lane datapath (`writer/busy -> reader/outstanding`, 81% route already at P=4).
-2. **Placed + routed OOC run of `matvec_parallel_dma` P=16, `MUL_STYLE="lut"`, pblocked to
-   SLR0, 245 MHz** (and P=12 for the fallback). No out-of-tree copies are needed any more:
-   use `rtl/` with `PROBE_GENERICS='RADIX3=1 PORTS=16 SHARED_QUANT=1 MUL_STYLE="lut"'`.
-   This is the first real test of the 16-way fanout and DISPATCH paths, and of BRAM density
-   at 364 tiles in one SLR. It's module-level, so it's Vivado on Windows and needs no Vitis.
+1. **Register the beat-counter sums** in `matvec_partition_controller` and
+   `lm_head_partition_controller` (`read_beats`/`write_beats`/`compute_stalls`/`read_wait`).
+   They're statistics only, worst post-route in both engines. Re-run the TBs, then re-place
+   both. Then pipeline DISPATCH (matvec) and PARTITION (head) if the margin is still under
+   ~0.2 ns. ~3-5 h.
+2. **Joint placed run: matvec P=16 + head P=16 in one SLR0 pblock.** That needs a thin
+   OOC top that instantiates both, which is the closest module-level stand-in for the kernel.
+   Do it after 1, because the separate runs leave 15-118 ps of margin.
 3. An N-port copy of `lm_head_parallel_dma_tb.sv` (hard-wired to 2 memories), built the
    same way as the matvec `gen_tb.py`. Right now nothing tests the head end to end above
    2 ports. ~1-2 h.
+4. The `bitnet_control.sv` rewrite and per-channel weight addressing (see the scoping
+   section). ~43-64 h, and the long pole on the RTL side.
 
-**Can run in parallel with 1-3 (independent of the RTL):**
+**Can run in parallel with 1-4 (independent of the RTL):**
 - the exact two-pass argmax study (Item 5). It needs the checkpoint and `torch`, and this
   machine has neither;
 - the `fp32_fma.sv:202` xsim check;
@@ -1548,8 +1623,7 @@ The remaining work, ordered by what blocks what:
   `xilinx_u55c_gen3x16_xdma`), and measure the per-port HBM interconnect cost. That
   decides whether the 69% LUT estimate is really ~75%.
 
-**Prerequisites for a placed run of the 16-port LM head** (module level): none left. The
-argmax is correct at 16 ports in xsim, and the controller meets 245 MHz in synthesis.
+**Placed runs of the 16-port LM head and 16-lane matvec** (module level): done, session 4.
 
 **Prerequisites for a placed run of the whole 16-lane kernel** (the real Phase 2
 milestone), all of them:
