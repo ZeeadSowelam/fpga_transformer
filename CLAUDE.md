@@ -114,7 +114,18 @@ source scripts/probe_part.tcl
 ```
 
 Env overrides: `PROBE_PERIOD_NS` (default 4.082 = 245 MHz), `PROBE_CLK_PORT` (default `clk`),
-`PROBE_THREADS` (default 4).
+`PROBE_THREADS` (default 4), `PROBE_GENERICS` (top-level parameter overrides; quote strings,
+e.g. `'MUL_STYLE="lut"'`), `PROBE_TAG` (report-name suffix).
+
+**Placed-and-routed mode (opt-in, session 4):** set `PROBE_IMPL=1` and, after the usual synth
+report, the script runs `opt_design`, `place_design`, `phys_opt_design` and `route_design`. All
+cells go in a pblock (`PROBE_PBLOCK`, default `SLR0`), and the OOC clock is driven from a
+BUFGCE site in that SLR (`HD.CLK_SRC`), so the clock tree is routed. It writes
+`impl-<tag>.dcp` plus `impl-{util,util-pblock,timing,paths,route}-<tag>.rpt` and prints a
+`PROBE IMPL RESULT` block: WNS, TNS, failing endpoints, and the worst path with its
+logic/route split. `PROBE_WATCH="<cell pattern> ..."` also reports the worst path through
+each matching set of cells. Without `PROBE_IMPL` the script behaves exactly as before.
+A 16-lane matvec takes ~30 min (place 18, route 10).
 
 ## Probe dependency lists
 
@@ -918,6 +929,67 @@ because it imports torch. The test logic is the same.
   the matvec TB was hard-wired to 4. The `gen_tb.py` approach from session 2 Item 1 (expand
   arrays, instances and repeated per-memory expressions, then check that the N=original
   output is unchanged) carries over directly.
+
+## First placed-and-routed runs: 16 lanes in SLR0 (session 4, 2026-11-04)
+
+Module-level OOC implementation, not the integrated kernel and not hardware.
+`xcu55c-fsvh2892-2L-e`, 245 MHz (4.082 ns), every cell pblocked to SLR0, clock from
+`BUFGCE_X0Y24`, default directives, `PROBE_THREADS=2`. The I/O ports are false-pathed (OOC),
+so paths to and from the AXI pins aren't timed, and the HBM interconnect isn't present.
+
+### `matvec_parallel_dma` P=16, `MUL_STYLE="lut"`: closes, with no margin
+
+`rtl/` as-is, `PROBE_GENERICS='RADIX3=1 PORTS=16 SHARED_QUANT=1 MUL_STYLE="lut"'`. Synth
+2.4 min, then opt 1, place 18, phys_opt 1 and route 10 min. Route: 0 errors.
+
+| | synthesis estimate | post-route | % of SLR0 user budget (386,880 / 600 / 2,664) | % of physical SLR0 in OOC (439,680 / 672 / 2,880) |
+|---|---|---|---|---|
+| LUT | 119,645 | 118,923 | 30.7% | 27.0% |
+| FF | 106,002 | 105,994 | — | 12.1% |
+| BRAM tiles | 364 | 364 | 60.7% | 54.2% |
+| DSP | 37 | 37 | 1.4% | 1.3% |
+| WNS | +0.891 | **+0.015** | | |
+| TNS / failing endpoints | 0 / 0 | **0 / 0** | | |
+| worst path | controller DISPATCH `partition_rows -> child_rows` | **`lane[12].dma/write_beats[4] -> controller/write_beats[31]`**, 13 levels, 3.806 ns = 1.306 logic + 2.500 route (**66% route**) | | |
+
+**Where the synthesis estimate was optimistic:**
+- **Timing, by 0.88 ns.** Synthesis said +0.891 ns; post-route gives +0.015. Every
+  family lost 0.7-0.9 ns to placement and routing, which is consistent with the 57-80%
+  route share the OOC reports already showed. On a full kernel with the HBM interconnect,
+  pblocks shared with the head, and the shell, +0.015 doesn't survive. Treat the 16-lane
+  matvec as **at the edge of 245 MHz**, not comfortably inside it.
+- **The worst path changed family.** Synthesis ranked the controller's DISPATCH arithmetic
+  worst. Post-route it's the **beat-counter sums**: the controller adds 16 lanes' 32-bit
+  counters combinationally. Families in the top 100 post-route:
+
+  | family | paths | worst slack |
+  |---|---|---|
+  | `lane.dma/write_beats -> controller/write_beats` | 20 | +0.015 |
+  | `lane.dma/compute_stalls -> controller/compute_stalls` | 16 | +0.033 |
+  | `controller/launched -> controller/read_beats` | 7 | +0.117 |
+  | `controller/command -> controller/child_weight_addr` | 7 | +0.122 |
+  | `controller/partition_rows -> controller/child_rows` (DISPATCH; synth's worst) | 27 | +0.131 |
+  | `quantizer/fanout/canceled -> lane.dma/.../activation_memory` (WE) | 1 | +0.162 |
+  | `controller/launched -> controller/read_wait` | 9 | +0.172 |
+
+  It's the same family the LM head synthesis flagged (`launched -> read_beats`). These
+  counters are statistics only: nothing in the datapath waits on them. That makes them the
+  cheapest fix available: register each lane's counter into a per-lane stage and sum over
+  2 cycles, or sum once at completion. Doing that, plus pipelining DISPATCH, should buy back
+  several hundred ps.
+- **Area was accurate:** LUT -0.6%, FF/BRAM/DSP identical.
+
+**The shared quantizer fanout is not a failing path**, which settles the suspicion from the
+first sweep. On the routed checkpoint (`build/probe/fanout_and.tcl`):
+- the all-lanes `out_ready` AND paths, lane `state` -> `fanout/delivered`, `fanout/holding`
+  and `quantizer/state` (9 levels), have **+0.723 / +1.107 / +0.956 ns** of slack;
+- the tightest path through the fanout at all is `fanout/canceled[6] ->
+  lane[6]...activation_memory` WE at +0.162 ns: only 4 logic levels, but **88% route**, since
+  it fans one control bit out to 16 lanes' BRAMs across SLR0;
+- Vivado replicated the broadcast logic on its own (6,265 cells match `*fanout*`).
+
+The fanout is the most route-dominated path in the design, so it's the one to watch once
+the matvec shares SLR0 with the head, but it isn't the limiter.
 
 ## `bitnet_control.sv` port ownership: what changes at 16 channels (session 4, analysis only)
 
