@@ -670,7 +670,7 @@ error bound, it's a handful. The way to find out is an offline Python study with
 
 ## LM head port scaling (scoped in session 2 Item 2; implemented and measured in session 3)
 
-### Status (session 3, 2026-11-04): works in xsim to 16 ports; timing fails above 4
+### Status (session 3, 2026-11-04): works in xsim to 16 ports; meets 245 MHz in synth at 16
 
 **Done, in `rtl/` on `u55c-port`** (commit 29ff823, controller rewrite by Zeead):
 - The fixed 4->2->1 winner tree (FINISH_PAIR + FINISH compare) is replaced by a **REDUCE**
@@ -683,8 +683,23 @@ error bound, it's a handful. The way to find out is an offline Python study with
   command. No testbench asserts an exact count on a command that reaches REDUCE. The only
   exact check is `cycles==2` on rejected descriptors.
 
-**Not done: the closed-form offsets (fix 2 below).** `partition_cursor` is still a
-combinational chain of PORTS adds feeding PARTITION, and it is now the timing blocker.
+**Closed-form offsets: done** (commit 12c0c01, fix 2 below). `partition_cursor` is gone. In
+the split path, each lane computes `offset[i] = 8*(i*split_quotient + min(i,split_remainder))`
+on its own (`i` is a constant per unrolled lane, so it's a constant multiply). The last
+lane still takes `saved_rows - offset[PORTS-1]`.
+- **Algebra:** lane j<PORTS-1 gets `8*(q+[j<r])`, so the sum over j<i is
+  `8*(i*q + min(i,r))`. **No underflow:** with g=rows>>3=P*q+r and r<=P-1, the last offset
+  is `8*(g-q) <= rows`, and the last lane gets `8q + rows%8`. The largest offset fits in
+  ROW_W=17 bits.
+- **Kept exactly:** the PORTS==2 branch is untouched. In the non-split case, lane 0 gets
+  offset 0 and all rows, and lanes >=1 get 0 rows at offset `saved_rows`, which is what the
+  running sum gave them. Those lanes are disabled, but their `child_first_row`/
+  `child_logits_addr` are still registered onto the ports, so the value is preserved
+  rather than zeroed.
+- **Equivalence check:** a Python model of old vs new (17-bit arithmetic) over every
+  rows 1..128,256 and PORTS 3..32 found 0 mismatches in 67.3M lane (offset, rows) pairs.
+- **xsim against `rtl/`:** extended multiport TB at 2/3/4/8/16 PASS 58/67/76/112/184,
+  two-port TB PASS 96, and `lm_head_parallel_dma_tb` P=2 PASS 53. The counts are unchanged.
 
 **Verification (xsim, Vivado 2025.2, all against `rtl/`):** see "LM head simulation status"
 below. Every port count passes, including the extended multiport TB at 2/3/4/8/16.
@@ -698,13 +713,29 @@ below. Every port count passes, including the extended multiport TB at 2/3/4/8/1
 | 4 | 26,589 | 17,965 | 8 | 60 | +1.189 | 0 | `split_quotient -> pending[3]`, 13 levels (4 CARRY8) |
 | 8 | 52,840 | 35,292 | 16 | 120 | **-0.199** | 1 | `split_quotient -> pending[7]`, 22 levels (8 CARRY8) |
 | 16 | 105,169 | 69,830 | 32 | 240 | **-2.851** | 340 (TNS -374.8) | `split_quotient -> pending[15]`, 38 levels (16 CARRY8), 6.9 ns, 67% route |
+| **closed-form offsets (12c0c01):** | | | | | | | |
+| 4 | 26,598 | 17,967 | 8 | 60 | +1.297 | 0 | datapath: `lane[1].dma/writer/busy -> reader/outstanding` CE, 10 levels, 81% route |
+| 8 | 52,835 | 35,295 | 16 | 120 | +1.534 | 0 | `split_quotient -> pending[7]`, 11 levels (4 CARRY8) |
+| 16 | **105,349** | 69,854 | 32 | 240 | **+1.424** | 0 | `launched[14] -> read_beats[31]`, 13 levels (6 CARRY8) |
 
-**Area scales linearly, slightly better than extrapolated.** It works out to 6,548 LUT,
-4,322 FF, 2 BRAM and 15 DSP per port, with a ~400 LUT fixed part. 16 ports measured
-105,169 LUT against the 106,464 extrapolation (-1.2%). BRAM and DSP match it exactly. The
-REDUCE rewrite is 113 LUT smaller than the pair tree at 4 ports.
+**With closed-form offsets the head meets 245 MHz in synthesis at 16 ports** (+1.424 ns,
+from -2.851). It costs +180 LUT at 16 ports, which is noise. At 8 ports the offset path is
+still the worst one, but it's 11 levels instead of 22.
 
-**Timing scales worse than linear. This is the flag.** Logic depth on the worst path goes
+**A second chain was behind the first, as suspected.** At P=16, all 20 top paths are
+`launched[i] -> read_beats`/`write_beats` (10 each): the RUN-state `sum_reads`/`sum_writes`
+loops (`lm_head_partition_controller.sv:105`), which add PORTS 32-bit child beat counters.
+At +1.42 ns it's fine for 16 ports, but it grows with PORTS. At 32 ports, or once placement
+adds route delay, it's the next thing to register: sum the counters only once at
+completion, or keep a per-lane registered partial sum. Not touched here.
+
+**Area scales linearly, slightly better than extrapolated.** Before the offset fix, it
+worked out to 6,548 LUT, 4,322 FF, 2 BRAM and 15 DSP per port, with a ~400 LUT fixed part;
+after it, 6,563 LUT and 4,324 FF per port. 16 ports measured 105,169 (then 105,349) LUT
+against the 106,464 extrapolation (-1.2%). BRAM and DSP match it exactly. The REDUCE
+rewrite is 113 LUT smaller than the pair tree at 4 ports.
+
+**Before the offset fix, timing scaled worse than linear** (kept for the record). Logic depth on the worst path went
 13 -> 22 -> 38 levels: one CARRY8 add per port, plus compare logic. WNS falls from +1.19
 to -0.20 to -2.85 ns. At 16 ports the head would run at ~145 MHz in synthesis alone, before
 any placement. Every top-20 endpoint at P=8 and P=16 is in the controller, sourced from
@@ -915,18 +946,17 @@ none of the tok/s figures below count as performance claims. They size the work.
 | block | source | LUT | BRAM | DSP |
 |---|---|---|---|---|
 | `matvec_parallel_dma` P=16, LUT dot | measured, Item 1 | 119,645 | 364 | 37 |
-| `lm_head_parallel_dma` P=16 | **measured**, session 3 (OOC synth, REDUCE controller in `rtl/`; was 106,464 extrapolated). **WNS -2.851 ns**, see the LM head section | 105,169 | 32 | 240 |
+| `lm_head_parallel_dma` P=16 | **measured**, session 3 (OOC synth, REDUCE + closed-form offsets in `rtl/`; was 106,464 extrapolated). WNS +1.424 ns | 105,349 | 32 | 240 |
 | `attention_group_dma` | measured, Item 3 | 21,838 | 22 | 8 |
 | vector DMA + core | Item 7 full-design split | 13,700 | 4.5 | 4 |
 | controllers + glue | Item 7 (decoder 2.4k, DDR test 1.4k, BW mon 0.6k, generation 0.5k, glue 0.2k/7.5) | ~5,100 | ~7.5 | ~17 |
-| **total** | | **~265,450 (68.6%)** | **~430 (71.7%)** | **~306 (11.5%)** |
+| **total** | | **~265,630 (68.7%)** | **~430 (71.7%)** | **~306 (11.5%)** |
 
 **Session 3 update:** with the LM head measured at 16 ports, **the ~69% LUT / ~72% BRAM
-estimate holds** (68.6% / 71.7%). The head came in 1,295 LUT under the linear
-extrapolation, and BRAM and DSP matched exactly. Area isn't the problem. The head's
-**timing** is: the 16-port head misses 245 MHz by 2.85 ns in synthesis, because of the
-PARTITION offset chain. That has to be fixed (closed-form offsets) before the budget
-means anything for a placed run.
+estimate holds** (68.7% / 71.7%). The head came in ~1,100 LUT under the linear
+extrapolation, and BRAM and DSP matched exactly. Its timing problem (the PARTITION offset
+chain, -2.85 ns) is fixed by the closed-form offsets. The 16-port head now has +1.42 ns
+of synthesis slack, so the head is no longer what blocks a placed run.
 
 **Checking the request's arithmetic (session 2):** confirmed. The request had LM head 16 ports at ~106,800 LUT.
 The measured slope gives 106,464, so the total is ~266.7k rather than ~267k. 69% LUT and
@@ -965,9 +995,9 @@ of the dispatch/fanout paths. There's no headroom left to grow attention or vect
 | block | source | LUT | BRAM | DSP |
 |---|---|---|---|---|
 | `matvec_parallel_dma` P=12, LUT dot | **measured** this session (OOC synth, U55C, `ports_guard_any` + `lutdot_attr`, FF 79,962, WNS +0.900 ns, worst path controller DISPATCH `partition_rows -> child_rows[3]`, 13 levels, same family as P=16/32) | 89,951 | 276 | 29 |
-| `lm_head_parallel_dma` x12 | interpolated from measured P=8/P=16 (session 3) | ~78,970 | 24 | 180 |
+| `lm_head_parallel_dma` x12 | interpolated from measured P=4/P=16, closed-form offsets (session 3) | ~79,100 | 24 | 180 |
 | attention + vector + controllers | as above | 40,638 | 34 | 29 |
-| **total** | | **~209,560 (54.2%)** | **~334 (55.7%)** | **~238 (8.9%)** |
+| **total** | | **~209,690 (54.2%)** | **~334 (55.7%)** | **~238 (8.9%)** |
 
 That's before the ~12-24k of HBM interconnect (-> ~57-60% LUT). That's about 15 points of LUT and BRAM headroom over 16 lanes, for ~4 tok/s less (below). 12 lanes use 12 of the 32 channels. The
 non-power-of-2 split (a constant divide by 12) passed xsim at PORTS=12 (302 controller cases +
@@ -1043,7 +1073,7 @@ The 16-lane plan needs 1, 2, 3, 5 and 6 (at N=16). Only the 32-lane plan needs 4
 
 1. **Done, session 3:** `matvec_partition_controller.sv:63` guard widened to 1..32.
    `lm_head_partition_controller.sv` has the guard (2..32), remainder width and REDUCE
-   scan. **Still open: closed-form offsets** (the timing blocker at 8+ ports).
+   scan and closed-form partition offsets (+1.42 ns synth slack at 16 ports).
 2. `bitnet_control.sv`: replace the hard `[4]` `mv_axi_*`/`hc_axi_*` muxes with
    per-channel ownership muxes, N=32.
 3. **Done, session 3:** `ternary_dot.sv` `parameter string MUL_STYLE="dsp"|"lut"`, threaded
@@ -1148,7 +1178,7 @@ What it adds up to:
 | `kv_cache_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 38,58. Wrong values reject every HBM address |
 | `layer_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 79,80,81,183. Wrong values reject every HBM address |
 | `lm_head_dma.sv` | CONSTANTS | Scratch window checks and `DDR_BASE+EMBEDDING_OFFSET` table address at lines 76,77,78,79,184. The 5120 B row stride is hard-coded bf16 (see Item 5) |
-| `lm_head_partition_controller.sv` | CONSTANTS | KV260 scratch window checks (the `descriptor_ok` wire). Session 3: guard 2..32, with a REDUCE scan in place of the 4-input winner tree. The PARTITION offset chain fails timing at 8+ ports |
+| `lm_head_partition_controller.sv` | CONSTANTS | KV260 scratch window checks (the `descriptor_ok` wire). Session 3: guard 2..32, a REDUCE scan in place of the 4-input winner tree, and closed-form partition offsets. Meets 245 MHz in OOC synth at 16 ports |
 | `matvec_dma.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 384,385,386,391,392. Wrong values reject every HBM address |
 | `matvec_partition_controller.sv` | CONSTANTS | KV260 DDR window checks at lines 68,69,70,74. Session 3: the line 63 guard now allows PORTS 1..32 |
 | `multihead_attention_controller.sv` | CONSTANTS | Range-checks or derives addresses from the KV260 `DDR_*`/`SCRATCH_*` window, lines 40,63,65. Wrong values reject every HBM address |
@@ -1266,16 +1296,17 @@ Session 3 (2026-11-04), all on `u55c-port`:
 - the extended multiport TB passes at 2/3/4/8/16, and mutants show it catches each
   targeted bug;
 - the LM head was measured at 4/8/16 ports. Area is linear, and the SLR0 budget holds at
-  68.6% LUT / 71.7% BRAM. **Timing is not linear**: -2.85 ns at 16 ports, from the
-  PARTITION offset chain.
+  68.7% LUT / 71.7% BRAM. The PARTITION offset chain (-2.85 ns at 16) is replaced by
+  closed-form offsets, and **the 16-port head now meets 245 MHz in synthesis (+1.42 ns)**.
+  The next chain in line is the beat-counter sum (`launched -> read_beats`), which is fine
+  at 16.
 
 The remaining work, ordered by what blocks what:
 
 **Can start now, needs nothing else:**
-1. **LM head closed-form partition offsets** (`offset[i] = 8*(i*quotient +
-   min(i,remainder))`, or a registered/multi-cycle PARTITION). It's a small change: the
-   extended TB already checks every offset, so re-run it at 2/3/4/8/16, then re-synth at
-   P=16 to confirm WNS > 0. It blocks any placed run of the head. ~2-4 h.
+1. **Placed + routed OOC run of `lm_head_parallel_dma` P=16, pblocked to SLR0, 245 MHz.**
+   It's the first placed check of the head. Watch the beat-counter sum and the
+   per-lane datapath (`writer/busy -> reader/outstanding`, 81% route already at P=4).
 2. **Placed + routed OOC run of `matvec_parallel_dma` P=16, `MUL_STYLE="lut"`, pblocked to
    SLR0, 245 MHz** (and P=12 for the fallback). No out-of-tree copies are needed any more:
    use `rtl/` with `PROBE_GENERICS='RADIX3=1 PORTS=16 SHARED_QUANT=1 MUL_STYLE="lut"'`.
@@ -1294,13 +1325,12 @@ The remaining work, ordered by what blocks what:
   `xilinx_u55c_gen3x16_xdma`), and measure the per-port HBM interconnect cost. That
   decides whether the 69% LUT estimate is really ~75%.
 
-**Prerequisites for a placed run of the 16-port LM head** (module level): step 1. The
-argmax is now correct at 16 ports, but the PARTITION chain is 38 logic levels deep (-2.85 ns
-in synthesis alone). A placed run before that fix would only re-measure a known failure.
+**Prerequisites for a placed run of the 16-port LM head** (module level): none left. The
+argmax is correct at 16 ports in xsim, and the controller meets 245 MHz in synthesis.
 
 **Prerequisites for a placed run of the whole 16-lane kernel** (the real Phase 2
 milestone), all of them:
-- a. step 1 (LM head offsets). The rest of the LM head controller is done;
+- a. the LM head controller is done (REDUCE, remainder width, closed-form offsets);
 - b. the `bitnet_control.sv` `[4]` mux -> 16 per-channel ownership muxes (matvec, head, vec,
   attn, DDR test). `MUL_STYLE` and the matvec guard are already in `rtl/` (session 3), and
   `bitnet_control` already exposes `MUL_STYLE`. `bitnet_control.sv:196` still `$fatal`s
