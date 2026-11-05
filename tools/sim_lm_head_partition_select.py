@@ -1,4 +1,4 @@
-"""Bounded 2/3/4-port LM-head winner-selection regression."""
+"""Bounded 2/3/4/8/16-port LM-head winner-selection regression."""
 import hashlib
 import json
 from pathlib import Path
@@ -10,6 +10,9 @@ from tools.model_spec import ROOT
 
 VIVADO = Path('/tools/Xilinx/2025.2/Vivado/bin')
 OUT = ROOT / 'build/lm_head_partition_select_sim'
+# Port 2 runs the dedicated two-port TB; the rest run the multiport TB.
+PORTS = (2, 3, 4, 8, 16)
+EXPECTED = {2: 96, 3: 67, 4: 76, 8: 112, 16: 184}
 SOURCES = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv',
            'rtl/lm_head_partition_controller.sv']
 
@@ -25,7 +28,7 @@ def main():
                          'tools/sim_lm_head_partition_select.py']
     hashes = {name: sha256(ROOT / name) for name in tracked}
     counts = {}
-    for ports in (2, 3, 4):
+    for ports in PORTS:
         directory = OUT / str(ports)
         directory.mkdir(parents=True, exist_ok=True)
         tb = ('tests/lm_head_partition_controller_tb.sv' if ports == 2 else
@@ -53,7 +56,7 @@ def main():
         pattern = (r'PASS: (\d+) partition controller commands' if ports == 2 else
                    rf'PASS: PORTS={ports} (\d+) partition controller commands')
         match = re.search(pattern, full_log)
-        expected = {2: 96, 3: 50, 4: 51}[ports]
+        expected = EXPECTED[ports]
         if not match or int(match[1]) != expected:
             raise RuntimeError(f'PORTS={ports} incomplete: {full_log[-3000:]}')
         counts[str(ports)] = expected
@@ -62,7 +65,7 @@ def main():
         raise RuntimeError('Source drift during simulation')
     receipt = {'passed': True, 'commands': counts, 'sources': hashes,
                'logs_sha256': {str(ports): sha256(OUT / str(ports) / 'run.log')
-                               for ports in (2, 3, 4)}}
+                               for ports in PORTS}}
     (OUT / 'results.json').write_text(json.dumps(receipt, indent=2) + '\n')
 
 

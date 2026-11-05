@@ -66,32 +66,56 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
         if(done) $fatal(1,"PORTS=%0d ACK failed",PORTS);
         commands++;
     endtask
+    // Reference ordering for the argmax, written independently of the RTL's
+    // greater(): bf16 sign-magnitude mapped to a signed integer key, with +0
+    // and -0 both mapping to 0 so they compare equal.
+    function automatic integer logit_key(input logic [15:0] v);
+        logit_key = v[14:0]==0 ? 0 : v[15] ? -integer'(v[14:0]) : integer'(v[14:0]);
+    endfunction
+    // right_wins: 0 all equal, 1 last lane wins, 2 alternating +0/-0,
+    // 3 -0 then +0, 4 caller has already filled values[].
     task automatic run_case(input integer rows,first,cap,inplace,right_wins);
-        integer cursor,base_eights,quotient,remainder,quota;
+        integer cursor,base_eights,quotient,remainder,quota,chunk,best_key,winner_lane;
         cmd_rows=32'(rows); cmd_first_row=32'(first); cmd_capture=cap!=0;
         cmd_hidden_addr=40'(SCRATCH_BASE+4096);
         cmd_logits_addr=inplace ? cmd_hidden_addr : 40'(SCRATCH_BASE+16384);
         expected_hidden=cmd_hidden_addr; expected_logits=cmd_logits_addr;
         expected_capture=cmd_capture; expected_first=first; expected_total=rows;
         base_eights=rows>>3; quotient=base_eights/PORTS; remainder=base_eights%PORTS;
-        cursor=0; expected_active=0; expected_winner=first;
+        chunk=((rows/2)+7)&~7;
+        cursor=0; expected_active=0; expected_winner=first; winner_lane=-1; best_key=0;
         expected_errors=0;expected_engine_errors=0;
         for(integer i=0;i<PORTS;i++) begin
-            start_accepts[i]=accepts[i]; expected_offset[i]=cursor;
-            quota=(quotient+(i<remainder))*8;
-            if(rows<=8 || inplace) expected_rows[i]=i==0 ? rows : 0;
-            else expected_rows[i]=i==PORTS-1 ? rows-cursor : quota;
-            cursor+=expected_rows[i];
+            start_accepts[i]=accepts[i];
+            if(PORTS==2 && rows>8 && !inplace) begin
+                // The accepted two-port split: ceil(rows/2) rounded up to 8.
+                expected_offset[i]=i*chunk;
+                expected_rows[i]=i*chunk>=rows ? 0 :
+                    (i==PORTS-1 || rows-i*chunk<chunk) ? rows-i*chunk : chunk;
+            end else begin
+                expected_offset[i]=cursor;
+                quota=(quotient+(i<remainder))*8;
+                if(rows<=8 || inplace) expected_rows[i]=i==0 ? rows : 0;
+                else expected_rows[i]=i==PORTS-1 ? rows-cursor : quota;
+                cursor+=expected_rows[i];
+            end
+            if(right_wins!=4)
+                values[i]=right_wins==1 && i==PORTS-1 ? 16'h4000 :
+                          right_wins==2 ? (i%2 ? 16'h8000 : 16'h0000) :
+                          right_wins==3 && i==0 ? 16'h8000 :
+                          right_wins==3 ? 16'h0000 : 16'h3f80;
             if(expected_rows[i]!=0) begin
                 expected_active++;
-                if(right_wins==1 && i==PORTS-1) expected_winner=first+expected_offset[i];
+                // Lanes hold ascending row ranges, so scanning lanes in index
+                // order and replacing only on strictly greater gives the
+                // earliest global row among the maxima.
+                if(winner_lane<0 || logit_key(values[i])>best_key) begin
+                    winner_lane=i; best_key=logit_key(values[i]);
+                    expected_winner=first+expected_offset[i];
+                end
                 expected_errors|=inject_errors[i];
                 if(inject_errors[i][3]) expected_engine_errors|=3'(1<<(i%3));
             end
-            values[i]=right_wins==1 && i==PORTS-1 ? 16'h4000 :
-                      right_wins==2 ? (i%2 ? 16'h8000 : 16'h0000) :
-                      right_wins==3 && i==0 ? 16'h8000 :
-                      right_wins==3 ? 16'h0000 : 16'h3f80;
         end
         launch();
         cmd_rows=0; cmd_first_row=32'hffffffff; cmd_hidden_addr=0;
@@ -102,8 +126,10 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
            read_beats!==32'(rows+100*expected_active) ||
            write_beats!==32'(cap ? (rows+7)/8 : 0) ||
            selected_token!==(expected_errors ? 32'hffffffff : 32'(expected_winner)) ||
-           selected_logit!==(expected_errors ? 16'h0000 : values[right_wins==1 ? PORTS-1 : 0]))
-            $fatal(1,"PORTS=%0d aggregate mismatch rows=%0d",PORTS,rows);
+           selected_logit!==(expected_errors ? 16'h0000 : values[winner_lane]))
+            $fatal(1,"PORTS=%0d aggregate mismatch rows=%0d mode=%0d: token %0d/%0d logit %h/%h errors %h/%h",
+                   PORTS,rows,right_wins,selected_token,expected_errors ? -1 : expected_winner,
+                   selected_logit,expected_errors ? 16'h0000 : values[winner_lane],errors,expected_errors);
         for(integer i=0;i<PORTS;i++)
             if(accepts[i]!=start_accepts[i]+(expected_rows[i]!=0))
                 $fatal(1,"PORTS=%0d child %0d launch count",PORTS,i);
@@ -129,8 +155,46 @@ module lm_head_partition_multiport_tb #(parameter integer PORTS=3);
         run_case(33,100,0,0,1); // Last partition wins numeric argmax.
         run_case(33,100,0,0,2); // +0/-0 ties across pair boundary.
         run_case(33,100,0,0,3); // -0/+0 ties retain the first token and bits.
+        // 4'(1<<i) is zero from lane 4 up, so cycle the four error bits.
         for(integer i=0;i<PORTS;i++) begin
-            inject_errors[i]=4'(1<<i);run_case(33,100,1,0,0);inject_errors[i]=0;
+            inject_errors[i]=4'(1<<(i%4));run_case(33,100,1,0,0);inject_errors[i]=0;
+        end
+        // Same faults with every lane active (16 rows per lane plus a 3-row
+        // tail), so lanes 4 and up are launched and their faults must surface.
+        for(integer i=0;i<PORTS;i++) begin
+            inject_errors[i]=4'(1<<(i%4));run_case(16*PORTS+3,100,1,0,0);inject_errors[i]=0;
+        end
+        // Winner in every lane position. The losers rise with lane index so
+        // a later lane always looks attractive without being the maximum.
+        for(integer w=0;w<PORTS;w++) begin
+            for(integer i=0;i<PORTS;i++) values[i]=i==w ? 16'h4000 : 16'(16'h3f00+i);
+            run_case(16*PORTS+3,100,0,0,4);
+        end
+        // Exact ties across every adjacent lane boundary: the lower lane must
+        // win, keeping its own bit pattern for +0/-0.
+        for(integer b=0;b<PORTS-1;b++) begin
+            for(integer i=0;i<PORTS;i++) values[i]=i==b || i==b+1 ? 16'h4000 : 16'h3f80;
+            run_case(16*PORTS+3,100,0,0,4);
+            for(integer i=0;i<PORTS;i++) values[i]=i==b ? 16'h8000 : i==b+1 ? 16'h0000 : 16'hbf80;
+            run_case(16*PORTS+3,100,0,0,4);
+            for(integer i=0;i<PORTS;i++) values[i]=i==b ? 16'h0000 : i==b+1 ? 16'h8000 : 16'hbf80;
+            run_case(16*PORTS+3,100,0,0,4);
+        end
+        // Every split remainder 0..PORTS-1. At PORTS>8 this includes
+        // remainders >= 8, which a three-bit split_remainder truncates.
+        for(integer r=0;r<PORTS;r++) run_case(8*(PORTS+r)+5,100,0,0,1);
+        // Gaps in the enabled set: lanes 0..k-1 take whole groups of eight,
+        // the last lane takes a 3-row tail, lanes k..PORTS-2 stay disabled.
+        // A disabled lane's logit register is +0, so with every active value
+        // negative it would win if the reduction did not skip it.
+        if(PORTS>=3) begin
+            for(integer k=1;k<=PORTS-2;k++) begin
+                for(integer i=0;i<PORTS;i++) values[i]=i==PORTS-1 ? 16'hbf80 : 16'hc000;
+                run_case(8*k+3,100,0,0,4);
+                // Tie across the gap: the lane before it beats the last lane.
+                for(integer i=0;i<PORTS;i++) values[i]=i==k-1 || i==PORTS-1 ? 16'h4000 : 16'h3f80;
+                run_case(8*k+3,100,0,0,4);
+            end
         end
         run_case(6,128250,1,0,0); // Final vocabulary row.
         run_case(128256,0,0,0,0); // Largest valid row count.
