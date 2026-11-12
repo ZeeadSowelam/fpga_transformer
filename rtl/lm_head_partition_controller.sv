@@ -44,20 +44,33 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
     logic [ROW_W-1:0] saved_rows,saved_first_row,split_chunk,split_quotient;
     logic [REM_W-1:0] split_remainder;
     logic saved_split;
-    logic [39:0] saved_logits_addr;
+    logic [39:0] saved_logits_addr,saved_hidden_addr;
     logic [32:0] row_end;
     logic [40:0] hidden_end,logits_end;
     wire [33:0] capture_bytes=(({2'b0,saved_rows_full}+34'd7)>>3)<<4;
     wire descriptor_ok=saved_rows_full!=0 && saved_first_row_full<VOCAB_SIZE && row_end<=VOCAB_SIZE &&
-        child_hidden_addr[3:0]==0 && {1'b0,child_hidden_addr}>=SCRATCH_BASE &&
+        saved_hidden_addr[3:0]==0 && {1'b0,saved_hidden_addr}>=SCRATCH_BASE &&
         hidden_end<=SCRATCH_BASE+SCRATCH_BYTES &&
         (!child_capture || (saved_logits_addr[3:0]==0 && {1'b0,saved_logits_addr}>=SCRATCH_BASE &&
                           logits_end<=SCRATCH_BASE+SCRATCH_BYTES));
     wire overlap=child_capture && {1'b0,saved_logits_addr}<hidden_end &&
-                                {1'b0,child_hidden_addr}<logits_end;
+                                {1'b0,saved_hidden_addr}<logits_end;
     logic [ROW_W-1:0] offsets[PORTS], partitions[PORTS];
+    // PARTITION takes two cycles: the split is registered here first, then the
+    // child descriptors are built from the registered copy.
+    logic [ROW_W-1:0] offsets_q[PORTS], partitions_q[PORTS];
+    logic partition_ready;
     logic [ROW_W-1:0] quota;
     logic [PORTS-1:0] active;
+    // The beat counters are statistics, so they are summed through a
+    // registered tree: one register per lane, then sums of four lanes, then
+    // the total. Adding every lane in one cycle was the worst routed path at
+    // 16 ports. FINISH waits for the tree to drain, so the totals are exact
+    // when done rises.
+    localparam integer GROUPS=(PORTS+3)/4;
+    logic [31:0] lane_reads[PORTS],lane_writes[PORTS];
+    logic [31:0] group_reads[GROUPS],group_writes[GROUPS],group_reads_next[GROUPS],group_writes_next[GROUPS];
+    logic [1:0] drain;
     logic [31:0] sum_reads,sum_writes,sum_counts;
     // Running champion for the REDUCE scan, replacing the fixed four-input
     // winner array and the two-stage pair tree.
@@ -97,17 +110,33 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                     partitions[i]=i==PORTS-1 ? saved_rows-offsets[i] : quota;
                 end
             end
-            active[i]=partitions[i]!=0;
+            active[i]=partitions_q[i]!=0;
         end
         sum_reads=0;sum_writes=0;sum_counts=0;new_errors=0;new_engine_errors=0;
+        for(integer g=0;g<GROUPS;g++) begin
+            group_reads_next[g]=0;group_writes_next[g]=0;
+            sum_reads+=group_reads[g];sum_writes+=group_writes[g];
+        end
         for(integer i=0;i<PORTS;i++) begin
-            if(launched[i]) begin
-                sum_reads+=child_read_beats[i];sum_writes+=child_write_beats[i];
-                if(child_done[i]) begin
-                    new_errors|=child_errors[i];new_engine_errors|=child_engine_errors[i];
-                end
+            group_reads_next[i/4]+=lane_reads[i];group_writes_next[i/4]+=lane_writes[i];
+            if(launched[i] && child_done[i]) begin
+                new_errors|=child_errors[i];new_engine_errors|=child_engine_errors[i];
             end
             sum_counts+=counts[i];
+        end
+    end
+    always_ff @(posedge clk) begin
+        if(!resetn || (cmd_valid && cmd_ready)) begin
+            for(integer i=0;i<PORTS;i++) begin lane_reads[i]<=0;lane_writes[i]<=0;end
+            for(integer g=0;g<GROUPS;g++) begin group_reads[g]<=0;group_writes[g]<=0;end
+        end else if(busy) begin
+            for(integer i=0;i<PORTS;i++) begin
+                lane_reads[i]<=launched[i] ? child_read_beats[i] : 32'd0;
+                lane_writes[i]<=launched[i] ? child_write_beats[i] : 32'd0;
+            end
+            for(integer g=0;g<GROUPS;g++) begin
+                group_reads[g]<=group_reads_next[g];group_writes[g]<=group_writes_next[g];
+            end
         end
     end
     function automatic logic greater(input logic [15:0] a,b);
@@ -126,7 +155,8 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
             best_valid<=0; best_token<=32'hffffffff; best_logit<=0; scan_index<=0;
             saved_rows_full<=0; saved_first_row_full<=0;
             saved_rows<=0; saved_first_row<=0; split_chunk<=0; split_quotient<=0;
-            split_remainder<=0; saved_split<=0; saved_logits_addr<=0;
+            split_remainder<=0; saved_split<=0; saved_logits_addr<=0; saved_hidden_addr<=0;
+            partition_ready<=0;
             row_end<=0; hidden_end<=0; logits_end<=0;
             child_hidden_addr<=0; child_capture<=0;
             for (int i=0;i<PORTS;i++) begin
@@ -139,7 +169,8 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
             cycles<=0; read_beats<=0; write_beats<=0;
             enabled<=0;pending<=0; launched<=0; finished<=0;
             best_valid<=0; best_token<=32'hffffffff; best_logit<=0; scan_index<=0;
-            child_hidden_addr<=cmd_hidden_addr; child_capture<=cmd_capture;
+            saved_hidden_addr<=cmd_hidden_addr; child_capture<=cmd_capture;
+            partition_ready<=0;
             saved_logits_addr<=cmd_logits_addr;
             saved_rows_full<=cmd_rows; saved_first_row_full<=cmd_first_row;
             for (int i=0;i<PORTS;i++) begin tokens[i]<=32'hffffffff; counts[i]<=0; logits[i]<=0; end
@@ -149,7 +180,7 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
             read_beats<=sum_reads;write_beats<=sum_writes;
             if (state==DESC_PREP) begin
                 row_end<={1'b0,saved_first_row_full}+{1'b0,saved_rows_full};
-                hidden_end<={1'b0,child_hidden_addr}+41'd5120;
+                hidden_end<={1'b0,saved_hidden_addr}+41'd5120;
                 logits_end<={1'b0,saved_logits_addr}+{7'd0,capture_bytes};
                 state<=DESC_VALIDATE;
             end else if (state==DESC_VALIDATE) begin
@@ -168,13 +199,23 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                 split_remainder<=REM_W'((saved_rows>>3)%ROW_W'(PORTS));
                 state<=PARTITION;
             end else if (state==PARTITION) begin
-                enabled<=active; pending<=active;
-                for(integer i=0;i<PORTS;i++) begin
-                    child_logits_addr[i]<=saved_logits_addr+(40'(offsets[i])<<1);
-                    child_first_row[i]<=32'(saved_first_row)+32'(offsets[i]);
-                    child_rows[i]<=32'(partitions[i]);
+                if (!partition_ready) begin
+                    for(integer i=0;i<PORTS;i++) begin
+                        offsets_q[i]<=offsets[i]; partitions_q[i]<=partitions[i];
+                    end
+                    partition_ready<=1;
+                end else begin
+                    enabled<=active; pending<=active;
+                    // The lanes are the only readers of this copy, so it can be
+                    // placed among them, away from the validation logic.
+                    child_hidden_addr<=saved_hidden_addr;
+                    for(integer i=0;i<PORTS;i++) begin
+                        child_logits_addr[i]<=saved_logits_addr+(40'(offsets_q[i])<<1);
+                        child_first_row[i]<=32'(saved_first_row)+32'(offsets_q[i]);
+                        child_rows[i]<=32'(partitions_q[i]);
+                    end
+                    state<=RUN;
                 end
-                state<=RUN;
             end else if (state==RUN) begin
                 for (int i=0;i<PORTS;i++) begin
                     if (pending[i] && child_cmd_ready[i]) begin pending[i]<=0; launched[i]<=1; end
@@ -205,7 +246,7 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                     best_logit<=logits[scan_index];
                     best_valid<=1;
                 end
-                if (scan_index==SCAN_W'(PORTS-1)) state<=FINISH;
+                if (scan_index==SCAN_W'(PORTS-1)) begin state<=FINISH; drain<=0; end
                 else scan_index<=scan_index+SCAN_W'(1);
             end else if (state==FINISH) begin
                 completed_rows<=sum_counts;
@@ -215,7 +256,9 @@ module lm_head_partition_controller #(parameter integer PORTS=2) (
                 if (errors==0 && best_valid) begin
                     selected_token<=best_token;selected_logit<=best_logit;
                 end
-                busy<=0; done<=1; state<=IDLE;
+                // Lane stage, group stage, then the beat totals land with done.
+                if (drain==2) begin busy<=0; done<=1; state<=IDLE; end
+                else drain<=drain+2'd1;
             end
         end else if (ack) done<=0;
     end
