@@ -92,7 +92,8 @@ module radix3_matvec #(
     end
     // Unused upper lanes are constants and synthesize away; preserve the proven
     // power-of-two reduction topology without reassociating floating operations.
-    ternary_dot #(.LANES(128),.ACT_W(16),.MUL_STYLE(MUL_STYLE)) dot(
+    // With MUL_STYLE="lut" the dot leaves those 48 lanes out itself (ACTIVE_LANES).
+    ternary_dot #(.LANES(128),.ACT_W(16),.MUL_STYLE(MUL_STYLE),.ACTIVE_LANES(80)) dot(
         .clk(clk),.resetn(resetn),.in_valid(stage_valid),.in_ready(dot_ready),
         .in_activations({768'd0,stage_activations}),.in_weights({{48{2'd1}},stage_codes}),
         .in_last(stage_last),.out_valid(result_valid),.out_ready(result_ready),
