@@ -235,174 +235,78 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     wire parent_busy=lc_busy || hc_busy || gc_owned;
     logic [39:0] hc_axi_araddr[4];
     logic [39:0] dd_axi_araddr,mv_axi_araddr[4];
-    assign m_axi_araddr=hc_busy ? hc_axi_araddr[0] : mvm_busy ? mv_axi_araddr[1] : dd_axi_araddr;
-    assign mvm_axi_araddr=hc_busy ? hc_axi_araddr[1] : mv_axi_araddr[0];
     logic [7:0] hc_axi_arlen[4];
     logic [7:0] dd_axi_arlen,mv_axi_arlen[4];
-    assign m_axi_arlen=hc_busy ? hc_axi_arlen[0] : mvm_busy ? mv_axi_arlen[1] : dd_axi_arlen;
-    assign mvm_axi_arlen=hc_busy ? hc_axi_arlen[1] : mv_axi_arlen[0];
     logic [2:0] hc_axi_arsize[4];
     logic [2:0] dd_axi_arsize,mv_axi_arsize[4];
-    assign m_axi_arsize=hc_busy ? hc_axi_arsize[0] : mvm_busy ? mv_axi_arsize[1] : dd_axi_arsize;
-    assign mvm_axi_arsize=hc_busy ? hc_axi_arsize[1] : mv_axi_arsize[0];
     logic [1:0] hc_axi_arburst[4];
     logic [1:0] dd_axi_arburst,mv_axi_arburst[4];
-    assign m_axi_arburst=hc_busy ? hc_axi_arburst[0] : mvm_busy ? mv_axi_arburst[1] : dd_axi_arburst;
-    assign mvm_axi_arburst=hc_busy ? hc_axi_arburst[1] : mv_axi_arburst[0];
     logic [5:0] hc_axi_arid[4];
     logic [5:0] dd_axi_arid,mv_axi_arid[4];
-    assign m_axi_arid=hc_busy ? hc_axi_arid[0] : mvm_busy ? mv_axi_arid[1] : dd_axi_arid;
-    assign mvm_axi_arid=hc_busy ? hc_axi_arid[1] : mv_axi_arid[0];
     logic [3:0] hc_axi_arcache[4];
     logic [3:0] dd_axi_arcache,mv_axi_arcache[4];
-    assign m_axi_arcache=hc_busy ? hc_axi_arcache[0] : mvm_busy ? mv_axi_arcache[1] : dd_axi_arcache;
-    assign mvm_axi_arcache=hc_busy ? hc_axi_arcache[1] : mv_axi_arcache[0];
     logic [2:0] hc_axi_arprot[4];
     logic [2:0] dd_axi_arprot,mv_axi_arprot[4];
-    assign m_axi_arprot=hc_busy ? hc_axi_arprot[0] : mvm_busy ? mv_axi_arprot[1] : dd_axi_arprot;
-    assign mvm_axi_arprot=hc_busy ? hc_axi_arprot[1] : mv_axi_arprot[0];
     logic  hc_axi_arlock[4];
     logic  dd_axi_arlock,mv_axi_arlock[4];
-    assign m_axi_arlock=hc_busy ? hc_axi_arlock[0] : mvm_busy ? mv_axi_arlock[1] : dd_axi_arlock;
-    assign mvm_axi_arlock=hc_busy ? hc_axi_arlock[1] : mv_axi_arlock[0];
     logic [3:0] hc_axi_arqos[4];
     logic [3:0] dd_axi_arqos,mv_axi_arqos[4];
-    assign m_axi_arqos=hc_busy ? hc_axi_arqos[0] : mvm_busy ? mv_axi_arqos[1] : dd_axi_arqos;
-    assign mvm_axi_arqos=hc_busy ? hc_axi_arqos[1] : mv_axi_arqos[0];
     logic  hc_axi_arvalid[4];
     logic  dd_axi_arvalid,mv_axi_arvalid[4];
-    assign m_axi_arvalid=hc_busy ? hc_axi_arvalid[0] : mvm_busy ? mv_axi_arvalid[1] : dd_axi_arvalid;
-    assign mvm_axi_arvalid=hc_busy ? hc_axi_arvalid[1] : mv_axi_arvalid[0];
     logic  hc_axi_arready[4];
-    assign hc_axi_arready[0]=m_axi_arready && hc_busy;
-    assign hc_axi_arready[1]=mvm_axi_arready && hc_busy;
     logic [127:0] hc_axi_rdata[4];
-    assign hc_axi_rdata[0]=m_axi_rdata;
-    assign hc_axi_rdata[1]=mvm_axi_rdata;
     logic [1:0] hc_axi_rresp[4];
-    assign hc_axi_rresp[0]=m_axi_rresp;
-    assign hc_axi_rresp[1]=mvm_axi_rresp;
     logic [5:0] hc_axi_rid[4];
-    assign hc_axi_rid[0]=m_axi_rid;
-    assign hc_axi_rid[1]=mvm_axi_rid;
     logic  hc_axi_rlast[4];
-    assign hc_axi_rlast[0]=m_axi_rlast;
-    assign hc_axi_rlast[1]=mvm_axi_rlast;
     logic  hc_axi_rvalid[4];
-    assign hc_axi_rvalid[0]=m_axi_rvalid && hc_busy;
-    assign hc_axi_rvalid[1]=mvm_axi_rvalid && hc_busy;
     logic  hc_axi_rready[4];
     logic  dd_axi_rready,mv_axi_rready[4];
-    assign m_axi_rready=hc_busy ? hc_axi_rready[0] : mvm_busy ? mv_axi_rready[1] : dd_axi_rready;
-    assign mvm_axi_rready=hc_busy ? hc_axi_rready[1] : mv_axi_rready[0];
     logic [39:0] hc_axi_awaddr[4];
     logic [39:0] dd_axi_awaddr,mv_axi_awaddr[4];
-    assign m_axi_awaddr=hc_busy ? hc_axi_awaddr[0] : mvm_busy ? mv_axi_awaddr[1] : dd_axi_awaddr;
-    assign mvm_axi_awaddr=hc_busy ? hc_axi_awaddr[1] : mv_axi_awaddr[0];
     logic [7:0] hc_axi_awlen[4];
     logic [7:0] dd_axi_awlen,mv_axi_awlen[4];
-    assign m_axi_awlen=hc_busy ? hc_axi_awlen[0] : mvm_busy ? mv_axi_awlen[1] : dd_axi_awlen;
-    assign mvm_axi_awlen=hc_busy ? hc_axi_awlen[1] : mv_axi_awlen[0];
     logic [2:0] hc_axi_awsize[4];
     logic [2:0] dd_axi_awsize,mv_axi_awsize[4];
-    assign m_axi_awsize=hc_busy ? hc_axi_awsize[0] : mvm_busy ? mv_axi_awsize[1] : dd_axi_awsize;
-    assign mvm_axi_awsize=hc_busy ? hc_axi_awsize[1] : mv_axi_awsize[0];
     logic [1:0] hc_axi_awburst[4];
     logic [1:0] dd_axi_awburst,mv_axi_awburst[4];
-    assign m_axi_awburst=hc_busy ? hc_axi_awburst[0] : mvm_busy ? mv_axi_awburst[1] : dd_axi_awburst;
-    assign mvm_axi_awburst=hc_busy ? hc_axi_awburst[1] : mv_axi_awburst[0];
     logic [5:0] hc_axi_awid[4];
     logic [5:0] dd_axi_awid,mv_axi_awid[4];
-    assign m_axi_awid=hc_busy ? hc_axi_awid[0] : mvm_busy ? mv_axi_awid[1] : dd_axi_awid;
-    assign mvm_axi_awid=hc_busy ? hc_axi_awid[1] : mv_axi_awid[0];
     logic [3:0] hc_axi_awcache[4];
     logic [3:0] dd_axi_awcache,mv_axi_awcache[4];
-    assign m_axi_awcache=hc_busy ? hc_axi_awcache[0] : mvm_busy ? mv_axi_awcache[1] : dd_axi_awcache;
-    assign mvm_axi_awcache=hc_busy ? hc_axi_awcache[1] : mv_axi_awcache[0];
     logic [2:0] hc_axi_awprot[4];
     logic [2:0] dd_axi_awprot,mv_axi_awprot[4];
-    assign m_axi_awprot=hc_busy ? hc_axi_awprot[0] : mvm_busy ? mv_axi_awprot[1] : dd_axi_awprot;
-    assign mvm_axi_awprot=hc_busy ? hc_axi_awprot[1] : mv_axi_awprot[0];
     logic  hc_axi_awlock[4];
     logic  dd_axi_awlock,mv_axi_awlock[4];
-    assign m_axi_awlock=hc_busy ? hc_axi_awlock[0] : mvm_busy ? mv_axi_awlock[1] : dd_axi_awlock;
-    assign mvm_axi_awlock=hc_busy ? hc_axi_awlock[1] : mv_axi_awlock[0];
     logic [3:0] hc_axi_awqos[4];
     logic [3:0] dd_axi_awqos,mv_axi_awqos[4];
-    assign m_axi_awqos=hc_busy ? hc_axi_awqos[0] : mvm_busy ? mv_axi_awqos[1] : dd_axi_awqos;
-    assign mvm_axi_awqos=hc_busy ? hc_axi_awqos[1] : mv_axi_awqos[0];
     logic  hc_axi_awvalid[4];
     logic  dd_axi_awvalid,mv_axi_awvalid[4];
-    assign m_axi_awvalid=hc_busy ? hc_axi_awvalid[0] : mvm_busy ? mv_axi_awvalid[1] : dd_axi_awvalid;
-    assign mvm_axi_awvalid=hc_busy ? hc_axi_awvalid[1] : mv_axi_awvalid[0];
     logic  hc_axi_awready[4];
-    assign hc_axi_awready[0]=m_axi_awready && hc_busy;
-    assign hc_axi_awready[1]=mvm_axi_awready && hc_busy;
     logic [127:0] hc_axi_wdata[4];
     logic [127:0] dd_axi_wdata,mv_axi_wdata[4];
-    assign m_axi_wdata=hc_busy ? hc_axi_wdata[0] : mvm_busy ? mv_axi_wdata[1] : dd_axi_wdata;
-    assign mvm_axi_wdata=hc_busy ? hc_axi_wdata[1] : mv_axi_wdata[0];
     logic [15:0] hc_axi_wstrb[4];
     logic [15:0] dd_axi_wstrb,mv_axi_wstrb[4];
-    assign m_axi_wstrb=hc_busy ? hc_axi_wstrb[0] : mvm_busy ? mv_axi_wstrb[1] : dd_axi_wstrb;
-    assign mvm_axi_wstrb=hc_busy ? hc_axi_wstrb[1] : mv_axi_wstrb[0];
     logic  hc_axi_wlast[4];
     logic  dd_axi_wlast,mv_axi_wlast[4];
-    assign m_axi_wlast=hc_busy ? hc_axi_wlast[0] : mvm_busy ? mv_axi_wlast[1] : dd_axi_wlast;
-    assign mvm_axi_wlast=hc_busy ? hc_axi_wlast[1] : mv_axi_wlast[0];
     logic  hc_axi_wvalid[4];
     logic  dd_axi_wvalid,mv_axi_wvalid[4];
-    assign m_axi_wvalid=hc_busy ? hc_axi_wvalid[0] : mvm_busy ? mv_axi_wvalid[1] : dd_axi_wvalid;
-    assign mvm_axi_wvalid=hc_busy ? hc_axi_wvalid[1] : mv_axi_wvalid[0];
     logic  hc_axi_wready[4];
-    assign hc_axi_wready[0]=m_axi_wready && hc_busy;
-    assign hc_axi_wready[1]=mvm_axi_wready && hc_busy;
     logic [1:0] hc_axi_bresp[4];
-    assign hc_axi_bresp[0]=m_axi_bresp;
-    assign hc_axi_bresp[1]=mvm_axi_bresp;
     logic [5:0] hc_axi_bid[4];
-    assign hc_axi_bid[0]=m_axi_bid;
-    assign hc_axi_bid[1]=mvm_axi_bid;
     logic  hc_axi_bvalid[4];
-    assign hc_axi_bvalid[0]=m_axi_bvalid && hc_busy;
-    assign hc_axi_bvalid[1]=mvm_axi_bvalid && hc_busy;
     logic  hc_axi_bready[4];
     logic  dd_axi_bready,mv_axi_bready[4];
-    assign m_axi_bready=hc_busy ? hc_axi_bready[0] : mvm_busy ? mv_axi_bready[1] : dd_axi_bready;
-    assign mvm_axi_bready=hc_busy ? hc_axi_bready[1] : mv_axi_bready[0];
     logic mv_axi_arready[4];
-    assign mv_axi_arready[0]=mvm_axi_arready && mvm_busy && !hc_busy;
-    assign mv_axi_arready[1]=m_axi_arready && mvm_busy && !hc_busy;
     logic [127:0] mv_axi_rdata[4];
-    assign mv_axi_rdata[0]=mvm_axi_rdata;
-    assign mv_axi_rdata[1]=m_axi_rdata;
     logic [1:0] mv_axi_rresp[4];
-    assign mv_axi_rresp[0]=mvm_axi_rresp;
-    assign mv_axi_rresp[1]=m_axi_rresp;
     logic [5:0] mv_axi_rid[4];
-    assign mv_axi_rid[0]=mvm_axi_rid;
-    assign mv_axi_rid[1]=m_axi_rid;
     logic mv_axi_rlast[4];
-    assign mv_axi_rlast[0]=mvm_axi_rlast;
-    assign mv_axi_rlast[1]=m_axi_rlast;
     logic mv_axi_rvalid[4];
-    assign mv_axi_rvalid[0]=mvm_axi_rvalid && mvm_busy && !hc_busy;
-    assign mv_axi_rvalid[1]=m_axi_rvalid && mvm_busy && !hc_busy;
     logic mv_axi_awready[4];
-    assign mv_axi_awready[0]=mvm_axi_awready && mvm_busy && !hc_busy;
-    assign mv_axi_awready[1]=m_axi_awready && mvm_busy && !hc_busy;
     logic mv_axi_wready[4];
-    assign mv_axi_wready[0]=mvm_axi_wready && mvm_busy && !hc_busy;
-    assign mv_axi_wready[1]=m_axi_wready && mvm_busy && !hc_busy;
     logic [1:0] mv_axi_bresp[4];
-    assign mv_axi_bresp[0]=mvm_axi_bresp;
-    assign mv_axi_bresp[1]=m_axi_bresp;
     logic [5:0] mv_axi_bid[4];
-    assign mv_axi_bid[0]=mvm_axi_bid;
-    assign mv_axi_bid[1]=m_axi_bid;
     logic mv_axi_bvalid[4];
-    assign mv_axi_bvalid[0]=mvm_axi_bvalid && mvm_busy && !hc_busy;
-    assign mv_axi_bvalid[1]=m_axi_bvalid && mvm_busy && !hc_busy;
     lm_head_parallel_dma #(.PORTS(4)) head_dma (
         .clk(clk),.resetn(resetn),.cmd_valid(gc_busy ? gc_head_cmd : head_accept),.cmd_ready(hc_ready),
         .cmd_hidden_addr(gc_busy ? gc_hidden_addr : head_hidden_addr),.cmd_logits_addr(head_logits_addr),
@@ -500,6 +404,11 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [31:0] ddr_cycles, ddr_beats, ddr_as, ddr_ds, ddr_wait, ddr_mismatches, ddr_checksum;
     wire ddr_start = write_execute && awaddr == 16'h0100 && wstrb[0];
     wire ddr_ack = write_execute && awaddr == 16'h0130 && wstrb[0] && wdata[0];
+    // Responses for the DDR test engine, gated by the ownership loop like every other owner.
+    logic dd_axi_arready,dd_axi_rvalid,dd_axi_awready,dd_axi_wready,dd_axi_bvalid,dd_axi_rlast;
+    logic [127:0] dd_axi_rdata;
+    logic [1:0] dd_axi_rresp,dd_axi_bresp;
+    logic [5:0] dd_axi_rid,dd_axi_bid;
     ddr_test_engine ddr (
         .clk(clk), .resetn(resetn), .cmd_valid(ddr_start && !parent_busy && !mvm_busy), .cmd_ready(ddr_ready),
         .cmd_op(wdata[1:0]), .cmd_addr(ddr_addr), .cmd_bytes(ddr_bytes), .cmd_seed(ddr_seed),
@@ -516,12 +425,12 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         .m_axi_arlock(dd_axi_arlock),
         .m_axi_arqos(dd_axi_arqos),
         .m_axi_arvalid(dd_axi_arvalid),
-        .m_axi_arready((m_axi_arready && !hc_busy && !mvm_busy)),
-        .m_axi_rdata(m_axi_rdata),
-        .m_axi_rresp(m_axi_rresp),
-        .m_axi_rid(m_axi_rid),
-        .m_axi_rlast(m_axi_rlast),
-        .m_axi_rvalid((m_axi_rvalid && !hc_busy && !mvm_busy)),
+        .m_axi_arready(dd_axi_arready),
+        .m_axi_rdata(dd_axi_rdata),
+        .m_axi_rresp(dd_axi_rresp),
+        .m_axi_rid(dd_axi_rid),
+        .m_axi_rlast(dd_axi_rlast),
+        .m_axi_rvalid(dd_axi_rvalid),
         .m_axi_rready(dd_axi_rready),
         .m_axi_awaddr(dd_axi_awaddr),
         .m_axi_awlen(dd_axi_awlen),
@@ -533,15 +442,15 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         .m_axi_awlock(dd_axi_awlock),
         .m_axi_awqos(dd_axi_awqos),
         .m_axi_awvalid(dd_axi_awvalid),
-        .m_axi_awready((m_axi_awready && !hc_busy && !mvm_busy)),
+        .m_axi_awready(dd_axi_awready),
         .m_axi_wdata(dd_axi_wdata),
         .m_axi_wstrb(dd_axi_wstrb),
         .m_axi_wlast(dd_axi_wlast),
         .m_axi_wvalid(dd_axi_wvalid),
-        .m_axi_wready((m_axi_wready && !hc_busy && !mvm_busy)),
-        .m_axi_bresp(m_axi_bresp),
-        .m_axi_bid(m_axi_bid),
-        .m_axi_bvalid((m_axi_bvalid && !hc_busy && !mvm_busy)),
+        .m_axi_wready(dd_axi_wready),
+        .m_axi_bresp(dd_axi_bresp),
+        .m_axi_bid(dd_axi_bid),
+        .m_axi_bvalid(dd_axi_bvalid),
         .m_axi_bready(dd_axi_bready)
     );
 
@@ -616,112 +525,42 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     wire attn_ack=write_execute && awaddr==16'h0440 && wstrb[0] && wdata[0];
     // HP3 goes to the head while hc_busy, then to a wide projection or attention.
     logic [39:0] ae_axi_araddr;
-    assign attn_axi_araddr=hc_busy ? hc_axi_araddr[3] : wide_mvm ? mv_axi_araddr[3] : ae_axi_araddr;
     logic [7:0] ae_axi_arlen;
-    assign attn_axi_arlen=hc_busy ? hc_axi_arlen[3] : wide_mvm ? mv_axi_arlen[3] : ae_axi_arlen;
     logic [2:0] ae_axi_arsize;
-    assign attn_axi_arsize=hc_busy ? hc_axi_arsize[3] : wide_mvm ? mv_axi_arsize[3] : ae_axi_arsize;
     logic [1:0] ae_axi_arburst;
-    assign attn_axi_arburst=hc_busy ? hc_axi_arburst[3] : wide_mvm ? mv_axi_arburst[3] : ae_axi_arburst;
     logic [5:0] ae_axi_arid;
-    assign attn_axi_arid=hc_busy ? hc_axi_arid[3] : wide_mvm ? mv_axi_arid[3] : ae_axi_arid;
     logic [3:0] ae_axi_arcache;
-    assign attn_axi_arcache=hc_busy ? hc_axi_arcache[3] : wide_mvm ? mv_axi_arcache[3] : ae_axi_arcache;
     logic [2:0] ae_axi_arprot;
-    assign attn_axi_arprot=hc_busy ? hc_axi_arprot[3] : wide_mvm ? mv_axi_arprot[3] : ae_axi_arprot;
     logic ae_axi_arlock;
-    assign attn_axi_arlock=hc_busy ? hc_axi_arlock[3] : wide_mvm ? mv_axi_arlock[3] : ae_axi_arlock;
     logic [3:0] ae_axi_arqos;
-    assign attn_axi_arqos=hc_busy ? hc_axi_arqos[3] : wide_mvm ? mv_axi_arqos[3] : ae_axi_arqos;
     logic ae_axi_arvalid;
-    assign attn_axi_arvalid=hc_busy ? hc_axi_arvalid[3] : wide_mvm ? mv_axi_arvalid[3] : ae_axi_arvalid;
     logic ae_axi_rready;
-    assign attn_axi_rready=hc_busy ? hc_axi_rready[3] : wide_mvm ? mv_axi_rready[3] : ae_axi_rready;
     logic [39:0] ae_axi_awaddr;
-    assign attn_axi_awaddr=hc_busy ? hc_axi_awaddr[3] : wide_mvm ? mv_axi_awaddr[3] : ae_axi_awaddr;
     logic [7:0] ae_axi_awlen;
-    assign attn_axi_awlen=hc_busy ? hc_axi_awlen[3] : wide_mvm ? mv_axi_awlen[3] : ae_axi_awlen;
     logic [2:0] ae_axi_awsize;
-    assign attn_axi_awsize=hc_busy ? hc_axi_awsize[3] : wide_mvm ? mv_axi_awsize[3] : ae_axi_awsize;
     logic [1:0] ae_axi_awburst;
-    assign attn_axi_awburst=hc_busy ? hc_axi_awburst[3] : wide_mvm ? mv_axi_awburst[3] : ae_axi_awburst;
     logic [5:0] ae_axi_awid;
-    assign attn_axi_awid=hc_busy ? hc_axi_awid[3] : wide_mvm ? mv_axi_awid[3] : ae_axi_awid;
     logic [3:0] ae_axi_awcache;
-    assign attn_axi_awcache=hc_busy ? hc_axi_awcache[3] : wide_mvm ? mv_axi_awcache[3] : ae_axi_awcache;
     logic [2:0] ae_axi_awprot;
-    assign attn_axi_awprot=hc_busy ? hc_axi_awprot[3] : wide_mvm ? mv_axi_awprot[3] : ae_axi_awprot;
     logic ae_axi_awlock;
-    assign attn_axi_awlock=hc_busy ? hc_axi_awlock[3] : wide_mvm ? mv_axi_awlock[3] : ae_axi_awlock;
     logic [3:0] ae_axi_awqos;
-    assign attn_axi_awqos=hc_busy ? hc_axi_awqos[3] : wide_mvm ? mv_axi_awqos[3] : ae_axi_awqos;
     logic ae_axi_awvalid;
-    assign attn_axi_awvalid=hc_busy ? hc_axi_awvalid[3] : wide_mvm ? mv_axi_awvalid[3] : ae_axi_awvalid;
     logic [127:0] ae_axi_wdata;
-    assign attn_axi_wdata=hc_busy ? hc_axi_wdata[3] : wide_mvm ? mv_axi_wdata[3] : ae_axi_wdata;
     logic [15:0] ae_axi_wstrb;
-    assign attn_axi_wstrb=hc_busy ? hc_axi_wstrb[3] : wide_mvm ? mv_axi_wstrb[3] : ae_axi_wstrb;
     logic ae_axi_wlast;
-    assign attn_axi_wlast=hc_busy ? hc_axi_wlast[3] : wide_mvm ? mv_axi_wlast[3] : ae_axi_wlast;
     logic ae_axi_wvalid;
-    assign attn_axi_wvalid=hc_busy ? hc_axi_wvalid[3] : wide_mvm ? mv_axi_wvalid[3] : ae_axi_wvalid;
     logic ae_axi_bready;
-    assign attn_axi_bready=hc_busy ? hc_axi_bready[3] : wide_mvm ? mv_axi_bready[3] : ae_axi_bready;
     logic ae_axi_arready;
-    assign ae_axi_arready=attn_axi_arready && !wide_mvm && !hc_busy;
     logic [127:0] ae_axi_rdata;
-    assign ae_axi_rdata=attn_axi_rdata;
     logic [1:0] ae_axi_rresp;
-    assign ae_axi_rresp=attn_axi_rresp;
     logic [5:0] ae_axi_rid;
-    assign ae_axi_rid=attn_axi_rid;
     logic ae_axi_rlast;
-    assign ae_axi_rlast=attn_axi_rlast;
     logic ae_axi_rvalid;
-    assign ae_axi_rvalid=attn_axi_rvalid && !wide_mvm && !hc_busy;
     logic ae_axi_awready;
-    assign ae_axi_awready=attn_axi_awready && !wide_mvm && !hc_busy;
     logic ae_axi_wready;
-    assign ae_axi_wready=attn_axi_wready && !wide_mvm && !hc_busy;
     logic [1:0] ae_axi_bresp;
-    assign ae_axi_bresp=attn_axi_bresp;
     logic [5:0] ae_axi_bid;
-    assign ae_axi_bid=attn_axi_bid;
     logic ae_axi_bvalid;
-    assign ae_axi_bvalid=attn_axi_bvalid && !wide_mvm && !hc_busy;
-    assign mv_axi_arready[2]=vec_axi_arready && wide_mvm && !hc_busy;
-    assign mv_axi_rdata[2]=vec_axi_rdata;
-    assign mv_axi_rresp[2]=vec_axi_rresp;
-    assign mv_axi_rid[2]=vec_axi_rid;
-    assign mv_axi_rlast[2]=vec_axi_rlast;
-    assign mv_axi_rvalid[2]=vec_axi_rvalid && wide_mvm && !hc_busy;
-    assign mv_axi_awready[2]=vec_axi_awready && wide_mvm && !hc_busy;
-    assign mv_axi_wready[2]=vec_axi_wready && wide_mvm && !hc_busy;
-    assign mv_axi_bresp[2]=vec_axi_bresp;
-    assign mv_axi_bid[2]=vec_axi_bid;
-    assign mv_axi_bvalid[2]=vec_axi_bvalid && wide_mvm && !hc_busy;
-    assign hc_axi_arready[3]=attn_axi_arready && hc_busy;
-    assign hc_axi_rdata[3]=attn_axi_rdata;
-    assign hc_axi_rresp[3]=attn_axi_rresp;
-    assign hc_axi_rid[3]=attn_axi_rid;
-    assign hc_axi_rlast[3]=attn_axi_rlast;
-    assign hc_axi_rvalid[3]=attn_axi_rvalid && hc_busy;
-    assign hc_axi_awready[3]=attn_axi_awready && hc_busy;
-    assign hc_axi_wready[3]=attn_axi_wready && hc_busy;
-    assign hc_axi_bresp[3]=attn_axi_bresp;
-    assign hc_axi_bid[3]=attn_axi_bid;
-    assign hc_axi_bvalid[3]=attn_axi_bvalid && hc_busy;
-    assign mv_axi_arready[3]=attn_axi_arready && wide_mvm && !hc_busy;
-    assign mv_axi_rdata[3]=attn_axi_rdata;
-    assign mv_axi_rresp[3]=attn_axi_rresp;
-    assign mv_axi_rid[3]=attn_axi_rid;
-    assign mv_axi_rlast[3]=attn_axi_rlast;
-    assign mv_axi_rvalid[3]=attn_axi_rvalid && wide_mvm && !hc_busy;
-    assign mv_axi_awready[3]=attn_axi_awready && wide_mvm && !hc_busy;
-    assign mv_axi_wready[3]=attn_axi_wready && wide_mvm && !hc_busy;
-    assign mv_axi_bresp[3]=attn_axi_bresp;
-    assign mv_axi_bid[3]=attn_axi_bid;
-    assign mv_axi_bvalid[3]=attn_axi_bvalid && wide_mvm && !hc_busy;
     for(genvar p=MVM_PORTS;p<4;p++) begin : unused_projection_ports
         assign mv_axi_araddr[p]='0;
         assign mv_axi_arlen[p]='0;
@@ -854,90 +693,42 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     wire vec_ack = write_execute && awaddr == 16'h0338 && wstrb[0] && wdata[0];
     // HP2 belongs to the head until all four children drain; otherwise vector DMA.
     logic [39:0] ve_axi_araddr;
-    assign vec_axi_araddr=hc_busy ? hc_axi_araddr[2] : wide_mvm ? mv_axi_araddr[2] : ve_axi_araddr;
     logic [7:0] ve_axi_arlen;
-    assign vec_axi_arlen=hc_busy ? hc_axi_arlen[2] : wide_mvm ? mv_axi_arlen[2] : ve_axi_arlen;
     logic [2:0] ve_axi_arsize;
-    assign vec_axi_arsize=hc_busy ? hc_axi_arsize[2] : wide_mvm ? mv_axi_arsize[2] : ve_axi_arsize;
     logic [1:0] ve_axi_arburst;
-    assign vec_axi_arburst=hc_busy ? hc_axi_arburst[2] : wide_mvm ? mv_axi_arburst[2] : ve_axi_arburst;
     logic [5:0] ve_axi_arid;
-    assign vec_axi_arid=hc_busy ? hc_axi_arid[2] : wide_mvm ? mv_axi_arid[2] : ve_axi_arid;
     logic [3:0] ve_axi_arcache;
-    assign vec_axi_arcache=hc_busy ? hc_axi_arcache[2] : wide_mvm ? mv_axi_arcache[2] : ve_axi_arcache;
     logic [2:0] ve_axi_arprot;
-    assign vec_axi_arprot=hc_busy ? hc_axi_arprot[2] : wide_mvm ? mv_axi_arprot[2] : ve_axi_arprot;
     logic ve_axi_arlock;
-    assign vec_axi_arlock=hc_busy ? hc_axi_arlock[2] : wide_mvm ? mv_axi_arlock[2] : ve_axi_arlock;
     logic [3:0] ve_axi_arqos;
-    assign vec_axi_arqos=hc_busy ? hc_axi_arqos[2] : wide_mvm ? mv_axi_arqos[2] : ve_axi_arqos;
     logic ve_axi_arvalid;
-    assign vec_axi_arvalid=hc_busy ? hc_axi_arvalid[2] : wide_mvm ? mv_axi_arvalid[2] : ve_axi_arvalid;
     logic ve_axi_arready;
-    assign hc_axi_arready[2]=vec_axi_arready && hc_busy;
-    assign ve_axi_arready=vec_axi_arready && !hc_busy && !wide_mvm;
     logic [127:0] ve_axi_rdata;
-    assign hc_axi_rdata[2]=vec_axi_rdata;
-    assign ve_axi_rdata=vec_axi_rdata;
     logic [1:0] ve_axi_rresp;
-    assign hc_axi_rresp[2]=vec_axi_rresp;
-    assign ve_axi_rresp=vec_axi_rresp;
     logic [5:0] ve_axi_rid;
-    assign hc_axi_rid[2]=vec_axi_rid;
-    assign ve_axi_rid=vec_axi_rid;
     logic ve_axi_rlast;
-    assign hc_axi_rlast[2]=vec_axi_rlast;
-    assign ve_axi_rlast=vec_axi_rlast;
     logic ve_axi_rvalid;
-    assign hc_axi_rvalid[2]=vec_axi_rvalid && hc_busy;
-    assign ve_axi_rvalid=vec_axi_rvalid && !hc_busy && !wide_mvm;
     logic ve_axi_rready;
-    assign vec_axi_rready=hc_busy ? hc_axi_rready[2] : wide_mvm ? mv_axi_rready[2] : ve_axi_rready;
     logic [39:0] ve_axi_awaddr;
-    assign vec_axi_awaddr=hc_busy ? hc_axi_awaddr[2] : wide_mvm ? mv_axi_awaddr[2] : ve_axi_awaddr;
     logic [7:0] ve_axi_awlen;
-    assign vec_axi_awlen=hc_busy ? hc_axi_awlen[2] : wide_mvm ? mv_axi_awlen[2] : ve_axi_awlen;
     logic [2:0] ve_axi_awsize;
-    assign vec_axi_awsize=hc_busy ? hc_axi_awsize[2] : wide_mvm ? mv_axi_awsize[2] : ve_axi_awsize;
     logic [1:0] ve_axi_awburst;
-    assign vec_axi_awburst=hc_busy ? hc_axi_awburst[2] : wide_mvm ? mv_axi_awburst[2] : ve_axi_awburst;
     logic [5:0] ve_axi_awid;
-    assign vec_axi_awid=hc_busy ? hc_axi_awid[2] : wide_mvm ? mv_axi_awid[2] : ve_axi_awid;
     logic [3:0] ve_axi_awcache;
-    assign vec_axi_awcache=hc_busy ? hc_axi_awcache[2] : wide_mvm ? mv_axi_awcache[2] : ve_axi_awcache;
     logic [2:0] ve_axi_awprot;
-    assign vec_axi_awprot=hc_busy ? hc_axi_awprot[2] : wide_mvm ? mv_axi_awprot[2] : ve_axi_awprot;
     logic ve_axi_awlock;
-    assign vec_axi_awlock=hc_busy ? hc_axi_awlock[2] : wide_mvm ? mv_axi_awlock[2] : ve_axi_awlock;
     logic [3:0] ve_axi_awqos;
-    assign vec_axi_awqos=hc_busy ? hc_axi_awqos[2] : wide_mvm ? mv_axi_awqos[2] : ve_axi_awqos;
     logic ve_axi_awvalid;
-    assign vec_axi_awvalid=hc_busy ? hc_axi_awvalid[2] : wide_mvm ? mv_axi_awvalid[2] : ve_axi_awvalid;
     logic ve_axi_awready;
-    assign hc_axi_awready[2]=vec_axi_awready && hc_busy;
-    assign ve_axi_awready=vec_axi_awready && !hc_busy && !wide_mvm;
     logic [127:0] ve_axi_wdata;
-    assign vec_axi_wdata=hc_busy ? hc_axi_wdata[2] : wide_mvm ? mv_axi_wdata[2] : ve_axi_wdata;
     logic [15:0] ve_axi_wstrb;
-    assign vec_axi_wstrb=hc_busy ? hc_axi_wstrb[2] : wide_mvm ? mv_axi_wstrb[2] : ve_axi_wstrb;
     logic ve_axi_wlast;
-    assign vec_axi_wlast=hc_busy ? hc_axi_wlast[2] : wide_mvm ? mv_axi_wlast[2] : ve_axi_wlast;
     logic ve_axi_wvalid;
-    assign vec_axi_wvalid=hc_busy ? hc_axi_wvalid[2] : wide_mvm ? mv_axi_wvalid[2] : ve_axi_wvalid;
     logic ve_axi_wready;
-    assign hc_axi_wready[2]=vec_axi_wready && hc_busy;
-    assign ve_axi_wready=vec_axi_wready && !hc_busy && !wide_mvm;
     logic [1:0] ve_axi_bresp;
-    assign hc_axi_bresp[2]=vec_axi_bresp;
-    assign ve_axi_bresp=vec_axi_bresp;
     logic [5:0] ve_axi_bid;
-    assign hc_axi_bid[2]=vec_axi_bid;
-    assign ve_axi_bid=vec_axi_bid;
     logic ve_axi_bvalid;
-    assign hc_axi_bvalid[2]=vec_axi_bvalid && hc_busy;
-    assign ve_axi_bvalid=vec_axi_bvalid && !hc_busy && !wide_mvm;
     logic ve_axi_bready;
-    assign vec_axi_bready=hc_busy ? hc_axi_bready[2] : wide_mvm ? mv_axi_bready[2] : ve_axi_bready;
     vector_dma vec (
         .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : (vec_start && !hc_busy && !gc_owned && !wide_mvm)), .cmd_ready(vec_ready),
         .cmd_op(lc_busy ? lc_vec_op : wdata[3:1]), .cmd_length(lc_busy ? lc_vec_length : vec_length[15:0]), .cmd_epsilon(lc_busy ? lc_vec_epsilon : vec_epsilon),
@@ -1415,4 +1206,137 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
             end
         end
     end
+    // ------------------------------------------------------------------
+    // Physical-port ownership.
+    // phy_*[p] is one physical AXI master: 0 m_axi (HP0), 1 mvm_axi (HP1),
+    // 2 vec_axi (HP2), 3 attn_axi (HP3). Every port follows one rule:
+    //   requests:  LM head lane p while hc_busy, else matvec lane MV_LANE(p)
+    //              while that port is granted to the matvec, else the port's
+    //              own engine (lo_*[p]);
+    //   responses: valid/ready reach only the current owner, payload goes to all.
+    // The engines all use ID 0 and drain before busy drops, so switching on
+    // busy is safe; command gating elsewhere stops two owners being active.
+    // KV260 mapping: lanes 0 and 1 are crossed (HP0 carries lane 1), HP2/HP3
+    // are lent to lanes 2/3 only in the four-port matvec, and the own engines
+    // are DDR test, (matvec lane 0 again), vector, attention.
+    // ------------------------------------------------------------------
+    localparam integer PHY_PORTS=4;
+    logic [39:0] phy_araddr[PHY_PORTS],lo_araddr[PHY_PORTS];
+    logic [7:0] phy_arlen[PHY_PORTS],lo_arlen[PHY_PORTS];
+    logic [2:0] phy_arsize[PHY_PORTS],lo_arsize[PHY_PORTS];
+    logic [1:0] phy_arburst[PHY_PORTS],lo_arburst[PHY_PORTS];
+    logic [5:0] phy_arid[PHY_PORTS],lo_arid[PHY_PORTS];
+    logic [3:0] phy_arcache[PHY_PORTS],lo_arcache[PHY_PORTS];
+    logic [2:0] phy_arprot[PHY_PORTS],lo_arprot[PHY_PORTS];
+    logic phy_arlock[PHY_PORTS],lo_arlock[PHY_PORTS];
+    logic [3:0] phy_arqos[PHY_PORTS],lo_arqos[PHY_PORTS];
+    logic phy_arvalid[PHY_PORTS],lo_arvalid[PHY_PORTS];
+    logic phy_rready[PHY_PORTS],lo_rready[PHY_PORTS];
+    logic [39:0] phy_awaddr[PHY_PORTS],lo_awaddr[PHY_PORTS];
+    logic [7:0] phy_awlen[PHY_PORTS],lo_awlen[PHY_PORTS];
+    logic [2:0] phy_awsize[PHY_PORTS],lo_awsize[PHY_PORTS];
+    logic [1:0] phy_awburst[PHY_PORTS],lo_awburst[PHY_PORTS];
+    logic [5:0] phy_awid[PHY_PORTS],lo_awid[PHY_PORTS];
+    logic [3:0] phy_awcache[PHY_PORTS],lo_awcache[PHY_PORTS];
+    logic [2:0] phy_awprot[PHY_PORTS],lo_awprot[PHY_PORTS];
+    logic phy_awlock[PHY_PORTS],lo_awlock[PHY_PORTS];
+    logic [3:0] phy_awqos[PHY_PORTS],lo_awqos[PHY_PORTS];
+    logic phy_awvalid[PHY_PORTS],lo_awvalid[PHY_PORTS];
+    logic [127:0] phy_wdata[PHY_PORTS],lo_wdata[PHY_PORTS];
+    logic [15:0] phy_wstrb[PHY_PORTS],lo_wstrb[PHY_PORTS];
+    logic phy_wlast[PHY_PORTS],lo_wlast[PHY_PORTS];
+    logic phy_wvalid[PHY_PORTS],lo_wvalid[PHY_PORTS];
+    logic phy_bready[PHY_PORTS],lo_bready[PHY_PORTS];
+    logic [127:0] phy_rdata[PHY_PORTS],lo_rdata[PHY_PORTS];
+    logic [1:0] phy_rresp[PHY_PORTS],lo_rresp[PHY_PORTS];
+    logic [5:0] phy_rid[PHY_PORTS],lo_rid[PHY_PORTS];
+    logic phy_rlast[PHY_PORTS],lo_rlast[PHY_PORTS];
+    logic [1:0] phy_bresp[PHY_PORTS],lo_bresp[PHY_PORTS];
+    logic [5:0] phy_bid[PHY_PORTS],lo_bid[PHY_PORTS];
+    logic phy_arready[PHY_PORTS],lo_arready[PHY_PORTS];
+    logic phy_rvalid[PHY_PORTS],lo_rvalid[PHY_PORTS];
+    logic phy_awready[PHY_PORTS],lo_awready[PHY_PORTS];
+    logic phy_wready[PHY_PORTS],lo_wready[PHY_PORTS];
+    logic phy_bvalid[PHY_PORTS],lo_bvalid[PHY_PORTS];
+    for(genvar p=0;p<PHY_PORTS;p++) begin : port
+        localparam integer LANE=p==0 ? 1 : p==1 ? 0 : p;
+        wire grant=p<2 ? mvm_busy : wide_mvm;
+        assign phy_araddr[p]=hc_busy ? hc_axi_araddr[p] : grant ? mv_axi_araddr[LANE] : lo_araddr[p];
+        assign phy_arlen[p]=hc_busy ? hc_axi_arlen[p] : grant ? mv_axi_arlen[LANE] : lo_arlen[p];
+        assign phy_arsize[p]=hc_busy ? hc_axi_arsize[p] : grant ? mv_axi_arsize[LANE] : lo_arsize[p];
+        assign phy_arburst[p]=hc_busy ? hc_axi_arburst[p] : grant ? mv_axi_arburst[LANE] : lo_arburst[p];
+        assign phy_arid[p]=hc_busy ? hc_axi_arid[p] : grant ? mv_axi_arid[LANE] : lo_arid[p];
+        assign phy_arcache[p]=hc_busy ? hc_axi_arcache[p] : grant ? mv_axi_arcache[LANE] : lo_arcache[p];
+        assign phy_arprot[p]=hc_busy ? hc_axi_arprot[p] : grant ? mv_axi_arprot[LANE] : lo_arprot[p];
+        assign phy_arlock[p]=hc_busy ? hc_axi_arlock[p] : grant ? mv_axi_arlock[LANE] : lo_arlock[p];
+        assign phy_arqos[p]=hc_busy ? hc_axi_arqos[p] : grant ? mv_axi_arqos[LANE] : lo_arqos[p];
+        assign phy_arvalid[p]=hc_busy ? hc_axi_arvalid[p] : grant ? mv_axi_arvalid[LANE] : lo_arvalid[p];
+        assign phy_rready[p]=hc_busy ? hc_axi_rready[p] : grant ? mv_axi_rready[LANE] : lo_rready[p];
+        assign phy_awaddr[p]=hc_busy ? hc_axi_awaddr[p] : grant ? mv_axi_awaddr[LANE] : lo_awaddr[p];
+        assign phy_awlen[p]=hc_busy ? hc_axi_awlen[p] : grant ? mv_axi_awlen[LANE] : lo_awlen[p];
+        assign phy_awsize[p]=hc_busy ? hc_axi_awsize[p] : grant ? mv_axi_awsize[LANE] : lo_awsize[p];
+        assign phy_awburst[p]=hc_busy ? hc_axi_awburst[p] : grant ? mv_axi_awburst[LANE] : lo_awburst[p];
+        assign phy_awid[p]=hc_busy ? hc_axi_awid[p] : grant ? mv_axi_awid[LANE] : lo_awid[p];
+        assign phy_awcache[p]=hc_busy ? hc_axi_awcache[p] : grant ? mv_axi_awcache[LANE] : lo_awcache[p];
+        assign phy_awprot[p]=hc_busy ? hc_axi_awprot[p] : grant ? mv_axi_awprot[LANE] : lo_awprot[p];
+        assign phy_awlock[p]=hc_busy ? hc_axi_awlock[p] : grant ? mv_axi_awlock[LANE] : lo_awlock[p];
+        assign phy_awqos[p]=hc_busy ? hc_axi_awqos[p] : grant ? mv_axi_awqos[LANE] : lo_awqos[p];
+        assign phy_awvalid[p]=hc_busy ? hc_axi_awvalid[p] : grant ? mv_axi_awvalid[LANE] : lo_awvalid[p];
+        assign phy_wdata[p]=hc_busy ? hc_axi_wdata[p] : grant ? mv_axi_wdata[LANE] : lo_wdata[p];
+        assign phy_wstrb[p]=hc_busy ? hc_axi_wstrb[p] : grant ? mv_axi_wstrb[LANE] : lo_wstrb[p];
+        assign phy_wlast[p]=hc_busy ? hc_axi_wlast[p] : grant ? mv_axi_wlast[LANE] : lo_wlast[p];
+        assign phy_wvalid[p]=hc_busy ? hc_axi_wvalid[p] : grant ? mv_axi_wvalid[LANE] : lo_wvalid[p];
+        assign phy_bready[p]=hc_busy ? hc_axi_bready[p] : grant ? mv_axi_bready[LANE] : lo_bready[p];
+        assign hc_axi_arready[p]=phy_arready[p] && hc_busy;
+        assign mv_axi_arready[LANE]=phy_arready[p] && grant && !hc_busy;
+        assign lo_arready[p]=phy_arready[p] && !hc_busy && !grant;
+        assign hc_axi_rvalid[p]=phy_rvalid[p] && hc_busy;
+        assign mv_axi_rvalid[LANE]=phy_rvalid[p] && grant && !hc_busy;
+        assign lo_rvalid[p]=phy_rvalid[p] && !hc_busy && !grant;
+        assign hc_axi_awready[p]=phy_awready[p] && hc_busy;
+        assign mv_axi_awready[LANE]=phy_awready[p] && grant && !hc_busy;
+        assign lo_awready[p]=phy_awready[p] && !hc_busy && !grant;
+        assign hc_axi_wready[p]=phy_wready[p] && hc_busy;
+        assign mv_axi_wready[LANE]=phy_wready[p] && grant && !hc_busy;
+        assign lo_wready[p]=phy_wready[p] && !hc_busy && !grant;
+        assign hc_axi_bvalid[p]=phy_bvalid[p] && hc_busy;
+        assign mv_axi_bvalid[LANE]=phy_bvalid[p] && grant && !hc_busy;
+        assign lo_bvalid[p]=phy_bvalid[p] && !hc_busy && !grant;
+        assign hc_axi_rdata[p]=phy_rdata[p];
+        assign mv_axi_rdata[LANE]=phy_rdata[p];
+        assign lo_rdata[p]=phy_rdata[p];
+        assign hc_axi_rresp[p]=phy_rresp[p];
+        assign mv_axi_rresp[LANE]=phy_rresp[p];
+        assign lo_rresp[p]=phy_rresp[p];
+        assign hc_axi_rid[p]=phy_rid[p];
+        assign mv_axi_rid[LANE]=phy_rid[p];
+        assign lo_rid[p]=phy_rid[p];
+        assign hc_axi_rlast[p]=phy_rlast[p];
+        assign mv_axi_rlast[LANE]=phy_rlast[p];
+        assign lo_rlast[p]=phy_rlast[p];
+        assign hc_axi_bresp[p]=phy_bresp[p];
+        assign mv_axi_bresp[LANE]=phy_bresp[p];
+        assign lo_bresp[p]=phy_bresp[p];
+        assign hc_axi_bid[p]=phy_bid[p];
+        assign mv_axi_bid[LANE]=phy_bid[p];
+        assign lo_bid[p]=phy_bid[p];
+    end
+    // The named top-level masters are the physical ports, one to one.
+    assign m_axi_araddr=phy_araddr[0]; assign m_axi_arlen=phy_arlen[0]; assign m_axi_arsize=phy_arsize[0]; assign m_axi_arburst=phy_arburst[0]; assign m_axi_arid=phy_arid[0]; assign m_axi_arcache=phy_arcache[0]; assign m_axi_arprot=phy_arprot[0]; assign m_axi_arlock=phy_arlock[0]; assign m_axi_arqos=phy_arqos[0]; assign m_axi_arvalid=phy_arvalid[0]; assign m_axi_rready=phy_rready[0]; assign m_axi_awaddr=phy_awaddr[0]; assign m_axi_awlen=phy_awlen[0]; assign m_axi_awsize=phy_awsize[0]; assign m_axi_awburst=phy_awburst[0]; assign m_axi_awid=phy_awid[0]; assign m_axi_awcache=phy_awcache[0]; assign m_axi_awprot=phy_awprot[0]; assign m_axi_awlock=phy_awlock[0]; assign m_axi_awqos=phy_awqos[0]; assign m_axi_awvalid=phy_awvalid[0]; assign m_axi_wdata=phy_wdata[0]; assign m_axi_wstrb=phy_wstrb[0]; assign m_axi_wlast=phy_wlast[0]; assign m_axi_wvalid=phy_wvalid[0]; assign m_axi_bready=phy_bready[0];
+    assign phy_arready[0]=m_axi_arready; assign phy_rvalid[0]=m_axi_rvalid; assign phy_awready[0]=m_axi_awready; assign phy_wready[0]=m_axi_wready; assign phy_bvalid[0]=m_axi_bvalid; assign phy_rdata[0]=m_axi_rdata; assign phy_rresp[0]=m_axi_rresp; assign phy_rid[0]=m_axi_rid; assign phy_rlast[0]=m_axi_rlast; assign phy_bresp[0]=m_axi_bresp; assign phy_bid[0]=m_axi_bid;
+    assign mvm_axi_araddr=phy_araddr[1]; assign mvm_axi_arlen=phy_arlen[1]; assign mvm_axi_arsize=phy_arsize[1]; assign mvm_axi_arburst=phy_arburst[1]; assign mvm_axi_arid=phy_arid[1]; assign mvm_axi_arcache=phy_arcache[1]; assign mvm_axi_arprot=phy_arprot[1]; assign mvm_axi_arlock=phy_arlock[1]; assign mvm_axi_arqos=phy_arqos[1]; assign mvm_axi_arvalid=phy_arvalid[1]; assign mvm_axi_rready=phy_rready[1]; assign mvm_axi_awaddr=phy_awaddr[1]; assign mvm_axi_awlen=phy_awlen[1]; assign mvm_axi_awsize=phy_awsize[1]; assign mvm_axi_awburst=phy_awburst[1]; assign mvm_axi_awid=phy_awid[1]; assign mvm_axi_awcache=phy_awcache[1]; assign mvm_axi_awprot=phy_awprot[1]; assign mvm_axi_awlock=phy_awlock[1]; assign mvm_axi_awqos=phy_awqos[1]; assign mvm_axi_awvalid=phy_awvalid[1]; assign mvm_axi_wdata=phy_wdata[1]; assign mvm_axi_wstrb=phy_wstrb[1]; assign mvm_axi_wlast=phy_wlast[1]; assign mvm_axi_wvalid=phy_wvalid[1]; assign mvm_axi_bready=phy_bready[1];
+    assign phy_arready[1]=mvm_axi_arready; assign phy_rvalid[1]=mvm_axi_rvalid; assign phy_awready[1]=mvm_axi_awready; assign phy_wready[1]=mvm_axi_wready; assign phy_bvalid[1]=mvm_axi_bvalid; assign phy_rdata[1]=mvm_axi_rdata; assign phy_rresp[1]=mvm_axi_rresp; assign phy_rid[1]=mvm_axi_rid; assign phy_rlast[1]=mvm_axi_rlast; assign phy_bresp[1]=mvm_axi_bresp; assign phy_bid[1]=mvm_axi_bid;
+    assign vec_axi_araddr=phy_araddr[2]; assign vec_axi_arlen=phy_arlen[2]; assign vec_axi_arsize=phy_arsize[2]; assign vec_axi_arburst=phy_arburst[2]; assign vec_axi_arid=phy_arid[2]; assign vec_axi_arcache=phy_arcache[2]; assign vec_axi_arprot=phy_arprot[2]; assign vec_axi_arlock=phy_arlock[2]; assign vec_axi_arqos=phy_arqos[2]; assign vec_axi_arvalid=phy_arvalid[2]; assign vec_axi_rready=phy_rready[2]; assign vec_axi_awaddr=phy_awaddr[2]; assign vec_axi_awlen=phy_awlen[2]; assign vec_axi_awsize=phy_awsize[2]; assign vec_axi_awburst=phy_awburst[2]; assign vec_axi_awid=phy_awid[2]; assign vec_axi_awcache=phy_awcache[2]; assign vec_axi_awprot=phy_awprot[2]; assign vec_axi_awlock=phy_awlock[2]; assign vec_axi_awqos=phy_awqos[2]; assign vec_axi_awvalid=phy_awvalid[2]; assign vec_axi_wdata=phy_wdata[2]; assign vec_axi_wstrb=phy_wstrb[2]; assign vec_axi_wlast=phy_wlast[2]; assign vec_axi_wvalid=phy_wvalid[2]; assign vec_axi_bready=phy_bready[2];
+    assign phy_arready[2]=vec_axi_arready; assign phy_rvalid[2]=vec_axi_rvalid; assign phy_awready[2]=vec_axi_awready; assign phy_wready[2]=vec_axi_wready; assign phy_bvalid[2]=vec_axi_bvalid; assign phy_rdata[2]=vec_axi_rdata; assign phy_rresp[2]=vec_axi_rresp; assign phy_rid[2]=vec_axi_rid; assign phy_rlast[2]=vec_axi_rlast; assign phy_bresp[2]=vec_axi_bresp; assign phy_bid[2]=vec_axi_bid;
+    assign attn_axi_araddr=phy_araddr[3]; assign attn_axi_arlen=phy_arlen[3]; assign attn_axi_arsize=phy_arsize[3]; assign attn_axi_arburst=phy_arburst[3]; assign attn_axi_arid=phy_arid[3]; assign attn_axi_arcache=phy_arcache[3]; assign attn_axi_arprot=phy_arprot[3]; assign attn_axi_arlock=phy_arlock[3]; assign attn_axi_arqos=phy_arqos[3]; assign attn_axi_arvalid=phy_arvalid[3]; assign attn_axi_rready=phy_rready[3]; assign attn_axi_awaddr=phy_awaddr[3]; assign attn_axi_awlen=phy_awlen[3]; assign attn_axi_awsize=phy_awsize[3]; assign attn_axi_awburst=phy_awburst[3]; assign attn_axi_awid=phy_awid[3]; assign attn_axi_awcache=phy_awcache[3]; assign attn_axi_awprot=phy_awprot[3]; assign attn_axi_awlock=phy_awlock[3]; assign attn_axi_awqos=phy_awqos[3]; assign attn_axi_awvalid=phy_awvalid[3]; assign attn_axi_wdata=phy_wdata[3]; assign attn_axi_wstrb=phy_wstrb[3]; assign attn_axi_wlast=phy_wlast[3]; assign attn_axi_wvalid=phy_wvalid[3]; assign attn_axi_bready=phy_bready[3];
+    assign phy_arready[3]=attn_axi_arready; assign phy_rvalid[3]=attn_axi_rvalid; assign phy_awready[3]=attn_axi_awready; assign phy_wready[3]=attn_axi_wready; assign phy_bvalid[3]=attn_axi_bvalid; assign phy_rdata[3]=attn_axi_rdata; assign phy_rresp[3]=attn_axi_rresp; assign phy_rid[3]=attn_axi_rid; assign phy_rlast[3]=attn_axi_rlast; assign phy_bresp[3]=attn_axi_bresp; assign phy_bid[3]=attn_axi_bid;
+    // Each port's own engine. HP1 has none: it carries matvec lane 0's requests
+    // even when the matvec is idle, exactly as before, and its lo responses are unused.
+    assign lo_araddr[0]=dd_axi_araddr; assign lo_arlen[0]=dd_axi_arlen; assign lo_arsize[0]=dd_axi_arsize; assign lo_arburst[0]=dd_axi_arburst; assign lo_arid[0]=dd_axi_arid; assign lo_arcache[0]=dd_axi_arcache; assign lo_arprot[0]=dd_axi_arprot; assign lo_arlock[0]=dd_axi_arlock; assign lo_arqos[0]=dd_axi_arqos; assign lo_arvalid[0]=dd_axi_arvalid; assign lo_rready[0]=dd_axi_rready; assign lo_awaddr[0]=dd_axi_awaddr; assign lo_awlen[0]=dd_axi_awlen; assign lo_awsize[0]=dd_axi_awsize; assign lo_awburst[0]=dd_axi_awburst; assign lo_awid[0]=dd_axi_awid; assign lo_awcache[0]=dd_axi_awcache; assign lo_awprot[0]=dd_axi_awprot; assign lo_awlock[0]=dd_axi_awlock; assign lo_awqos[0]=dd_axi_awqos; assign lo_awvalid[0]=dd_axi_awvalid; assign lo_wdata[0]=dd_axi_wdata; assign lo_wstrb[0]=dd_axi_wstrb; assign lo_wlast[0]=dd_axi_wlast; assign lo_wvalid[0]=dd_axi_wvalid; assign lo_bready[0]=dd_axi_bready;
+    assign dd_axi_arready=lo_arready[0]; assign dd_axi_rvalid=lo_rvalid[0]; assign dd_axi_awready=lo_awready[0]; assign dd_axi_wready=lo_wready[0]; assign dd_axi_bvalid=lo_bvalid[0]; assign dd_axi_rdata=lo_rdata[0]; assign dd_axi_rresp=lo_rresp[0]; assign dd_axi_rid=lo_rid[0]; assign dd_axi_rlast=lo_rlast[0]; assign dd_axi_bresp=lo_bresp[0]; assign dd_axi_bid=lo_bid[0];
+    assign lo_araddr[2]=ve_axi_araddr; assign lo_arlen[2]=ve_axi_arlen; assign lo_arsize[2]=ve_axi_arsize; assign lo_arburst[2]=ve_axi_arburst; assign lo_arid[2]=ve_axi_arid; assign lo_arcache[2]=ve_axi_arcache; assign lo_arprot[2]=ve_axi_arprot; assign lo_arlock[2]=ve_axi_arlock; assign lo_arqos[2]=ve_axi_arqos; assign lo_arvalid[2]=ve_axi_arvalid; assign lo_rready[2]=ve_axi_rready; assign lo_awaddr[2]=ve_axi_awaddr; assign lo_awlen[2]=ve_axi_awlen; assign lo_awsize[2]=ve_axi_awsize; assign lo_awburst[2]=ve_axi_awburst; assign lo_awid[2]=ve_axi_awid; assign lo_awcache[2]=ve_axi_awcache; assign lo_awprot[2]=ve_axi_awprot; assign lo_awlock[2]=ve_axi_awlock; assign lo_awqos[2]=ve_axi_awqos; assign lo_awvalid[2]=ve_axi_awvalid; assign lo_wdata[2]=ve_axi_wdata; assign lo_wstrb[2]=ve_axi_wstrb; assign lo_wlast[2]=ve_axi_wlast; assign lo_wvalid[2]=ve_axi_wvalid; assign lo_bready[2]=ve_axi_bready;
+    assign ve_axi_arready=lo_arready[2]; assign ve_axi_rvalid=lo_rvalid[2]; assign ve_axi_awready=lo_awready[2]; assign ve_axi_wready=lo_wready[2]; assign ve_axi_bvalid=lo_bvalid[2]; assign ve_axi_rdata=lo_rdata[2]; assign ve_axi_rresp=lo_rresp[2]; assign ve_axi_rid=lo_rid[2]; assign ve_axi_rlast=lo_rlast[2]; assign ve_axi_bresp=lo_bresp[2]; assign ve_axi_bid=lo_bid[2];
+    assign lo_araddr[3]=ae_axi_araddr; assign lo_arlen[3]=ae_axi_arlen; assign lo_arsize[3]=ae_axi_arsize; assign lo_arburst[3]=ae_axi_arburst; assign lo_arid[3]=ae_axi_arid; assign lo_arcache[3]=ae_axi_arcache; assign lo_arprot[3]=ae_axi_arprot; assign lo_arlock[3]=ae_axi_arlock; assign lo_arqos[3]=ae_axi_arqos; assign lo_arvalid[3]=ae_axi_arvalid; assign lo_rready[3]=ae_axi_rready; assign lo_awaddr[3]=ae_axi_awaddr; assign lo_awlen[3]=ae_axi_awlen; assign lo_awsize[3]=ae_axi_awsize; assign lo_awburst[3]=ae_axi_awburst; assign lo_awid[3]=ae_axi_awid; assign lo_awcache[3]=ae_axi_awcache; assign lo_awprot[3]=ae_axi_awprot; assign lo_awlock[3]=ae_axi_awlock; assign lo_awqos[3]=ae_axi_awqos; assign lo_awvalid[3]=ae_axi_awvalid; assign lo_wdata[3]=ae_axi_wdata; assign lo_wstrb[3]=ae_axi_wstrb; assign lo_wlast[3]=ae_axi_wlast; assign lo_wvalid[3]=ae_axi_wvalid; assign lo_bready[3]=ae_axi_bready;
+    assign ae_axi_arready=lo_arready[3]; assign ae_axi_rvalid=lo_rvalid[3]; assign ae_axi_awready=lo_awready[3]; assign ae_axi_wready=lo_wready[3]; assign ae_axi_bvalid=lo_bvalid[3]; assign ae_axi_rdata=lo_rdata[3]; assign ae_axi_rresp=lo_rresp[3]; assign ae_axi_rid=lo_rid[3]; assign ae_axi_rlast=lo_rlast[3]; assign ae_axi_bresp=lo_bresp[3]; assign ae_axi_bid=lo_bid[3];
+    assign lo_araddr[1]=mv_axi_araddr[0]; assign lo_arlen[1]=mv_axi_arlen[0]; assign lo_arsize[1]=mv_axi_arsize[0]; assign lo_arburst[1]=mv_axi_arburst[0]; assign lo_arid[1]=mv_axi_arid[0]; assign lo_arcache[1]=mv_axi_arcache[0]; assign lo_arprot[1]=mv_axi_arprot[0]; assign lo_arlock[1]=mv_axi_arlock[0]; assign lo_arqos[1]=mv_axi_arqos[0]; assign lo_arvalid[1]=mv_axi_arvalid[0]; assign lo_rready[1]=mv_axi_rready[0]; assign lo_awaddr[1]=mv_axi_awaddr[0]; assign lo_awlen[1]=mv_axi_awlen[0]; assign lo_awsize[1]=mv_axi_awsize[0]; assign lo_awburst[1]=mv_axi_awburst[0]; assign lo_awid[1]=mv_axi_awid[0]; assign lo_awcache[1]=mv_axi_awcache[0]; assign lo_awprot[1]=mv_axi_awprot[0]; assign lo_awlock[1]=mv_axi_awlock[0]; assign lo_awqos[1]=mv_axi_awqos[0]; assign lo_awvalid[1]=mv_axi_awvalid[0]; assign lo_wdata[1]=mv_axi_wdata[0]; assign lo_wstrb[1]=mv_axi_wstrb[0]; assign lo_wlast[1]=mv_axi_wlast[0]; assign lo_wvalid[1]=mv_axi_wvalid[0]; assign lo_bready[1]=mv_axi_bready[0];
 endmodule
