@@ -22,6 +22,10 @@
 #   PROBE_IMPL       1 = also run opt/place/phys_opt/route after synthesis (off by default)
 #   PROBE_PBLOCK     pblock range for PROBE_IMPL, default SLR0 (all cells constrained)
 #   PROBE_WATCH      cell-name patterns; PROBE_IMPL reports the worst path through each
+#   PROBE_PRE_IMPL   Tcl file sourced after the pblock is made and before opt_design,
+#                    for floorplan or fanout experiments (the pblock is probe_pb)
+#   PROBE_STRATEGY   "explore" = Explore directives for place, phys_opt and route, plus a
+#                    post-route phys_opt (as Performance_ExplorePostRoutePhysOpt does)
 
 set root [file normalize [file join [file dirname [info script]] ..]]
 
@@ -188,8 +192,21 @@ resize_pblock probe_pb -add $pblock_range
 # re-add children of cells already in the pblock.
 add_cells_to_pblock probe_pb [get_cells] -clear_locs
 
+if {[info exists ::env(PROBE_PRE_IMPL)] && $::env(PROBE_PRE_IMPL) ne ""} {
+    puts "PROBE impl: sourcing $::env(PROBE_PRE_IMPL)"
+    source $::env(PROBE_PRE_IMPL)
+}
+set steps {opt {opt_design} place {place_design} physopt {phys_opt_design} route {route_design}}
+if {[info exists ::env(PROBE_STRATEGY)] && $::env(PROBE_STRATEGY) eq "explore"} {
+    set steps {opt {opt_design -directive Explore} place {place_design -directive Explore}
+               physopt {phys_opt_design -directive Explore}
+               route {route_design -directive Explore -tns_cleanup}
+               postroute {phys_opt_design -directive Explore}}
+    puts "PROBE impl: strategy explore"
+}
+
 set istart [clock seconds]
-foreach {step cmd} {opt {opt_design} place {place_design} physopt {phys_opt_design} route {route_design}} {
+foreach {step cmd} $steps {
     set t0 [clock seconds]
     if {[catch {eval $cmd} err]} {
         puts "PROBE FAIL: $step errored"
