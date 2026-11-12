@@ -42,21 +42,56 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
     wire [31:0] stride_next=RADIX3 ? 32'(radix3_groups)<<4 : 32'(command.cols)>>2;
     logic [31:0] stride,weight_bytes,activation_bytes,result_bytes,partition_rows,partition_weight_bytes;
     logic valid_q;
+    // The per-lane split is built over ENDS and VALIDATE, so DISPATCH only
+    // adds the base addresses. Doing all of it in DISPATCH was the worst
+    // routed path once the counter sums were registered.
+    logic [31:0] lane_start[PORTS],lane_weight[PORTS];
+    logic [15:0] lane_rows[PORTS];
+    logic [PORTS-1:0] lane_active;
     wire [31:0] activation_bytes_next=32'(command.cols)<<(command.int16 || command.bf16_input);
     wire [31:0] lanes=command.bf16_output ? 8 : 4;
     wire [31:0] output_beats=command.bf16_output ? (32'(command.rows)+7)>>3 : (32'(command.rows)+3)>>2;
     wire [31:0] partition_rows_next=PORTS==2 ?
         (32'(command.rows)>lanes ? ((32'(command.rows)>>1)+lanes-1)&~(lanes-1) : 32'(command.rows)) :
         ((output_beats+PORTS-1)/PORTS)*lanes;
+    // The counters are statistics, so they are summed through a registered
+    // tree: one register per lane, then sums of four lanes, then the total.
+    // Adding every lane in one cycle was the worst routed path at 16 lanes.
+    // FINISH waits for the tree to drain, so the totals are exact when done rises.
+    localparam integer GROUPS=(PORTS+3)/4;
+    logic [31:0] lane_reads[PORTS],lane_writes[PORTS],lane_wait[PORTS],lane_stalls[PORTS];
+    logic [31:0] group_reads[GROUPS],group_writes[GROUPS],group_wait[GROUPS],group_stalls[GROUPS];
+    logic [31:0] group_reads_next[GROUPS],group_writes_next[GROUPS],group_wait_next[GROUPS],group_stalls_next[GROUPS];
     logic [31:0] sum_reads,sum_writes,sum_wait,sum_stalls;
+    logic [1:0] drain;
     logic [8:0] child_error_union;
     always_comb begin
         sum_reads=0;sum_writes=0;sum_wait=0;sum_stalls=0;child_error_union=0;
+        for(integer g=0;g<GROUPS;g++) begin
+            group_reads_next[g]=0;group_writes_next[g]=0;group_wait_next[g]=0;group_stalls_next[g]=0;
+            sum_reads+=group_reads[g];sum_writes+=group_writes[g];
+            sum_wait+=group_wait[g];sum_stalls+=group_stalls[g];
+        end
         for(integer i=0;i<PORTS;i++) begin
-            if(launched[i]) begin
-                sum_reads+=child_read_beats[i];sum_writes+=child_write_beats[i];
-                sum_wait+=child_read_wait[i];sum_stalls+=child_compute_stalls[i];
-                if(child_done[i]) child_error_union|=child_errors[i];
+            group_reads_next[i/4]+=lane_reads[i];group_writes_next[i/4]+=lane_writes[i];
+            group_wait_next[i/4]+=lane_wait[i];group_stalls_next[i/4]+=lane_stalls[i];
+            if(launched[i] && child_done[i]) child_error_union|=child_errors[i];
+        end
+    end
+    always_ff @(posedge clk) begin
+        if(!resetn || (cmd_valid && cmd_ready)) begin
+            for(integer i=0;i<PORTS;i++) begin lane_reads[i]<=0;lane_writes[i]<=0;lane_wait[i]<=0;lane_stalls[i]<=0;end
+            for(integer g=0;g<GROUPS;g++) begin group_reads[g]<=0;group_writes[g]<=0;group_wait[g]<=0;group_stalls[g]<=0;end
+        end else if(busy) begin
+            for(integer i=0;i<PORTS;i++) begin
+                lane_reads[i]<=launched[i] ? child_read_beats[i] : 32'd0;
+                lane_writes[i]<=launched[i] ? child_write_beats[i] : 32'd0;
+                lane_wait[i]<=launched[i] ? child_read_wait[i] : 32'd0;
+                lane_stalls[i]<=launched[i] ? child_compute_stalls[i] : 32'd0;
+            end
+            for(integer g=0;g<GROUPS;g++) begin
+                group_reads[g]<=group_reads_next[g];group_writes[g]<=group_writes_next[g];
+                group_wait[g]<=group_wait_next[g];group_stalls[g]<=group_stalls_next[g];
             end
         end
     end
@@ -116,17 +151,27 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
                 we<={1'b0,command.weight_addr}+41'(weight_bytes);
                 re<={1'b0,command.result_addr}+41'(result_bytes);
                 se<={1'b0,command.scale_addr}+41'd16;
+                for(integer i=0;i<PORTS;i++) begin
+                    lane_start[i]<=i*partition_rows;
+                    lane_weight[i]<=i*partition_weight_bytes;
+                end
                 state<=VALIDATE;
-            end else if(state==VALIDATE) begin valid_q<=valid_command; state<=DISPATCH;
+            end else if(state==VALIDATE) begin
+                valid_q<=valid_command;
+                for(integer i=0;i<PORTS;i++) begin
+                    lane_active[i]<=lane_start[i]<command.rows;
+                    lane_rows[i]<=lane_start[i]>=command.rows ? 16'd0 :
+                        16'(i==PORTS-1 || (command.rows-lane_start[i])<partition_rows ? command.rows-lane_start[i] : partition_rows);
+                end
+                state<=DISPATCH;
             end else if(state==DISPATCH) begin
                 launched<=0;finished<=0;
                 for(integer i=0;i<PORTS;i++) begin
-                    enabled[i]<=i*partition_rows<command.rows;
-                    pending[i]<=i*partition_rows<command.rows;
-                    child_weight_addr[i]<=command.weight_addr+40'(i*partition_weight_bytes);
-                    child_result_addr[i]<=command.result_addr+40'(i*partition_rows*(command.bf16_output ? 2 : 4));
-                    child_rows[i]<=i*partition_rows>=command.rows ? 16'd0 :
-                        16'(i==PORTS-1 || (command.rows-i*partition_rows)<partition_rows ? command.rows-i*partition_rows : partition_rows);
+                    enabled[i]<=lane_active[i];
+                    pending[i]<=lane_active[i];
+                    child_weight_addr[i]<=command.weight_addr+40'(lane_weight[i]);
+                    child_result_addr[i]<=command.result_addr+40'(lane_start[i]<<(command.bf16_output ? 1 : 2));
+                    child_rows[i]<=lane_rows[i];
                 end
                 child_activation_addr<=command.activation_addr;child_scale_addr<=command.scale_addr;child_cols<=command.cols;
                 child_weight_scale<=command.weight_scale;child_int16<=command.int16;child_bf16_output<=command.bf16_output;
@@ -139,8 +184,12 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
                     if(launched[i] && child_done[i]) finished[i]<=1;
                 end
                 errors<=errors | child_error_union;
-                if((finished & enabled)==enabled) state<=FINISH;
-            end else if(state==FINISH) begin busy<=0;done<=1;state<=IDLE;end
+                if((finished & enabled)==enabled) begin state<=FINISH;drain<=0;end
+            end else if(state==FINISH) begin
+                // Lane stage, group stage, then the totals land with done.
+                if(drain==2) begin busy<=0;done<=1;state<=IDLE;end
+                else drain<=drain+2'd1;
+            end
         end else if(ack) done<=0;
     end
 endmodule
