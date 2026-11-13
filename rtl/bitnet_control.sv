@@ -308,16 +308,20 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     // This observes payload handshakes; it never changes AXI flow control.
     logic [31:0] bw_cycles;
     logic bw_overflow,bw_invalid;
-    logic [31:0] bw_reads[4],bw_writes[4],bw_backpressure[4],bw_wait[4],bw_arstall[4];
-    axi_bandwidth_monitor bandwidth (
+    // Monitored ports. KV260 mapping: the four HP ports, m_axi first. Per-channel
+    // mapping: every channel, then vec_axi, then attn_axi.
+    localparam integer BW_PORTS=MVM_PORTS>=8 ? MVM_PORTS+2 : 4;
+    logic [BW_PORTS-1:0] bw_arvalid,bw_arready,bw_rvalid,bw_rready,bw_rlast,bw_wvalid,bw_wready;
+    logic [31:0] bw_reads[BW_PORTS],bw_writes[BW_PORTS],bw_backpressure[BW_PORTS],bw_wait[BW_PORTS],bw_arstall[BW_PORTS];
+    axi_bandwidth_monitor #(.PORTS(BW_PORTS)) bandwidth (
         .clk(clk),.resetn(resetn),.start(gc_accept),.active(gc_busy),
-        .arvalid({attn_axi_arvalid,vec_axi_arvalid,mvm_axi_arvalid,m_axi_arvalid}),
-        .arready({attn_axi_arready,vec_axi_arready,mvm_axi_arready,m_axi_arready}),
-        .rvalid({attn_axi_rvalid,vec_axi_rvalid,mvm_axi_rvalid,m_axi_rvalid}),
-        .rready({attn_axi_rready,vec_axi_rready,mvm_axi_rready,m_axi_rready}),
-        .rlast({attn_axi_rlast,vec_axi_rlast,mvm_axi_rlast,m_axi_rlast}),
-        .wvalid({attn_axi_wvalid,vec_axi_wvalid,mvm_axi_wvalid,m_axi_wvalid}),
-        .wready({attn_axi_wready,vec_axi_wready,mvm_axi_wready,m_axi_wready}),
+        .arvalid(bw_arvalid),
+        .arready(bw_arready),
+        .rvalid(bw_rvalid),
+        .rready(bw_rready),
+        .rlast(bw_rlast),
+        .wvalid(bw_wvalid),
+        .wready(bw_wready),
         .cycles(bw_cycles),.overflow(bw_overflow),.invalid(bw_invalid),
         .read_beats(bw_reads),.write_beats(bw_writes),
         .read_backpressure(bw_backpressure),.memory_wait(bw_wait),.ar_stall(bw_arstall)
@@ -984,6 +988,11 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         .out_error(dot_error)
     );
 
+    // Per-port bandwidth block for the per-channel mapping: 0x0a00 + 0x20*port.
+    wire [15:0] bw_offset=s_axi_araddr-16'h0a00;
+    wire bw_block=WIDE && s_axi_araddr>=16'h0a00 && bw_offset[15:5]<BW_PORTS && s_axi_araddr[1:0]==0 && bw_offset[4:2]<5;
+    wire [$clog2(BW_PORTS)-1:0] bw_port=bw_offset[5 +: $clog2(BW_PORTS)];
+
     function automatic [31:0] merge_bytes(input [31:0] old_value, new_value,
                                          input [3:0] strobes);
         for (int byte_index = 0; byte_index < 4; byte_index++)
@@ -1268,6 +1277,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                     16'h0900: s_axi_rdata<=32'h42575031;
                     16'h0904: s_axi_rdata<=bw_cycles;
                     16'h0908: s_axi_rdata<={30'd0,bw_invalid,bw_overflow};
+                    16'h090c: if(WIDE) s_axi_rdata<=BW_PORTS; else s_axi_rresp<=2'b10;
                     16'h0920: s_axi_rdata<=bw_reads[0];
                     16'h0924: s_axi_rdata<=bw_writes[0];
                     16'h0928: s_axi_rdata<=bw_backpressure[0];
@@ -1288,7 +1298,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                     16'h0988: s_axi_rdata<=bw_backpressure[3];
                     16'h098c: s_axi_rdata<=bw_wait[3];
                     16'h0990: s_axi_rdata<=bw_arstall[3];
-                    default: s_axi_rresp <= 2'b10;
+                    default: if(bw_block) case(bw_offset[4:2])
+                        3'd0: s_axi_rdata<=bw_reads[bw_port];
+                        3'd1: s_axi_rdata<=bw_writes[bw_port];
+                        3'd2: s_axi_rdata<=bw_backpressure[bw_port];
+                        3'd3: s_axi_rdata<=bw_wait[bw_port];
+                        default: s_axi_rdata<=bw_arstall[bw_port];
+                    endcase else s_axi_rresp <= 2'b10;
                 endcase
             end
         end
@@ -1520,6 +1536,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     assign hc_axi_bvalid[2]=vec_axi_bvalid && hc_busy;
     assign ve_axi_bvalid=vec_axi_bvalid && !hc_busy && !wide_mvm;
     assign vec_axi_bready=hc_busy ? hc_axi_bready[2] : wide_mvm ? mv_axi_bready[2] : ve_axi_bready;
+    assign bw_arvalid={attn_axi_arvalid,vec_axi_arvalid,mvm_axi_arvalid,m_axi_arvalid};
+    assign bw_arready={attn_axi_arready,vec_axi_arready,mvm_axi_arready,m_axi_arready};
+    assign bw_rvalid={attn_axi_rvalid,vec_axi_rvalid,mvm_axi_rvalid,m_axi_rvalid};
+    assign bw_rready={attn_axi_rready,vec_axi_rready,mvm_axi_rready,m_axi_rready};
+    assign bw_rlast={attn_axi_rlast,vec_axi_rlast,mvm_axi_rlast,m_axi_rlast};
+    assign bw_wvalid={attn_axi_wvalid,vec_axi_wvalid,mvm_axi_wvalid,m_axi_wvalid};
+    assign bw_wready={attn_axi_wready,vec_axi_wready,mvm_axi_wready,m_axi_wready};
     assign ch_axi_araddr[0]='0;
     assign ch_axi_arlen[0]='0;
     assign ch_axi_arsize[0]='0;
@@ -1551,6 +1574,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     // Vector, attention and the DDR test each keep a named master to themselves
     // (vec_axi, attn_axi, m_axi), so nothing is lent and mvm_axi is unused.
     for(genvar p=0;p<CHANNELS;p++) begin : channel
+        assign bw_arvalid[p]=ch_axi_arvalid[p];
+        assign bw_arready[p]=ch_axi_arready[p];
+        assign bw_rvalid[p]=ch_axi_rvalid[p];
+        assign bw_rready[p]=ch_axi_rready[p];
+        assign bw_rlast[p]=ch_axi_rlast[p];
+        assign bw_wvalid[p]=ch_axi_wvalid[p];
+        assign bw_wready[p]=ch_axi_wready[p];
         assign ch_axi_araddr[p]=hc_busy ? hc_axi_araddr[p] : mv_axi_araddr[p];
         assign ch_axi_arlen[p]=hc_busy ? hc_axi_arlen[p] : mv_axi_arlen[p];
         assign ch_axi_arsize[p]=hc_busy ? hc_axi_arsize[p] : mv_axi_arsize[p];
@@ -1600,6 +1630,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         assign hc_axi_bid[p]=ch_axi_bid[p];
         assign mv_axi_bid[p]=ch_axi_bid[p];
     end
+    assign bw_arvalid[BW_PORTS-1:CHANNELS]={attn_axi_arvalid,vec_axi_arvalid};
+    assign bw_arready[BW_PORTS-1:CHANNELS]={attn_axi_arready,vec_axi_arready};
+    assign bw_rvalid[BW_PORTS-1:CHANNELS]={attn_axi_rvalid,vec_axi_rvalid};
+    assign bw_rready[BW_PORTS-1:CHANNELS]={attn_axi_rready,vec_axi_rready};
+    assign bw_rlast[BW_PORTS-1:CHANNELS]={attn_axi_rlast,vec_axi_rlast};
+    assign bw_wvalid[BW_PORTS-1:CHANNELS]={attn_axi_wvalid,vec_axi_wvalid};
+    assign bw_wready[BW_PORTS-1:CHANNELS]={attn_axi_wready,vec_axi_wready};
     assign m_axi_araddr=dd_axi_araddr;
     assign mvm_axi_araddr='0;
     assign vec_axi_araddr=ve_axi_araddr;
