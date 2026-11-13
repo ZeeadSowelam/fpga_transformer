@@ -8,9 +8,10 @@
 //   - an LM head command with every lane active: argmax, tie rule, captured
 //     logits per owning channel;
 //   - vector DMA on its own master while the matvec owns the channels;
-//   - the DDR test on its own master;
+//   - the DDR test and a two-token attention command on their own masters;
 //   - the per-port bandwidth counters and their MMIO block.
-// Not covered here: attention numerics, a real layer, generation.
+// Not covered here: a real layer, the decoder, generation (they need model fixtures
+// and one memory shared by all masters, because lanes write results per channel).
 module bitnet_channels_tb #(parameter integer CHANNELS=16, SHARED_QUANT=1, GROUP_HEADS=2);
     localparam integer AB=19, MASK=(1<<AB)-1;
     logic clk=0, resetn=0;
@@ -433,11 +434,45 @@ module bitnet_channels_tb #(parameter integer CHANNELS=16, SHARED_QUANT=1, GROUP
         $display("ddr test: on m_axi only");
     endtask
 
+    // --------------------------------------------------------------- attention
+    // One query against two cached tokens, as in bitnet_control_tb: position 0 sees
+    // only the first value (2.0), position 1 averages 2.0 and 4.0.
+    task automatic attention_test;
+        localparam logic [39:0] Q=40'h800301000,K=40'h800302000,V=40'h800303000,Y=40'h800305000;
+        logic [31:0] status;
+        integer prior[CHANNELS];
+        for(int c=0;c<CHANNELS;c++) prior[c]=ch_accepted_ar[c]+ch_accepted_aw[c];
+        for(int i=0;i<16;i++) attn_mem.memory[beat(Q)+i]={8{16'h3f80}};
+        for(int i=0;i<32;i++) begin
+            attn_mem.memory[beat(K)+i]={8{16'h3f80}};
+            attn_mem.memory[beat(V)+i]=i<16 ? {8{16'h4000}} : {8{16'h4080}};
+        end
+        attn_mem.memory[beat(Y)-1]='1; attn_mem.memory[beat(Y)+16]='1;
+        write_reg('h14,32);
+        write_reg('h408,Q[31:0]); write_reg('h40c,Q[39:32]); write_reg('h410,K[31:0]); write_reg('h414,K[39:32]);
+        write_reg('h418,V[31:0]); write_reg('h41c,V[39:32]); write_reg('h420,Y[31:0]); write_reg('h424,Y[39:32]);
+        for(int position=0;position<2;position++) begin
+            write_reg('h428,2); write_reg('h42c,position);
+            write_reg('h400,1);
+            write_reg('h400,1,2);
+            poll('h404,status);
+            if(status!==2 || !irq || attn_mem.rc || attn_mem.wc || attn_mem.bc) $fatal(1,"Attention completion %h",status);
+            for(int i=0;i<16;i++) if(attn_mem.memory[beat(Y)+i]!=={8{position ? 16'h4040 : 16'h4000}})
+                $fatal(1,"Attention result at position %0d, beat %0d",position,i);
+            write_reg('h440,1);
+        end
+        if(attn_mem.memory[beat(Y)-1]!=='1 || attn_mem.memory[beat(Y)+16]!=='1) $fatal(1,"Attention canary");
+        for(int c=0;c<CHANNELS;c++) if(prior[c]!=ch_accepted_ar[c]+ch_accepted_aw[c]) $fatal(1,"Attention traffic on channel %0d",c);
+        write_reg('h14,0);
+        $display("attention: on attn_axi only");
+    endtask
+
     initial begin
         repeat(4) @(negedge clk);
         resetn=1;
         repeat(4) @(negedge clk);
         ddr_test();
+        attention_test();
         // Every lane active with one result beat each; then fewer rows than lanes;
         // then several beats per lane with the tail lanes idle.
         matvec_test(0,4*CHANNELS-1,1);
@@ -458,7 +493,7 @@ module bitnet_channels_tb #(parameter integer CHANNELS=16, SHARED_QUANT=1, GROUP
         matvec_test(0,4*CHANNELS-1,0);
         // Last, because it forces engine outputs: nothing may run after it.
         ownership_tests();
-        $display("PASS: %0d-channel bitnet_control ownership, matvec, LM head, vector, DDR test and bandwidth MMIO",CHANNELS);
+        $display("PASS: %0d-channel bitnet_control ownership, matvec, LM head, vector, attention, DDR test and bandwidth MMIO",CHANNELS);
         $finish;
     end
     initial begin #400_000_000; $fatal(1,"bitnet_channels_tb timeout"); end

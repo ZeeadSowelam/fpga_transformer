@@ -53,6 +53,9 @@ def main() -> None:
         if not passed:
             print(output)
             raise SystemExit("Channel test did not finish")
+        for line in output.splitlines():
+            if line.split(":")[0] in ("ddr test", "attention", "matvec", "head", "ownership"):
+                print(line.rstrip())
         print(passed[-1])
 
 
