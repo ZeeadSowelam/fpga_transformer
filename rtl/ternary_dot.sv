@@ -58,6 +58,19 @@ module ternary_dot #(
         if (ACC_W < SUM_W) $fatal(1, "ACC_W too small for one beat");
         if (ACTIVE_LANES < 1 || ACTIVE_LANES > LANES) $fatal(1, "ACTIVE_LANES must be 1 to LANES");
     end
+    // synthesis translate_off
+    // ACTIVE_LANES is a promise made by the instantiating module; nothing here
+    // can check it at elaboration. Stop the simulation if an accepted beat has
+    // a nonzero weight on a lane the "lut" tree leaves out, because "lut" would
+    // drop that term silently. Checked under both styles so a caller can't pass
+    // with "dsp" and break with "lut".
+    if (ACTIVE_LANES < LANES) begin : active_lanes_check
+        always @(posedge clk) if (resetn && in_valid && in_ready)
+            for (int lane=ACTIVE_LANES; lane<LANES; lane++)
+                if (in_weights[lane*2 +: 2]==2'd0 || in_weights[lane*2 +: 2]==2'd2)
+                    $fatal(1, "ternary_dot lane %0d is at or above ACTIVE_LANES=%0d but has a nonzero weight", lane, ACTIVE_LANES);
+    end
+    // synthesis translate_on
     for (genvar lane=0; lane<LANES; lane++) begin : terms
         wire signed [ACT_W-1:0] activation = in_activations[lane*ACT_W +: ACT_W];
         logic signed [1:0] factor;
