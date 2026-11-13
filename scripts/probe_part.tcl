@@ -19,6 +19,7 @@
 #   PROBE_THREADS    synthesis threads, default 4
 #   PROBE_GENERICS   top-level parameter overrides, e.g. "PORTS=4 SHARED_QUANT=1"
 #   PROBE_TAG        suffix for report names, to keep variant runs apart
+#   PROBE_DEFINES    Verilog macros to define, e.g. "BITNET_CHANNEL_PORTS"
 #   PROBE_IMPL       1 = also run opt/place/phys_opt/route after synthesis (off by default)
 #   PROBE_PBLOCK     pblock range for PROBE_IMPL, default SLR0 (all cells constrained)
 #   PROBE_WATCH      cell-name patterns; PROBE_IMPL reports the worst path through each
@@ -90,6 +91,9 @@ foreach src $sources {
 set start [clock seconds]
 set generic_args {}
 if {$generics ne ""} { set generic_args [list -generic $generics] }
+if {[info exists ::env(PROBE_DEFINES)]} {
+    foreach define $::env(PROBE_DEFINES) { lappend generic_args -verilog_define $define }
+}
 if {[catch {synth_design -top $top -mode out_of_context -flatten_hierarchy rebuilt {*}$generic_args} err]} {
     puts "PROBE FAIL: synthesis of $top errored on $part"
     puts "  $err"
