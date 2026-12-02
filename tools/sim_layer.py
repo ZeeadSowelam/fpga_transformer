@@ -16,7 +16,8 @@ def main():
     parser.add_argument('--ownership-only',action='store_true')
     parser.add_argument('--bounded',action='store_true',help='Use a short layer/position sweep in controller tests')
     parser.add_argument('--shared-quant',action='store_true')
-    parser.add_argument('--mvm-ports',type=int,choices=(2,4),default=2)
+    parser.add_argument('--mvm-ports',type=int,choices=(2,4,16),default=2,
+                        help='2 or 4: KV260 port mapping; 16: per-channel mapping (BITNET_CHANNEL_PORTS)')
     parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
@@ -73,7 +74,8 @@ def main():
     if not args.dma:
         extra_inputs.append('tests/layer_descriptor_oracle.svh')
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
-    for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *[str(ROOT / p) for p in sources]],
+    defines = ['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []
+    for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),
                      *(['-testplusarg','BOUNDED'] if args.bounded and not args.dma else [])]]:

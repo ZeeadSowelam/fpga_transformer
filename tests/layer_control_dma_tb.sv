@@ -58,43 +58,141 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
     integer fault_stage=-1,fault_kind=0,previous_owner=0;
     wire [1:0] owner=ddr_busy ? 3 : (attn_busy || attn_cmd_valid) ? 2 : (mv_busy || mv_cmd_valid) ? 1 : 0;
     wire [1:0] memory_fault=active_stage==fault_stage ? fault_kind[1:0] : 0;
-    logic [3:0] [39:0] bus_araddr;
-    logic [3:0] [7:0] bus_arlen;
-    logic [3:0] [2:0] bus_arsize;
-    logic [3:0] [1:0] bus_arburst;
-    logic [3:0] [5:0] bus_arid;
-    logic [3:0] [3:0] bus_arcache;
-    logic [3:0] [2:0] bus_arprot;
-    logic [3:0]  bus_arlock;
-    logic [3:0] [3:0] bus_arqos;
-    logic [3:0]  bus_arvalid;
-    logic [3:0]  bus_arready;
-    logic [3:0] [127:0] bus_rdata;
-    logic [3:0] [1:0] bus_rresp;
-    logic [3:0] [5:0] bus_rid;
-    logic [3:0]  bus_rlast;
-    logic [3:0]  bus_rvalid;
-    logic [3:0]  bus_rready;
-    logic [3:0] [39:0] bus_awaddr;
-    logic [3:0] [7:0] bus_awlen;
-    logic [3:0] [2:0] bus_awsize;
-    logic [3:0] [1:0] bus_awburst;
-    logic [3:0] [5:0] bus_awid;
-    logic [3:0] [3:0] bus_awcache;
-    logic [3:0] [2:0] bus_awprot;
-    logic [3:0]  bus_awlock;
-    logic [3:0] [3:0] bus_awqos;
-    logic [3:0]  bus_awvalid;
-    logic [3:0]  bus_awready;
-    logic [3:0] [127:0] bus_wdata;
-    logic [3:0] [15:0] bus_wstrb;
-    logic [3:0]  bus_wlast;
-    logic [3:0]  bus_wvalid;
-    logic [3:0]  bus_wready;
-    logic [3:0] [1:0] bus_bresp;
-    logic [3:0] [5:0] bus_bid;
-    logic [3:0]  bus_bvalid;
-    logic [3:0]  bus_bready;
+`ifdef BITNET_CHANNEL_PORTS
+    // Per-channel mapping (MVM_PORTS>=8): channel c is memory port 4+c of the one shared image.
+    localparam integer CH=MVM_PORTS>=8 ? MVM_PORTS : 1,BUS=MVM_PORTS>=8 ? 4+MVM_PORTS : 4;
+`else
+    localparam integer BUS=4;
+`endif
+    logic [BUS-1:0] [39:0] bus_araddr;
+    logic [BUS-1:0] [7:0] bus_arlen;
+    logic [BUS-1:0] [2:0] bus_arsize;
+    logic [BUS-1:0] [1:0] bus_arburst;
+    logic [BUS-1:0] [5:0] bus_arid;
+    logic [BUS-1:0] [3:0] bus_arcache;
+    logic [BUS-1:0] [2:0] bus_arprot;
+    logic [BUS-1:0]  bus_arlock;
+    logic [BUS-1:0] [3:0] bus_arqos;
+    logic [BUS-1:0]  bus_arvalid;
+    logic [BUS-1:0]  bus_arready;
+    logic [BUS-1:0] [127:0] bus_rdata;
+    logic [BUS-1:0] [1:0] bus_rresp;
+    logic [BUS-1:0] [5:0] bus_rid;
+    logic [BUS-1:0]  bus_rlast;
+    logic [BUS-1:0]  bus_rvalid;
+    logic [BUS-1:0]  bus_rready;
+    logic [BUS-1:0] [39:0] bus_awaddr;
+    logic [BUS-1:0] [7:0] bus_awlen;
+    logic [BUS-1:0] [2:0] bus_awsize;
+    logic [BUS-1:0] [1:0] bus_awburst;
+    logic [BUS-1:0] [5:0] bus_awid;
+    logic [BUS-1:0] [3:0] bus_awcache;
+    logic [BUS-1:0] [2:0] bus_awprot;
+    logic [BUS-1:0]  bus_awlock;
+    logic [BUS-1:0] [3:0] bus_awqos;
+    logic [BUS-1:0]  bus_awvalid;
+    logic [BUS-1:0]  bus_awready;
+    logic [BUS-1:0] [127:0] bus_wdata;
+    logic [BUS-1:0] [15:0] bus_wstrb;
+    logic [BUS-1:0]  bus_wlast;
+    logic [BUS-1:0]  bus_wvalid;
+    logic [BUS-1:0]  bus_wready;
+    logic [BUS-1:0] [1:0] bus_bresp;
+    logic [BUS-1:0] [5:0] bus_bid;
+    logic [BUS-1:0]  bus_bvalid;
+    logic [BUS-1:0]  bus_bready;
+`ifdef BITNET_CHANNEL_PORTS
+    logic [39:0] ch_araddr [CH];
+    logic [7:0] ch_arlen [CH];
+    logic [2:0] ch_arsize [CH];
+    logic [1:0] ch_arburst [CH];
+    logic [5:0] ch_arid [CH];
+    logic [3:0] ch_arcache [CH];
+    logic [2:0] ch_arprot [CH];
+    logic ch_arlock [CH];
+    logic [3:0] ch_arqos [CH];
+    logic ch_arvalid [CH];
+    logic ch_rready [CH];
+    logic [39:0] ch_awaddr [CH];
+    logic [7:0] ch_awlen [CH];
+    logic [2:0] ch_awsize [CH];
+    logic [1:0] ch_awburst [CH];
+    logic [5:0] ch_awid [CH];
+    logic [3:0] ch_awcache [CH];
+    logic [2:0] ch_awprot [CH];
+    logic ch_awlock [CH];
+    logic [3:0] ch_awqos [CH];
+    logic ch_awvalid [CH];
+    logic [127:0] ch_wdata [CH];
+    logic [15:0] ch_wstrb [CH];
+    logic ch_wlast [CH];
+    logic ch_wvalid [CH];
+    logic ch_bready [CH];
+    logic ch_arready [CH];
+    logic ch_rvalid [CH];
+    logic ch_awready [CH];
+    logic ch_wready [CH];
+    logic ch_bvalid [CH];
+    logic [127:0] ch_rdata [CH];
+    logic [1:0] ch_rresp [CH];
+    logic [5:0] ch_rid [CH];
+    logic ch_rlast [CH];
+    logic [1:0] ch_bresp [CH];
+    logic [5:0] ch_bid [CH];
+    for(genvar c=0;c<CH;c++) begin : channel
+        if(MVM_PORTS>=8) begin : wired
+            assign bus_araddr[4+c]=ch_araddr[c];
+            assign bus_arlen[4+c]=ch_arlen[c];
+            assign bus_arsize[4+c]=ch_arsize[c];
+            assign bus_arburst[4+c]=ch_arburst[c];
+            assign bus_arid[4+c]=ch_arid[c];
+            assign bus_arcache[4+c]=ch_arcache[c];
+            assign bus_arprot[4+c]=ch_arprot[c];
+            assign bus_arlock[4+c]=ch_arlock[c];
+            assign bus_arqos[4+c]=ch_arqos[c];
+            assign bus_arvalid[4+c]=ch_arvalid[c];
+            assign bus_rready[4+c]=ch_rready[c];
+            assign bus_awaddr[4+c]=ch_awaddr[c];
+            assign bus_awlen[4+c]=ch_awlen[c];
+            assign bus_awsize[4+c]=ch_awsize[c];
+            assign bus_awburst[4+c]=ch_awburst[c];
+            assign bus_awid[4+c]=ch_awid[c];
+            assign bus_awcache[4+c]=ch_awcache[c];
+            assign bus_awprot[4+c]=ch_awprot[c];
+            assign bus_awlock[4+c]=ch_awlock[c];
+            assign bus_awqos[4+c]=ch_awqos[c];
+            assign bus_awvalid[4+c]=ch_awvalid[c];
+            assign bus_wdata[4+c]=ch_wdata[c];
+            assign bus_wstrb[4+c]=ch_wstrb[c];
+            assign bus_wlast[4+c]=ch_wlast[c];
+            assign bus_wvalid[4+c]=ch_wvalid[c];
+            assign bus_bready[4+c]=ch_bready[c];
+            assign ch_arready[c]=bus_arready[4+c];
+            assign ch_rvalid[c]=bus_rvalid[4+c];
+            assign ch_awready[c]=bus_awready[4+c];
+            assign ch_wready[c]=bus_wready[4+c];
+            assign ch_bvalid[c]=bus_bvalid[4+c];
+            assign ch_rdata[c]=bus_rdata[4+c];
+            assign ch_rresp[c]=bus_rresp[4+c];
+            assign ch_rid[c]=bus_rid[4+c];
+            assign ch_rlast[c]=bus_rlast[4+c];
+            assign ch_bresp[c]=bus_bresp[4+c];
+            assign ch_bid[c]=bus_bid[4+c];
+        end else begin : stub
+            assign ch_arready[c]=0;
+            assign ch_rvalid[c]=0;
+            assign ch_awready[c]=0;
+            assign ch_wready[c]=0;
+            assign ch_bvalid[c]=0;
+            assign ch_rdata[c]=0;
+            assign ch_rresp[c]=0;
+            assign ch_rid[c]=0;
+            assign ch_rlast[c]=0;
+            assign ch_bresp[c]=0;
+            assign ch_bid[c]=0;
+        end
+    end
+`endif
     bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT)) dut (
         .clk(clk),
         .resetn(resetn),
@@ -266,6 +364,46 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
         .attn_axi_bid(bus_bid[2]),
         .attn_axi_bvalid(bus_bvalid[2]),
         .attn_axi_bready(bus_bready[2])
+`ifdef BITNET_CHANNEL_PORTS
+        ,
+        .ch_axi_araddr(ch_araddr),
+        .ch_axi_arlen(ch_arlen),
+        .ch_axi_arsize(ch_arsize),
+        .ch_axi_arburst(ch_arburst),
+        .ch_axi_arid(ch_arid),
+        .ch_axi_arcache(ch_arcache),
+        .ch_axi_arprot(ch_arprot),
+        .ch_axi_arlock(ch_arlock),
+        .ch_axi_arqos(ch_arqos),
+        .ch_axi_arvalid(ch_arvalid),
+        .ch_axi_rready(ch_rready),
+        .ch_axi_awaddr(ch_awaddr),
+        .ch_axi_awlen(ch_awlen),
+        .ch_axi_awsize(ch_awsize),
+        .ch_axi_awburst(ch_awburst),
+        .ch_axi_awid(ch_awid),
+        .ch_axi_awcache(ch_awcache),
+        .ch_axi_awprot(ch_awprot),
+        .ch_axi_awlock(ch_awlock),
+        .ch_axi_awqos(ch_awqos),
+        .ch_axi_awvalid(ch_awvalid),
+        .ch_axi_wdata(ch_wdata),
+        .ch_axi_wstrb(ch_wstrb),
+        .ch_axi_wlast(ch_wlast),
+        .ch_axi_wvalid(ch_wvalid),
+        .ch_axi_bready(ch_bready),
+        .ch_axi_arready(ch_arready),
+        .ch_axi_rvalid(ch_rvalid),
+        .ch_axi_awready(ch_awready),
+        .ch_axi_wready(ch_wready),
+        .ch_axi_bvalid(ch_bvalid),
+        .ch_axi_rdata(ch_rdata),
+        .ch_axi_rresp(ch_rresp),
+        .ch_axi_rid(ch_rid),
+        .ch_axi_rlast(ch_rlast),
+        .ch_axi_bresp(ch_bresp),
+        .ch_axi_bid(ch_bid)
+`endif
     );
     assign cmd_ready=dut.lc_cmd_ready;
     assign busy=dut.lc_busy;
@@ -323,7 +461,7 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
     assign vec_done=dut.vec_done;
     assign mv_done=dut.mvm_done;
     assign attn_done=dut.attn_done;
-    axi_multiport_test_memory #(.ADDRESS_BITS(22)) memory (
+    axi_multiport_test_memory #(.PORTS(BUS),.ADDRESS_BITS(22)) memory (
         .clk(clk),.resetn(resetn),.fault(memory_fault),
         .bus_araddr(bus_araddr),
         .bus_arlen(bus_arlen),
