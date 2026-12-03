@@ -16,8 +16,8 @@ def main():
     parser.add_argument('--ownership-only',action='store_true')
     parser.add_argument('--bounded',action='store_true',help='Use a short layer/position sweep in controller tests')
     parser.add_argument('--shared-quant',action='store_true')
-    parser.add_argument('--mvm-ports',type=int,choices=(2,4,16),default=2,
-                        help='2 or 4: KV260 port mapping; 16: per-channel mapping (BITNET_CHANNEL_PORTS)')
+    parser.add_argument('--mvm-ports',type=int,choices=(2,4,16,32),default=2,
+                        help='2 or 4: KV260 port mapping; 16 or 32: per-channel mapping (BITNET_CHANNEL_PORTS)')
     parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
