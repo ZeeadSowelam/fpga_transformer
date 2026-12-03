@@ -11,7 +11,9 @@ module embedding_controller_tb;
     logic [39:0] copy_src_addr,copy_dst_addr;
     logic [15:0] copy_length;
     embedding_controller dut(.*);
-    localparam logic [39:0] Y=40'h859121000,END_Y=40'h85a121000;
+    // Destination window follows the generated scratch map (it moved with the radix-3 image).
+    localparam logic [39:0] Y=40'(bitnet_board_pkg::SCRATCH_BASE),
+                            END_Y=40'(bitnet_board_pkg::SCRATCH_BASE+bitnet_board_pkg::SCRATCH_BYTES);
     integer ticks=0,pending=0,issued=0,commands=0;
     logic [31:0] expected_token;
     logic [39:0] expected_y;

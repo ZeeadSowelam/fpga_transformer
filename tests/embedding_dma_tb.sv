@@ -50,7 +50,9 @@ module embedding_dma_tb;
     );
     axi_test_memory #(.ADDRESS_BITS(16)) mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr),.arlen(m_axi_arlen),.arsize(m_axi_arsize),.arburst(m_axi_arburst),.arid(m_axi_arid),.arcache(m_axi_arcache),.arprot(m_axi_arprot),.arlock(m_axi_arlock),.arqos(m_axi_arqos),.arvalid(m_axi_arvalid),.arready(m_axi_arready),.rdata(m_axi_rdata),.rresp(m_axi_rresp),.rid(m_axi_rid),.rlast(m_axi_rlast),.rvalid(m_axi_rvalid),.rready(m_axi_rready),.awaddr(m_axi_awaddr),.awlen(m_axi_awlen),.awsize(m_axi_awsize),.awburst(m_axi_awburst),.awid(m_axi_awid),.awcache(m_axi_awcache),.awprot(m_axi_awprot),.awlock(m_axi_awlock),.awqos(m_axi_awqos),.awvalid(m_axi_awvalid),.awready(m_axi_awready),.wdata(m_axi_wdata),.wstrb(m_axi_wstrb),.wlast(m_axi_wlast),.wvalid(m_axi_wvalid),.wready(m_axi_wready),.bresp(m_axi_bresp),.bid(m_axi_bid),.bvalid(m_axi_bvalid),.bready(m_axi_bready));
     localparam integer MASK=(1<<16)-1;
-    localparam logic [39:0] Y=40'h859121ff0;
+    // Destination follows the generated scratch map (it moved with the radix-3 image).
+    localparam logic [39:0] Y=40'(bitnet_board_pkg::SCRATCH_BASE)+40'hff0,
+                            LAST_ROW=40'(bitnet_board_pkg::SCRATCH_BASE+bitnet_board_pkg::SCRATCH_BYTES)-40'd5120;
     localparam logic [127:0] CANARY=128'hfedcba98765432100123456789abcdef;
     integer ticks=0,commands=0,reads=0,writes=0,issued=0;
     logic [39:0] expected_src,expected_dst;
@@ -109,11 +111,11 @@ module embedding_dma_tb;
     initial begin
         repeat(4) @(negedge clk); #1; resetn=1;
         run(0); run(1); run(2); run(127); run(1024); run(128255);
-        run(0,0,40'h85a11fc00); // last legal scratch row
+        run(0,0,LAST_ROW); // last legal scratch row
         for(integer f=1;f<=3;f++) begin run(127,f[1:0]); run(127); end
         run(128256,0,Y,1); run(-1,0,Y,1);
-        run(0,0,40'h859120ff0,1); run(0,0,Y+1,1);
-        run(0,0,40'h85a11fc10,1); run(0,0,40'h800001000,1);
+        run(0,0,Y-40'h1000,1); run(0,0,Y+1,1);
+        run(0,0,LAST_ROW+40'd16,1); run(0,0,40'h800001000,1);
         $display("PASS: %0d embedding commands",commands); $finish;
     end
 endmodule
