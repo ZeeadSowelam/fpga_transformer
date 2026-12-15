@@ -2,7 +2,12 @@
 // One resident BitNet decoder layer. The parent grants exclusive ownership of
 // vector, matvec and attention engines until completion (including clear).
 // No external engine command/ACK may interleave. Reset includes engines/AXI.
-module layer_controller #(parameter integer GROUP_HEADS=1) (
+// CHANNEL_STRIDE!=0 (per-channel builds, BITNET_CHANNEL_IMAGES): projections name
+// channel 0's copy of each matrix in the per-channel images at CHANNEL_BASE, and
+// the matvec partition controller sends lane i to channel i. Scales and norms
+// stay in the contiguous image.
+module layer_controller #(parameter integer GROUP_HEADS=1,
+                          parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0) (
     input logic clk,resetn,cmd_valid,
     output logic cmd_ready,
     input logic cmd_clear,
@@ -62,7 +67,14 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
     logic [12:0] position,valid_tokens[0:N_LAYERS-1];
     logic descriptor_valid;
     logic [12:0] expected_position;
-    logic [39:0] x_addr,y_addr,workspace,layer_base;
+    logic [39:0] x_addr,y_addr,workspace,layer_base,channel_layer_base;
+`ifdef BITNET_CHANNEL_IMAGES
+    import bitnet_channel_pkg::*;
+`else
+    localparam logic [31:0] CH_LAYER0_OFFSET=0,CH_LAYER_STRIDE_BYTES=0,CH_Q_WEIGHT_OFFSET=0,CH_K_WEIGHT_OFFSET=0,
+        CH_V_WEIGHT_OFFSET=0,CH_O_WEIGHT_OFFSET=0,CH_GATE_WEIGHT_OFFSET=0,CH_UP_WEIGHT_OFFSET=0,CH_DOWN_WEIGHT_OFFSET=0;
+    initial if(CHANNEL_STRIDE!=0) $fatal(1,"Per-channel weights need BITNET_CHANNEL_IMAGES and bitnet_channel_pkg");
+`endif
     logic is_matvec,is_multihead;
     logic mh_ready,mh_done,mh_ack,mh_valid;
     logic [3:0] mh_errors;
@@ -138,6 +150,16 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
             17: begin vec_op=1; vec_a_addr=workspace+RESIDUAL; vec_b_addr=workspace+DOWN; vec_y_addr=y_addr; end
             default: begin end
         endcase
+        if(CHANNEL_STRIDE!=0) case(active_stage)
+            1: mv_weight_addr=channel_layer_base+CH_Q_WEIGHT_OFFSET;
+            2: mv_weight_addr=channel_layer_base+CH_K_WEIGHT_OFFSET;
+            3: mv_weight_addr=channel_layer_base+CH_V_WEIGHT_OFFSET;
+            8: mv_weight_addr=channel_layer_base+CH_O_WEIGHT_OFFSET;
+            11: mv_weight_addr=channel_layer_base+CH_GATE_WEIGHT_OFFSET;
+            12: mv_weight_addr=channel_layer_base+CH_UP_WEIGHT_OFFSET;
+            16: mv_weight_addr=channel_layer_base+CH_DOWN_WEIGHT_OFFSET;
+            default: ;
+        endcase
         vec_cmd_valid=state==ISSUE && !is_matvec && !is_multihead;
         vec_ack=(state==PREPARE && !is_matvec && !is_multihead) || state==FINISH;
         mv_cmd_valid=state==ISSUE && is_matvec && !is_multihead;
@@ -153,7 +175,7 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
     wire engine_failed=is_multihead ? mh_errors!=0 : is_matvec ? mv_result_errors!=0 : vec_result_errors!=0;
     always_ff @(posedge clk) begin
         if(!resetn) begin
-            state<=IDLE; clearing<=0; layer<=0; position<=0; x_addr<=0; y_addr<=0; workspace<=0; layer_base<=0;
+            state<=IDLE; clearing<=0; layer<=0; position<=0; x_addr<=0; y_addr<=0; workspace<=0; layer_base<=0; channel_layer_base<=0;
             descriptor_valid<=0; expected_position<=0;
             done<=0; faulted<=0; errors<=0; vector_errors<=0; matvec_errors<=0;
             multihead_errors<=0; cache_errors<=0; copy_errors<=0; attention_errors<=0;
@@ -181,6 +203,7 @@ module layer_controller #(parameter integer GROUP_HEADS=1) (
                     descriptor_valid<=valid_buffers && layer<N_LAYERS && position<MAX_CONTEXT_LEN;
                     expected_position<=layer<N_LAYERS ? valid_tokens[layer] : 13'd0;
                     layer_base<=DDR_BASE+LAYER0_OFFSET+layer*LAYER_STRIDE_BYTES;
+                    if(CHANNEL_STRIDE!=0) channel_layer_base<=CHANNEL_BASE+CH_LAYER0_OFFSET+layer*CH_LAYER_STRIDE_BYTES;
                     state<=CHECK;
                 end
                 CHECK: begin

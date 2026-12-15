@@ -87,3 +87,71 @@ def generate(out: Path):
                   files={p: sha256(out / p) for p in ['resident.hex', 'expected.hex', 'input.hex']})
     (out / 'fixtures.json').write_text(json.dumps(record, indent=2) + '\n')
     return record
+
+
+# Per-channel layout for the 64 MiB alias memory (U55C board package, DDR_BASE=0).
+# The stride exceeds one channel image, as on hardware, and is 1 MiB above a
+# multiple of 64 MiB, so the 16 layer-0 slices alias to 16 disjoint 1 MiB windows
+# in the space the resident layer, its KV cache and scratch leave free.
+CHANNEL_BASE = 0x80000000 + 16 * 2**20 - 41046016 % 2**26
+CHANNEL_STRIDE = 129 * 2**20
+
+
+def channel_fixtures(out: Path, base=CHANNEL_BASE, stride=CHANNEL_STRIDE):
+    """Add channel images (channels.hex) and poison the contiguous projection weights.
+
+    Writes the layer-0 slice of every build/model/channelNN.bin at
+    base + c*stride, aliased like resident.hex. Then overwrites the contiguous
+    layer-0 projection weights in resident.hex with 0xFF (not a radix-3 byte),
+    so any lane still reading the contiguous image faults instead of passing.
+    Scales and norms are left in place: the RTL still reads them there.
+    """
+    record = json.loads((ROOT / 'build/model/channels.json').read_text())
+    layout = json.loads((ROOT / 'model/layout.json').read_text())
+    manifest = json.loads((ROOT / 'build/model/manifest.json').read_text())
+    if record['source_image_sha256'] != manifest['image_sha256']:
+        raise ValueError('Channel images were split from a different model.bin')
+    by_name = {e['name']: e for e in record['tensors']}
+    layer0 = [e for n, e in by_name.items() if n.startswith('model.layers.0.')]
+    start = min(e['offset'] for e in layer0)
+    end = max(e['offset'] + (e['slot_bytes'] if e['kind'] == 'rows' else 16) for e in layer0)
+    mask = (1 << 26) - 1
+    constants = layer_constants(config(), layout)
+    regions = [(constants['LAYER0_OFFSET'], constants['LAYER_STRIDE_BYTES']),
+               (layout['kv_cache']['offset'], layout['kv_cache']['bytes'] // config()['num_hidden_layers']),
+               (layout['scratch']['offset'], 0x44000)]
+    regions += [(base + c * stride + start, end - start) for c in range(record['channels'])]
+    occupied = set()
+    for first, count in regions:
+        addresses = {(a & mask) >> 4 for a in range(first, first + count, 16)}
+        if occupied & addresses:
+            raise ValueError('Simulation channel aliases overlap')
+        occupied.update(addresses)
+    if stride < record['channel_bytes'] or base % 4096 or stride % 4096:
+        raise ValueError('Channel stride must hold one image, page aligned')
+    with (out / 'channels.hex').open('w') as f:
+        for c in range(record['channels']):
+            data = np.memmap(ROOT / f'build/model/channel{c:02d}.bin', dtype=np.uint8, mode='r')[start:end]
+            f.write(f'@{((base + c * stride + start) & mask) >> 4:x}\n')
+            for i in range(0, len(data), 16):
+                f.write(f'{int.from_bytes(data[i:i+16].tobytes(), "little"):032x}\n')
+    # Poison: every beat of a contiguous layer-0 projection weight becomes all ones.
+    poisoned = set()
+    for t in manifest['tensors']:
+        if t['name'].startswith('model.layers.0.') and t['name'].endswith('_proj.weight'):
+            poisoned.update(((t['offset'] + i) & mask) >> 4 for i in range(0, t['bytes'], 16))
+    lines, address, hits = [], None, 0
+    for line in (out / 'resident.hex').read_text().splitlines():
+        if line.startswith('@'):
+            address = int(line[1:], 16)
+        else:
+            if address in poisoned:
+                line, hits = 'f' * 32, hits + 1
+            address += 1
+        lines.append(line)
+    if hits != len(poisoned):
+        raise ValueError('Poison did not cover every contiguous projection beat')
+    (out / 'resident.hex').write_text('\n'.join(lines) + '\n')
+    return dict(channel_base=base, channel_stride=stride, channels=record['channels'],
+                layer0_window=[start, end], poisoned_beats=hits,
+                files={p: sha256(out / p) for p in ['resident.hex', 'channels.hex']})

@@ -1,7 +1,13 @@
 `timescale 1ns / 1ps
 // Contiguous row partitions. Split output on complete AXI beats so child
 // padding cannot overwrite the peer. Validate the whole command before launch.
-module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
+// Per-channel layout (CHANNEL_STRIDE!=0): a command whose weight address lies in
+// [CHANNEL_BASE, CHANNEL_BASE+PORTS*CHANNEL_STRIDE) names channel 0's copy of
+// the matrix, and lane i reads the same offset in channel i, where
+// tools/pack_model.py --channels put exactly lane i's rows. Other addresses
+// keep the contiguous split. CHANNEL_STRIDE=0 builds the contiguous split only.
+module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2,
+    parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0) (
     input logic clk,resetn,cmd_valid,
     output logic cmd_ready,
     input logic [39:0] cmd_activation_addr,cmd_weight_addr,cmd_result_addr,
@@ -45,7 +51,13 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
     // The per-lane split is built over ENDS and VALIDATE, so DISPATCH only
     // adds the base addresses. Doing all of it in DISPATCH was the worst
     // routed path once the counter sums were registered.
-    logic [31:0] lane_start[PORTS],lane_weight[PORTS];
+    localparam bit CHANNELS=CHANNEL_STRIDE!=0;
+    localparam integer LANE_W=CHANNELS ? 40 : 32;
+    localparam logic [40:0] CHANNEL_END=41'(CHANNEL_BASE)+41'(PORTS)*41'(CHANNEL_STRIDE);
+    localparam logic [40:0] LAST_CHANNEL=41'(PORTS-1)*41'(CHANNEL_STRIDE);
+    logic channel;
+    logic [31:0] lane_start[PORTS];
+    logic [LANE_W-1:0] lane_weight[PORTS];
     logic [15:0] lane_rows[PORTS];
     logic [PORTS-1:0] lane_active;
     wire [31:0] activation_bytes_next=32'(command.cols)<<(command.int16 || command.bf16_input);
@@ -98,13 +110,16 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
     initial if(PORTS<1 || PORTS>32) $fatal(1,"PORTS must be 1 to 32");
     wire [31:0] result_bytes_next=output_beats<<4;
     logic [40:0] ae,we,re,se;
+    // Lane 0's slice must end inside channel 0; the others sit at the same offset.
+    logic channel_fit;
     wire valid_command=command.cols!=0 && command.cols<=FFN_DIM && command.cols[5:0]==0 && command.rows!=0 && command.rows<=FFN_DIM &&
         command.activation_addr[3:0]==0 && command.weight_addr[3:0]==0 && command.result_addr[3:0]==0 &&
         {1'b0,command.activation_addr}>=DDR_BASE && ae<=DDR_LIMIT &&
         {1'b0,command.weight_addr}>=DDR_BASE && we<=DDR_LIMIT &&
         {1'b0,command.result_addr}>=DDR_BASE && re<=DDR_LIMIT &&
         (re<={1'b0,command.activation_addr} || {1'b0,command.result_addr}>=ae) &&
-        (re<={1'b0,command.weight_addr} || {1'b0,command.result_addr}>=we) &&
+        (channel ? command.bf16_output && channel_fit && (re<=41'(CHANNEL_BASE) || {1'b0,command.result_addr}>=CHANNEL_END) :
+                   (re<={1'b0,command.weight_addr} || {1'b0,command.result_addr}>=we)) &&
         (!command.scale_from_ddr || (command.bf16_output && command.scale_addr[3:0]==0 &&
           {1'b0,command.scale_addr}>=DDR_BASE && se<=DDR_BASE+MODEL_BYTES &&
           (re<={1'b0,command.scale_addr} || {1'b0,command.result_addr}>=se)));
@@ -113,7 +128,7 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
     always_ff @(posedge clk) begin
         if(!resetn) begin
             state<=IDLE;busy<=0;done<=0;errors<=0;cycles<=0;read_beats<=0;write_beats<=0;read_wait<=0;compute_stalls<=0;
-            enabled<=0;pending<=0;launched<=0;finished<=0;command<='0;
+            enabled<=0;pending<=0;launched<=0;finished<=0;command<='0;channel<=0;
             child_activation_addr<=0;child_scale_addr<=0;child_cols<=0;child_weight_scale<=0;
             child_int16<=0;child_bf16_output<=0;child_bf16_input<=0;child_scale_from_ddr<=0;child_shift<=0;
             for(integer i=0;i<PORTS;i++) begin child_weight_addr[i]<=0;child_result_addr[i]<=0;child_rows[i]<=0;end
@@ -139,6 +154,7 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
             read_beats<=sum_reads;write_beats<=sum_writes;
             read_wait<=sum_wait;compute_stalls<=sum_stalls;
             if(state==PREPARE) begin
+                channel<=CHANNELS && {1'b0,command.weight_addr}>=41'(CHANNEL_BASE) && {1'b0,command.weight_addr}<CHANNEL_END;
                 stride<=stride_next; activation_bytes<=activation_bytes_next;
                 result_bytes<=result_bytes_next; partition_rows<=partition_rows_next;
                 state<=SPANS;
@@ -148,12 +164,15 @@ module matvec_partition_controller #(parameter integer RADIX3=1, PORTS=2) (
                 state<=ENDS;
             end else if(state==ENDS) begin
                 ae<={1'b0,command.activation_addr}+41'(activation_bytes);
-                we<={1'b0,command.weight_addr}+41'(weight_bytes);
+                // In channel mode the furthest byte read is the last lane's slice.
+                we<=channel ? {1'b0,command.weight_addr}+LAST_CHANNEL+41'(partition_weight_bytes) :
+                              {1'b0,command.weight_addr}+41'(weight_bytes);
+                channel_fit<={1'b0,command.weight_addr}-41'(CHANNEL_BASE)+41'(partition_weight_bytes)<=41'(CHANNEL_STRIDE);
                 re<={1'b0,command.result_addr}+41'(result_bytes);
                 se<={1'b0,command.scale_addr}+41'd16;
                 for(integer i=0;i<PORTS;i++) begin
                     lane_start[i]<=i*partition_rows;
-                    lane_weight[i]<=i*partition_weight_bytes;
+                    lane_weight[i]<=channel ? LANE_W'(41'(i)*41'(CHANNEL_STRIDE)) : LANE_W'(i*partition_weight_bytes);
                 end
                 state<=VALIDATE;
             end else if(state==VALIDATE) begin

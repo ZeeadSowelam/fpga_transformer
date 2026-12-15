@@ -19,6 +19,9 @@ def main():
     parser.add_argument('--mvm-ports',type=int,choices=(2,4,16,32),default=2,
                         help='2 or 4: KV260 port mapping; 16 or 32: per-channel mapping (BITNET_CHANNEL_PORTS)')
     parser.add_argument('--group-heads', type=int, choices=(1,2,4), default=1)
+    parser.add_argument('--channel-images', action='store_true',
+                        help='Per-channel weights: load build/model/channelNN.bin, poison the contiguous '
+                             'projection weights, and compile with the U55C board package')
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
@@ -34,10 +37,14 @@ def main():
         if not args.control: parser.error('--mvm-ports requires --control')
         out=out.with_name(out.name+f'-mvm{args.mvm_ports}')
     if args.shared_quant: out=out.with_name(out.name+'-shared')
+    if args.channel_images:
+        if args.mvm_ports < 8: parser.error('--channel-images needs --mvm-ports 16 or 32')
+        out=out.with_name(out.name+'-channels')
     if args.ownership_only: out=out.with_name(out.name+'-ownership')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
-    sources = ['rtl/bitnet_board_pkg.sv', 'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
+    sources = ['boards/u55c/bitnet_board_pkg.sv' if args.channel_images else 'rtl/bitnet_board_pkg.sv',
+               'rtl/bitnet_model_pkg.sv', 'rtl/bitnet_layer_pkg.sv',
                'rtl/kv_cache_controller.sv', 'rtl/multihead_attention_controller.sv',
                'rtl/layer_controller.sv']
     extra_inputs = []
@@ -46,6 +53,11 @@ def main():
     if args.dma:
         from tools.layer_fixtures import generate
         fixtures = generate(out)
+        if args.channel_images:
+            from tools.layer_fixtures import channel_fixtures
+            fixtures['channels'] = channel_fixtures(out)
+            sources.insert(3, 'rtl/bitnet_channel_pkg.sv')
+            extra_inputs += ['build/model/channels.json']
         sources += ['rtl/bitnet_float_pkg.sv', 'rtl/bitnet_fp32_pkg.sv',
                     'rtl/fp32_divide.sv', 'rtl/fp32_sqrt.sv', 'rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv',
                     'rtl/bitnet_rope_pkg.sv', 'rtl/rope_coefficients.sv', 'rtl/bf16_rope_pair.sv',
@@ -74,9 +86,11 @@ def main():
     if not args.dma:
         extra_inputs.append('tests/layer_descriptor_oracle.svh')
     source_hashes = {p: sha256(ROOT / p) for p in sources + extra_inputs + ['tools/sim_layer.py']}
-    defines = ['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []
+    defines = (['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []) + (['-d', 'BITNET_CHANNEL_IMAGES'] if args.channel_images else [])
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
-                    ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
+                    ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []),
+                     *(['-generic_top',f'CHANNEL_BASE_PAGES={fixtures["channels"]["channel_base"]>>12}',
+                        '-generic_top',f'CHANNEL_STRIDE_PAGES={fixtures["channels"]["channel_stride"]>>12}'] if args.channel_images else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),
                      *(['-testplusarg','BOUNDED'] if args.bounded and not args.dma else [])]]:
         result = subprocess.run([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
@@ -98,11 +112,14 @@ def main():
                                          map(int, row))) for row in re.findall(
                     r'LAYER: command=(\d+) error=(\d+) stages=(\d+) cycles=(\d+) reads=(\d+) writes=(\d+)',
                     result.stdout)]
+                if args.channel_images and len(re.findall(r'CHANNEL: \d+ read_bursts=[1-9]', result.stdout)) != args.mvm_ports:
+                    raise SystemExit('Not every channel image was read')
                 if len(measurements) != int(completed[1]):
                     raise SystemExit('Missing per-command measurements')
     if any(sha256(ROOT / p) != digest for p, digest in source_hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
     record = dict(passed=True, shared_quant=args.shared_quant, mvm_ports=args.mvm_ports, group_heads=args.group_heads,
+                  channel_images=args.channel_images,
                   bounded=args.bounded and not args.dma, commands=int(completed[1]),
                   scope=('Standalone four-port projection conflict rejection against vector/attention, real DMA and drain; no layer numerical validation or physical deployment' if args.ownership_only else
                          'Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'

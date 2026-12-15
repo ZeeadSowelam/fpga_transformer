@@ -1,6 +1,7 @@
 `timescale 1ns / 1ps
 // Own every selected memory port until all row partitions have drained.
-module matvec_parallel_dma #(parameter integer RADIX3=1, PORTS=2, SHARED_QUANT=0, parameter string MUL_STYLE="dsp") (
+module matvec_parallel_dma #(parameter integer RADIX3=1, PORTS=2, SHARED_QUANT=0, parameter string MUL_STYLE="dsp",
+    parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -263,7 +264,7 @@ module matvec_parallel_dma #(parameter integer RADIX3=1, PORTS=2, SHARED_QUANT=0
         assign quant_errors=0;assign external_data=0;assign external_valid=0;
         assign external_last=0;assign external_shift=0;
     end
-    matvec_partition_controller #(.RADIX3(RADIX3),.PORTS(PORTS)) controller (
+    matvec_partition_controller #(.RADIX3(RADIX3),.PORTS(PORTS),.CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) controller (
         .clk(clk),
         .resetn(resetn),
         .cmd_valid(cmd_valid && !shared_live),

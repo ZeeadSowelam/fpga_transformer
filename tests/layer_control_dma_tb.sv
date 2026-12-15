@@ -1,5 +1,8 @@
 `timescale 1ns / 1ps
-module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0);
+// CHANNEL_*_PAGES (4 KiB units, 0 = off): per-channel weight images at
+// CHANNEL_BASE+c*CHANNEL_STRIDE, loaded from channels.hex (tools/sim_layer.py --channel-images).
+module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
+                              CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -193,7 +196,9 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
         end
     end
 `endif
-    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT)) dut (
+    localparam logic [39:0] CHANNEL_BASE=40'(CHANNEL_BASE_PAGES)<<12,CHANNEL_STRIDE=40'(CHANNEL_STRIDE_PAGES)<<12;
+    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),
+                     .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) dut (
         .clk(clk),
         .resetn(resetn),
         .s_axi_awaddr(s_axi_awaddr),
@@ -503,6 +508,21 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
     );
 
     localparam integer MASK=(1<<22)-1,LAYER_BEATS=bitnet_layer_pkg::LAYER_STRIDE_BYTES/16;
+    // Per-channel images: only channel port c may read channel c's window, nothing
+    // may write any window, and every channel must be read.
+    integer channel_reads[0:31];
+    initial for(integer c=0;c<32;c++) channel_reads[c]=0;
+    always @(posedge clk) if(CHANNEL_STRIDE!=0) for(integer p=0;p<BUS;p++) begin
+        if(bus_arvalid[p] && bus_arready[p] && {1'b0,bus_araddr[p]}>={1'b0,CHANNEL_BASE} &&
+           {1'b0,bus_araddr[p]}<41'(CHANNEL_BASE)+41'(MVM_PORTS)*41'(CHANNEL_STRIDE)) begin
+            if(p<4 || (bus_araddr[p]-CHANNEL_BASE)/CHANNEL_STRIDE!=40'(p-4))
+                $fatal(1,"Port %0d read channel window at %h",p,bus_araddr[p]);
+            channel_reads[p-4]++;
+        end
+        if(bus_awvalid[p] && {1'b0,bus_awaddr[p]}>={1'b0,CHANNEL_BASE} &&
+           {1'b0,bus_awaddr[p]}<41'(CHANNEL_BASE)+41'(MVM_PORTS)*41'(CHANNEL_STRIDE))
+            $fatal(1,"Port %0d wrote channel window at %h",p,bus_awaddr[p]);
+    end
     localparam logic [39:0] MODEL=40'(bitnet_board_pkg::DDR_BASE+bitnet_layer_pkg::LAYER0_OFFSET);
     localparam logic [127:0] CANARY=128'hbc80bc80bc80bc80bc80bc80bc80bc80;
     logic [127:0] expected[0:92159],inputs[0:1599],model_original[0:LAYER_BEATS-1];
@@ -762,6 +782,7 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
     endtask
     initial begin
         $readmemh("resident.hex",memory.memory);
+        if(CHANNEL_STRIDE!=0) $readmemh("channels.hex",memory.memory);
         $readmemh("expected.hex",expected);
         $readmemh("input.hex",inputs);
         for(integer i=0;i<LAYER_BEATS;i++) model_original[i]=memory.memory[index_of(MODEL+i*16)];
@@ -793,6 +814,10 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
         start(0,0,1); finish(4,17);
         start(0,0,1); finish(32,0); fault_stage=-1; clear_all();
         for(integer i=0;i<LAYER_BEATS;i++) compare_beat(MODEL+i*16,model_original[i]);
+        if(CHANNEL_STRIDE!=0) for(integer c=0;c<MVM_PORTS;c++) begin
+            $display("CHANNEL: %0d read_bursts=%0d",c,channel_reads[c]);
+            if(channel_reads[c]==0) $fatal(1,"Channel %0d image never read",c);
+        end
         $display("VERIFIED: %0d stages / %0d BF16 intermediate elements",verified_stages,verified_elements);
         $display("PASS: %0d layer commands, real resident weights/scales, full intermediate comparisons, cache, aliases, AXI-Lite ownership/IRQs and AXI faults",commands);
         $finish;

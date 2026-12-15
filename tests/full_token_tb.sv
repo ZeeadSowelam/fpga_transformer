@@ -1,5 +1,9 @@
 `timescale 1ns / 1ps
-module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0);
+// CHANNEL_*_PAGES (4 KiB units, 0 = off): per-channel weight images at
+// CHANNEL_BASE+c*CHANNEL_STRIDE, loaded from channelNN_be.bin
+// (tools/sim_full_token.py --channel-images, which also raises ADDRESS_BITS).
+module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
+                       ADDRESS_BITS=27, CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -193,7 +197,9 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
         end
     end
 `endif
-    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT)) dut (
+    localparam logic [39:0] CHANNEL_BASE=40'(CHANNEL_BASE_PAGES)<<12,CHANNEL_STRIDE=40'(CHANNEL_STRIDE_PAGES)<<12;
+    bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),
+                     .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) dut (
         .clk(clk),
         .resetn(resetn),
         .s_axi_awaddr(s_axi_awaddr),
@@ -461,7 +467,7 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
     assign vec_done=dut.vec_done;
     assign mv_done=dut.mvm_done;
     assign attn_done=dut.attn_done;
-    axi_multiport_test_memory #(.PORTS(BUS),.ADDRESS_BITS(27)) memory (
+    axi_multiport_test_memory #(.PORTS(BUS),.ADDRESS_BITS(ADDRESS_BITS)) memory (
         .clk(clk),.resetn(resetn),.fault(memory_fault),
         .bus_araddr(bus_araddr),
         .bus_arlen(bus_arlen),
@@ -560,6 +566,25 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
 
     // Whole 2 GB reservation (model, KV cache, scratch) as one 2^27-beat memory.
     localparam integer BEATS=bitnet_model_pkg::MODEL_BYTES/16;
+    // Per-channel images: channel port c reads only its own window, or single
+    // beats (matvec scales) from the contiguous model; nothing else reads a
+    // window and nothing writes one. Every channel must be read.
+    localparam logic [40:0] MODEL_LO=41'(bitnet_board_pkg::DDR_BASE),MODEL_HI=MODEL_LO+41'(bitnet_model_pkg::MODEL_BYTES);
+    localparam logic [40:0] WINDOW_LO=41'(CHANNEL_BASE),WINDOW_HI=WINDOW_LO+41'(MVM_PORTS)*41'(CHANNEL_STRIDE);
+    integer channel_reads[0:31],channel_image_beats;
+    initial for(integer c=0;c<32;c++) channel_reads[c]=0;
+    always @(posedge clk) if(CHANNEL_STRIDE!=0) for(integer p=0;p<BUS;p++) begin
+        if(bus_arvalid[p] && bus_arready[p]) begin
+            if({1'b0,bus_araddr[p]}>=WINDOW_LO && {1'b0,bus_araddr[p]}<WINDOW_HI) begin
+                if(p<4 || (bus_araddr[p]-CHANNEL_BASE)/CHANNEL_STRIDE!=40'(p-4))
+                    $fatal(1,"Port %0d read channel window at %h",p,bus_araddr[p]);
+                channel_reads[p-4]++;
+            end else if(p>=4 && {1'b0,bus_araddr[p]}>=MODEL_LO && {1'b0,bus_araddr[p]}<MODEL_HI && bus_arlen[p]!=0)
+                $fatal(1,"Channel port %0d burst-read the contiguous model at %h",p,bus_araddr[p]);
+        end
+        if(bus_awvalid[p] && {1'b0,bus_awaddr[p]}>=WINDOW_LO && {1'b0,bus_awaddr[p]}<WINDOW_HI)
+            $fatal(1,"Port %0d wrote channel window at %h",p,bus_awaddr[p]);
+    end
     integer fd,loaded,prompt_len,max_tokens,layers_done=0,generated=0,heads_done=0;
     logic [31:0] prompt[0:63],expected[0:63],status,tok,value;
     longint unsigned layer_start=0,head_start=0;
@@ -591,6 +616,19 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
         $fclose(fd);
         if(loaded!=BEATS*16) $fatal(1,"Short model load: %0d bytes",loaded);
         $display("LOADED: %0d bytes of model image",loaded);
+        if(CHANNEL_STRIDE!=0) begin
+            if(!$value$plusargs("CHANNEL_BEATS=%d",channel_image_beats)) $fatal(1,"CHANNEL_BEATS plusarg required");
+            for(integer c=0;c<MVM_PORTS;c++) begin
+                string name;
+                name=$sformatf("channel%02d_be.bin",c);
+                fd=$fopen(name,"rb");
+                if(!fd) $fatal(1,"Cannot open %s",name);
+                loaded=$fread(memory.memory,fd,int'((CHANNEL_BASE+c*CHANNEL_STRIDE)>>4),channel_image_beats);
+                $fclose(fd);
+                if(loaded!=channel_image_beats*16) $fatal(1,"Short channel %0d load: %0d bytes",c,loaded);
+            end
+            $display("LOADED: %0d channel images of %0d bytes",MVM_PORTS,channel_image_beats*16);
+        end
         @(negedge clk); resetn=0; repeat(4) @(negedge clk); #1; resetn=1; @(negedge clk);
         write_reg('h800,2);                           // clear context
         do read_reg('h804,status); while(status[0]);
@@ -616,6 +654,10 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
         read_reg('h824,value); $display("CYCLES: %0d operation cycles",value);
         read_reg('h828,value); $display("STOP: reason %0d",value);
         if(generated!=max_tokens) $fatal(1,"Generated %0d of %0d tokens",generated,max_tokens);
+        if(CHANNEL_STRIDE!=0) for(integer c=0;c<MVM_PORTS;c++) begin
+            $display("CHANNEL: %0d read_bursts=%0d",c,channel_reads[c]);
+            if(channel_reads[c]==0) $fatal(1,"Channel %0d image never read",c);
+        end
         $display("PASS: %0d generated tokens match the CPU reference, %0d layers, %0d LM head passes",generated,layers_done,heads_done);
         $finish;
     end

@@ -8,6 +8,13 @@ LM head, and each generated token is checked against the CPU reference
 Default prompt [128000, 9906] with two generated tokens: the reference predicts
 11, and with 11 appended the reference's own next prefix predicts 358.
 Needs build/model (tools.pack_model) and build/reference/full_model. Expect hours.
+
+--channel-images (16 channels): the matvec and LM head lanes read the per-channel
+images from tools.pack_model --channels 16 instead of the contiguous image. The
+contiguous projection weights are poisoned (0xFF, not a radix-3 byte), the
+U55C board package is compiled in, and the memory doubles to 4 GB so the
+images sit at 1.5 GB with a 65 MiB stride (on hardware the stride is a
+pseudo-channel). Needs about 8 GB more RAM.
 """
 import argparse
 import json
@@ -47,6 +54,8 @@ def main():
     parser.add_argument('--no-shared-quant', action='store_true')
     parser.add_argument('--prompt-len', type=int, default=2, help='Prompt = first N reference tokens')
     parser.add_argument('--tokens', type=int, default=2, help='Tokens to generate')
+    parser.add_argument('--channel-images', action='store_true',
+                        help='Per-channel weights (needs --mvm-ports 16 and build/model/channelNN.bin)')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
@@ -63,36 +72,63 @@ def main():
             raise SystemExit(f'Generated token {i} ({expected[i]}) leaves the reference sequence; shorten --tokens')
     manifest = json.loads((ROOT / 'build/model/manifest.json').read_text())
     out = ROOT / f'build/full_token_sim-mvm{args.mvm_ports}-group{args.group_heads}' \
-        f'{"-shared" if shared else ""}'
+        f'{"-shared" if shared else ""}{"-channels" if args.channel_images else ""}'
+    if args.channel_images and args.mvm_ports < 8:
+        parser.error('--channel-images needs --mvm-ports 16')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     image, stamp = out / 'model_be.bin', out / 'model_be.sha256'
-    if not image.exists() or not stamp.exists() or stamp.read_text() != manifest['image_sha256']:
+    channel_args, xelab_args = [], []
+    if args.channel_images:
+        record = json.loads((ROOT / 'build/model/channels.json').read_text())
+        if record['source_image_sha256'] != manifest['image_sha256'] or record['channels'] != args.mvm_ports:
+            raise SystemExit('Channel images do not match model.bin and --mvm-ports')
+        base, stride = 0x60000000, 65 * 2**20
+        if stride < record['channel_bytes'] or base + args.mvm_ports * stride > 2**32:
+            raise SystemExit('Channel images do not fit the 4 GB test memory')
+        for ch in range(args.mvm_ports):
+            path, mark = out / f'channel{ch:02d}_be.bin', out / f'channel{ch:02d}_be.sha256'
+            if not path.exists() or not mark.exists() or mark.read_text() != record['channel_sha256'][ch]:
+                data = np.fromfile(ROOT / f'build/model/channel{ch:02d}.bin', dtype=np.uint8)
+                data.reshape(-1, 16)[:, ::-1].tofile(path)
+                mark.write_text(record['channel_sha256'][ch])
+        channel_args = ['-testplusarg', f'CHANNEL_BEATS={record["channel_bytes"] // 16}']
+        xelab_args = ['-generic_top', 'ADDRESS_BITS=28', '-generic_top', f'CHANNEL_BASE_PAGES={base >> 12}',
+                      '-generic_top', f'CHANNEL_STRIDE_PAGES={stride >> 12}']
+    tag = manifest['image_sha256'] + ('-poisoned' if args.channel_images else '')
+    if not image.exists() or not stamp.exists() or stamp.read_text() != tag:
         data = np.fromfile(ROOT / 'build/model/model.bin', dtype=np.uint8)
+        if args.channel_images:  # no lane may read a contiguous projection weight
+            for t in manifest['tensors']:
+                if t['name'].endswith('_proj.weight'):
+                    data[t['offset']:t['offset'] + t['bytes']] = 0xff
         data.reshape(-1, 16)[:, ::-1].tofile(image)  # byte-reverse each 16-byte beat for $fread
-        stamp.write_text(manifest['image_sha256'])
+        stamp.write_text(tag)
     (out / 'prompt.hex').write_text(''.join(f'{t:08x}\n' for t in prompt))
     (out / 'expected.hex').write_text(''.join(f'{t:08x}\n' for t in expected))
     sources = CONTROL_SOURCES + ['tests/full_token_tb.sv']
+    if args.channel_images:
+        sources[0] = 'boards/u55c/bitnet_board_pkg.sv'
+        sources.insert(3, 'rtl/bitnet_channel_pkg.sv')
     for name in ['rope_frequency.mem', 'rope_atan.mem', 'quant_scale.mem', 'quant_coeff.mem']:
         (out / name).write_bytes((ROOT / 'rtl' / name).read_bytes())
     hashes = {p: sha256(ROOT / p) for p in sources + ['tools/sim_full_token.py']}
-    defines = ['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []
+    defines = (['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []) + (['-d', 'BITNET_CHANNEL_IMAGES'] if args.channel_images else [])
     log = (out / 'sim.log').open('w')
     print(f'prompt {prompt}, expecting {expected}; log {out / "sim.log"}', flush=True)
     output = ''
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
                     ['xelab', 'full_token_tb', '-generic_top', f'GROUP_HEADS={args.group_heads}',
                      '-generic_top', f'MVM_PORTS={args.mvm_ports}', '-generic_top', f'SHARED_QUANT={int(shared)}',
-                     '-s', 'token_sim', '--timescale', '1ns/1ps'],
+                     *xelab_args, '-s', 'token_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'token_sim', '-runall', '-testplusarg', f'PROMPT_LEN={len(prompt)}',
-                     '-testplusarg', f'MAX_TOKENS={args.tokens}']]:
+                     '-testplusarg', f'MAX_TOKENS={args.tokens}', *channel_args]]:
         process = subprocess.Popen([str(args.vivado_bin / command[0]), *command[1:]], cwd=out,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         text = []
         for line in process.stdout:  # stream so progress is visible in sim.log while it runs
             log.write(line); log.flush(); text.append(line)
-            if line.startswith(('PROGRESS', 'TOKEN', 'LOADED', 'PASS', 'Fatal', 'ERROR', 'COUNT', 'CYCLES', 'STOP')):
+            if line.startswith(('PROGRESS', 'TOKEN', 'LOADED', 'PASS', 'Fatal', 'ERROR', 'COUNT', 'CYCLES', 'STOP', 'CHANNEL')):
                 print(line, end='', flush=True)
         process.wait()
         output = ''.join(text)
@@ -103,7 +139,10 @@ def main():
         raise SystemExit('Generation did not complete')
     if any(sha256(ROOT / p) != h for p, h in hashes.items()):
         raise SystemExit('Simulation sources changed during the run')
+    if args.channel_images and len(re.findall(r'CHANNEL: [0-9]+ read_bursts=[1-9]', output)) != args.mvm_ports:
+        raise SystemExit('Not every channel image was read')
     record = dict(passed=True, mvm_ports=args.mvm_ports, group_heads=args.group_heads, shared_quant=shared,
+                  channel_images=args.channel_images,
                   prompt=prompt, expected=expected,
                   generated=[int(t) for t in re.findall(r'TOKEN: (\d+)', output)],
                   operation_cycles=int(re.search(r'CYCLES: (\d+)', output)[1]),

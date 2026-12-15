@@ -2,7 +2,8 @@
 // Shared embedding/layer/final-norm control. Arithmetic/DMA engines remain
 // external and are owned exclusively until busy falls. Direct layer diagnostics
 // reuse the same layer/cache controller; clear decoder context after using them.
-module decoder_engine #(parameter integer GROUP_HEADS=1) (
+module decoder_engine #(parameter integer GROUP_HEADS=1,
+                        parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0) (
     input logic clk,
     input logic resetn,
     input logic engines_idle,
@@ -280,7 +281,7 @@ module decoder_engine #(parameter integer GROUP_HEADS=1) (
     assign lc_cmd_y_addr=busy ? seq_layer_y_addr : direct_cmd_y_addr;
     assign lc_cmd_workspace_addr=busy ? seq_layer_workspace_addr : direct_cmd_workspace_addr;
     assign lc_ack=busy ? seq_layer_ack : direct_ack;
-    layer_controller #(.GROUP_HEADS(GROUP_HEADS)) layer (
+    layer_controller #(.GROUP_HEADS(GROUP_HEADS),.CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) layer (
         .clk(clk),
         .resetn(resetn),
         .cmd_valid(lc_cmd_valid),

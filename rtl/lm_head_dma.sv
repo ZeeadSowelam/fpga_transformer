@@ -1,7 +1,13 @@
 `timescale 1ns / 1ps
 // Resident BF16 LM head: cache hidden input, read contiguous vocabulary rows,
 // optionally capture packed logits, and complete only after all AXI responses.
-module lm_head_dma (
+// Per-channel table (CHANNEL_STRIDE!=0): channel c holds rows
+// [c*CHANNEL_ROWS, (c+1)*CHANNEL_ROWS) at CHANNEL_TABLE+c*CHANNEL_STRIDE
+// (tools/pack_model.py --channels). Lane LANE reads from its own channel when
+// every row of its command lies in that slice, and from the contiguous table
+// otherwise, so any command stays correct.
+module lm_head_dma #(parameter integer LANE=0, CHANNEL_ROWS=0,
+                     parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -186,6 +192,10 @@ module lm_head_dma (
                     state<=DESC_VALIDATE;
                 end
                 DESC_VALIDATE: begin
+                    if (CHANNEL_STRIDE!=0 && first_row>=32'(LANE*CHANNEL_ROWS) &&
+                        row_end<=33'((LANE+1)*CHANNEL_ROWS))
+                        weight_addr<=40'(41'(CHANNEL_TABLE)+41'(LANE)*41'(CHANNEL_STRIDE)+
+                                         41'(first_row-32'(LANE*CHANNEL_ROWS))*41'd5120);
                     if (descriptor_ok) state<=HEAD_START;
                     else begin errors<=1; busy<=0; done<=1; state<=IDLE; end
                 end

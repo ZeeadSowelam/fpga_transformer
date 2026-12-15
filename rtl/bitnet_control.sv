@@ -3,6 +3,10 @@
 // inference controller. Addresses are relative to a 64 KiB PS aperture.
 module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
     parameter string MUL_STYLE="dsp" /* ternary multiply mapping: "dsp" KV260, "lut" U55C (see ternary_dot) */,
+    // Per-channel weight images (tools/pack_model.py --channels): channel i's image
+    // at CHANNEL_BASE+i*CHANNEL_STRIDE, read by matvec and LM head lane i. 0 = the
+    // contiguous image only. Nonzero needs BITNET_CHANNEL_IMAGES and bitnet_channel_pkg.sv.
+    parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0,
     // Number of ch_axi masters: MVM_PORTS when it is 8 or more, else one unused stub.
     localparam integer CHANNELS=MVM_PORTS>=8 ? MVM_PORTS : 1) (
     input logic clk,
@@ -252,6 +256,19 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [5:0] ch_axi_bid [CHANNELS];
     initial if(MVM_PORTS>=8) $fatal(1,"MVM_PORTS>=8 needs the ch_axi ports: compile with BITNET_CHANNEL_PORTS defined");
 `endif
+`ifdef BITNET_CHANNEL_IMAGES
+    localparam logic [39:0] HEAD_CHANNEL_TABLE=CHANNEL_BASE+40'(bitnet_channel_pkg::CH_EMBEDDING_OFFSET);
+    localparam integer HEAD_CHANNEL_ROWS=bitnet_channel_pkg::CH_EMBEDDING_ROWS;
+    // The images split rows for exactly CHANNEL_LANES lanes, and each must fit its stride.
+    initial if(CHANNEL_STRIDE!=0 && (MVM_PORTS!=bitnet_channel_pkg::CHANNEL_LANES ||
+                                     CHANNEL_STRIDE<bitnet_channel_pkg::CHANNEL_IMAGE_BYTES))
+        $fatal(1,"Per-channel images were packed for %0d lanes of %0d bytes",
+               bitnet_channel_pkg::CHANNEL_LANES,bitnet_channel_pkg::CHANNEL_IMAGE_BYTES);
+`else
+    localparam logic [39:0] HEAD_CHANNEL_TABLE=0;
+    localparam integer HEAD_CHANNEL_ROWS=0;
+    initial if(CHANNEL_STRIDE!=0) $fatal(1,"Per-channel weights need BITNET_CHANNEL_IMAGES and bitnet_channel_pkg");
+`endif
     logic aw_pending, w_pending;
     logic [15:0] awaddr;
     logic [31:0] wdata;
@@ -403,7 +420,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [1:0] mv_axi_bresp[AXI_LANES];
     logic [5:0] mv_axi_bid[AXI_LANES];
     logic mv_axi_bvalid[AXI_LANES];
-    lm_head_parallel_dma #(.PORTS(AXI_LANES)) head_dma (
+    lm_head_parallel_dma #(.PORTS(AXI_LANES),.CHANNEL_TABLE(HEAD_CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(HEAD_CHANNEL_ROWS)) head_dma (
         .clk(clk),.resetn(resetn),.cmd_valid(gc_busy ? gc_head_cmd : head_accept),.cmd_ready(hc_ready),
         .cmd_hidden_addr(gc_busy ? gc_hidden_addr : head_hidden_addr),.cmd_logits_addr(head_logits_addr),
         .cmd_first_row(gc_busy ? 32'd0 : head_first_row),.cmd_rows(gc_busy ? 32'd128256 : head_rows),.cmd_capture(!gc_busy && wdata[1]),
@@ -557,7 +574,8 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [31:0] mvm_cycles, mvm_read_beats, mvm_write_beats, mvm_read_wait, mvm_compute_stalls;
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
-    matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),.MUL_STYLE(MUL_STYLE)) mvm (
+    matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),.MUL_STYLE(MUL_STYLE),
+                          .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) mvm (
         .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy && !gc_owned && !ddr_busy && (MVM_PORTS!=4 || (!vec_busy && !attn_busy)))), .cmd_ready(mvm_ready),
         .cmd_activation_addr(lc_busy ? lc_mv_activation_addr : mvm_activation_addr), .cmd_weight_addr(lc_busy ? lc_mv_weight_addr : mvm_weight_addr), .cmd_result_addr(lc_busy ? lc_mv_result_addr : mvm_result_addr),
         .cmd_cols(lc_busy ? lc_mv_cols : mvm_dimensions[15:0]), .cmd_rows(lc_busy ? lc_mv_rows : mvm_dimensions[31:16]),
@@ -900,7 +918,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         .head_cmd_valid(gc_head_cmd),.head_cmd_ready(hc_ready),.head_ack(gc_head_ack),
         .head_hidden_addr(gc_hidden_addr),.head_done(hc_done),.head_error(|hc_errors),.head_token(hc_token)
     );
-    decoder_engine #(.GROUP_HEADS(GROUP_HEADS)) layer (
+    decoder_engine #(.GROUP_HEADS(GROUP_HEADS),.CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) layer (
         .engines_idle(!ddr_busy && !mvm_busy && !vec_busy && !attn_busy && !hc_busy),
         .cmd_valid(gc_busy ? gc_dec_cmd : decoder_accept),.cmd_ready(dc_ready),.cmd_clear(gc_busy ? gc_dec_clear : wdata[1]),
         .cmd_token(gc_busy ? gc_dec_token : decoder_token),.cmd_position(gc_busy ? gc_dec_position : decoder_position[12:0]),.ack(gc_busy ? gc_dec_ack : ((decoder_ack && !hc_busy && !gc_owned) || head_accept || gc_accept)),

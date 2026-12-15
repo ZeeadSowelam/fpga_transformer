@@ -1,6 +1,9 @@
 `timescale 1ns / 1ps
 // Two independent memory ports; the partition controller owns both until drained.
-module lm_head_parallel_dma #(parameter integer PORTS=2) (
+// CHANNEL_*: lane i reads its rows from channel i's slice of the table when they
+// all fall in it (see lm_head_dma). CHANNEL_STRIDE=0 reads the contiguous table only.
+module lm_head_parallel_dma #(parameter integer PORTS=2,
+    parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0, parameter integer CHANNEL_ROWS=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -95,7 +98,7 @@ module lm_head_parallel_dma #(parameter integer PORTS=2) (
         .child_logit(child_logit)
     );
     for (genvar i=0;i<PORTS;i++) begin : lane
-        lm_head_dma dma (
+        lm_head_dma #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS)) dma (
             .clk(clk),
             .resetn(resetn),
             .cmd_valid(child_cmd_valid[i]),
