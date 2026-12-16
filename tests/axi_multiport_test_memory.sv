@@ -1,6 +1,12 @@
 `timescale 1ns / 1ps
 // Test-only independent AXI queues with one shared memory backing store.
-module axi_multiport_test_memory #(parameter integer PORTS=4, ADDRESS_BITS=22) (
+// BANK_BITS=0 (default): one 2^ADDRESS_BITS-beat array, unchanged behaviour.
+// BANK_BITS>0: two 2^BANK_BITS-beat banks (ADDRESS_BITS must be BANK_BITS+1),
+// selected by beat-address bit BANK_BITS. xsim silently wraps a single array
+// above 2^27 beats (2 GB), so a 4 GB memory must be two banks. The upper bank
+// (memory_hi) is 2-state: it is meant for $fread images only, and reads of
+// never-written upper addresses return 0, not X.
+module axi_multiport_test_memory #(parameter integer PORTS=4, ADDRESS_BITS=22, BANK_BITS=0) (
     input logic clk,resetn,
     input logic [1:0] fault,
     input logic [PORTS-1:0] [39:0] bus_araddr,
@@ -43,7 +49,24 @@ module axi_multiport_test_memory #(parameter integer PORTS=4, ADDRESS_BITS=22) (
 );
     import bitnet_board_pkg::*;
     localparam integer MASK=(1<<ADDRESS_BITS)-1;
-    logic [127:0] memory[0:MASK];
+    localparam integer BANK_MASK=BANK_BITS>0 ? (1<<BANK_BITS)-1 : 0;
+    logic [127:0] memory[0:BANK_BITS>0 ? BANK_MASK : MASK];
+    bit [127:0] memory_hi[0:BANK_MASK];
+    initial if(BANK_BITS!=0 && (BANK_BITS<1 || BANK_BITS>27 || ADDRESS_BITS!=BANK_BITS+1))
+        $fatal(1,"axi_multiport_test_memory: BANK_BITS=%0d needs ADDRESS_BITS=BANK_BITS+1 (got %0d) and at most 27",
+               BANK_BITS,ADDRESS_BITS);
+    // Banked access by byte address (BANK_BITS>0 only). Also used by testbench load checks.
+    function automatic logic [127:0] peek(input logic [39:0] address);
+        logic [39:0] beat;
+        beat=(address>>4)&MASK;
+        return beat[BANK_BITS] ? memory_hi[beat&BANK_MASK] : memory[beat&BANK_MASK];
+    endfunction
+    function automatic void poke(input logic [39:0] address,input logic [127:0] data);
+        logic [39:0] beat;
+        beat=(address>>4)&MASK;
+        if(beat[BANK_BITS]) memory_hi[beat&BANK_MASK]=data;
+        else memory[beat&BANK_MASK]=data;
+    endfunction
     integer rc,wc,bc,accepted_ar,accepted_aw;
     wire [31:0] port_rc[PORTS],port_wc[PORTS],port_bc[PORTS],port_ar[PORTS],port_aw[PORTS];
     always_comb begin
@@ -122,7 +145,8 @@ module axi_multiport_test_memory #(parameter integer PORTS=4, ADDRESS_BITS=22) (
             if (!rvalid || previous_r_fire) begin
                 rvalid=rc>0 && rng[19:16]<11;
                 if (rc>0) begin
-                    rdata=memory[((rq_addr[rh]+ri*16)>>4)&MASK];
+                    if (BANK_BITS==0) rdata=memory[((rq_addr[rh]+ri*16)>>4)&MASK];
+                    else rdata=peek(rq_addr[rh]+ri*16);
                     rlast=(ri==rq_len[rh]) ^ (fault==3 && ri==0); rresp=fault==1 ? 2 : 0;
                 end
             end
@@ -163,7 +187,8 @@ module axi_multiport_test_memory #(parameter integer PORTS=4, ADDRESS_BITS=22) (
             end
             if (wvalid && wready) begin
                 if (!wc || wstrb!==16'hffff || wlast!==(wi==wq_len[wh])) $fatal(1,"Invalid W");
-                memory[((wq_addr[wh]+wi*16)>>4)&MASK]=wdata;
+                if (BANK_BITS==0) memory[((wq_addr[wh]+wi*16)>>4)&MASK]=wdata;
+                else poke(wq_addr[wh]+wi*16,wdata);
                 if (wlast) begin wh=(wh+1)%64; wi=0; wc--; bc++; end
                 else wi++;
             end
