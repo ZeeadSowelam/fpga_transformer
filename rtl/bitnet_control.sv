@@ -903,7 +903,12 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     assign gc_ack=write_execute && awaddr==16'h082c && wstrb[0] && wdata[0];
     assign gc_append_request=write_execute && awaddr==16'h0808 && wstrb==4'hf;
     assign gc_append_available=gc_append_ready && !lc_busy && !hc_busy && !ddr_busy && !mvm_busy && !vec_busy && !attn_busy;
+`ifdef BITNET_CHANNEL_PORTS
+    // U55C: a generation fault keeps the decoder's error fields for the host.
+    generation_controller #(.LATCH_DECODER_FAULT(1)) generation (
+`else
     generation_controller generation (
+`endif
         .clk(clk),.resetn(resetn),.append_valid(gc_append_request && gc_append_available),
         .append_token(wdata),.append_ready(gc_append_ready),
         .cmd_valid(gc_accept),.cmd_clear(wdata[1]),.cmd_limit(gc_limit[12:0]),.cmd_ready(gc_ready),

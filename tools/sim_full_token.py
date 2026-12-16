@@ -65,6 +65,9 @@ def main():
     parser.add_argument('--legacy-layout', action='store_true',
                         help='With --channel-images: the old single 4 GB array, images at 1.5 GB with a 65 MiB '
                              'stride. xsim folds it, so the load-time integrity check must stop the run.')
+    parser.add_argument('--inject-fault', type=int, metavar='STAGE',
+                        help='SLVERR from memory in layer stage STAGE; pass if the fault cause is latched '
+                             '(16 channels, U55C) or blank (4 ports, KV260) as expected')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
@@ -84,10 +87,15 @@ def main():
         f'{"-shared" if shared else ""}{"-channels" if args.channel_images else ""}{"-legacy" if args.legacy_layout else ""}'
     if args.channel_images and args.mvm_ports < 8:
         parser.error('--channel-images needs --mvm-ports 16')
+    if args.inject_fault is not None:
+        out = out.with_name(out.name + f'-fault{args.inject_fault}')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     image, stamp = out / 'model_be.bin', out / 'model_be.sha256'
     channel_args, xelab_args = [], []
+    if args.inject_fault is not None:
+        channel_args += ['-testplusarg', f'FAULT_STAGE={args.inject_fault}',
+                         '-testplusarg', f'EXPECT_CAUSE={int(args.mvm_ports >= 8)}']
     if args.channel_images:
         record = json.loads((ROOT / 'build/model/channels.json').read_text())
         if record['source_image_sha256'] != manifest['image_sha256'] or record['channels'] != args.mvm_ports:
@@ -157,6 +165,14 @@ def main():
         output = ''.join(text)
         if process.returncode or 'Fatal:' in output or 'FATAL' in output:
             raise SystemExit(f'{command[0]} failed')
+    if args.inject_fault is not None:
+        if 'PASS: injected fault' not in output:
+            raise SystemExit('Injected fault not reported as expected')
+        cause = re.search(r'FAULT-CAUSE: .*', output)[0]
+        print(cause)
+        (out / 'results.json').write_text(json.dumps(dict(passed=True, mvm_ports=args.mvm_ports,
+            inject_fault_stage=args.inject_fault, cause=cause), indent=2) + '\n')
+        return
     passed = re.search(r'PASS: (\d+) generated tokens', output)
     if not passed:
         raise SystemExit('Generation did not complete')

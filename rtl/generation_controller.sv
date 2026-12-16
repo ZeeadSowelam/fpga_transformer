@@ -3,7 +3,12 @@
 // Child DMA engines report done only after draining all accepted AXI traffic.
 module generation_controller #(
     parameter integer CONTEXT=4096,
-    parameter integer OUTPUT_DEPTH=16
+    parameter integer OUTPUT_DEPTH=16,
+    // 1: after a decoder error, leave the decoder un-acked, so its error and
+    // sub-error fields (0x604, 0x614, 0x61c) still hold the cause when the host
+    // reads them. The host's next command acks it (DEC_PREP, or gc_accept in
+    // bitnet_control). 0 (KV260): ack in DEC_DRAIN, which clears them.
+    parameter bit LATCH_DECODER_FAULT=0
 ) (
     input logic clk,resetn,
     input logic append_valid,
@@ -64,7 +69,7 @@ module generation_controller #(
     assign output_token={15'd0,outputs[read_ptr]};
     assign dec_cmd_valid=state==DEC_ISSUE;
     assign dec_clear=clearing;
-    assign dec_ack=state==DEC_PREP || state==DEC_DRAIN;
+    assign dec_ack=state==DEC_PREP || (state==DEC_DRAIN && !(LATCH_DECODER_FAULT && errors==2));
     assign dec_token={15'd0,token_read};
     assign dec_position=processing_position;
     assign head_cmd_valid=state==HEAD_ISSUE;

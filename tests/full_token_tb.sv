@@ -917,6 +917,11 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
             $display("LOADED: %0d channel images of %0d bytes",MVM_PORTS,channel_image_beats*16);
         end
         check_loaded_memory();
+        // +FAULT_STAGE=n: the memory answers SLVERR while the layer controller is in
+        // stage n, so generation faults early. +EXPECT_CAUSE=1 then requires the
+        // decoder's error fields to still hold the cause (U55C latch), =0 that they
+        // are blank (KV260), and ends the test there.
+        if($value$plusargs("FAULT_STAGE=%d",fault_stage)) fault_kind=1;
         @(negedge clk); resetn=0; repeat(4) @(negedge clk); #1; resetn=1; @(negedge clk);
         write_reg('h800,2);                           // clear context
         do read_reg('h804,status); while(status[0]);
@@ -930,6 +935,15 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
             read_reg('h804,status);
             if(status[2] || status[7:4]) begin
                 dump_fault();
+                if(fault_kind!=0 && $value$plusargs("EXPECT_CAUSE=%d",value)) begin
+                    logic [31:0] dstat,derr;
+                    read_reg('h604,dstat); read_reg('h61c,derr);
+                    $display("FAULT-CAUSE: %s (0x604=%h 0x61c=%h)",dstat[8:3]!=0 && derr!=0 ? "latched" : "blank",dstat,derr);
+                    if((dstat[8:3]!=0 && derr!=0)!==value[0]) $fatal(1,"Fault cause %s, expected %s",
+                        value[0] ? "blank" : "latched",value[0] ? "latched" : "blank");
+                    $display("PASS: injected fault reported with the expected cause visibility");
+                    $finish;
+                end
                 $fatal(1,"Generation fault status=%h",status);
             end
             if(status[3]) begin

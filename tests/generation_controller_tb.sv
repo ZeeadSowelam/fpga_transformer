@@ -1,5 +1,7 @@
 `timescale 1ns / 1ps
-module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPEND=1);
+// LATCH_DECODER_FAULT=1 (default 0): also check that a decoder error is left
+// un-acked (decoder done held) until the next command acks it.
+module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPEND=1, LATCH_DECODER_FAULT=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,append_valid=0,cmd_valid=0,cmd_clear=0,ack=0,output_ready=0;
     logic [31:0] append_token=0;
@@ -21,7 +23,7 @@ module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPE
     logic held=0; logic [31:0] held_token;
     wire dec_cmd_ready=ddelay==0 && tick%3!=0;
     wire head_cmd_ready=hdelay==0 && tick%5!=0;
-    generation_controller #(.CONTEXT(CONTEXT),.OUTPUT_DEPTH(2)) dut(.*,
+    generation_controller #(.CONTEXT(CONTEXT),.OUTPUT_DEPTH(2),.LATCH_DECODER_FAULT(LATCH_DECODER_FAULT)) dut(.*,
         .dec_result_addr(40'h859165000));
     if(PIPELINED_APPEND) begin : append_write_exclusion
         always @(posedge clk)
@@ -126,6 +128,8 @@ module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPE
         for(integer fault=1;fault<=3;fault++) begin
             reset();append(4);mode=fault;start(2,0);finish();
             if(!faulted || stop_reason!=4 || output_valid || !errors) $fatal(1,"Fault not propagated");
+            if(LATCH_DECODER_FAULT && (dec_done!==(fault==1) || dec_error!==(fault==1)))
+                $fatal(1,"Decoder fault %0d: decoder done=%0d error=%0d after the fault (held only for a decoder error)",fault,dec_done,dec_error);
             mode=0;start(0,1);finish();if(faulted || errors || append_position) $fatal(1,"Fault clear failed");
         end
         reset();append(2);forced_token=128256;start(1,0);finish();
@@ -135,7 +139,9 @@ module generation_controller_tb #(parameter integer CONTEXT=4096, PIPELINED_APPE
         start(1,0);finish();if(errors!=1 || !output_valid) $fatal(1,"Start discarded pending output");
         mode=1;start(0,1);finish();
         if(!faulted || !output_valid || append_position!=2) $fatal(1,"Failed clear discarded context/output");
+        if(LATCH_DECODER_FAULT && !dec_done) $fatal(1,"Failed clear: decoder error acked before the next command");
         mode=0;start(0,1);finish();if(faulted || output_valid || append_position) $fatal(1,"Clear recovery");
+        if(LATCH_DECODER_FAULT && dec_done) $fatal(1,"Clear recovery left the decoder un-acked");
         // One append per clock, then start on the very next clock while the
         // final accepted token is still waiting for its BRAM write.
         reset();

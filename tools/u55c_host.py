@@ -240,6 +240,26 @@ def load_model(card, plan, model, mem_index, verify, log, dry):
     return bo  # keep alive: freeing it releases the HBM the kernel reads
 
 
+def fault_report(card):
+    """The cause of a generation fault, from the child status registers.
+
+    The U55C build latches the decoder's error fields after a generation fault
+    (generation_controller LATCH_DECODER_FAULT): they stay readable until the next
+    generation command (start or clear). On the KV260 build they are already cleared.
+    """
+    dec, dec_stage, dec_sub = card.read(0x604), card.read(0x614), card.read(0x61c)
+    lc, lc_stage = card.read(0x504), card.read(0x52c)
+    lc_vec_mv, lc_other = card.read(0x530), card.read(0x534)
+    head, head_engine = card.read(0x704), card.read(0x738)
+    return (f'decoder 0x604=0x{dec:x} (faulted {dec >> 2 & 1}, errors 0x{dec >> 3 & 0x3f:x}), '
+            f'stage 0x614=0x{dec_stage:x} (active {dec_stage & 0x3f}, layers done {dec_stage >> 8 & 0x3f}), '
+            f'sub-errors 0x61c=0x{dec_sub:x} (embedding {dec_sub & 3}: 1 descriptor 2 copy, '
+            f'layer 0x{dec_sub >> 8 & 0x3f:x}, norm 0x{dec_sub >> 16 & 0x7f:x}); '
+            f'layer controller 0x504=0x{lc:x} stage 0x52c=0x{lc_stage:x} '
+            f'vector/matvec 0x530=0x{lc_vec_mv:x} cache/copy/attention 0x534=0x{lc_other:x}; '
+            f'head 0x704=0x{head:x} engine 0x738=0x{head_engine:x}')
+
+
 def generate(card, prompt, limit, timeout, log, dry, skip_clear=False):
     status = card.read(GEN_STATUS)
     if status & BUSY:
@@ -278,8 +298,9 @@ def generate(card, prompt, limit, timeout, log, dry, skip_clear=False):
     while True:
         status = card.read(GEN_STATUS)
         if status & FAULTED or (status >> 4) & 0xf:
-            raise SystemExit(f'Generation fault: status 0x{status:x}, errors 0x{(status >> 4) & 0xf:x}, '
-                             f'stop reason {card.read(GEN_STOP)}; tokens so far {tokens}')
+            raise SystemExit(f'Generation fault: status 0x{status:x}, errors 0x{(status >> 4) & 0xf:x} '
+                             f'(1 descriptor, 2 decoder, 4 head, 8 prefix), stop reason {card.read(GEN_STOP)}; '
+                             f'tokens so far {tokens}\n  cause: {fault_report(card)}')
         while status & OUTPUT_VALID:
             token = card.read(GEN_OUTPUT)  # read pops the token
             tokens.append(token)
