@@ -2,8 +2,10 @@
 // CHANNEL_*_PAGES (4 KiB units, 0 = off): per-channel weight images at
 // CHANNEL_BASE+c*CHANNEL_STRIDE, loaded from channelNN_be.bin
 // (tools/sim_full_token.py --channel-images, which also raises ADDRESS_BITS).
+// BANK_BITS (0 = one array): split the test memory into two 2^BANK_BITS-beat banks.
+// xsim corrupts a single array above 2^27 beats (2 GB), so a 4 GB memory needs it.
 module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
-                       ADDRESS_BITS=27, CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0);
+                       ADDRESS_BITS=27, BANK_BITS=0, CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -467,7 +469,7 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
     assign vec_done=dut.vec_done;
     assign mv_done=dut.mvm_done;
     assign attn_done=dut.attn_done;
-    axi_multiport_test_memory #(.PORTS(BUS),.ADDRESS_BITS(ADDRESS_BITS)) memory (
+    axi_multiport_test_memory #(.PORTS(BUS),.ADDRESS_BITS(ADDRESS_BITS),.BANK_BITS(BANK_BITS)) memory (
         .clk(clk),.resetn(resetn),.fault(memory_fault),
         .bus_araddr(bus_araddr),
         .bus_arlen(bus_arlen),
@@ -578,15 +580,308 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
             if({1'b0,bus_araddr[p]}>=WINDOW_LO && {1'b0,bus_araddr[p]}<WINDOW_HI) begin
                 if(p<4 || (bus_araddr[p]-CHANNEL_BASE)/CHANNEL_STRIDE!=40'(p-4))
                     $fatal(1,"Port %0d read channel window at %h",p,bus_araddr[p]);
+                if((bus_araddr[p]-CHANNEL_BASE)%CHANNEL_STRIDE+((40'(bus_arlen[p])+1)<<4)>40'(channel_image_beats)*16)
+                    $fatal(1,"Port %0d read past the end of channel image %0d at %h len %0d",p,p-4,bus_araddr[p],bus_arlen[p]);
                 channel_reads[p-4]++;
             end else if(p>=4 && {1'b0,bus_araddr[p]}>=MODEL_LO && {1'b0,bus_araddr[p]}<MODEL_HI && bus_arlen[p]!=0)
                 $fatal(1,"Channel port %0d burst-read the contiguous model at %h",p,bus_araddr[p]);
         end
-        if(bus_awvalid[p] && {1'b0,bus_awaddr[p]}>=WINDOW_LO && {1'b0,bus_awaddr[p]}<WINDOW_HI)
-            $fatal(1,"Port %0d wrote channel window at %h",p,bus_awaddr[p]);
+        if(bus_awvalid[p] && {1'b0,bus_awaddr[p]}<WINDOW_HI &&
+           {1'b0,bus_awaddr[p]}+((41'(bus_awlen[p])+41'd1)<<bus_awsize[p])>WINDOW_LO)
+            $fatal(1,"Port %0d wrote channel window at %h len %0d",p,bus_awaddr[p],bus_awlen[p]);
     end
+    // Per-channel runs poison every contiguous *_proj.weight range with 0xFF.
+    // Fatal on any accepted write burst that overlaps one (whole burst extent,
+    // not just its start), so a stray write is named at the write, not at a
+    // later invalid radix-3 read. Ranges are model offsets from sim_full_token.
+    logic [39:0] poison_bounds[0:1023];
+    integer poison_count=0;
+    initial if($value$plusargs("POISON_RANGES=%d",poison_count)) begin
+        if(poison_count<1 || poison_count>512) $fatal(1,"POISON_RANGES=%0d out of range",poison_count);
+        $readmemh("poison_ranges.hex",poison_bounds,0,2*poison_count-1);
+        for(integer r=0;r<poison_count;r++)
+            if(poison_bounds[2*r]===40'bx || poison_bounds[2*r+1]<=poison_bounds[2*r])
+                $fatal(1,"Bad poison range %0d",r);
+        $display("POISON: guarding %0d contiguous projection ranges, %h..%h",poison_count,
+                 MODEL_LO[39:0]+poison_bounds[0],MODEL_LO[39:0]+poison_bounds[2*poison_count-1]);
+    end
+    always @(posedge clk) if(poison_count!=0) for(integer p=0;p<BUS;p++)
+        if(bus_awvalid[p] && bus_awready[p]) begin
+            logic [40:0] lo,hi;
+            lo={1'b0,bus_awaddr[p]};
+            hi=lo+((41'(bus_awlen[p])+41'd1)<<bus_awsize[p]);
+            for(integer r=0;r<poison_count;r++)
+                if(lo<MODEL_LO+41'(poison_bounds[2*r+1]) && hi>MODEL_LO+41'(poison_bounds[2*r]))
+                    $fatal(1,"POISON: port %0d wrote poisoned projection range %0d (%h..%h) with burst at %h len %0d size %0d",
+                           p,r,MODEL_LO[39:0]+poison_bounds[2*r],MODEL_LO[39:0]+poison_bounds[2*r+1],
+                           bus_awaddr[p],bus_awlen[p],bus_awsize[p]);
+        end
+    // ---------------------------------------------------------------------------
+    // Embedding monitor (diagnosis of the per-channel position-1 fault). Prints the
+    // same block for every embedding: the command, every AXI transaction on any port
+    // while it runs (address, len, size, region, per-beat response and data), and the
+    // embedding / vector_dma / decoder error bits sampled as they assert, before the
+    // generation controller's ack clears them. Pure observation: drives nothing.
+    // ---------------------------------------------------------------------------
+    localparam logic [40:0] MEM_BYTES=41'(1)<<(ADDRESS_BITS+4);
+    localparam logic [40:0] KV_LO=41'(bitnet_board_pkg::DDR_BASE)+41'(bitnet_model_pkg::KV_OFFSET),
+                            KV_HI=KV_LO+41'(bitnet_model_pkg::KV_BYTES),
+                            SCR_LO=bitnet_board_pkg::SCRATCH_BASE,
+                            SCR_HI=bitnet_board_pkg::SCRATCH_BASE+bitnet_board_pkg::SCRATCH_BYTES;
+    function automatic string region(input logic [40:0] a);
+        string s;
+        if(a>=MODEL_LO && a<MODEL_HI) s=$sformatf("MODEL+%h",a-MODEL_LO);
+        else if(a>=KV_LO && a<KV_HI) s=$sformatf("KV+%h",a-KV_LO);
+        else if(a>=SCR_LO && a<SCR_HI) s=$sformatf("SCRATCH+%h",a-SCR_LO);
+        else if(CHANNEL_STRIDE!=0 && a>=WINDOW_LO && a<WINDOW_HI)
+            s=$sformatf("CH%0d+%h",(a-WINDOW_LO)/CHANNEL_STRIDE,(a-WINDOW_LO)%CHANNEL_STRIDE);
+        else s="UNMAPPED-GAP";
+        if(a>=MEM_BYTES) s={s,$sformatf(" ALIAS(memory wraps to %h)",a&(MEM_BYTES-1))};
+        return s;
+    endfunction
+    // The test memory's own verdict for a request, mirroring its checks. It $fatals on
+    // the first three and silently wraps addresses beyond its size (ALIAS).
+    function automatic string verdict(input logic [39:0] a,input logic [7:0] len,input logic [2:0] size);
+        logic [40:0] e={1'b0,a}+((41'(len)+1)<<size);
+        if({1'b0,a}<41'(bitnet_board_pkg::DDR_BASE) || e>bitnet_board_pkg::DDR_LIMIT) return "MEMORY-WOULD-FATAL(out of DDR window)";
+        if(a[3:0]!=0 || size!=4) return "MEMORY-WOULD-FATAL(alignment/size)";
+        if(int'(a[11:0])+(int'(len)+1)*16>4096) return "MEMORY-WOULD-FATAL(4K crossing)";
+        if(e>MEM_BYTES) return "MEMORY-ALIASES(beyond test memory, wraps silently)";
+        return "memory ok";
+    endfunction
+    initial begin
+        #1;
+        $display("MAP: ADDRESS_BITS=%0d MASK=%h beats, test memory bytes 0..%h",ADDRESS_BITS,(64'(1)<<ADDRESS_BITS)-1,MEM_BYTES);
+        $display("MAP: DDR_BASE=%h DDR_LIMIT=%h (package)",bitnet_board_pkg::DDR_BASE,bitnet_board_pkg::DDR_LIMIT);
+        $display("MAP: MODEL_LO=%h MODEL_HI=%h (embedding table %h..%h)",MODEL_LO,MODEL_HI,
+                 MODEL_LO+41'h1000,MODEL_LO+41'h1000+41'd128256*41'd5120);
+        $display("MAP: KV_LO=%h KV_HI=%h",KV_LO,KV_HI);
+        $display("MAP: SCRATCH_LO=%h SCRATCH_HI=%h (PING %h PONG %h RESULT %h)",SCR_LO,SCR_HI,
+                 SCR_LO+41'h40000,SCR_LO+41'h42000,SCR_LO+41'h44000);
+        $display("MAP: CHANNEL_BASE=%h CHANNEL_STRIDE=%h WINDOW_LO=%h WINDOW_HI=%h (image size in the LOADED line)",
+                 CHANNEL_BASE,CHANNEL_STRIDE,WINDOW_LO,WINDOW_HI);
+        if(MODEL_HI>KV_LO) $display("MAP: OVERLAP model/KV");
+        if(KV_HI>SCR_LO) $display("MAP: OVERLAP KV/scratch");
+        if(CHANNEL_STRIDE!=0 && SCR_HI>WINDOW_LO) $display("MAP: OVERLAP scratch/window");
+        if(CHANNEL_STRIDE!=0 && WINDOW_HI>MEM_BYTES) $display("MAP: WINDOW beyond test memory");
+        if(SCR_HI>MEM_BYTES) $display("MAP: SCRATCH beyond test memory");
+    end
+    integer emb_n=0,emb_open=0,emb_rbeats[0:31],emb_wbeats[0:31];
+    logic [31:0] emb_token;
+    logic [5:0] mon_dc_errors=0; logic mon_dc_faulted=0;
+    logic [1:0] mon_emb_errors=0; logic [6:0] mon_emb_copy=0,mon_vec_errors=0;
+    always @(posedge clk) if(resetn) begin
+        // window opens when the decoder hands the embedding controller a command
+        if(dut.layer.seq_emb_cmd_valid && dut.layer.seq_emb_cmd_ready) begin
+            emb_n++; emb_open=1; emb_token=dut.layer.seq_emb_token;
+            for(integer p=0;p<32;p++) begin emb_rbeats[p]=0; emb_wbeats[p]=0; end
+            $display("EMB[%0d] ===== begin at cycle %0d: token=%0d position=%0d y_addr=%h (%s) valid_descriptor=%0d",
+                     emb_n,$time/10,dut.layer.seq_emb_token,dut.layer.sequence_control.position,
+                     dut.layer.seq_emb_y_addr,region({1'b0,dut.layer.seq_emb_y_addr}),dut.layer.embedding.valid_descriptor);
+            $display("EMB[%0d] state at begin: vec_busy=%0d mvm_busy=%0d attn_busy=%0d hc_busy=%0d ddr_busy=%0d vec.state=%0d",
+                     emb_n,dut.vec_busy,dut.mvm_busy,dut.attn_busy,dut.hc_busy,dut.ddr_busy,dut.vec.state);
+        end
+        if(emb_open && dut.layer.copy_valid && dut.layer.copy_ready)
+            $display("EMB[%0d] copy cmd: src=%h dst=%h length=%0d | expected src = DDR_BASE %h + 0x1000 + %0d*5120 (=%h) = %h %s | src %s | dst %s",
+                     emb_n,dut.layer.copy_src,dut.layer.copy_dst,dut.layer.copy_length,
+                     bitnet_board_pkg::DDR_BASE,emb_token,40'(emb_token)*40'd5120,
+                     40'(bitnet_board_pkg::DDR_BASE)+40'h1000+40'(emb_token)*40'd5120,
+                     dut.layer.copy_src===40'(bitnet_board_pkg::DDR_BASE)+40'h1000+40'(emb_token)*40'd5120 ? "MATCH" : "MISMATCH",
+                     region({1'b0,dut.layer.copy_src}),region({1'b0,dut.layer.copy_dst}));
+        if(emb_open && dut.vec.cmd_valid && dut.vec.cmd_ready)
+            $display("EMB[%0d] vector_dma accepted: op=%0d length=%0d a=%h b=%h y=%h",
+                     emb_n,dut.vec.cmd_op,dut.vec.cmd_length,dut.vec.cmd_a_addr,dut.vec.cmd_b_addr,dut.vec.cmd_y_addr);
+        if(emb_open && dut.vec.done && dut.vec.errors!=0)
+            $display("EMB[%0d] vector_dma errors=%02h (1 command, 2-16 core, 32 AXI read, 64 AXI write) descriptor_valid=%0d a_end=%h y_end=%h",
+                     emb_n,dut.vec.errors,dut.vec.descriptor_valid,dut.vec.a_end,dut.vec.y_end);
+        if(emb_open) for(integer p=0;p<BUS;p++) begin
+            if(bus_arvalid[p] && bus_arready[p])
+                $display("EMB[%0d] port %0d AR addr=%h len=%0d size=%0d burst=%0d | %s | %s",emb_n,p,bus_araddr[p],bus_arlen[p],
+                         bus_arsize[p],bus_arburst[p],region({1'b0,bus_araddr[p]}),verdict(bus_araddr[p],bus_arlen[p],bus_arsize[p]));
+            if(bus_rvalid[p] && bus_rready[p]) begin
+                $display("EMB[%0d] port %0d R  beat %0d resp=%0d%s last=%0d data=%h",emb_n,p,emb_rbeats[p],bus_rresp[p],
+                         bus_rresp[p]!=0 ? " NOT-OKAY" : "",bus_rlast[p],bus_rdata[p]);
+                emb_rbeats[p]++;
+            end
+            if(bus_awvalid[p] && bus_awready[p])
+                $display("EMB[%0d] port %0d AW addr=%h len=%0d size=%0d burst=%0d | %s | %s",emb_n,p,bus_awaddr[p],bus_awlen[p],
+                         bus_awsize[p],bus_awburst[p],region({1'b0,bus_awaddr[p]}),verdict(bus_awaddr[p],bus_awlen[p],bus_awsize[p]));
+            if(bus_wvalid[p] && bus_wready[p]) emb_wbeats[p]++;
+            if(bus_bvalid[p] && bus_bready[p])
+                $display("EMB[%0d] port %0d B  resp=%0d%s (after %0d W beats)",emb_n,p,bus_bresp[p],bus_bresp[p]!=0 ? " NOT-OKAY" : "",emb_wbeats[p]);
+        end
+        if(emb_open && dut.layer.seq_emb_done) begin
+            $display("EMB[%0d] done: embedding errors=%0h (1 descriptor, 2 copy) copy_errors=%02h vec_done=%0d vec_errors=%02h decoder errors=%02h faulted=%0d",
+                     emb_n,dut.layer.seq_emb_result_errors,dut.layer.emb_copy_errors,dut.vec.done,dut.vec.errors,
+                     dut.layer.sequence_control.errors,dut.layer.sequence_control.faulted);
+            for(integer p=0;p<BUS;p++) if(emb_rbeats[p] || emb_wbeats[p])
+                $display("EMB[%0d] port %0d totals: %0d R beats, %0d W beats",emb_n,p,emb_rbeats[p],emb_wbeats[p]);
+            $display("EMB[%0d] ===== end at cycle %0d",emb_n,$time/10);
+            emb_open=0;
+        end
+        // error bits anywhere in the run, printed the cycle they change (before any ack clears them)
+        if(dut.layer.seq_emb_result_errors!==mon_emb_errors || dut.layer.emb_copy_errors!==mon_emb_copy)
+            $display("ERRWATCH cycle %0d: embedding errors %0h->%0h copy_errors %02h->%02h",$time/10,
+                     mon_emb_errors,dut.layer.seq_emb_result_errors,mon_emb_copy,dut.layer.emb_copy_errors);
+        if(dut.vec.errors!==mon_vec_errors)
+            $display("ERRWATCH cycle %0d: vector_dma errors %02h->%02h (done=%0d)",$time/10,mon_vec_errors,dut.vec.errors,dut.vec.done);
+        if(dut.layer.sequence_control.errors!==mon_dc_errors || dut.layer.sequence_control.faulted!==mon_dc_faulted)
+            $display("ERRWATCH cycle %0d: decoder errors %02h->%02h faulted %0d->%0d active_stage=%0d",$time/10,
+                     mon_dc_errors,dut.layer.sequence_control.errors,mon_dc_faulted,dut.layer.sequence_control.faulted,
+                     dut.layer.sequence_control.active_stage);
+        mon_emb_errors=dut.layer.seq_emb_result_errors; mon_emb_copy=dut.layer.emb_copy_errors;
+        mon_vec_errors=dut.vec.errors; mon_dc_errors=dut.layer.sequence_control.errors; mon_dc_faulted=dut.layer.sequence_control.faulted;
+    end
+    // On a generation fault: the decoder's and layer controller's error fields, read
+    // over AXI-Lite as a host would, so the failing stage is named in the log.
+    task automatic dump_fault();
+        logic [31:0] gstop,dstat,dtok,dpos,dstage,dvalid,derr,lstage,lmv,lattn;
+        read_reg('h828,gstop); read_reg('h604,dstat); read_reg('h608,dtok); read_reg('h60c,dpos);
+        read_reg('h614,dstage); read_reg('h618,dvalid); read_reg('h61c,derr);
+        read_reg('h52c,lstage); read_reg('h530,lmv); read_reg('h534,lattn);
+        $display("FAULT: generation stop_reason=%0d", gstop[2:0]);
+        $display("FAULT: decoder errors=%02h (1 descriptor, 2 order, 4 embedding, 8 layer, 16 norm, 32 needs clear) faulted=%0d busy=%0d",
+                 dstat[8:3], dstat[2], dstat[0]);
+        $display("FAULT: decoder token=%0d position=%0d active_stage=%0d completed_layers=%0d valid_tokens=%0d",
+                 dtok, dpos, dstage[5:0], dstage[13:8], dvalid[12:0]);
+        $display("FAULT: embedding_errors=%0h (1 descriptor, 2 copy) layer_errors=%02h (1 descriptor, 2 order, 4 vector, 8 matvec, 16 multihead, 32 needs clear) norm_errors=%02h (vector_dma: 1 command, 2-16 core, 32 AXI read, 64 AXI write)",
+                 derr[1:0], derr[13:8], derr[22:16]);
+        $display("FAULT: layer active_stage=%0d completed_stages=%0d vector_errors=%02h matvec_errors=%03h",
+                 lstage[4:0], lstage[12:8], lmv[6:0], lmv[24:16]);
+        $display("FAULT: layer multihead_errors=%0h cache_errors=%0h copy_errors=%02h attention_errors=%02h",
+                 lattn[3:0], lattn[10:8], lattn[22:16], lattn[29:24]);
+    endtask
     integer fd,loaded,prompt_len,max_tokens,layers_done=0,generated=0,heads_done=0;
     logic [31:0] prompt[0:63],expected[0:63],status,tok,value;
+    // ---------------------------------------------------------------------------
+    // Loading and load-time integrity check.
+    // ---------------------------------------------------------------------------
+    // $fread a byte-reversed image (tools/sim_full_token.py) to a byte address, into
+    // the bank that holds it. No image may straddle the two banks.
+    task automatic load_image(input string name,input logic [39:0] at,input integer beats,output integer got);
+        integer f;
+        logic [39:0] first,last;
+        first=at>>4; last=first+beats-1;
+        f=$fopen(name,"rb");
+        if(!f) $fatal(1,"Cannot open %s",name);
+        if(BANK_BITS==0) got=$fread(memory.memory,f,int'(first),beats);
+        else if(first[BANK_BITS]!==last[BANK_BITS]) $fatal(1,"%s at %h straddles the test memory banks",name,at);
+        else if(first[BANK_BITS]) got=$fread(memory.memory_hi,f,int'(first&memory.BANK_MASK),beats);
+        else got=$fread(memory.memory,f,int'(first&memory.BANK_MASK),beats);
+        $fclose(f);
+    endtask
+    // One beat as the AXI read path sees it.
+    function automatic logic [127:0] mem_beat(input logic [39:0] a);
+        if(BANK_BITS==0) return memory.memory[(a>>4)&memory.MASK];
+        return memory.peek(a);
+    endfunction
+    // One beat of an original (not byte-reversed) file, in AXI byte order. Reading
+    // the originals keeps this check independent of the Python conversion.
+    function automatic logic [127:0] file_beat(input integer f,input longint offset,input string name);
+        logic [127:0] b,r;
+        if($fseek(f,int'(offset),0)!=0 || $fread(b,f)!=16) $fatal(1,"INTEGRITY: cannot read %s at %h",name,offset);
+        r={<<8{b}};
+        return r;
+    endfunction
+    integer integrity_beats=0;
+    task automatic expect_beat(input logic [39:0] a,input logic [127:0] want,input string what);
+        logic [127:0] got;
+        got=mem_beat(a);
+        integrity_beats++;
+        if(got!==want)
+            $fatal(1,"INTEGRITY: %s at %h (%s): memory has %h, expected %h",what,a,region({1'b0,a}),got,want);
+    endtask
+    function automatic bit poisoned(input longint offset);
+        for(integer r=0;r<poison_count;r++)
+            if(offset>=longint'(poison_bounds[2*r]) && offset<longint'(poison_bounds[2*r+1])) return 1;
+        return 0;
+    endfunction
+    // After every load, before reset. Catches loads landing somewhere other than
+    // where they were aimed (wrap, alias, a later load overwriting an earlier one,
+    // wrong poisoning) anywhere in the map, not just the one row that failed before.
+    // Needs +MODEL_BIN (and +CHANNEL_DIR with images); +INTACT_RANGES optional.
+    task automatic check_loaded_memory();
+        string model_bin,channel_dir,name;
+        integer mf,cf,n_intact=0;
+        logic [39:0] base;
+        longint o;
+        logic [39:0] intact[0:2047];
+        if(!$value$plusargs("MODEL_BIN=%s",model_bin)) begin
+            $display("INTEGRITY: skipped (no +MODEL_BIN)");
+            return;
+        end
+        mf=$fopen(model_bin,"rb");
+        if(!mf) $fatal(1,"INTEGRITY: cannot open %s",model_bin);
+        base=bitnet_board_pkg::DDR_BASE;
+        // Whole model every 1 MiB, plus its last beat: poisoned beats read all ones,
+        // every other beat equals model.bin.
+        for(longint k=0;k<=longint'(BEATS)*16/(1<<20);k++) begin
+            o=k*(1<<20);
+            if(o>longint'(BEATS-1)*16) o=longint'(BEATS-1)*16;   // last sample is the model's last beat
+            if(poisoned(o)) expect_beat(base+o,{128{1'b1}},"poisoned model beat (stride sample)");
+            else expect_beat(base+o,file_beat(mf,o,model_bin),"model beat (stride sample)");
+        end
+        // Every poisoned range: first, middle, last beat read all ones.
+        for(integer r=0;r<poison_count;r++) begin
+            longint lo,hi;
+            lo=poison_bounds[2*r]; hi=poison_bounds[2*r+1];
+            expect_beat(base+lo,{128{1'b1}},$sformatf("poisoned range %0d first beat",r));
+            expect_beat(base+lo+((hi-lo)/32)*16,{128{1'b1}},$sformatf("poisoned range %0d middle beat",r));
+            expect_beat(base+hi-16,{128{1'b1}},$sformatf("poisoned range %0d last beat",r));
+        end
+        // Every tensor that must not be poisoned (norms, scales, embedding): first and last beat.
+        if($value$plusargs("INTACT_RANGES=%d",n_intact)) begin
+            if(n_intact<1 || n_intact>1024) $fatal(1,"INTACT_RANGES=%0d out of range",n_intact);
+            $readmemh("intact_ranges.hex",intact,0,2*n_intact-1);
+            for(integer r=0;r<n_intact;r++) begin
+                longint lo,hi;   // beats holding the first and last byte (tensors are 16-byte aligned)
+                lo=intact[2*r]&~40'hf; hi=(intact[2*r+1]-1)&~40'hf;
+                if(poisoned(lo) || poisoned(hi)) $fatal(1,"INTEGRITY: intact range %0d overlaps poison",r);
+                expect_beat(base+lo,file_beat(mf,lo,model_bin),$sformatf("intact tensor %0d first beat",r));
+                expect_beat(base+hi,file_beat(mf,hi,model_bin),$sformatf("intact tensor %0d last beat",r));
+            end
+        end
+        // Embedding rows of every token that will be embedded: all 320 beats.
+        for(integer t=0;t<prompt_len+max_tokens-1;t++) begin
+            logic [31:0] token;
+            token=t<prompt_len ? prompt[t] : expected[t-prompt_len];
+            for(integer b=0;b<320;b++) begin
+                o=longint'('h1000)+longint'(token)*5120+b*16;
+                expect_beat(base+o,file_beat(mf,o,model_bin),$sformatf("embedding row %0d beat %0d",token,b));
+            end
+        end
+        // KV cache and scratch: nothing is loaded there, so every sample is still X.
+        for(o=KV_LO;o<KV_HI;o+=1<<20) expect_beat(o,'x,"KV cache (must be unloaded)");
+        for(o=SCR_LO;o<SCR_HI;o+=1<<16) expect_beat(o,'x,"scratch (must be unloaded)");
+        $fclose(mf);
+        // Channel images: first, middle, last beat and every 1 MiB, against channelNN.bin;
+        // the beat after each image must still be unloaded (X in the 4-state bank, 0 in the 2-state one).
+        if(CHANNEL_STRIDE!=0) begin
+            if(!$value$plusargs("CHANNEL_DIR=%s",channel_dir)) $fatal(1,"INTEGRITY: +CHANNEL_DIR required with channel images");
+            for(integer c=0;c<MVM_PORTS;c++) begin
+                logic [39:0] at;
+                logic [127:0] blank;
+                name=$sformatf("%s/channel%02d.bin",channel_dir,c);
+                cf=$fopen(name,"rb");
+                if(!cf) $fatal(1,"INTEGRITY: cannot open %s",name);
+                at=CHANNEL_BASE+c*CHANNEL_STRIDE;
+                for(o=0;o<longint'(channel_image_beats)*16;o+=1<<20)
+                    expect_beat(at+o,file_beat(cf,o,name),$sformatf("channel %0d image (stride sample)",c));
+                o=(channel_image_beats/2)*16; expect_beat(at+o,file_beat(cf,o,name),$sformatf("channel %0d image middle beat",c));
+                o=(channel_image_beats-1)*16; expect_beat(at+o,file_beat(cf,o,name),$sformatf("channel %0d image last beat",c));
+                $fclose(cf);
+                if(CHANNEL_STRIDE>40'(channel_image_beats)*16) begin
+                    logic [39:0] past;
+                    past=(at+40'(channel_image_beats)*16)>>4;
+                    blank=(BANK_BITS!=0 && past[BANK_BITS]) ? 128'h0 : 'x;
+                    expect_beat(at+40'(channel_image_beats)*16,blank,$sformatf("beat after channel %0d image (must be unloaded)",c));
+                end
+            end
+        end
+        $display("INTEGRITY: %0d beats match their sources (model stride, %0d poisoned ranges, %0d intact tensors, %0d embedding rows%s)",
+                 integrity_beats,poison_count,n_intact,prompt_len+max_tokens-1,
+                 CHANNEL_STRIDE!=0 ? $sformatf(", %0d channel images",MVM_PORTS) : "");
+    endtask
     longint unsigned layer_start=0,head_start=0;
     // Progress: one line per decoder layer and per LM head pass, with cycle counts.
     always @(posedge clk) if(resetn) begin
@@ -610,25 +905,18 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
             $fatal(1,"PROMPT_LEN and MAX_TOKENS plusargs required");
         // model_be.bin: model.bin with each 16-byte beat byte-reversed, so $fread's
         // big-endian fill puts byte 0 of a beat in bits 7:0 as the AXI model expects.
-        fd=$fopen("model_be.bin","rb");
-        if(!fd) $fatal(1,"Cannot open model_be.bin");
-        loaded=$fread(memory.memory,fd,0,BEATS);
-        $fclose(fd);
+        load_image("model_be.bin",0,BEATS,loaded);
         if(loaded!=BEATS*16) $fatal(1,"Short model load: %0d bytes",loaded);
         $display("LOADED: %0d bytes of model image",loaded);
         if(CHANNEL_STRIDE!=0) begin
             if(!$value$plusargs("CHANNEL_BEATS=%d",channel_image_beats)) $fatal(1,"CHANNEL_BEATS plusarg required");
             for(integer c=0;c<MVM_PORTS;c++) begin
-                string name;
-                name=$sformatf("channel%02d_be.bin",c);
-                fd=$fopen(name,"rb");
-                if(!fd) $fatal(1,"Cannot open %s",name);
-                loaded=$fread(memory.memory,fd,int'((CHANNEL_BASE+c*CHANNEL_STRIDE)>>4),channel_image_beats);
-                $fclose(fd);
+                load_image($sformatf("channel%02d_be.bin",c),CHANNEL_BASE+c*CHANNEL_STRIDE,channel_image_beats,loaded);
                 if(loaded!=channel_image_beats*16) $fatal(1,"Short channel %0d load: %0d bytes",c,loaded);
             end
             $display("LOADED: %0d channel images of %0d bytes",MVM_PORTS,channel_image_beats*16);
         end
+        check_loaded_memory();
         @(negedge clk); resetn=0; repeat(4) @(negedge clk); #1; resetn=1; @(negedge clk);
         write_reg('h800,2);                           // clear context
         do read_reg('h804,status); while(status[0]);
@@ -640,7 +928,10 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
         write_reg('h800,1);                           // start
         while(generated<max_tokens) begin
             read_reg('h804,status);
-            if(status[2] || status[7:4]) $fatal(1,"Generation fault status=%h",status);
+            if(status[2] || status[7:4]) begin
+                dump_fault();
+                $fatal(1,"Generation fault status=%h",status);
+            end
             if(status[3]) begin
                 read_reg('h80c,tok);
                 $display("TOKEN: %0d generated=%0d expected=%0d at cycle %0d",tok,generated,expected[generated],ticks);
