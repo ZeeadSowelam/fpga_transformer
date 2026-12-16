@@ -22,6 +22,8 @@ def main():
     parser.add_argument('--channel-images', action='store_true',
                         help='Per-channel weights: load build/model/channelNN.bin, poison the contiguous '
                              'projection weights, and compile with the U55C board package')
+    parser.add_argument('--vector-lanes', type=int, choices=(1,2,4,8), default=1,
+                        help='Vector core elements per cycle (bf16_vector_core_wide); needs --mvm-ports 16 or 32')
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
@@ -40,6 +42,9 @@ def main():
     if args.channel_images:
         if args.mvm_ports < 8: parser.error('--channel-images needs --mvm-ports 16 or 32')
         out=out.with_name(out.name+'-channels')
+    if args.vector_lanes!=1:
+        if args.mvm_ports < 8: parser.error('--vector-lanes needs --mvm-ports 16 or 32')
+        out=out.with_name(out.name+f'-vec{args.vector_lanes}')
     if args.ownership_only: out=out.with_name(out.name+'-ownership')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
@@ -79,6 +84,9 @@ def main():
         sources += ['rtl/quantized_activation_fanout.sv','rtl/bf16_shared_quantizer.sv','rtl/matvec_partition_controller.sv',
                     'rtl/matvec_parallel_dma.sv','tests/axi_multiport_test_memory.sv']
         sources += ['rtl/ddr_test_engine.sv', 'rtl/embedding_controller.sv', 'rtl/decoder_controller.sv', 'rtl/decoder_engine.sv', 'rtl/lm_head_round.sv', 'rtl/lm_head_dot.sv','rtl/lm_head_stream_dot.sv', 'rtl/lm_head_engine.sv', 'rtl/lm_head_dma.sv', 'rtl/lm_head_partition_controller.sv', 'rtl/lm_head_parallel_dma.sv', 'rtl/generation_controller.sv', 'rtl/axi_bandwidth_monitor.sv', 'rtl/bitnet_control.sv']
+    if args.vector_lanes!=1:
+        sources[sources.index('rtl/bf16_vector_core.sv')+1:sources.index('rtl/bf16_vector_core.sv')+1] = [
+            'rtl/fp32_cascade_sum_wide.sv', 'rtl/bf16_vector_core_wide.sv']
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
@@ -89,6 +97,7 @@ def main():
     defines = (['-d', 'BITNET_CHANNEL_PORTS'] if args.mvm_ports >= 8 else []) + (['-d', 'BITNET_CHANNEL_IMAGES'] if args.channel_images else [])
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []),
+                     *(['-generic_top',f'VECTOR_LANES={args.vector_lanes}'] if args.vector_lanes!=1 else []),
                      *(['-generic_top',f'CHANNEL_BASE_PAGES={fixtures["channels"]["channel_base"]>>12}',
                         '-generic_top',f'CHANNEL_STRIDE_PAGES={fixtures["channels"]["channel_stride"]>>12}'] if args.channel_images else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),
@@ -120,6 +129,7 @@ def main():
         raise SystemExit('Simulation sources changed during the run')
     record = dict(passed=True, shared_quant=args.shared_quant, mvm_ports=args.mvm_ports, group_heads=args.group_heads,
                   channel_images=args.channel_images,
+                  **({'vector_lanes': args.vector_lanes} if args.vector_lanes!=1 else {}),
                   bounded=args.bounded and not args.dma, commands=int(completed[1]),
                   scope=('Standalone four-port projection conflict rejection against vector/attention, real DMA and drain; no layer numerical validation or physical deployment' if args.ownership_only else
                          'Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'

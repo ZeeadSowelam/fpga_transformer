@@ -3,6 +3,8 @@
 // inference controller. Addresses are relative to a 64 KiB PS aperture.
 module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
     parameter string MUL_STYLE="dsp" /* ternary multiply mapping: "dsp" KV260, "lut" U55C (see ternary_dot) */,
+    // Vector core elements per cycle, U55C only (BITNET_CHANNEL_PORTS); see vector_dma.
+    parameter integer VECTOR_LANES=1,
     // Per-channel weight images (tools/pack_model.py --channels): channel i's image
     // at CHANNEL_BASE+i*CHANNEL_STRIDE, read by matvec and LM head lane i. 0 = the
     // contiguous image only. Nonzero needs BITNET_CHANNEL_IMAGES and bitnet_channel_pkg.sv.
@@ -838,7 +840,11 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [5:0] ve_axi_bid;
     logic ve_axi_bvalid;
     logic ve_axi_bready;
+`ifdef BITNET_CHANNEL_PORTS
+    vector_dma #(.LANES(VECTOR_LANES)) vec (
+`else
     vector_dma vec (
+`endif
         .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_vec_cmd_valid : (vec_start && !hc_busy && !gc_owned && !wide_mvm)), .cmd_ready(vec_ready),
         .cmd_op(lc_busy ? lc_vec_op : wdata[3:1]), .cmd_length(lc_busy ? lc_vec_length : vec_length[15:0]), .cmd_epsilon(lc_busy ? lc_vec_epsilon : vec_epsilon),
         .cmd_position(lc_busy ? lc_vec_position : vec_position[15:0]),

@@ -19,12 +19,14 @@ def main():
                         help='Check a bounded set of shapes and at most 32 trace contexts')
     parser.add_argument('--trace', type=Path,
                         help='Optional model_vectors.npz to include in quick mode')
+    parser.add_argument('--wide', type=int, choices=(1, 2, 4),
+                        help='Check fp32_cascade_sum_wide with W squares per cycle instead')
     args = parser.parse_args()
     torch.set_num_threads(1)
     torch.set_flush_denormal(False)
     if torch.__version__ != '2.8.0+cpu':
         raise ValueError('Use pinned PyTorch')
-    out = ROOT / 'build/cascade_sum_sim'
+    out = ROOT / ('build/cascade_sum_sim' + (f'_wide{args.wide}' if args.wide else ''))
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
     rng = np.random.default_rng(17260)
@@ -62,10 +64,15 @@ def main():
             f.writelines(f'{int(v):08x}\n' for v in squares.numpy().view(np.uint32))
     sources = ['rtl/bitnet_fp32_pkg.sv', 'rtl/fp32_cascade_sum.sv',
                'tests/fp32_cascade_sum_tb.sv', 'tools/sim_cascade_sum.py']
+    top = 'fp32_cascade_sum_tb'
+    if args.wide:
+        sources = ['rtl/bitnet_fp32_pkg.sv', 'rtl/fp32_cascade_sum_wide.sv',
+                   'tests/fp32_cascade_sum_wide_tb.sv', 'tools/sim_cascade_sum.py']
+        top = 'fp32_cascade_sum_wide_tb'
     hashes = {p: sha256(ROOT/p) for p in sources}
     completed = None
     for command in [['xvlog', '--sv', *[str(ROOT/p) for p in sources[:3]]],
-                    ['xelab', 'fp32_cascade_sum_tb', '-s', 'cascade_sim'],
+                    ['xelab', top, *(['-generic_top', f'W={args.wide}'] if args.wide else []), '-s', 'cascade_sim'],
                     ['xsim', 'cascade_sim', '-runall']]:
         result = subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0], *command[1:]],
                                 cwd=out, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

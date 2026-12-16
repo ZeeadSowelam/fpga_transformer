@@ -244,8 +244,10 @@ def main():
     parser.add_argument('--layer',type=int,default=0,choices=range(30))
     parser.add_argument('--vivado-bin',type=Path,
                         default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
+    parser.add_argument('--lanes',type=int,choices=(1,2,4,8),
+                        help='Check bf16_vector_core_wide with this many lanes instead')
     args=parser.parse_args()
-    output=ROOT/'build/vector_sim'
+    output=ROOT/('build/vector_sim'+(f'_lanes{args.lanes}' if args.lanes else ''))
     (output/'results.json').unlink(missing_ok=True)
     reference=None if args.no_reference or (args.quick and args.reference is None) else (
         args.reference or ROOT/'build/reference/layer0_norm')
@@ -253,10 +255,12 @@ def main():
     print(json.dumps(metadata,indent=2),flush=True)
     sources=['rtl/bitnet_float_pkg.sv','rtl/bitnet_fp32_pkg.sv','rtl/fp32_divide.sv',
              'rtl/fp32_sqrt.sv','rtl/fp32_cascade_sum.sv','rtl/bf16_vector_core.sv','tests/bf16_vector_tb.sv']
+    if args.lanes:
+        sources[-1:-1]=['rtl/fp32_cascade_sum_wide.sv','rtl/bf16_vector_core_wide.sv']
     hashes={p:sha256(ROOT/p) for p in sources+['tools/sim_vector.py','tools/numerical.py']}
     for command in [
         ['xvlog','--sv',*[str(ROOT/source) for source in sources]],
-        ['xelab','bf16_vector_tb','-s','vector_sim'],
+        ['xelab','bf16_vector_tb',*(['-generic_top',f'LANES={args.lanes}'] if args.lanes else []),'-s','vector_sim'],
         ['xsim','vector_sim','-runall','-testplusarg',f'COMMANDS={metadata["commands"]}'],
     ]:
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=output,

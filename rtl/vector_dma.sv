@@ -7,7 +7,10 @@
 // Operation 5 instead streams 128-element heads through position-generated
 // RoPE. It permits exact in-place output, but rejects partial input overlap.
 module vector_dma #(
-    parameter integer MAX_LEN=6912
+    parameter integer MAX_LEN=6912,
+    // Elements per cycle in the vector core (U55C, BITNET_CHANNEL_PORTS only):
+    // 2..8 select bf16_vector_core_wide. 1 is the KV260 core.
+    parameter integer LANES=1
 ) (
     input logic clk, resetn,
     input logic cmd_valid,
@@ -108,6 +111,18 @@ module vector_dma #(
     assign core_valid=rope ? rope_valid : vec_valid;
     assign core_last=rope ? rope_last : vec_last;
     assign inverse=rope ? 32'd0 : vec_inverse;
+`ifdef BITNET_CHANNEL_PORTS
+    if (LANES>1) begin : wide
+        bf16_vector_core_wide #(.MAX_LEN(MAX_LEN),.LANES(LANES)) core (
+        .clk(clk),.resetn(resetn),.cmd_valid(start_fire && !rope),.cmd_ready(vec_ready),
+        .cmd_op(operation),.cmd_length(length),.cmd_epsilon(epsilon),.ack(ack),
+        .busy(),.done(vec_done),.errors(vec_errors),.out_inverse(vec_inverse),
+        .a_data(rd_data),.a_valid(rd_valid && state==FIRST && !rope),.a_last(rd_last),.a_ready(vec_a_ready),
+        .b_data(rd_data),.b_valid(rd_valid && state==SECOND),.b_last(rd_last),.b_ready(core_b_ready),
+        .out_data(vec_data),.out_valid(vec_valid),.out_last(vec_last),.out_ready(wr_take && !rope)
+    );
+    end else begin : narrow
+`endif
     bf16_vector_core #(.MAX_LEN(MAX_LEN)) core (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire && !rope),.cmd_ready(vec_ready),
         .cmd_op(operation),.cmd_length(length),.cmd_epsilon(epsilon),.ack(ack),
@@ -116,6 +131,9 @@ module vector_dma #(
         .b_data(rd_data),.b_valid(rd_valid && state==SECOND),.b_last(rd_last),.b_ready(core_b_ready),
         .out_data(vec_data),.out_valid(vec_valid),.out_last(vec_last),.out_ready(wr_take && !rope)
     );
+`ifdef BITNET_CHANNEL_PORTS
+    end
+`endif
     rope_head_engine rotation (
         .clk(clk),.resetn(resetn),.cmd_valid(start_fire && rope),.cmd_ready(rope_ready),
         .cmd_position(position),.cmd_heads(length[12:7]),.ack(ack),

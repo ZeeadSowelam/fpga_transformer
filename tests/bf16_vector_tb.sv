@@ -3,7 +3,9 @@
 // host, comparing every output element. Backpressure and operand-stream delays
 // vary per command so the elastic paths are exercised, and selected commands
 // deliberately corrupt a stream's last marker or carry a rejected descriptor.
-module bf16_vector_tb;
+// LANES=0 (default): bf16_vector_core. 1..8: bf16_vector_core_wide with that many
+// lanes, and the core's busy cycles are printed.
+module bf16_vector_tb #(parameter integer LANES=0);
     localparam integer MAX_BEATS=100000;
     localparam integer MAX_COMMANDS=1000;
     logic clk=0, resetn=0;
@@ -28,6 +30,7 @@ module bf16_vector_tb;
     logic running, corrupt_a_last, corrupt_b_last;
     logic [3:0] expected_errors;
 
+    if (LANES==0) begin : narrow
     bf16_vector_core #(.MAX_LEN(6912)) core (
         .clk(clk),.resetn(resetn),.cmd_valid(cmd_valid),.cmd_ready(cmd_ready),
         .cmd_op(cmd_op),.cmd_length(cmd_length),.cmd_epsilon(cmd_epsilon),.ack(ack),
@@ -36,6 +39,18 @@ module bf16_vector_tb;
         .b_data(b_data),.b_valid(b_valid),.b_last(b_last),.b_ready(b_ready),
         .out_data(out_data),.out_valid(out_valid),.out_last(out_last),.out_ready(out_ready)
     );
+    end else begin : wide
+    bf16_vector_core_wide #(.MAX_LEN(6912),.LANES(LANES)) core (
+        .clk(clk),.resetn(resetn),.cmd_valid(cmd_valid),.cmd_ready(cmd_ready),
+        .cmd_op(cmd_op),.cmd_length(cmd_length),.cmd_epsilon(cmd_epsilon),.ack(ack),
+        .busy(busy),.done(done),.errors(errors),.out_inverse(out_inverse),
+        .a_data(a_data),.a_valid(a_valid),.a_last(a_last),.a_ready(a_ready),
+        .b_data(b_data),.b_valid(b_valid),.b_last(b_last),.b_ready(b_ready),
+        .out_data(out_data),.out_valid(out_valid),.out_last(out_last),.out_ready(out_ready)
+    );
+    end
+    integer busy_cycles=0;
+    always @(posedge clk) if (busy) busy_cycles++;
 
     wire a_take=a_valid && a_ready;
     wire b_take=b_valid && b_ready;
@@ -144,6 +159,7 @@ module bf16_vector_tb;
         end
         if (data_failures || check_failures)
             $fatal(1,"%0d data and %0d check failures",data_failures,check_failures);
+        if (LANES!=0) $display("CORE_CYCLES: %0d busy cycles at LANES=%0d",busy_cycles,LANES);
         $display("PASS: %0d commands, %0d result beats", commands, result_beats);
         $finish;
     end
