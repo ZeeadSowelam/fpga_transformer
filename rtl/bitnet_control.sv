@@ -8,6 +8,8 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     // Exact two-pass LM head from the int8 slices of the channel images
     // (tools/pack_model.py --int8-head), U55C only (BITNET_CHANNEL_IMAGES); see lm_head_two_pass_lane.
     parameter integer HEAD_INT8=0,
+    // Per-lane matvec weight prefetch FIFO depth in beats, U55C only (BITNET_CHANNEL_PORTS); see matvec_dma.
+    parameter integer WEIGHT_PREFETCH=0,
     // Per-channel weight images (tools/pack_model.py --channels): channel i's image
     // at CHANNEL_BASE+i*CHANNEL_STRIDE, read by matvec and LM head lane i. 0 = the
     // contiguous image only. Nonzero needs BITNET_CHANNEL_IMAGES and bitnet_channel_pkg.sv.
@@ -587,8 +589,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [31:0] mvm_cycles, mvm_read_beats, mvm_write_beats, mvm_read_wait, mvm_compute_stalls;
     wire mvm_start = write_execute && awaddr == 16'h0200 && wstrb[0] && wdata[0];
     wire mvm_ack = write_execute && awaddr == 16'h0238 && wstrb[0] && wdata[0];
+`ifdef BITNET_CHANNEL_PORTS
+    matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),.MUL_STYLE(MUL_STYLE),
+                          .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.WEIGHT_PREFETCH(WEIGHT_PREFETCH)) mvm (
+`else
     matvec_parallel_dma #(.RADIX3(bitnet_model_pkg::MODEL_ABI==2),.PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),.MUL_STYLE(MUL_STYLE),
                           .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE)) mvm (
+`endif
         .clk(clk), .resetn(resetn), .cmd_valid(lc_busy ? lc_mv_cmd_valid : (mvm_start && !hc_busy && !gc_owned && !ddr_busy && (MVM_PORTS!=4 || (!vec_busy && !attn_busy)))), .cmd_ready(mvm_ready),
         .cmd_activation_addr(lc_busy ? lc_mv_activation_addr : mvm_activation_addr), .cmd_weight_addr(lc_busy ? lc_mv_weight_addr : mvm_weight_addr), .cmd_result_addr(lc_busy ? lc_mv_result_addr : mvm_result_addr),
         .cmd_cols(lc_busy ? lc_mv_cols : mvm_dimensions[15:0]), .cmd_rows(lc_busy ? lc_mv_rows : mvm_dimensions[31:16]),

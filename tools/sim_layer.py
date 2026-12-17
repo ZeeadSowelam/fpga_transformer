@@ -24,6 +24,8 @@ def main():
                              'projection weights, and compile with the U55C board package')
     parser.add_argument('--vector-lanes', type=int, choices=(1,2,4,8), default=1,
                         help='Vector core elements per cycle (bf16_vector_core_wide); needs --mvm-ports 16 or 32')
+    parser.add_argument('--prefetch', type=int, default=0, metavar='BEATS',
+                        help='Per-lane matvec weight prefetch FIFO depth (power of two); needs --mvm-ports 16 or 32')
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
@@ -45,6 +47,9 @@ def main():
     if args.vector_lanes!=1:
         if args.mvm_ports < 8: parser.error('--vector-lanes needs --mvm-ports 16 or 32')
         out=out.with_name(out.name+f'-vec{args.vector_lanes}')
+    if args.prefetch:
+        if args.mvm_ports < 8 or args.prefetch & (args.prefetch-1): parser.error('--prefetch needs --mvm-ports 16 or 32 and a power of two')
+        out=out.with_name(out.name+f'-pf{args.prefetch}')
     if args.ownership_only: out=out.with_name(out.name+'-ownership')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
@@ -87,6 +92,8 @@ def main():
     if args.vector_lanes!=1:
         sources[sources.index('rtl/bf16_vector_core.sv')+1:sources.index('rtl/bf16_vector_core.sv')+1] = [
             'rtl/fp32_cascade_sum_wide.sv', 'rtl/bf16_vector_core_wide.sv']
+    if args.prefetch:
+        sources.insert(sources.index('rtl/matvec_dma.sv'), 'rtl/stream_fifo.sv')
     sources += [f'tests/{top}.sv']
     completed = None
     verified = None
@@ -98,6 +105,7 @@ def main():
     for command in [['xvlog', '--sv', '-i', str(ROOT / 'tests'), *defines, *[str(ROOT / p) for p in sources]],
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []),
                      *(['-generic_top',f'VECTOR_LANES={args.vector_lanes}'] if args.vector_lanes!=1 else []),
+                     *(['-generic_top',f'WEIGHT_PREFETCH={args.prefetch}'] if args.prefetch else []),
                      *(['-generic_top',f'CHANNEL_BASE_PAGES={fixtures["channels"]["channel_base"]>>12}',
                         '-generic_top',f'CHANNEL_STRIDE_PAGES={fixtures["channels"]["channel_stride"]>>12}'] if args.channel_images else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),
@@ -130,6 +138,7 @@ def main():
     record = dict(passed=True, shared_quant=args.shared_quant, mvm_ports=args.mvm_ports, group_heads=args.group_heads,
                   channel_images=args.channel_images,
                   **({'vector_lanes': args.vector_lanes} if args.vector_lanes!=1 else {}),
+                  **({'weight_prefetch': args.prefetch} if args.prefetch else {}),
                   bounded=args.bounded and not args.dma, commands=int(completed[1]),
                   scope=('Standalone four-port projection conflict rejection against vector/attention, real DMA and drain; no layer numerical validation or physical deployment' if args.ownership_only else
                          'Complete resident layer-0 through public AXI-Lite, with actual DMA engines, ownership and IRQ checks; not physical deployment'

@@ -73,6 +73,8 @@ def main():
     parser.add_argument('--head-int8', action='store_true',
                         help='Exact two-pass LM head from the int8 channel slices (needs --channel-images '
                              'and images packed with tools.pack_model --int8-head)')
+    parser.add_argument('--prefetch', type=int, default=0, metavar='BEATS',
+                        help='Per-lane matvec weight prefetch FIFO depth (U55C, needs --mvm-ports 16)')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
@@ -90,7 +92,7 @@ def main():
     manifest = json.loads((ROOT / 'build/model/manifest.json').read_text())
     out = ROOT / f'build/full_token_sim-mvm{args.mvm_ports}-group{args.group_heads}' \
         f'{"-shared" if shared else ""}{"-channels" if args.channel_images else ""}{"-legacy" if args.legacy_layout else ""}' \
-        f'{f"-vec{args.vector_lanes}" if args.vector_lanes != 1 else ""}{"-int8head" if args.head_int8 else ""}'
+        f'{f"-vec{args.vector_lanes}" if args.vector_lanes != 1 else ""}{"-int8head" if args.head_int8 else ""}{f"-pf{args.prefetch}" if args.prefetch else ""}'
     if args.vector_lanes != 1 and args.mvm_ports < 8:
         parser.error('--vector-lanes needs --mvm-ports 16')
     if args.head_int8 and not args.channel_images:
@@ -155,6 +157,11 @@ def main():
         at = sources.index('rtl/bf16_vector_core.sv') + 1
         sources[at:at] = ['rtl/fp32_cascade_sum_wide.sv', 'rtl/bf16_vector_core_wide.sv']
         xelab_args += ['-generic_top', f'VECTOR_LANES={args.vector_lanes}']
+    if args.prefetch:
+        if args.mvm_ports < 8 or args.prefetch & (args.prefetch - 1):
+            parser.error('--prefetch needs --mvm-ports 16 and a power of two')
+        sources.insert(sources.index('rtl/matvec_dma.sv'), 'rtl/stream_fifo.sv')
+        xelab_args += ['-generic_top', f'WEIGHT_PREFETCH={args.prefetch}']
     if args.head_int8:
         at = sources.index('rtl/lm_head_dma.sv') + 1
         sources[at:at] = ['rtl/lm_head_int8_pass.sv', 'rtl/lm_head_two_pass_lane.sv']
@@ -200,6 +207,7 @@ def main():
         raise SystemExit('Not every channel image was read')
     record = dict(passed=True, mvm_ports=args.mvm_ports, group_heads=args.group_heads, shared_quant=shared,
                   channel_images=args.channel_images, vector_lanes=args.vector_lanes, head_int8=args.head_int8,
+                  weight_prefetch=args.prefetch,
                   prompt=prompt, expected=expected,
                   generated=[int(t) for t in re.findall(r'TOKEN: (\d+)', output)],
                   operation_cycles=int(re.search(r'CYCLES: (\d+)', output)[1]),

@@ -2,7 +2,8 @@
 // CHANNEL_*_PAGES (4 KiB units, 0 = off): per-channel weight images at
 // CHANNEL_BASE+c*CHANNEL_STRIDE, loaded from channels.hex (tools/sim_layer.py --channel-images).
 module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
-                              CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0, VECTOR_LANES=1);
+                              CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0, VECTOR_LANES=1,
+                              WEIGHT_PREFETCH=0);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -198,7 +199,7 @@ module layer_control_dma_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHAR
 `endif
     localparam logic [39:0] CHANNEL_BASE=40'(CHANNEL_BASE_PAGES)<<12,CHANNEL_STRIDE=40'(CHANNEL_STRIDE_PAGES)<<12;
     bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),
-                     .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.VECTOR_LANES(VECTOR_LANES)) dut (
+                     .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.VECTOR_LANES(VECTOR_LANES),.WEIGHT_PREFETCH(WEIGHT_PREFETCH)) dut (
         .clk(clk),
         .resetn(resetn),
         .s_axi_awaddr(s_axi_awaddr),

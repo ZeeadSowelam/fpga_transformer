@@ -3,7 +3,13 @@
 // vector, compute int32 row sums, and write them back. The final 128-bit output
 // beat is zero-padded. Completion waits for computation and every AXI response.
 // Response errors drain normally; reset requires fabric reset/quiescence.
-module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter string MUL_STYLE="dsp") (
+// PREFETCH (U55C; 0 = off, the KV260 build): with EXTERNAL_QUANT, start the
+// weight read as soon as the scale is in, while the shared quantizer is still
+// broadcasting, into a PREFETCH-beat URAM FIFO. The core takes weights only
+// after its activations are cached, so the read runs ahead by up to PREFETCH
+// beats and the core then consumes at its own rate.
+module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter string MUL_STYLE="dsp",
+                    parameter integer PREFETCH=0) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -134,14 +140,35 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter stri
         state==WEIGHTS || state==DRAIN;
     wire start_fire = state == START && rd_ready && wr_ready && core_ready && (!bf16_input || quant_ready);
     wire weight_start = state == WEIGHT_START && rd_ready;
+    // Prefetch: the weight read starts in QUANTIZE (the reader is idle there).
+    logic weights_issued, weights_read_done, deep_in_ready, deep_out_valid, deep_empty;
+    logic [128:0] deep_out;
+    wire prefetch_start = PREFETCH!=0 && EXTERNAL_QUANT!=0 && state == QUANTIZE && bf16_input &&
+                          !weights_issued && rd_ready;
+    wire weights_live = state == WEIGHTS || (PREFETCH!=0 && state == QUANTIZE && weights_issued);
     wire scale_start = state == SCALE_START && rd_ready;
     assign cmd_ready = resetn && !busy;
+    if (PREFETCH==0) begin : two_entry_weights
     assign rd_take = state == SCALE_READ || (state == ACTIVATIONS ?
                     (bf16_input ? quant_input_ready : activation_ready) : state == WEIGHTS && weight_fifo_count != 2);
     assign weight_buffer_valid = resetn && weight_fifo_count != 0 && (state == WEIGHTS || state == DRAIN);
     assign {weight_buffer_last,weight_buffer_data} = weight_fifo[weight_fifo_read];
     assign weight_fifo_push = state == WEIGHTS && rd_valid && rd_take;
     assign weight_fifo_pop = weight_buffer_valid && weight_ready;
+    assign deep_in_ready = 0; assign deep_out_valid = 0; assign deep_out = 0; assign deep_empty = 1;
+    end else begin : prefetched_weights
+    assign rd_take = state == SCALE_READ || (state == ACTIVATIONS ?
+                    (bf16_input ? quant_input_ready : activation_ready) : weights_live && deep_in_ready);
+    assign weight_buffer_valid = resetn && deep_out_valid && (state == WEIGHTS || state == DRAIN || state == QUANTIZE);
+    assign {weight_buffer_last,weight_buffer_data} = deep_out;
+    assign weight_fifo_push = 0;
+    assign weight_fifo_pop = 0;
+    stream_fifo #(.W(129),.DEPTH(PREFETCH)) weights (
+        .clk(clk),.resetn(resetn),.clear(cmd_valid && cmd_ready),
+        .in_data({rd_last,rd_data}),.in_valid(weights_live && rd_valid),.in_ready(deep_in_ready),
+        .out_data(deep_out),.out_valid(deep_out_valid),.out_ready(weight_ready && weight_buffer_valid),
+        .empty(deep_empty));
+    end
     always_ff @(posedge clk) begin
         if (!resetn || (cmd_valid && cmd_ready)) begin
             weight_fifo_count <= 0;
@@ -262,7 +289,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter stri
     end
     // Production-pattern probe measured higher payload bandwidth at 64 beats.
     axi_read_stream #(.BURST_BEATS(64)) reader (
-        .clk(clk), .resetn(resetn), .cmd_valid((start_fire && !(EXTERNAL_QUANT && bf16_input)) || weight_start || scale_start), .cmd_ready(rd_ready),
+        .clk(clk), .resetn(resetn), .cmd_valid((start_fire && !(EXTERNAL_QUANT && bf16_input)) || weight_start || scale_start || prefetch_start), .cmd_ready(rd_ready),
         .cmd_addr(state == SCALE_START ? scale_addr : state == START ? activation_addr : weight_addr),
         .cmd_bytes(state == SCALE_START ? 32'd16 : state == START ? activation_bytes : weight_bytes),
         .busy(), .done(rd_done), .error(rd_error),
@@ -318,7 +345,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter stri
             activation_addr <= 0; weight_addr <= 0; result_addr <= 0; scale_addr<=0;
             columns <= 0; rows <= 0; weight_bytes <= 0; result_bytes <= 0; activation_bytes <= 0; int16_mode <= 0;
             bf16_output <= 0; shift <= 0; weight_scale <= 0;
-            bf16_input <= 0; quant_finished <= 0;
+            bf16_input <= 0; quant_finished <= 0; weights_issued <= 0; weights_read_done <= 0;
             cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
             packed_results <= 0; packed_valid <= 0; packed_last <= 0; pack_count <= 0;
             core_finished <= 0; write_finished <= 0;
@@ -334,7 +361,7 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter stri
                 columns <= cmd_cols; rows <= cmd_rows; int16_mode <= cmd_int16;
                 scale_from_ddr<=cmd_scale_from_ddr;
                 bf16_output <= cmd_bf16_output; shift <= cmd_shift; weight_scale <= cmd_weight_scale;
-                bf16_input <= cmd_bf16_input; quant_finished <= 0;
+                bf16_input <= cmd_bf16_input; quant_finished <= 0; weights_issued <= 0; weights_read_done <= 0;
                 done <= 0; errors <= 0; core_finished <= 0; write_finished <= 0;
                 cycles <= 0; read_beats <= 0; write_beats <= 0; read_wait <= 0; compute_stalls <= 0;
                 state<=PREPARE; busy<=1;
@@ -415,13 +442,22 @@ module matvec_dma #(parameter integer RADIX3=0, EXTERNAL_QUANT=0, parameter stri
                         errors[1] <= errors[1] || rd_error;
                         read_beats <= read_beats+rd_beats; read_wait <= read_wait+rd_wait; state <= bf16_input ? QUANTIZE : WEIGHT_START;
                     end
-                    QUANTIZE: if (quant_finished || quant_done) state <= WEIGHT_START;
+                    QUANTIZE: begin
+                        if (prefetch_start) weights_issued <= 1;
+                        // A prefetched read can finish before the broadcast does.
+                        if (PREFETCH!=0 && weights_issued && rd_done) begin
+                            weights_read_done <= 1; errors[1] <= errors[1] || rd_error;
+                            read_beats <= read_beats + rd_beats; read_wait <= read_wait + rd_wait;
+                        end
+                        if (quant_finished || quant_done)
+                            state <= PREFETCH!=0 && (weights_issued || prefetch_start) ? WEIGHTS : WEIGHT_START;
+                    end
                     WEIGHT_START: if (weight_start) state <= WEIGHTS;
                     WEIGHTS: if (rd_done) begin
                         errors[1] <= errors[1] || rd_error;
                         read_beats <= read_beats + rd_beats; read_wait <= read_wait + rd_wait; state <= DRAIN;
-                    end
-                    DRAIN: if (weight_fifo_count == 0 && (core_finished || core_done) && (write_finished || wr_done)) begin
+                    end else if (PREFETCH!=0 && weights_read_done) state <= DRAIN;
+                    DRAIN: if ((PREFETCH!=0 ? deep_empty : weight_fifo_count == 0) && (core_finished || core_done) && (write_finished || wr_done)) begin
                         busy <= 0; done <= 1; state <= IDLE;
                     end
                     default: ;
