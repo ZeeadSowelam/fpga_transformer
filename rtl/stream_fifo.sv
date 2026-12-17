@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
-// First-word-fall-through FIFO over a synchronous RAM (URAM by default): one
+// First-word-fall-through FIFO over a synchronous RAM (URAM): one
 // read-latency cycle into a two-entry output stage, so out_valid/out_data come
 // from registers and a full-rate stream passes at one word per cycle.
 // clear empties it; it must not be used while a stream is in flight.
-module stream_fifo #(parameter integer W=129, DEPTH=4096, parameter string RAM_STYLE="ultra") (
+module stream_fifo #(parameter integer W=129, DEPTH=4096) (
     input logic clk, resetn, clear,
     input logic [W-1:0] in_data,
     input logic in_valid,
@@ -14,7 +14,7 @@ module stream_fifo #(parameter integer W=129, DEPTH=4096, parameter string RAM_S
     output logic empty
 );
     localparam integer AW=$clog2(DEPTH);
-    (* ram_style=RAM_STYLE *) logic [W-1:0] memory [0:DEPTH-1];
+    (* ram_style="ultra" *) logic [W-1:0] memory [0:DEPTH-1];
     logic [AW:0] write_count, read_count;     // RAM pointers with wrap bit
     logic [W-1:0] ram_q;
     logic ram_q_valid;
