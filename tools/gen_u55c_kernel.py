@@ -31,6 +31,9 @@ FIRST_WEIGHT_BANK = 3
 CHANNEL_STRIDE = BOARD['pseudo_channel_bytes']
 CHANNEL_BASE = BOARD['hbm_base'] + FIRST_WEIGHT_BANK * CHANNEL_STRIDE
 MUL_STYLE = 'lut'
+# Register every AXI channel of every master at the kernel boundary (axi_master_slice):
+# the HBM interconnect runs on the kernel clock and sits far from the engines.
+BOUNDARY_SLICES = True
 KERNEL = 'bitnet_u55c'
 # (field, width, direction from the master)
 FIELDS = [('araddr', 40, 'o'), ('arlen', 8, 'o'), ('arsize', 3, 'o'), ('arburst', 2, 'o'), ('arid', 6, 'o'),
@@ -49,7 +52,7 @@ MASTERS = [f'ch{i:02d}' for i in range(CHANNELS)] + ['vec', 'attn']
 # Sources in create_control_project.tcl order, with the U55C board package in place of rtl/'s.
 RTL = ('bitnet_model_pkg.sv bitnet_channel_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv '
        'bf16_quant_element.sv bf16_quantizer.sv quantized_activation_fanout.sv bf16_shared_quantizer.sv '
-       'ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv '
+       'ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv axi_skid.sv axi_master_slice.sv '
        'ddr_test_engine.sv radix3_decode.sv radix3_matvec.sv stream_fifo.sv matvec_dma.sv matvec_partition_controller.sv '
        'matvec_parallel_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv fp32_cascade_sum.sv '
        'bf16_vector_core.sv fp32_cascade_sum_wide.sv bf16_vector_core_wide.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv '
@@ -80,14 +83,16 @@ def top():
     body = []
     for f, n, d in FIELDS:
         body.append(f'    logic {w(n)}ch_{f} [{CHANNELS}];')
-    for i in range(CHANNELS):
+    if BOUNDARY_SLICES:
+        body += boundary_slices()
+    for i in range(CHANNELS if not BOUNDARY_SLICES else 0):
         m = f'ch{i:02d}'
         for f, n, d in FIELDS:
             if d == 'o':
                 body.append(f'    assign m_axi_{m}_{f}=' + (f"{{24'd0,ch_{f}[{i}]}};" if f.endswith('addr') else f'ch_{f}[{i}];'))
             else:
                 body.append(f'    assign ch_{f}[{i}]=m_axi_{m}_{f};')
-    for m in ('vec', 'attn'):
+    for m in ('vec', 'attn') if not BOUNDARY_SLICES else ():
         for f, n, d in FIELDS:
             if d == 'o' and f.endswith('addr'):
                 body.append(f'    logic [39:0] {m}_{f};')
@@ -103,8 +108,8 @@ def top():
     for m in ('m', 'mvm'):
         conn += [f'        .{m}_axi_{f}({m}_{f}),' for f, n, d in FIELDS]
     for m in ('vec', 'attn'):
-        conn += [f'        .{m}_axi_{f}(' + (f'{m}_{f}' if d == 'o' and f.endswith('addr') else f'm_axi_{m}_{f}') + '),'
-                 for f, n, d in FIELDS]
+        conn += [f'        .{m}_axi_{f}(' + (f'{m}_{f}' if BOUNDARY_SLICES or (d == 'o' and f.endswith('addr'))
+                                            else f'm_axi_{m}_{f}') + '),' for f, n, d in FIELDS]
     conn += [f'        .ch_axi_{f}(ch_{f}),' for f, n, d in FIELDS]
     conn[-1] = conn[-1].rstrip(',')
     generics = ','.join(f'.{k}({v})' for k, v in GENERICS.items()) + f',.MUL_STYLE("{MUL_STYLE}")'
@@ -118,6 +123,23 @@ def top():
             f'    bitnet_control #({generics}) control (\n'
             '        .clk(ap_clk),\n        .resetn(ap_rst_n),\n        .irq(interrupt),\n' + '\n'.join(conn) +
             '\n    );\nendmodule\n')
+
+
+def boundary_slices():
+    """One axi_master_slice per master between bitnet_control and its kernel port."""
+    body = []
+    for m in ('vec', 'attn'):
+        body += [f'    logic {w(n)}{m}_{f};' for f, n, d in FIELDS]
+    for index, m in enumerate(MASTERS):
+        inner = (lambda f, i=index: f'ch_{f}[{i}]') if m.startswith('ch') else (lambda f, m=m: f'{m}_{f}')
+        body.append(f'    logic [39:0] {m}_port_araddr, {m}_port_awaddr;')
+        body.append(f"    assign m_axi_{m}_araddr={{24'd0,{m}_port_araddr}};")
+        body.append(f"    assign m_axi_{m}_awaddr={{24'd0,{m}_port_awaddr}};")
+        pins = [f'.s_{f}({inner(f)})' for f, n, d in FIELDS]
+        pins += [f'.m_{f}(' + (f'{m}_port_{f}' if f.endswith('addr') else f'm_axi_{m}_{f}') + ')' for f, n, d in FIELDS]
+        body.append(f'    axi_master_slice slice_{m} (.clk(ap_clk),.resetn(ap_rst_n),\n        ' +
+                    ',\n        '.join(','.join(pins[k:k + 6]) for k in range(0, len(pins), 6)) + ');')
+    return body
 
 
 def kernel_xml():

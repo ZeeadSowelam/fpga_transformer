@@ -112,6 +112,11 @@ connectivity of the image (`check_u55c_banked_image.py`).
 
 What this branch changes in that flow, all through the generator:
 - the kernel top passes `VECTOR_LANES=4 WEIGHT_PREFETCH=4096 HEAD_INT8=0`;
+- every one of the 18 masters goes through an `axi_master_slice` (a two-entry register
+  slice per AXI channel) at the kernel boundary, so no engine logic drives the HBM
+  interconnect combinationally (`BOUNDARY_SLICES` in the generator; ~+9k LUT estimated);
+- every `axi_read_stream` registers its output toward the engine (`OUT_SKID`, on under
+  `BITNET_CHANNEL_PORTS`);
 - `package_kernel.tcl` adds `stream_fifo.sv`, `fp32_cascade_sum_wide.sv`,
   `bf16_vector_core_wide.sv`, `lm_head_int8_pass.sv` and `lm_head_two_pass_lane.sv`;
 - `vector_dma.sv` and `lm_head_parallel_dma.sv` now have `BITNET_CHANNEL_*` branches, so

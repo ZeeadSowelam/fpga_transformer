@@ -23,6 +23,8 @@ add_files -norecurse [list \
     $root/rtl/ternary_matvec.sv \
     $prepared/axi_read_stream.sv \
     $root/rtl/axi_write_stream.sv \
+    $root/rtl/axi_skid.sv \
+    $root/rtl/axi_master_slice.sv \
     $root/rtl/ddr_test_engine.sv \
     $root/rtl/radix3_decode.sv \
     $root/rtl/radix3_matvec.sv \
