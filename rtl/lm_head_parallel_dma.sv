@@ -105,17 +105,37 @@ module lm_head_parallel_dma #(parameter integer PORTS=2,
         .child_logit(child_logit)
     );
 `ifdef BITNET_CHANNEL_IMAGES
-    // Best lower bound over the lanes in pass 1, one cycle late. A lane only
-    // contributes while it runs a two-pass command, so a stale bound from the
-    // previous token never reaches the next one.
+    // Best lower bound over the lanes in pass 1, three cycles late: masked keys,
+    // max of each group of four, max of the groups, each registered (a 16-way
+    // compare chain in one cycle missed 245 MHz by 12.8 ns). A late bound is
+    // never above the current one, so it only keeps more candidates. A lane only
+    // contributes while it runs a two-pass command, and the next command waits
+    // for every lane and then loads and converts its hidden vector (thousands of
+    // cycles) before its first decision, so no bound reaches another command.
+    localparam integer LB_GROUPS=(PORTS+3)/4;
+    localparam logic [31:0] LB_NONE=32'h007fffff;
     logic [PORTS-1:0] lb_live;
     logic [31:0] lb_key [PORTS];
-    logic [31:0] global_lb, lb_max;
-    always_comb begin
-        lb_max=32'h007fffff;
-        for (integer i=0;i<PORTS;i++) if (lb_live[i] && lb_key[i]>lb_max) lb_max=lb_key[i];
+    logic [31:0] lb_masked [LB_GROUPS*4];
+    logic [31:0] lb_group [LB_GROUPS];
+    logic [31:0] global_lb;
+    function automatic logic [31:0] lb_max2(input logic [31:0] a, input logic [31:0] b);
+        return a>b ? a : b;
+    endfunction
+    always_ff @(posedge clk) begin
+        for (integer i=0;i<LB_GROUPS*4;i++)
+            lb_masked[i]<=resetn && i<PORTS && lb_live[i%PORTS] ? lb_key[i%PORTS] : LB_NONE;
+        for (integer g=0;g<LB_GROUPS;g++)
+            lb_group[g]<=resetn ? lb_max2(lb_max2(lb_masked[4*g],lb_masked[4*g+1]),
+                                          lb_max2(lb_masked[4*g+2],lb_masked[4*g+3])) : LB_NONE;
     end
-    always_ff @(posedge clk) global_lb<=resetn ? lb_max : 32'h007fffff;
+    always_ff @(posedge clk) begin
+        logic [31:0] m [LB_GROUPS];
+        for (integer g=0;g<LB_GROUPS;g++) m[g]=lb_group[g];
+        for (integer w=1;w<LB_GROUPS;w=w*2)
+            for (integer g=0;g+w<LB_GROUPS;g=g+2*w) m[g]=lb_max2(m[g],m[g+w]);
+        global_lb<=resetn ? m[0] : LB_NONE;
+    end
     if (INT8_TABLE!=0) begin : two_pass
         for (genvar i=0;i<PORTS;i++) begin : lane2
             lm_head_two_pass_lane #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS),
