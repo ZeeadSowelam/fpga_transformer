@@ -210,13 +210,47 @@ def connectivity(global_map):
     return '\n'.join(lines)
 
 
+def kernel_clock_tcl():
+    """Pin the kernel MMCM's generated clock to memory.json's kernel clock.
+
+    The 202210.1 shell feeds clock index 0 from a 100 MHz reference; Vitis and XRT
+    reprogram that MMCM to any requested rate, so 250 MHz is a ratio of 5/2 here.
+    """
+    from fractions import Fraction
+    ratio = Fraction(BOARD['kernel_clock_hz'], 100_000_000)
+    period = Fraction(10**9, BOARD['kernel_clock_hz'])
+    if period.denominator > 1000:
+        raise ValueError('Kernel clock period must be a whole number of picoseconds')
+    mhz = BOARD['kernel_clock_hz'] / 1e6
+    scale = f'-multiply_by {ratio.numerator}' + (f' -divide_by {ratio.denominator}' if ratio.denominator > 1 else '')
+    period_text = f'{float(period):.3f}'.rstrip('0').rstrip('.') if period.denominator > 1 else f'{int(period)}.0'
+    return f"""# Match the physical kernel clock constraint to the {mhz:g} MHz scalable clock
+# requested in xrt.cfg. The 202210.1 U55C shell supplies a 100 MHz reference.
+set mmcm level0_i/ulp/ulp_ucs/inst/aclk_kernel_00_hierarchy/clkwiz_aclk_kernel_00/inst/CLK_CORE_DRP_I/clk_inst/mmcme4_adv_inst
+set ref_pin [get_pins $mmcm/CLKIN1]
+set out_pin [get_pins $mmcm/CLKOUT0]
+set ref_clock [get_clocks -of_objects $ref_pin]
+if {{[llength $ref_clock] != 1 || [get_property PERIOD $ref_clock] != 10.0}} {{
+    error "Unexpected U55C kernel reference clock on $ref_pin"
+}}
+set kernel_clock clk_kernel_00_unbuffered_net
+create_generated_clock -name $kernel_clock -source $ref_pin {scale} $out_pin
+set kernel_period [get_property PERIOD [get_clocks -of_objects $out_pin]]
+if {{$kernel_period != {period_text}}} {{
+    error "U55C kernel clock period is $kernel_period ns, expected {period_text.rstrip('0').rstrip('.') if '.' in period_text else period_text} ns"
+}}
+puts "U55C kernel clock constrained to $kernel_period ns on $out_pin"
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     outputs = {OUT / f'{KERNEL}.sv': top(), OUT / 'kernel.xml': kernel_xml(),
                OUT / 'package_kernel.tcl': package_tcl(),
-               OUT / 'connectivity.cfg': connectivity(False), OUT / 'connectivity_global.cfg': connectivity(True)}
+               OUT / 'connectivity.cfg': connectivity(False), OUT / 'connectivity_global.cfg': connectivity(True),
+               OUT / 'u55c_kernel_clock.tcl': kernel_clock_tcl()}
     OUT.mkdir(parents=True, exist_ok=True)
     for path, text in outputs.items():
         if args.check:
