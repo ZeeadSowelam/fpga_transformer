@@ -123,7 +123,19 @@ What this branch changes in that flow, all through the generator:
   `inline_u55c_roms.py` gives them the defines too. It now refuses to run if any other RTL
   file has such a branch, since that file would silently build its KV260 version.
 
-Expected cost at 200 MHz (OOC synthesis, not the link): +8.2k LUT for the vector core,
+**Kernel clock: 225 MHz** (`memory.json`; `tools.gen_board_spec --board u55c` and
+`tools.gen_u55c_kernel` carry it into the board package, `connectivity.cfg`
+`kernel_frequency=0:225` and `u55c_kernel_clock.tcl`, which constrains the MMCM as 9/4 of
+the 100 MHz reference). Out-of-context place-and-route of `bitnet_control` in SLR0, this
+configuration: 200 MHz +0.108 ns, 225 MHz +0.001 ns (0 failing endpoints, default
+directives), 245 MHz -0.48 to -0.65 ns (route-dominated, placement-spread paths). The
+link now runs `phys_opt_design` and a post-route `phys_opt_design` with
+`AggressiveExplore`, which recovered 0.19 ns at 245. The shell, interconnect and kernel
+ports are not in those runs. If the link misses 225, Vitis scales the clock down on its
+own (as it scaled 200 to 197.6). Any rate the MMCM can make from 100 MHz is a
+`memory.json` edit; 250 MHz (5/2) is not reachable today.
+
+Expected cost (OOC synthesis, not the link): +8.2k LUT for the vector core,
 +0.9k LUT and 32 URAM for the prefetch FIFOs. Both modules had +0.5 ns or better
 at 270 MHz alone. Whether the routed kernel still closes at 200 MHz is untested.
 

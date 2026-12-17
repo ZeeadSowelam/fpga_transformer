@@ -259,7 +259,7 @@ if {{[llength $ref_clock] != 1 || [get_property PERIOD $ref_clock] != 10.0}} {{
 set kernel_clock clk_kernel_00_unbuffered_net
 create_generated_clock -name $kernel_clock -source $ref_pin {scale} $out_pin
 set kernel_period [get_property PERIOD [get_clocks -of_objects $out_pin]]
-if {{$kernel_period != {period_text}}} {{
+if {{abs($kernel_period - {period_text}) > 0.001}} {{
     error "U55C kernel clock period is $kernel_period ns, expected {period_text.rstrip('0').rstrip('.') if '.' in period_text else period_text} ns"
 }}
 puts "U55C kernel clock constrained to $kernel_period ns on $out_pin"
