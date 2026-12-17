@@ -203,7 +203,8 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
     localparam logic [39:0] CHANNEL_BASE=40'(CHANNEL_BASE_PAGES)<<12,CHANNEL_STRIDE=40'(CHANNEL_STRIDE_PAGES)<<12;
     bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),
                      .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE),
-                     .VECTOR_LANES(VECTOR_LANES),.HEAD_INT8(HEAD_INT8),.WEIGHT_PREFETCH(WEIGHT_PREFETCH)) dut (
+                     .VECTOR_LANES(VECTOR_LANES),.HEAD_INT8(HEAD_INT8),.WEIGHT_PREFETCH(WEIGHT_PREFETCH),
+                     .MUL_STYLE(CHANNEL_STRIDE != 0 ? "lut" : "dsp")) dut (
         .clk(clk),
         .resetn(resetn),
         .s_axi_awaddr(s_axi_awaddr),

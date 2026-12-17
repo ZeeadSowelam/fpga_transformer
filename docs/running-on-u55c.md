@@ -3,13 +3,25 @@
 Ordered steps from a clean clone to generated tokens on the U55C, for the
 professor's machine reached over SSH from EWS.
 
+**The build flow is Kyle's banked flow** (`boards/u55c/vitis/link_banked.sh`, from
+`artifacts/u55c-banked16/u55c-banked16.patch` on `upstream/u55c-demo`, merged here). His
+build of 4dd5a90 links at 200 MHz (Vitis scaled it to 197.6, routed setup WNS -0.059 ns)
+and measured 20 tok/s, 9.88M cycles per token against 10.05M simulated. This branch adds
+the 4-lane vector core and the matvec weight prefetch to the same kernel
+(`VECTOR_LANES=4`, `WEIGHT_PREFETCH=4096`, `HEAD_INT8=0`); nothing else in the flow
+changes. In simulation those two cut a generated token from 10,050,072 to about 8.1M
+cycles (estimate: the measured all-three run, 6,260,508, with the BF16 head's 3,738,231
+in place of the int8 head's 1,892,986; layer mean 214,159 -> 149,712 at 16 channels). The int8 two-pass head stays out:
+it adds 75-87k LUT and the full kernel would need 91-94% of SLR0's LUTs. **Neither
+addition has been built or run on the card.**
+
 ## What has and has not been run
 
 | step | status |
 |---|---|
 | 1. `platforminfo` / `xbutil examine` | **never run by us** (needs the card host) |
 | 2. fetch, pack, verify the model | run on Windows (2026-12-02); same commands on Linux |
-| 3. package the kernel (`package_kernel.tcl`) | run on Windows with Vivado 2025.2 (2026-12-16, `VECTOR_LANES=4`, `WEIGHT_PREFETCH=4096`, `HEAD_INT8=1`): produced a 217 KB `.xo`, all 18 `m_axi` and `s_axi_control` inferred. **Not run on Linux** |
+| 3-4. package and link (`link_banked.sh`) | Kyle's flow, run by Kyle on 4dd5a90 (200 MHz, WNS -0.059 ns). **Not run with `VECTOR_LANES=4` / `WEIGHT_PREFETCH=4096`** |
 | 4. `v++ --link` | **never run** |
 | 5. host `probe` | **never run on a card.** Only `--dry-run` has run |
 | 6. host `single` | **never run on a card** |
@@ -29,23 +41,21 @@ on is untested by us.**
 
 ## Memory map (per-channel build)
 
-| region | HBM address | pseudo-channels | written by the host from |
+| region | HBM address | pseudo-channels | written from |
 |---|---|---|---|
 | contiguous model (norms, input embeddings, scales) | 0 .. 1,076,318,208 | HBM[0..2] | `build/model/model.bin` |
 | KV cache, scratch | up to 1,407,668,224 | HBM[2] | zeroed |
-| channel image *i* (*i* = 0..15) | 8 GiB + *i* x 512 MiB, 88,731,648 B each | HBM[16+*i*] | `build/model/channelNN.bin` |
+| channel image *i* (*i* = 0..15) | 1.5 GiB + *i* x 512 MiB | HBM[3+*i*] | `build/model/channelNN.bin` |
 
-Lane *i* (`m_axi_chNN`) streams its matvec and LM-head weights from HBM[16+*i*]. It also
-reads activations and writes results in scratch (HBM[2]), so every lane still needs the
-full HBM range. `CHANNEL_BASE` (`40'h200000000`) and `CHANNEL_STRIDE` (`40'h20000000`)
-are compiled into `boards/u55c/vitis/bitnet_u55c.sv` by `tools/gen_u55c_kernel.py`. The
-host reads them back from that file, so the two can't drift apart.
+Lane *i* (`m_axi_chNN`) streams its matvec and LM-head weights from HBM[3+*i*] and is
+connected to `HBM[0:3+i]`, one contiguous range as Vitis requires, so it also reaches
+scratch. `CHANNEL_BASE` (`40'h0060000000`) and `CHANNEL_STRIDE` (`40'h0020000000`) are
+compiled into `boards/u55c/vitis/bitnet_u55c.sv` by `tools/gen_u55c_kernel.py`.
 
-Each image holds lane *i*'s rows of every ternary projection, its 8,016 BF16 LM-head rows
-(41.0 MB) and the same rows as int8 with a per-row scale and error bound (20.6 MB), which
-the two-pass head streams first. The kernel is built with `VECTOR_LANES=4`,
-`WEIGHT_PREFETCH=4096` and `HEAD_INT8=1` (`tools/gen_u55c_kernel.py`); the host reads
-`HEAD_INT8` from the kernel top and refuses images without the int8 slice.
+Either channel-image packing works with this kernel. With `HEAD_INT8=0` the RTL reads the
+same offsets in both (`rtl/bitnet_channel_pkg.sv` only appends the int8 slice):
+- 68,079,616 B (`pack_model --split-only --channels 16`): Kyle's published images;
+- 88,731,648 B (`... --int8-head`): needed only for a `HEAD_INT8=1` kernel.
 
 ## 1. Confirm the card and platform (seconds) - never run
 
@@ -83,64 +93,40 @@ embeddings and scales from `model.bin`, and every projection and LM-head weight 
 channel images. The split must be 16 channels. The host refuses any other split, because
 `rtl/bitnet_channel_pkg.sv` (offsets inside each image) is compiled into the kernel.
 
-## 3. Package the kernel (~1 minute) - run on Windows only
+## 3-4. Package and link (hours) - Kyle's flow
 
 ```bash
-vivado -mode batch -source boards/u55c/vitis/package_kernel.tcl
-# -> build/u55c_kernel/bitnet_u55c.xo
+export PLATFORM=/path/to/xilinx_u55c_gen3x16_xdma_3_202210_1.xpfm
+boards/u55c/vitis/link_banked.sh xo                       # package only -> build/u55c-vitis/run.*/repair/bitnet_u55c.xo
+boards/u55c/vitis/link_banked.sh image                    # package and link
+boards/u55c/vitis/link_banked.sh link /path/to/bitnet_u55c.xo   # link an existing .xo
 ```
 
-Run from the repository root. Expect this warning (unknown 1 below):
-`[IP_Flow 19-5101] Packaging a component with a SystemVerilog top file is not fully supported`.
+The script checks that the generated files match `tools/gen_u55c_kernel.py` and the board
+spec, packages through `package_kernel.tcl` (which runs `tools/inline_u55c_roms.py` to
+inline the ROMs and scope the `BITNET_CHANNEL_*` defines to the files that use them),
+repairs the `.xo` register map, links with `connectivity.cfg` (200 MHz) and the
+`u55c_kernel_clock.tcl` hook, then checks timing (`check_u55c_timing.py`) and the HBM
+connectivity of the image (`check_u55c_banked_image.py`).
 
-The script now also adds `rtl/bitnet_channel_pkg.sv` and defines both
-`BITNET_CHANNEL_PORTS` and `BITNET_CHANNEL_IMAGES`. The `.xo` that was packaged on Windows
-(2026-12-02) predates the per-channel build. Regenerate with
-`python -m tools.gen_u55c_kernel` and repackage. The new script has **not** been run.
+What this branch changes in that flow, all through the generator:
+- the kernel top passes `VECTOR_LANES=4 WEIGHT_PREFETCH=4096 HEAD_INT8=0`;
+- `package_kernel.tcl` adds `stream_fifo.sv`, `fp32_cascade_sum_wide.sv`,
+  `bf16_vector_core_wide.sv`, `lm_head_int8_pass.sv` and `lm_head_two_pass_lane.sv`;
+- `vector_dma.sv` and `lm_head_parallel_dma.sv` now have `BITNET_CHANNEL_*` branches, so
+  `inline_u55c_roms.py` gives them the defines too. It now refuses to run if any other RTL
+  file has such a branch, since that file would silently build its KV260 version.
 
-## 4. Link (hours) - never run
-
-```bash
-mkdir -p build/u55c_link
-v++ --link -t hw \
-    --platform <platform name from step 1> \
-    --kernel_frequency 245 \
-    --config boards/u55c/vitis/connectivity.cfg \
-    --save-temps --temp_dir build/u55c_link/tmp --log_dir build/u55c_link/logs \
-    -o build/u55c_link/bitnet_u55c.xclbin \
-    build/u55c_kernel/bitnet_u55c.xo
-```
-
-- **This takes hours** (synthesis + place + route of a ~270k-LUT kernel plus the shell;
-  budget 3-6 h, more if routing struggles). Run it under `nohup` or `tmux` so an SSH
-  drop doesn't kill it: `tmux new -s link`, run, `Ctrl-b d`, later `tmux attach -t link`.
-- Use **`connectivity.cfg`**. Each master can reach all 32 pseudo-channels, and the `.N`
-  suffix picks which HBM switch port it enters at:
-
-  ```
-  sp=bitnet_u55c_1.ch00:HBM[0:31].16   ... sp=bitnet_u55c_1.ch15:HBM[0:31].31
-  sp=bitnet_u55c_1.vec:HBM[0:31].0
-  sp=bitnet_u55c_1.attn:HBM[0:31].1
-  ```
-
-  Lane *i* enters next to its image in HBM[16+*i*]. Vector and attention enter next to
-  scratch and the KV cache. The range has to stay `0:31`, not a single PC. Every lane
-  also reads activations from scratch and writes its results there (HBM[2]), and a lane
-  restricted to `HBM[16+i]` alone could not reach them.
-- **Fallback:** if `v++` rejects the `.N` switch-port syntax (never tried, unknown 4), link
-  with `connectivity_global.cfg` instead. It is the same map without the port index, so
-  `v++` chooses the ports. The data layout is unchanged and the host needs no change.
-  Lanes may then cross the switch to reach their image, which costs bandwidth but not
-  correctness.
-- The old strict map (lane *i* -> `HBM[i]`) is gone. It would have cut every lane off from
-  scratch.
-- Timing: the kernel was only ever timed out of context at module level. If the link
-  reports a timing failure at 245 MHz, retry with `--kernel_frequency 220` before
-  anything else.
-- Keep `build/u55c_link/logs` and the `*.rpt` under `tmp` if it fails; they're the
-  first thing to send back.
+Expected cost at 200 MHz (OOC synthesis, not the link): +8.2k LUT for the vector core,
++0.9k LUT and 32 URAM for the prefetch FIFOs. Both modules had +0.5 ns or better
+at 270 MHz alone. Whether the routed kernel still closes at 200 MHz is untested.
 
 ## 5-7. Host, in order: probe, single, generate - never run on a card
+
+Kyle's HBM loader and benchmark on `upstream/u55c-demo` are what ran on the card; use them
+with the banked image. `tools/u55c_host.py` below predates the banked flow: it reads
+`CHANNEL_BASE` from the kernel top, so its addresses follow HBM[3+*i*], but its single
+buffer from address 0 has not been tried against the banked connectivity.
 
 The host is `tools/u55c_host.py` (Python + pyxrt, standard library only). pyxrt
 ships with XRT; `source /opt/xilinx/xrt/setup.sh` puts it on `PYTHONPATH`. Use
@@ -157,7 +143,7 @@ python3 tools/u55c_host.py probe --xclbin build/u55c_link/bitnet_u55c.xclbin
 ```
 
 Loads the xclbin, opens the kernel as `xrt::ip` (user-managed), and reads the identity
-registers. Expect `PROBE PASS` with `identity 0x424e5431`, `clock 245000000`,
+registers. Expect `PROBE PASS` with `identity 0x424e5431`, `clock 200000000`,
 `model ABI 2`, `ports 18`, and the tick counter advancing. It also lists the xclbin's
 memory banks: send that list back, since step 6 picks a bank from it. If probe fails
 with the wrong ID or a stopped tick counter, the kernel isn't responding (clock,
@@ -222,21 +208,11 @@ unknown 3 before reading anything into the number.
 
 ## Known unknowns
 
-1. **SystemVerilog top packaging.** `package_kernel.tcl` warns that an SV top is "not
-   fully supported". It packaged cleanly on Windows, but if `v++ --link` objects to the
-   `.xo`, the top (`boards/u55c/vitis/bitnet_u55c.sv`) needs converting to a Verilog
-   wrapper. That's a small regeneration in `tools/gen_u55c_kernel.py`, but it costs a
-   link attempt.
-2. **HBM channel 0 at kernel address 0, and PC *n* at *n* x 512 MiB.**
-   `boards/u55c/bitnet_board_pkg.sv` puts `DDR_BASE` at 0, compiled into the RTL, and
-   every engine adds absolute offsets to it. The channel images assume HBM[16+*i*] starts
-   at 8 GiB + *i* x 512 MiB. Both hold only if the kernel sees HBM as one flat 16 GiB range
-   from 0 and XRT places the buffer at its start. The host checks `bo.address() == 0` and
-   stops if not. If the real layout differs, regenerate the board package
-   (`DDR_BASE`) and the kernel top (`CHANNEL_BASE`/`CHANNEL_STRIDE` in
-   `tools/gen_u55c_kernel.py`), then relink.
+1. **SystemVerilog top packaging** and 2. **the flat HBM address map** are settled by
+   Kyle's build: the SV top packaged and linked, and the kernel read HBM[*n*] at
+   *n* x 512 MiB with `DDR_BASE=0`, generating correct tokens.
 3. **Bandwidth is not measured.** Weight streaming is now spread across 16
-   pseudo-channels (HBM[16..31], one per lane, ~14 GB/s each). That is most of the
+   pseudo-channels (HBM[3..18], one per lane, ~14 GB/s each). That is most of the
    traffic, but the vector engine, attention, KV cache, scratch and the contiguous model
    still share HBM[0..2]. Simulation says nothing about HBM: its memory model is not HBM
    and has no switch. Do not read a token rate into the first run.
