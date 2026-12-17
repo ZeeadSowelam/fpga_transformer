@@ -91,17 +91,21 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
         beat_max=0;
         for (integer i=0;i<8;i++) if (hidden_data[16*i+7 +:8]>beat_max) beat_max=hidden_data[16*i+7 +:8];
     end
+    // Conversion pipeline (once per token): c1 element, c2 shift, c3 magnitude, then sign and store.
     wire [15:0] conv_element=raw_q[16*conv_lane +:16];
-    wire [7:0] conv_exp=conv_element[14:7]==0 ? 8'd1 : conv_element[14:7];
-    wire [7:0] conv_mant={conv_element[14:7]!=0,conv_element[6:0]};
-    wire signed [9:0] conv_shift=$signed({2'b0,conv_exp})-$signed({2'b0,e_max})+10'sd15;
+    logic [15:0] c1_element;
+    logic c1_valid, c2_valid, c3_valid, c2_sign, c3_sign, c2_bad;
+    logic [7:0] c2_mant;
+    logic signed [9:0] c2_shift;
+    logic [22:0] c3_mag;
+    wire [7:0] c1_exp=c1_element[14:7]==0 ? 8'd1 : c1_element[14:7];
     logic [22:0] conv_mag;
     always_comb begin
-        if (conv_shift>=0) conv_mag=23'(conv_mant)<<conv_shift;
-        else if (conv_shift<-10'sd9) conv_mag=0;
-        else conv_mag=23'((9'(conv_mant)+(9'd1<<(-conv_shift-1)))>>(-conv_shift));
+        if (c2_shift>=0) conv_mag=23'(c2_mant)<<c2_shift;
+        else if (c2_shift<-10'sd9) conv_mag=0;
+        else conv_mag=23'((9'(c2_mant)+(9'd1<<(-c2_shift-1)))>>(-c2_shift));
     end
-    wire [23:0] conv_h=conv_element[15] ? -{1'b0,conv_mag} : {1'b0,conv_mag};
+    wire [23:0] conv_h=c3_sign ? -{1'b0,c3_mag} : {1'b0,c3_mag};
 
     // ---- stream: header beat then 160 data beats per row ----
     logic [7:0] pos;                  // 0 header, 1..160 data
@@ -112,7 +116,7 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
     always_ff @(posedge clk) begin
         if (hfire) raw[load_index]<=hidden_data;
         raw_q<=raw[conv_index[11:3]];
-        if (state==CONVERT && conv_valid && h_fill==15)
+        if (state==CONVERT && c3_valid && h_fill==15)
             hcache[h_addr]<={conv_h,h_word[14],h_word[13],h_word[12],h_word[11],h_word[10],h_word[9],h_word[8],
                              h_word[7],h_word[6],h_word[5],h_word[4],h_word[3],h_word[2],h_word[1],h_word[0]};
         hq<=hcache[h_read];
@@ -236,6 +240,7 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                     if (beat_max>e_max) e_max<=beat_max;
                     if (load_index==319) begin
                         state<=CONVERT; conv_index<=0; conv_valid<=0; h_fill<=0; h_addr<=0; h_abs_sum<=0;
+                        c1_valid<=0; c2_valid<=0; c3_valid<=0;
                     end
                 end
                 CONVERT: begin
@@ -243,13 +248,19 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                     conv_valid<=conv_index<2560;
                     conv_lane<=conv_index[2:0];
                     if (conv_index<2560) conv_index<=conv_index+1;
-                    if (conv_valid) begin
+                    c1_valid<=conv_valid; c1_element<=conv_element;
+                    c2_valid<=c1_valid; c2_sign<=c1_element[15]; c2_bad<=c1_element[14:7]==8'hff;
+                    c2_mant<={c1_element[14:7]!=0,c1_element[6:0]};
+                    c2_shift<=$signed({2'b0,c1_exp})-$signed({2'b0,e_max})+10'sd15;
+                    c3_valid<=c2_valid; c3_sign<=c2_sign; c3_mag<=conv_mag;
+                    if (c2_valid && c2_bad) invalid<=1;
+                    if (c3_valid) begin
                         h_word[h_fill]<=conv_h;
-                        h_abs_sum<=h_abs_sum+36'(conv_mag);
+                        h_abs_sum<=h_abs_sum+36'(c3_mag);
                         if (h_fill==15) h_addr<=h_addr+1;
                         h_fill<=h_fill+1;
-                        if (conv_element[14:7]==8'hff) invalid<=1;
-                    end else if (conv_index==2560) begin
+                    end
+                    if (conv_index==2560 && !conv_valid && !c1_valid && !c2_valid && !c3_valid) begin
                         // e_max: 2^-F = 2^(e_max-149) and delta = 2^(e_max-150) must be normal FP32.
                         if (e_max<24 || e_max==8'hff) invalid<=1;
                         scale_f<={1'b0,8'(e_max-8'd22),23'd0};
