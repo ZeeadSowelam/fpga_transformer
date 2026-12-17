@@ -2,7 +2,7 @@
 // Alveo U55C HBM. Same package name as rtl/bitnet_board_pkg.sv: compile this
 // file in its place for U55C builds and simulations.
 package bitnet_board_pkg;
-    localparam integer PL_CLOCK_HZ = 245000000;
+    localparam integer PL_CLOCK_HZ = 200000000;
     localparam logic [40:0] DDR_BASE = 41'h00000000000;
     localparam logic [40:0] DDR_LIMIT = 41'h00400000000;
     localparam logic [40:0] SCRATCH_BASE = 41'h00052e75000;
