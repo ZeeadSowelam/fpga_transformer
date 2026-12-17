@@ -75,8 +75,18 @@ module bf16_vector_core_wide #(
     wire reduce_idle=sum_done;
     wire sum_start=cmd_valid && cmd_ready && cmd_op==OP_RMSNORM &&
                    cmd_length!=0 && cmd_length<=MAX_LEN && cmd_length[2:0]==0;
+    // Start the reducer a cycle late from registers: the command checks behind
+    // sum_start fanned out to every low/high clear and missed 245 MHz post-route.
+    // Its in_ready stays low until it starts, so the square pipeline just waits,
+    // and SETTLE reads sum_done only after the whole row has loaded.
+    logic sum_start_q;
+    logic [15:0] sum_length_q;
+    always_ff @(posedge clk) begin
+        sum_start_q<=resetn && sum_start;
+        sum_length_q<=cmd_length;
+    end
     fp32_cascade_sum_wide #(.W(SQ)) reducer (
-        .clk(clk),.resetn(resetn),.start(sum_start),.length(cmd_length),
+        .clk(clk),.resetn(resetn),.start(sum_start_q),.length(sum_length_q),
         .busy(),.done(sum_done),.in_valid(square_valid),.in_ready(sum_ready),
         .in_value(square_q),.total(total)
     );

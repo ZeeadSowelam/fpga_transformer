@@ -5,7 +5,17 @@
 // drained. Reset is only legal when the AXI fabric is also reset or quiescent.
 module axi_read_stream #(
     parameter integer OUTSTANDING = 8,
-    parameter integer BURST_BEATS = 16
+    parameter integer BURST_BEATS = 16,
+    // 1: a two-entry skid buffer registers data/valid/last toward the consumer and
+    // drives rready from its own count, so neither the consumer's ready nor its
+    // distance reaches the AXI channel or the beat counters. Full throughput, one
+    // cycle more latency; busy/done wait until the buffer drains. On by default
+    // for the U55C build (BITNET_CHANNEL_PORTS), off (unchanged) for KV260.
+`ifdef BITNET_CHANNEL_PORTS
+    parameter integer OUT_SKID = 1
+`else
+    parameter integer OUT_SKID = 0
+`endif
 ) (
     input logic clk, resetn,
     input logic cmd_valid,
@@ -47,7 +57,15 @@ module axi_read_stream #(
     logic descriptor_valid;
     logic validation_pending, bad_byte_count;
     wire ar_fire = m_axi_arvalid && m_axi_arready;
-    wire r_fire = data_valid && data_ready;
+    // Input side of the R channel: what the beat counters see.
+    wire in_valid = busy && outstanding != 0 && m_axi_rvalid;
+    logic in_ready;
+    wire r_fire = in_valid && in_ready;
+    logic draining;                 // OUT_SKID: last beat received, buffer not yet empty
+    logic [1:0] skid_count;
+    logic skid_head;
+    logic [127:0] skid_data [0:1];
+    logic skid_last [0:1];
     wire burst_end = beat_index == burst_lengths[head];
     // The low byte-count bits are retained as one flag. Valid commands have
     // a multiple-of-16 length, so the captured beat count restores its full
@@ -76,14 +94,35 @@ module axi_read_stream #(
     assign m_axi_arlock = 0;
     assign m_axi_arqos = 0;
     assign m_axi_arvalid = busy && descriptor_valid && outstanding < OUTSTANDING;
-    assign data = m_axi_rdata;
-    assign data_valid = busy && outstanding != 0 && m_axi_rvalid;
-    assign data_last = receive_left == 1;
-    assign m_axi_rready = busy && outstanding != 0 && data_ready;
+    if (OUT_SKID == 0) begin : direct
+        assign data = m_axi_rdata;
+        assign data_valid = in_valid;
+        assign data_last = receive_left == 1;
+        assign in_ready = data_ready;
+    end else begin : skid
+        assign data = skid_data[skid_head];
+        assign data_valid = skid_count != 0;
+        assign data_last = skid_last[skid_head];
+        assign in_ready = skid_count != 2'd2;
+        wire pop = data_valid && data_ready;
+        always_ff @(posedge clk) begin
+            if (!resetn || (cmd_valid && cmd_ready)) begin
+                skid_count <= 0; skid_head <= 0;
+            end else begin
+                if (r_fire) begin
+                    skid_data[skid_head ^ skid_count[0]] <= m_axi_rdata;
+                    skid_last[skid_head ^ skid_count[0]] <= receive_left == 1;
+                end
+                if (pop) skid_head <= !skid_head;
+                skid_count <= skid_count + (r_fire ? 2'd1 : 2'd0) - (pop ? 2'd1 : 2'd0);
+            end
+        end
+    end
+    assign m_axi_rready = busy && outstanding != 0 && in_ready;
 
     always_ff @(posedge clk) begin
         if (!resetn) begin
-            busy <= 0; done <= 0; error <= 0;
+            busy <= 0; done <= 0; error <= 0; draining <= 0;
             issue_addr <= 0; issue_left <= 0; receive_left <= 0;
             descriptor_valid <= 0; prepared_beats <= 0;
             validation_pending <= 0; bad_byte_count <= 0;
@@ -100,6 +139,7 @@ module axi_read_stream #(
                 descriptor_valid <= 0;
                 bad_byte_count <= |cmd_bytes[3:0];
                 validation_pending <= 1;
+                draining <= 0;
                 busy <= 1;
             end
             if (busy) begin
@@ -121,6 +161,9 @@ module axi_read_stream #(
                 end
                 if (m_axi_arvalid && !m_axi_arready) address_stalls <= address_stalls + 1;
                 if (data_valid && !data_ready) data_stalls <= data_stalls + 1;
+                if (OUT_SKID != 0 && draining && skid_count == 0) begin
+                    busy <= 0; done <= 1; draining <= 0;
+                end
                 if (outstanding != 0 && !m_axi_rvalid) memory_wait <= memory_wait + 1;
                 case ({ar_fire, r_fire && burst_end})
                     2'b10: outstanding <= outstanding + 1;
@@ -140,7 +183,10 @@ module axi_read_stream #(
                     error <= error || m_axi_rresp[1] || m_axi_rid != 0 || m_axi_rlast != burst_end;
                     if (burst_end) begin head <= head + 1; beat_index <= 0; end
                     else beat_index <= beat_index + 1;
-                    if (receive_left == 1) begin busy <= 0; done <= 1; end
+                    if (receive_left == 1) begin
+                        if (OUT_SKID == 0) begin busy <= 0; done <= 1; end
+                        else draining <= 1;
+                    end
                 end
             end
         end

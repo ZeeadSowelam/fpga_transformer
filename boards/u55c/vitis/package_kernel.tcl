@@ -21,7 +21,7 @@ add_files -norecurse [list \
     $root/rtl/bf16_shared_quantizer.sv \
     $root/rtl/ternary_dot.sv \
     $root/rtl/ternary_matvec.sv \
-    $root/rtl/axi_read_stream.sv \
+    $prepared/axi_read_stream.sv \
     $root/rtl/axi_write_stream.sv \
     $root/rtl/ddr_test_engine.sv \
     $root/rtl/radix3_decode.sv \

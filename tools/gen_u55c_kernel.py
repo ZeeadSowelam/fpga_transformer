@@ -142,7 +142,8 @@ def kernel_xml():
 
 def package_tcl():
     prepared = {'bf16_quant_params.sv', 'bf16_quant_element.sv', 'rope_coefficients.sv',
-                'layer_controller.sv', 'bitnet_control.sv', 'vector_dma.sv', 'lm_head_parallel_dma.sv'}
+                'layer_controller.sv', 'bitnet_control.sv', 'vector_dma.sv', 'lm_head_parallel_dma.sv',
+                'axi_read_stream.sv'}
     rtl = ' \\\n    '.join(f'${"prepared" if n in prepared else "root/rtl"}/{n}' for n in RTL)
     assoc = '\n'.join(f'ipx::associate_bus_interfaces -busif m_axi_{m} -clock ap_clk $core' for m in MASTERS)
     # Register map for the packager: one 64-bit pointer register per master, at the

@@ -345,6 +345,12 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     localparam integer BW_PORTS=MVM_PORTS>=8 ? MVM_PORTS+2 : 4;
     logic [BW_PORTS-1:0] bw_arvalid,bw_arready,bw_rvalid,bw_rready,bw_rlast,bw_wvalid,bw_wready;
     logic [31:0] bw_reads[BW_PORTS],bw_writes[BW_PORTS],bw_backpressure[BW_PORTS],bw_wait[BW_PORTS],bw_arstall[BW_PORTS];
+`ifdef BITNET_CHANNEL_PORTS
+    // Pending bandwidth-counter read (see bw_legacy below).
+    logic bw_pending;
+    logic [$clog2(BW_PORTS)-1:0] bw_sel_port;
+    logic [2:0] bw_sel_idx;
+`endif
     axi_bandwidth_monitor #(.PORTS(BW_PORTS)) bandwidth (
         .clk(clk),.resetn(resetn),.start(gc_accept),.active(gc_busy),
         .arvalid(bw_arvalid),
@@ -1029,7 +1035,11 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
 
     assign s_axi_awready = resetn && !aw_pending && !s_axi_bvalid;
     assign s_axi_wready = resetn && !w_pending && !s_axi_bvalid;
+`ifdef BITNET_CHANNEL_PORTS
+    assign s_axi_arready = resetn && !s_axi_rvalid && !bw_pending;
+`else
     assign s_axi_arready = resetn && !s_axi_rvalid;
+`endif
     assign irq = |(irq_enable & irq_sources);
     assign dot_in_valid = write_execute && awaddr == 16'h0054 && wstrb[0] && wdata[0];
     assign dot_out_ready = s_axi_rvalid && s_axi_rready && read_pop;
@@ -1060,6 +1070,12 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     wire [15:0] bw_offset=s_axi_araddr-16'h0a00;
     wire bw_block=WIDE && s_axi_araddr>=16'h0a00 && bw_offset[15:5]<BW_PORTS && s_axi_araddr[1:0]==0 && bw_offset[4:2]<5;
     wire [$clog2(BW_PORTS)-1:0] bw_port=bw_offset[5 +: $clog2(BW_PORTS)];
+`ifdef BITNET_CHANNEL_PORTS
+    // Bandwidth counter reads answer one cycle late from latched selects: the
+    // direct 90-way counter mux into s_axi_rdata missed 245 MHz post-route.
+    wire [15:0] bw_legacy_offset=s_axi_araddr-16'h0920;
+    wire bw_legacy=s_axi_araddr>=16'h0920 && s_axi_araddr<16'h09a0 && s_axi_araddr[1:0]==0 && bw_legacy_offset[4:2]<5;
+`endif
 
     function automatic [31:0] merge_bytes(input [31:0] old_value, new_value,
                                          input [3:0] strobes);
@@ -1100,6 +1116,9 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
             head_hidden_addr<=0; head_logits_addr<=0; head_first_row<=0; head_rows<=128256;
             software_irq <= 0;
             read_pop <= 0; gc_pop_pending<=0;
+`ifdef BITNET_CHANNEL_PORTS
+            bw_pending <= 0;
+`endif
         end else begin
             ticks <= ticks + 1;
             if (s_axi_awvalid && s_axi_awready) begin
@@ -1206,6 +1225,19 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                 s_axi_rvalid <= 0;
                 read_pop <= 0; gc_pop_pending<=0;
             end
+`ifdef BITNET_CHANNEL_PORTS
+            if (bw_pending) begin
+                bw_pending <= 0;
+                s_axi_rvalid <= 1;
+                case (bw_sel_idx)
+                    3'd0: s_axi_rdata<=bw_reads[bw_sel_port];
+                    3'd1: s_axi_rdata<=bw_writes[bw_sel_port];
+                    3'd2: s_axi_rdata<=bw_backpressure[bw_sel_port];
+                    3'd3: s_axi_rdata<=bw_wait[bw_sel_port];
+                    default: s_axi_rdata<=bw_arstall[bw_sel_port];
+                endcase
+            end
+`endif
             if (s_axi_arvalid && s_axi_arready) begin
                 s_axi_rvalid <= 1;
                 s_axi_rresp <= 0;
@@ -1346,6 +1378,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                     16'h0904: s_axi_rdata<=bw_cycles;
                     16'h0908: s_axi_rdata<={30'd0,bw_invalid,bw_overflow};
                     16'h090c: if(WIDE) s_axi_rdata<=BW_PORTS; else s_axi_rresp<=2'b10;
+`ifndef BITNET_CHANNEL_PORTS
                     16'h0920: s_axi_rdata<=bw_reads[0];
                     16'h0924: s_axi_rdata<=bw_writes[0];
                     16'h0928: s_axi_rdata<=bw_backpressure[0];
@@ -1366,6 +1399,15 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                     16'h0988: s_axi_rdata<=bw_backpressure[3];
                     16'h098c: s_axi_rdata<=bw_wait[3];
                     16'h0990: s_axi_rdata<=bw_arstall[3];
+`endif
+`ifdef BITNET_CHANNEL_PORTS
+                    default: if (bw_block || bw_legacy) begin
+                        s_axi_rvalid <= 0;
+                        bw_pending <= 1;
+                        bw_sel_port <= bw_legacy ? $clog2(BW_PORTS)'(bw_legacy_offset[6:5]) : bw_port;
+                        bw_sel_idx <= bw_legacy ? bw_legacy_offset[4:2] : bw_offset[4:2];
+                    end else s_axi_rresp <= 2'b10;
+`else
                     default: if(bw_block) case(bw_offset[4:2])
                         3'd0: s_axi_rdata<=bw_reads[bw_port];
                         3'd1: s_axi_rdata<=bw_writes[bw_port];
@@ -1373,6 +1415,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
                         3'd3: s_axi_rdata<=bw_wait[bw_port];
                         default: s_axi_rdata<=bw_arstall[bw_port];
                     endcase else s_axi_rresp <= 2'b10;
+`endif
                 endcase
             end
         end

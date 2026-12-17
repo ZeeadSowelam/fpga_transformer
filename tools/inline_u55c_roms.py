@@ -82,7 +82,8 @@ def main():
     (args.output_dir / 'bf16_quant_element.sv').write_text(inline_coefficients(args.rtl_dir))
     # Every file with a BITNET_CHANNEL_* branch gets the defines, scoped to itself;
     # one left out would silently compile its KV260 branch into the kernel.
-    banked = ('bitnet_control.sv', 'layer_controller.sv', 'vector_dma.sv', 'lm_head_parallel_dma.sv')
+    banked = ('bitnet_control.sv', 'layer_controller.sv', 'vector_dma.sv', 'lm_head_parallel_dma.sv',
+              'axi_read_stream.sv')
     missed = [path.name for path in sorted(args.rtl_dir.glob('*.sv')) if path.name not in banked
               and re.search(r'`ifn?def BITNET_CHANNEL_', path.read_text())]
     if missed:
