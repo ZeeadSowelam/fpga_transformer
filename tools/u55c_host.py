@@ -3,8 +3,10 @@
 
 Modes, in bring-up order:
   probe    load the xclbin, read the identity registers, list memory banks. Seconds.
-  single   load model.bin into HBM, clear context, generate one token.
-  generate load model.bin, clear context, generate up to --max-tokens tokens.
+  single   load model.bin and the 16 channel images into HBM, clear context, generate one token.
+  generate same load, clear context, generate up to --max-tokens tokens.
+The channel images (build/model/channelNN.bin, tools.pack_model --channels 16) go to
+HBM[16..31], at the CHANNEL_BASE/CHANNEL_STRIDE baked into boards/u55c/vitis/bitnet_u55c.sv.
 Add --dry-run to any mode to print the exact register and buffer sequence
 without a card or pyxrt (simulated read values are marked).
 
@@ -47,7 +49,9 @@ def sv_constants(path):
                                   path.read_text()):
         value = value.strip()
         hexed = re.fullmatch(r"\d*'h([0-9a-fA-F_]+)", value)
-        out[name] = int(hexed[1].replace('_', ''), 16) if hexed else int(value)
+        decimal = re.fullmatch(r"\d*'d([0-9_]+)", value)
+        out[name] = int(hexed[1].replace('_', ''), 16) if hexed else \
+            int(decimal[1].replace('_', '')) if decimal else int(value)
     return out
 
 
@@ -61,9 +65,34 @@ def memory_plan():
         raise SystemExit('U55C board package and model package disagree on the scratch layout; regenerate both')
     if model['MODEL_BYTES'] > model['KV_OFFSET'] or model['KV_OFFSET'] + model['KV_BYTES'] > model['SCRATCH_OFFSET']:
         raise SystemExit('Model package regions overlap')
-    return dict(base=base, size=size, model_bytes=model['MODEL_BYTES'], kv_offset=model['KV_OFFSET'],
+    plan = dict(base=base, size=size, model_bytes=model['MODEL_BYTES'], kv_offset=model['KV_OFFSET'],
                 kv_bytes=model['KV_BYTES'], scratch_offset=model['SCRATCH_OFFSET'], scratch_bytes=scratch_bytes,
                 clock_hz=board['PL_CLOCK_HZ'], abi=model['MODEL_ABI'])
+    # Per-channel weight images (tools.pack_model --channels 16), at the addresses the
+    # kernel top passes to bitnet_control (tools/gen_u55c_kernel.py CHANNEL_BASE/STRIDE).
+    top = (ROOT / 'boards/u55c/vitis/bitnet_u55c.sv').read_text()
+    found = re.search(r"\.CHANNEL_BASE\(40'h([0-9a-fA-F]+)\),\.CHANNEL_STRIDE\(40'h([0-9a-fA-F]+)\)", top)
+    channels = sv_constants(ROOT / 'rtl/bitnet_channel_pkg.sv')
+    if found:
+        plan.update(channel_base=int(found[1], 16), channel_stride=int(found[2], 16),
+                    channels=channels['CHANNEL_LANES'], channel_bytes=channels['CHANNEL_IMAGE_BYTES'])
+        if plan['channel_base'] < base + size or plan['channel_stride'] < plan['channel_bytes']:
+            raise SystemExit('Channel images would overlap the model, KV cache or each other')
+    return plan
+
+
+def check_channel_files(folder, plan):
+    """channelNN.bin must be the split the RTL was built for (bitnet_channel_pkg.sv)."""
+    record = json.loads((folder / 'channels.json').read_text())
+    if record['channels'] != plan['channels'] or record['channel_bytes'] != plan['channel_bytes']:
+        raise SystemExit(f'{folder}/channels.json is a {record["channels"]}-channel split of '
+                         f'{record["channel_bytes"]:,} B; the kernel expects {plan["channels"]} of '
+                         f'{plan["channel_bytes"]:,} B (rerun tools.pack_model --split-only --channels 16)')
+    for ch in range(plan['channels']):
+        path = folder / f'channel{ch:02d}.bin'
+        if not path.is_file() or path.stat().st_size != plan['channel_bytes']:
+            raise SystemExit(f'{path} missing or the wrong size')
+    return record
 
 
 def check_model_file(path, plan):
@@ -329,6 +358,72 @@ def decode(tokens):
         return None  # optional: tokenizers or tokenizer.json not available
 
 
+def load_with_channels(card, plan, model, folder, mem_index, verify, log, dry):
+    """One device-only buffer from DDR_BASE to the end of the last channel image.
+
+    The kernel reads the contiguous model (norms, input embeddings, scales), the
+    KV cache and scratch at DDR_BASE, and channel i's image at
+    channel_base + i*channel_stride (HBM[16+i]). One buffer that starts at
+    DDR_BASE fixes every one of those device addresses. device_only avoids a
+    15.6 GB host shadow; data goes through a 64 MB staging buffer and bo.copy.
+    """
+    base, n = plan['base'], plan['channels']
+    total = plan['channel_base'] + (n - 1) * plan['channel_stride'] + plan['channel_bytes'] - base
+    pieces = [(model, 0, plan['model_bytes'])]
+    pieces += [(folder / f'channel{ch:02d}.bin', plan['channel_base'] + ch * plan['channel_stride'] - base,
+                plan['channel_bytes']) for ch in range(n)]
+    log(f'allocate one device-only HBM buffer: {total:,} bytes in memory index {mem_index} '
+        f'(model, KV cache, scratch, then {n} channel images)')
+    if dry:
+        log(f'check buffer device address == DDR_BASE 0x{base:x}')
+        for path, offset, nbytes in pieces:
+            log(f'copy {path.name} ({nbytes:,} B) to device address 0x{base + offset:x} via a 64 MB staging buffer')
+        log(f'zero device 0x{base + plan["model_bytes"]:x}..0x{base + plan["size"]:x} (KV cache and scratch)')
+        if verify:
+            log('read every copied byte back through the staging buffer and compare')
+        return None
+    px = card.pyxrt
+    flag = lambda name: getattr(px.bo, name, None) or getattr(px.bo.flags, name)
+    bo = px.bo(card.device, total, flag('device_only'), mem_index)
+    address = bo.address()
+    log(f'buffer device address 0x{address:x}')
+    if address != base:
+        raise SystemExit(f'Buffer landed at 0x{address:x}, but the kernel addresses the model at 0x{base:x} and '
+                         f'channel i at 0x{plan["channel_base"]:x} + i*0x{plan["channel_stride"]:x}. '
+                         'Is another process holding HBM? Check the memory listing from probe.')
+    chunk = 64 << 20
+    stage = px.bo(card.device, chunk, flag('normal'), mem_index)
+    to_dev, from_dev = px.xclBOSyncDirection.XCL_BO_SYNC_BO_TO_DEVICE, px.xclBOSyncDirection.XCL_BO_SYNC_BO_FROM_DEVICE
+    start = time.monotonic()
+
+    def put(data, offset):
+        stage.write(data, 0)
+        stage.sync(to_dev, len(data), 0)
+        bo.copy(stage, len(data), 0, offset)
+
+    for path, offset, nbytes in pieces:
+        with path.open('rb') as f:
+            for done in range(0, nbytes, chunk):
+                put(f.read(min(chunk, nbytes - done)), offset + done)
+        log(f'copied {path.name}')
+    zeros = bytes(chunk)
+    for offset in range(plan['model_bytes'], plan['size'], chunk):
+        put(zeros[:min(chunk, plan['size'] - offset)], offset)
+    log(f'wrote {sum(p[2] for p in pieces) + plan["size"] - plan["model_bytes"]:,} bytes in '
+        f'{time.monotonic() - start:.1f} s')
+    if verify:
+        for path, offset, nbytes in pieces:
+            with path.open('rb') as f:
+                for done in range(0, nbytes, chunk):
+                    want = f.read(min(chunk, nbytes - done))
+                    stage.copy(bo, len(want), offset + done, 0)
+                    stage.sync(from_dev, len(want), 0)
+                    if bytes(stage.read(len(want), 0)) != want:
+                        raise SystemExit(f'HBM readback mismatch in {path.name} near byte {done:,}')
+        log('readback of the model and every channel image matches')
+    return bo, stage  # keep alive: freeing them releases the HBM the kernel reads
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('mode', choices=('probe', 'single', 'generate'))
@@ -339,6 +434,8 @@ def main():
                         help='Prompt token IDs (default: <|begin_of_text|> Hello, the simulated prompt)')
     parser.add_argument('--max-tokens', type=int, default=2)
     parser.add_argument('--mem-index', type=int, help='Memory index for the buffer (default: picked from the xclbin)')
+    parser.add_argument('--channel-dir', type=Path, default=ROOT / 'build/model',
+                        help='Folder with channels.json and channelNN.bin (tools.pack_model --channels 16)')
     parser.add_argument('--verify', action='store_true', help='Read the model back from HBM and compare')
     parser.add_argument('--timeout', type=float, default=600, help='Seconds to wait for generation')
     parser.add_argument('--skip-clear', action='store_true',
@@ -368,6 +465,8 @@ def main():
              + (f'; CPU reference expects {expected}' if expected else '')))
     if args.mode != 'probe':
         check_model_file(args.model, plan)
+        if 'channel_base' in plan:
+            check_channel_files(args.channel_dir, plan)
     if args.dry_run:
         log(f'load xclbin {args.xclbin} onto device {args.device}')
         log(f'open xrt::ip "{KERNEL}:{{{INSTANCE}}}"')
@@ -388,7 +487,10 @@ def main():
         return 0
     mem_index = 0 if args.dry_run and args.mem_index is None else \
         (args.mem_index if args.dry_run else pick_memory(card.memories(), args.mem_index))
-    bo = load_model(card, plan, args.model, mem_index, args.verify, log, args.dry_run)
+    if 'channel_base' in plan:
+        bo = load_with_channels(card, plan, args.model, args.channel_dir, mem_index, args.verify, log, args.dry_run)
+    else:
+        bo = load_model(card, plan, args.model, mem_index, args.verify, log, args.dry_run)
     result = generate(card, args.prompt, limit, args.timeout, log, args.dry_run, args.skip_clear)
     result.update(mode=args.mode, prompt=args.prompt, expected=expected, dry_run=args.dry_run,
                   stop_reason_text=STOP_REASONS.get(result['stop_reason'], '?'))

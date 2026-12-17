@@ -12,6 +12,7 @@ create_project -force kernel_pack $work/project -part xcu55c-fsvh2892-2L-e
 add_files -norecurse [list \
     $root/boards/u55c/bitnet_board_pkg.sv \
     $root/rtl/bitnet_model_pkg.sv \
+    $root/rtl/bitnet_channel_pkg.sv \
     $root/rtl/bitnet_float_pkg.sv \
     $root/rtl/bf16_mul.sv \
     $root/rtl/bf16_projection_scale.sv \
@@ -75,7 +76,7 @@ add_files -norecurse [list \
     $root/rtl/axi_bandwidth_monitor.sv \
     $root/rtl/bitnet_control.sv \
     $root/boards/u55c/vitis/bitnet_u55c.sv]
-set_property verilog_define BITNET_CHANNEL_PORTS [get_filesets sources_1]
+set_property verilog_define {BITNET_CHANNEL_PORTS BITNET_CHANNEL_IMAGES} [get_filesets sources_1]
 set_property top bitnet_u55c [get_filesets sources_1]
 update_compile_order -fileset sources_1
 ipx::package_project -root_dir $work/ip -vendor bitnet -library kernel -taxonomy /KernelIP -import_files -set_current false
