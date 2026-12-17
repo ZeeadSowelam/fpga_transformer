@@ -2,8 +2,15 @@
 // Two independent memory ports; the partition controller owns both until drained.
 // CHANNEL_*: lane i reads its rows from channel i's slice of the table when they
 // all fall in it (see lm_head_dma). CHANNEL_STRIDE=0 reads the contiguous table only.
+// INT8_TABLE (BITNET_CHANNEL_IMAGES builds only; 0 = off): address of channel 0's
+// int8 head slice (tools/pack_model.py --int8-head). Each lane is then an
+// lm_head_two_pass_lane, and the lanes share the best lower bound (global_lb).
 module lm_head_parallel_dma #(parameter integer PORTS=2,
-    parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0, parameter integer CHANNEL_ROWS=0) (
+    parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0, parameter integer CHANNEL_ROWS=0
+`ifdef BITNET_CHANNEL_IMAGES
+    , parameter logic [39:0] INT8_TABLE=0, parameter integer CAND=64
+`endif
+    ) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -97,6 +104,147 @@ module lm_head_parallel_dma #(parameter integer PORTS=2,
         .child_write_beats(child_write_beats),
         .child_logit(child_logit)
     );
+`ifdef BITNET_CHANNEL_IMAGES
+    // Best lower bound over the lanes in pass 1, one cycle late. A lane only
+    // contributes while it runs a two-pass command, so a stale bound from the
+    // previous token never reaches the next one.
+    logic [PORTS-1:0] lb_live;
+    logic [31:0] lb_key [PORTS];
+    logic [31:0] global_lb, lb_max;
+    always_comb begin
+        lb_max=32'h007fffff;
+        for (integer i=0;i<PORTS;i++) if (lb_live[i] && lb_key[i]>lb_max) lb_max=lb_key[i];
+    end
+    always_ff @(posedge clk) global_lb<=resetn ? lb_max : 32'h007fffff;
+    if (INT8_TABLE!=0) begin : two_pass
+        for (genvar i=0;i<PORTS;i++) begin : lane2
+            lm_head_two_pass_lane #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS),
+                                    .INT8_TABLE(INT8_TABLE),.CAND(CAND)) dma (
+                .clk(clk),
+                .resetn(resetn),
+                .cmd_valid(child_cmd_valid[i]),
+                .cmd_ready(child_cmd_ready[i]),
+                .cmd_hidden_addr(child_hidden_addr),
+                .cmd_logits_addr(child_logits_addr[i]),
+                .cmd_first_row(child_first_row[i]),
+                .cmd_rows(child_rows[i]),
+                .cmd_capture(child_capture),
+                .ack(1'b0),
+                .busy(),
+                .done(child_done[i]),
+                .errors(child_errors[i]),
+                .engine_errors(child_engine_errors[i]),
+                .selected_token(child_token[i]),
+                .completed_rows(child_completed_rows[i]),
+                .cycles(),
+                .read_beats(child_read_beats[i]),
+                .write_beats(child_write_beats[i]),
+                .selected_logit(child_logit[i]),
+                .global_lb(global_lb),.lb_live(lb_live[i]),.lb_key(lb_key[i]),
+                .stat_kept(),.stat_rescored(),.stat_peak(),.stat_overflow(),.stat_invalid(),.stat_two_pass(),
+                .m_axi_araddr(m_axi_araddr[i]),
+                .m_axi_arlen(m_axi_arlen[i]),
+                .m_axi_arsize(m_axi_arsize[i]),
+                .m_axi_arburst(m_axi_arburst[i]),
+                .m_axi_arid(m_axi_arid[i]),
+                .m_axi_arcache(m_axi_arcache[i]),
+                .m_axi_arprot(m_axi_arprot[i]),
+                .m_axi_arlock(m_axi_arlock[i]),
+                .m_axi_arqos(m_axi_arqos[i]),
+                .m_axi_arvalid(m_axi_arvalid[i]),
+                .m_axi_arready(m_axi_arready[i]),
+                .m_axi_rdata(m_axi_rdata[i]),
+                .m_axi_rresp(m_axi_rresp[i]),
+                .m_axi_rid(m_axi_rid[i]),
+                .m_axi_rlast(m_axi_rlast[i]),
+                .m_axi_rvalid(m_axi_rvalid[i]),
+                .m_axi_rready(m_axi_rready[i]),
+                .m_axi_awaddr(m_axi_awaddr[i]),
+                .m_axi_awlen(m_axi_awlen[i]),
+                .m_axi_awsize(m_axi_awsize[i]),
+                .m_axi_awburst(m_axi_awburst[i]),
+                .m_axi_awid(m_axi_awid[i]),
+                .m_axi_awcache(m_axi_awcache[i]),
+                .m_axi_awprot(m_axi_awprot[i]),
+                .m_axi_awlock(m_axi_awlock[i]),
+                .m_axi_awqos(m_axi_awqos[i]),
+                .m_axi_awvalid(m_axi_awvalid[i]),
+                .m_axi_awready(m_axi_awready[i]),
+                .m_axi_wdata(m_axi_wdata[i]),
+                .m_axi_wstrb(m_axi_wstrb[i]),
+                .m_axi_wlast(m_axi_wlast[i]),
+                .m_axi_wvalid(m_axi_wvalid[i]),
+                .m_axi_wready(m_axi_wready[i]),
+                .m_axi_bresp(m_axi_bresp[i]),
+                .m_axi_bid(m_axi_bid[i]),
+                .m_axi_bvalid(m_axi_bvalid[i]),
+                .m_axi_bready(m_axi_bready[i])
+            );
+        end
+    end else begin : bf16
+        for (genvar i=0;i<PORTS;i++) begin : lane
+            lm_head_dma #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS)) dma (
+                .clk(clk),
+                .resetn(resetn),
+                .cmd_valid(child_cmd_valid[i]),
+                .cmd_ready(child_cmd_ready[i]),
+                .cmd_hidden_addr(child_hidden_addr),
+                .cmd_logits_addr(child_logits_addr[i]),
+                .cmd_first_row(child_first_row[i]),
+                .cmd_rows(child_rows[i]),
+                .cmd_capture(child_capture),
+                .ack(1'b0),
+                .busy(),
+                .done(child_done[i]),
+                .errors(child_errors[i]),
+                .engine_errors(child_engine_errors[i]),
+                .selected_token(child_token[i]),
+                .completed_rows(child_completed_rows[i]),
+                .cycles(),
+                .read_beats(child_read_beats[i]),
+                .write_beats(child_write_beats[i]),
+                .selected_logit(child_logit[i]),
+                .m_axi_araddr(m_axi_araddr[i]),
+                .m_axi_arlen(m_axi_arlen[i]),
+                .m_axi_arsize(m_axi_arsize[i]),
+                .m_axi_arburst(m_axi_arburst[i]),
+                .m_axi_arid(m_axi_arid[i]),
+                .m_axi_arcache(m_axi_arcache[i]),
+                .m_axi_arprot(m_axi_arprot[i]),
+                .m_axi_arlock(m_axi_arlock[i]),
+                .m_axi_arqos(m_axi_arqos[i]),
+                .m_axi_arvalid(m_axi_arvalid[i]),
+                .m_axi_arready(m_axi_arready[i]),
+                .m_axi_rdata(m_axi_rdata[i]),
+                .m_axi_rresp(m_axi_rresp[i]),
+                .m_axi_rid(m_axi_rid[i]),
+                .m_axi_rlast(m_axi_rlast[i]),
+                .m_axi_rvalid(m_axi_rvalid[i]),
+                .m_axi_rready(m_axi_rready[i]),
+                .m_axi_awaddr(m_axi_awaddr[i]),
+                .m_axi_awlen(m_axi_awlen[i]),
+                .m_axi_awsize(m_axi_awsize[i]),
+                .m_axi_awburst(m_axi_awburst[i]),
+                .m_axi_awid(m_axi_awid[i]),
+                .m_axi_awcache(m_axi_awcache[i]),
+                .m_axi_awprot(m_axi_awprot[i]),
+                .m_axi_awlock(m_axi_awlock[i]),
+                .m_axi_awqos(m_axi_awqos[i]),
+                .m_axi_awvalid(m_axi_awvalid[i]),
+                .m_axi_awready(m_axi_awready[i]),
+                .m_axi_wdata(m_axi_wdata[i]),
+                .m_axi_wstrb(m_axi_wstrb[i]),
+                .m_axi_wlast(m_axi_wlast[i]),
+                .m_axi_wvalid(m_axi_wvalid[i]),
+                .m_axi_wready(m_axi_wready[i]),
+                .m_axi_bresp(m_axi_bresp[i]),
+                .m_axi_bid(m_axi_bid[i]),
+                .m_axi_bvalid(m_axi_bvalid[i]),
+                .m_axi_bready(m_axi_bready[i])
+            );
+        end
+    end
+`else
     for (genvar i=0;i<PORTS;i++) begin : lane
         lm_head_dma #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS)) dma (
             .clk(clk),
@@ -158,4 +306,5 @@ module lm_head_parallel_dma #(parameter integer PORTS=2,
             .m_axi_bready(m_axi_bready[i])
         );
     end
+`endif
 endmodule

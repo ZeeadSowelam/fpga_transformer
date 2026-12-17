@@ -2,11 +2,13 @@
 // Offsets inside each per-HBM-channel image (build/model/channelNN.bin).
 package bitnet_channel_pkg;
     localparam logic [31:0] CHANNEL_LANES = 32'd16;
-    localparam logic [31:0] CHANNEL_IMAGE_BYTES = 32'd68079616;
+    localparam logic [31:0] CHANNEL_IMAGE_BYTES = 32'd88731648;
     localparam logic [31:0] CH_EMBEDDING_OFFSET = 32'd4096;
     localparam logic [31:0] CH_EMBEDDING_ROWS = 32'd8016;
     localparam logic [31:0] CH_LAYER0_OFFSET = 32'd41046016;
     localparam logic [31:0] CH_LAYER_STRIDE_BYTES = 32'd901120;
+    localparam logic [31:0] CH_EMBEDDING_INT8_OFFSET = 32'd68079616;
+    localparam logic [31:0] CH_EMBEDDING_INT8_ROW_BYTES = 32'd2576;
     localparam logic [31:0] CH_Q_WEIGHT_OFFSET = 32'd4096;
     localparam logic [31:0] CH_Q_WEIGHT_SCALE_OFFSET = 32'd0;
     localparam logic [31:0] CH_K_WEIGHT_OFFSET = 32'd90112;

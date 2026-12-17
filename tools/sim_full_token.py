@@ -68,6 +68,11 @@ def main():
     parser.add_argument('--inject-fault', type=int, metavar='STAGE',
                         help='SLVERR from memory in layer stage STAGE; pass if the fault cause is latched '
                              '(16 channels, U55C) or blank (4 ports, KV260) as expected')
+    parser.add_argument('--vector-lanes', type=int, choices=(1, 2, 4, 8), default=1,
+                        help='Vector core elements per cycle (U55C, needs --mvm-ports 16)')
+    parser.add_argument('--head-int8', action='store_true',
+                        help='Exact two-pass LM head from the int8 channel slices (needs --channel-images '
+                             'and images packed with tools.pack_model --int8-head)')
     parser.add_argument('--vivado-bin', type=Path,
                         default=Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/2025.2/Vivado/bin')))
     args = parser.parse_args()
@@ -84,7 +89,12 @@ def main():
             raise SystemExit(f'Generated token {i} ({expected[i]}) leaves the reference sequence; shorten --tokens')
     manifest = json.loads((ROOT / 'build/model/manifest.json').read_text())
     out = ROOT / f'build/full_token_sim-mvm{args.mvm_ports}-group{args.group_heads}' \
-        f'{"-shared" if shared else ""}{"-channels" if args.channel_images else ""}{"-legacy" if args.legacy_layout else ""}'
+        f'{"-shared" if shared else ""}{"-channels" if args.channel_images else ""}{"-legacy" if args.legacy_layout else ""}' \
+        f'{f"-vec{args.vector_lanes}" if args.vector_lanes != 1 else ""}{"-int8head" if args.head_int8 else ""}'
+    if args.vector_lanes != 1 and args.mvm_ports < 8:
+        parser.error('--vector-lanes needs --mvm-ports 16')
+    if args.head_int8 and not args.channel_images:
+        parser.error('--head-int8 needs --channel-images')
     if args.channel_images and args.mvm_ports < 8:
         parser.error('--channel-images needs --mvm-ports 16')
     if args.inject_fault is not None:
@@ -141,6 +151,14 @@ def main():
     if args.channel_images:
         sources[0] = 'boards/u55c/bitnet_board_pkg.sv'
         sources.insert(3, 'rtl/bitnet_channel_pkg.sv')
+    if args.vector_lanes != 1:
+        at = sources.index('rtl/bf16_vector_core.sv') + 1
+        sources[at:at] = ['rtl/fp32_cascade_sum_wide.sv', 'rtl/bf16_vector_core_wide.sv']
+        xelab_args += ['-generic_top', f'VECTOR_LANES={args.vector_lanes}']
+    if args.head_int8:
+        at = sources.index('rtl/lm_head_dma.sv') + 1
+        sources[at:at] = ['rtl/lm_head_int8_pass.sv', 'rtl/lm_head_two_pass_lane.sv']
+        xelab_args += ['-generic_top', 'HEAD_INT8=1']
     for name in ['rope_frequency.mem', 'rope_atan.mem', 'quant_scale.mem', 'quant_coeff.mem']:
         (out / name).write_bytes((ROOT / 'rtl' / name).read_bytes())
     hashes = {p: sha256(ROOT / p) for p in sources + ['tools/sim_full_token.py']}
@@ -181,7 +199,7 @@ def main():
     if args.channel_images and len(re.findall(r'CHANNEL: [0-9]+ read_bursts=[1-9]', output)) != args.mvm_ports:
         raise SystemExit('Not every channel image was read')
     record = dict(passed=True, mvm_ports=args.mvm_ports, group_heads=args.group_heads, shared_quant=shared,
-                  channel_images=args.channel_images,
+                  channel_images=args.channel_images, vector_lanes=args.vector_lanes, head_int8=args.head_int8,
                   prompt=prompt, expected=expected,
                   generated=[int(t) for t in re.findall(r'TOKEN: (\d+)', output)],
                   operation_cycles=int(re.search(r'CYCLES: (\d+)', output)[1]),

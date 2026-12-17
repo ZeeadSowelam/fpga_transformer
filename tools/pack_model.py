@@ -130,7 +130,63 @@ def head_rows(rows, ports):
     return sizes
 
 
-def split_channels(output, channels):
+INT8_ROW_BYTES = 2576  # one 16-byte header beat (bf16 scale, bf16 error bound) + 2560 int8
+
+
+def bf16_round_up(x):
+    """Smallest BF16 magnitude >= |x| (x float32, non-negative)."""
+    bits = np.asarray(x, dtype=np.float32).view(np.uint32).astype(np.uint64)
+    bits = (bits >> 16) + ((bits & 0xffff) != 0)
+    return bits.astype(np.uint16)
+
+
+def int8_head(embed_bits):
+    """int8 copy of the BF16 embedding table for the two-pass LM head.
+
+    Per row: s = BF16 rounded up from max|w|/127 (so |w/s| <= 127), q = round(w/s),
+    e = BF16 rounded up from max|w - s*q|. The RTL's pass-1 bound needs e >= every
+    element's quantization error, which this guarantees (w, s*q and w - s*q are
+    exact in float64). Returns (rows, 2576) uint8: beat 0 = s, e (little-endian BF16),
+    then the 2560 int8 weights.
+    """
+    rows = embed_bits.shape[0]
+    out = np.zeros((rows, INT8_ROW_BYTES), dtype=np.uint8)
+    for lo in range(0, rows, 4096):
+        hi = min(rows, lo + 4096)
+        w = (embed_bits[lo:hi].astype(np.uint32) << 16).view(np.float32).astype(np.float64)
+        s_bits = bf16_round_up((np.abs(w).max(1) / 127).astype(np.float32))
+        s = (s_bits.astype(np.uint32) << 16).view(np.float32).astype(np.float64)
+        safe = np.where(s == 0, 1.0, s)
+        q = np.where(s[:, None] == 0, 0, np.rint(w / safe[:, None]))
+        if np.abs(q).max() > 127:
+            raise ValueError('int8 head: |q| > 127')
+        err = np.abs(w - s[:, None] * q).max(1)
+        e_bits = bf16_round_up(err.astype(np.float32))
+        e = (e_bits.astype(np.uint32) << 16).view(np.float32).astype(np.float64)
+        if np.any(e < err) or np.any(s * 127 < np.abs(w).max(1)):
+            raise ValueError('int8 head: bound not conservative')
+        out[lo:hi, 0:2] = s_bits.view(np.uint8).reshape(-1, 2)
+        out[lo:hi, 2:4] = e_bits.view(np.uint8).reshape(-1, 2)
+        out[lo:hi, 16:] = q.astype(np.int8).view(np.uint8)
+    return out
+
+
+def write_int8_head(output, manifest, image):
+    """build/model/embed_int8.bin (contiguous, 330 MB) from model.bin's embedding table."""
+    embed = next(t for t in manifest['tensors'] if t['name'] == 'model.embed_tokens.weight')
+    rows, cols = embed['shape']
+    bits = np.frombuffer(image[embed['offset']:embed['offset'] + embed['bytes']], dtype='<u2').reshape(rows, cols)
+    table = int8_head(bits)
+    table.tofile(output / 'embed_int8.bin')
+    record = dict(rows=rows, row_bytes=INT8_ROW_BYTES, source_image_sha256=manifest.get('image_sha256'),
+                  sha256=sha256(output / 'embed_int8.bin'),
+                  format='per row: bytes 0-1 BF16 scale s, 2-3 BF16 bound e >= max|w - s*q|, 16..2575 int8 q')
+    (output / 'embed_int8.json').write_text(json.dumps(record, indent=2) + '\n')
+    print(f'int8 head table: {table.nbytes:,} bytes ({table.nbytes / 1e6:.1f} MB)')
+    return table
+
+
+def split_channels(output, channels, int8=False):
     """Write one image per HBM channel from build/model/model.bin.
 
     Channel i holds lane i's rows of every ternary matrix and of the tied
@@ -165,6 +221,15 @@ def split_channels(output, channels):
                             rows=sizes, first_row=starts, slot_bytes=max(sizes) * stride,
                             source_offset=tensor['offset']))
         cursor = align(cursor + max(sizes) * stride)
+    table8 = None
+    if int8:  # int8 LM-head rows, split exactly like the BF16 table, after everything else
+        table8 = write_int8_head(output, manifest, image)
+        sizes = head_rows(table8.shape[0], channels)
+        entries.append(dict(name='model.embed_tokens.int8', kind='int8rows', offset=cursor,
+                            row_stride_bytes=INT8_ROW_BYTES, rows=sizes,
+                            first_row=[sum(sizes[:i]) for i in range(channels)],
+                            slot_bytes=max(sizes) * INT8_ROW_BYTES))
+        cursor = align(cursor + max(sizes) * INT8_ROW_BYTES)
     channel_bytes = cursor
     record = dict(channels=channels, channel_bytes=channel_bytes, alignment=CHANNEL_ALIGN,
                   source_image_sha256=manifest.get('image_sha256'), tensors=entries,
@@ -177,6 +242,9 @@ def split_channels(output, channels):
         for e in entries:
             if e['kind'] == 'replicated':
                 data[e['offset']:e['offset'] + 16] = image[e['source_offset']:e['source_offset'] + 16]
+            elif e['kind'] == 'int8rows':
+                n = e['rows'][ch] * INT8_ROW_BYTES
+                data[e['offset']:e['offset'] + n] = table8[e['first_row'][ch]:e['first_row'][ch] + e['rows'][ch]].reshape(-1)
             else:
                 n = e['rows'][ch] * e['row_stride_bytes']
                 src = e['source_offset'] + e['first_row'][ch] * e['row_stride_bytes']
@@ -193,6 +261,11 @@ def split_channels(output, channels):
                 if not np.array_equal(f[e['offset']:e['offset'] + 16], image[e['source_offset']:e['source_offset'] + 16]):
                     raise ValueError(f'Scale copy mismatch: {e["name"]}')
             continue
+        if e['kind'] == 'int8rows':
+            whole = np.concatenate([f[e['offset']:e['offset'] + e['rows'][ch] * INT8_ROW_BYTES] for ch, f in enumerate(files)])
+            if not np.array_equal(whole, table8.reshape(-1)):
+                raise ValueError('Reassembly mismatch: int8 head')
+            continue
         parts = [f[e['offset']:e['offset'] + e['rows'][ch] * e['row_stride_bytes']] for ch, f in enumerate(files)]
         whole = np.concatenate(parts)
         if not np.array_equal(whole, image[e['source_offset']:e['source_offset'] + whole.size]):
@@ -201,6 +274,8 @@ def split_channels(output, channels):
     (output / 'channels.json').write_text(json.dumps(record, indent=2) + '\n')
     (output / 'bitnet_channel_pkg.sv').write_text(channel_sv_package(record))
     ternary = sum(e['slot_bytes'] for e in entries if e['kind'] == 'rows' and e['name'] != 'model.embed_tokens.weight')
+    if int8:
+        print(f'  + {entries[-1]["slot_bytes"] / 1e6:.1f} MB int8 head per channel')
     embed = next(e['slot_bytes'] for e in entries if e['name'] == 'model.embed_tokens.weight')
     print(f'Split into {channels} channel images of {channel_bytes:,} bytes '
           f'({ternary / 1e6:.1f} MB ternary + {embed / 1e6:.1f} MB embedding per channel); reassembly verified')
@@ -238,6 +313,9 @@ def channel_sv_package(record):
     values = dict(CHANNEL_LANES=record['channels'], CHANNEL_IMAGE_BYTES=record['channel_bytes'],
                   CH_EMBEDDING_OFFSET=embed['offset'], CH_EMBEDDING_ROWS=embed['rows'][0],
                   CH_LAYER0_OFFSET=bases[0], CH_LAYER_STRIDE_BYTES=strides.pop())
+    if 'model.embed_tokens.int8' in by_name:
+        values['CH_EMBEDDING_INT8_OFFSET'] = by_name['model.embed_tokens.int8']['offset']
+        values['CH_EMBEDDING_INT8_ROW_BYTES'] = INT8_ROW_BYTES
     for short, name in CHANNEL_PROJECTIONS.items():
         values[f'CH_{short}_WEIGHT_OFFSET'] = rel[f'{name}.weight']
         values[f'CH_{short}_WEIGHT_SCALE_OFFSET'] = rel[f'{name}.weight_scale']
@@ -257,8 +335,11 @@ if __name__ == '__main__':
                         help='Also write N per-HBM-channel images (e.g. 16) after packing')
     parser.add_argument('--split-only', action='store_true',
                         help='Skip packing; split an existing model.bin in --output')
+    parser.add_argument('--int8-head', action='store_true',
+                        help='With --channels: also write the int8 LM-head table (embed_int8.bin) and its '
+                             'per-channel slices, for the two-pass head')
     args = parser.parse_args()
     if not args.split_only:
         pack(args.source, args.output,args.abi_version)
     if args.channels:
-        split_channels(args.output, args.channels)
+        split_channels(args.output, args.channels, int8=args.int8_head)

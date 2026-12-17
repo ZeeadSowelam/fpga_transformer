@@ -5,6 +5,9 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     parameter string MUL_STYLE="dsp" /* ternary multiply mapping: "dsp" KV260, "lut" U55C (see ternary_dot) */,
     // Vector core elements per cycle, U55C only (BITNET_CHANNEL_PORTS); see vector_dma.
     parameter integer VECTOR_LANES=1,
+    // Exact two-pass LM head from the int8 slices of the channel images
+    // (tools/pack_model.py --int8-head), U55C only (BITNET_CHANNEL_IMAGES); see lm_head_two_pass_lane.
+    parameter integer HEAD_INT8=0,
     // Per-channel weight images (tools/pack_model.py --channels): channel i's image
     // at CHANNEL_BASE+i*CHANNEL_STRIDE, read by matvec and LM head lane i. 0 = the
     // contiguous image only. Nonzero needs BITNET_CHANNEL_IMAGES and bitnet_channel_pkg.sv.
@@ -261,6 +264,9 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
 `ifdef BITNET_CHANNEL_IMAGES
     localparam logic [39:0] HEAD_CHANNEL_TABLE=CHANNEL_BASE+40'(bitnet_channel_pkg::CH_EMBEDDING_OFFSET);
     localparam integer HEAD_CHANNEL_ROWS=bitnet_channel_pkg::CH_EMBEDDING_ROWS;
+    localparam logic [39:0] HEAD_INT8_TABLE=HEAD_INT8!=0 && CHANNEL_STRIDE!=0 ?
+        CHANNEL_BASE+40'(bitnet_channel_pkg::CH_EMBEDDING_INT8_OFFSET) : 40'd0;
+    initial if(HEAD_INT8!=0 && CHANNEL_STRIDE==0) $fatal(1,"HEAD_INT8 needs per-channel images (CHANNEL_STRIDE)");
     // The images split rows for exactly CHANNEL_LANES lanes, and each must fit its stride.
     initial if(CHANNEL_STRIDE!=0 && (MVM_PORTS!=bitnet_channel_pkg::CHANNEL_LANES ||
                                      CHANNEL_STRIDE<bitnet_channel_pkg::CHANNEL_IMAGE_BYTES))
@@ -422,7 +428,12 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic [1:0] mv_axi_bresp[AXI_LANES];
     logic [5:0] mv_axi_bid[AXI_LANES];
     logic mv_axi_bvalid[AXI_LANES];
+`ifdef BITNET_CHANNEL_IMAGES
+    lm_head_parallel_dma #(.PORTS(AXI_LANES),.CHANNEL_TABLE(HEAD_CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(HEAD_CHANNEL_ROWS),
+                           .INT8_TABLE(HEAD_INT8_TABLE)) head_dma (
+`else
     lm_head_parallel_dma #(.PORTS(AXI_LANES),.CHANNEL_TABLE(HEAD_CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(HEAD_CHANNEL_ROWS)) head_dma (
+`endif
         .clk(clk),.resetn(resetn),.cmd_valid(gc_busy ? gc_head_cmd : head_accept),.cmd_ready(hc_ready),
         .cmd_hidden_addr(gc_busy ? gc_hidden_addr : head_hidden_addr),.cmd_logits_addr(head_logits_addr),
         .cmd_first_row(gc_busy ? 32'd0 : head_first_row),.cmd_rows(gc_busy ? 32'd128256 : head_rows),.cmd_capture(!gc_busy && wdata[1]),
