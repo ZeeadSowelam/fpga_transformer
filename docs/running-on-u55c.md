@@ -9,9 +9,10 @@ build of 4dd5a90 links at 200 MHz (Vitis scaled it to 197.6, routed setup WNS -0
 and measured 20 tok/s, 9.88M cycles per token against 10.05M simulated. This branch adds
 the 4-lane vector core and the matvec weight prefetch to the same kernel
 (`VECTOR_LANES=4`, `WEIGHT_PREFETCH=4096`, `HEAD_INT8=0`); nothing else in the flow
-changes. In simulation those two cut a generated token from 10,050,072 to about 8.1M
-cycles (estimate: the measured all-three run, 6,260,508, with the BF16 head's 3,738,231
-in place of the int8 head's 1,892,986; layer mean 214,159 -> 149,712 at 16 channels). The int8 two-pass head stays out:
+changes. In simulation (full-token run, exactly this configuration, 2026-12-17) those two cut a
+generated token from 10,050,072 to **8,104,860 cycles**, generating 11 then 358 as the
+CPU reference does (20,163,655 cycles for the whole two-token run; LM head 3,735,458 per
+pass, layers ~136-145k). The int8 two-pass head stays out:
 it adds 75-87k LUT and the full kernel would need 91-94% of SLR0's LUTs. **Neither
 addition has been built or run on the card.**
 
