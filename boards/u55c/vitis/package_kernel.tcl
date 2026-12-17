@@ -30,6 +30,7 @@ add_files -norecurse [list \
     $root/rtl/ddr_test_engine.sv \
     $root/rtl/radix3_decode.sv \
     $root/rtl/radix3_matvec.sv \
+    $root/rtl/stream_fifo.sv \
     $root/rtl/matvec_dma.sv \
     $root/rtl/matvec_partition_controller.sv \
     $root/rtl/matvec_parallel_dma.sv \
@@ -38,6 +39,8 @@ add_files -norecurse [list \
     $root/rtl/fp32_sqrt.sv \
     $root/rtl/fp32_cascade_sum.sv \
     $root/rtl/bf16_vector_core.sv \
+    $root/rtl/fp32_cascade_sum_wide.sv \
+    $root/rtl/bf16_vector_core_wide.sv \
     $root/rtl/bitnet_rope_pkg.sv \
     $root/rtl/rope_coefficients.sv \
     $root/rtl/bf16_rope_pair.sv \
@@ -70,6 +73,8 @@ add_files -norecurse [list \
     $root/rtl/lm_head_stream_dot.sv \
     $root/rtl/lm_head_engine.sv \
     $root/rtl/lm_head_dma.sv \
+    $root/rtl/lm_head_int8_pass.sv \
+    $root/rtl/lm_head_two_pass_lane.sv \
     $root/rtl/lm_head_partition_controller.sv \
     $root/rtl/lm_head_parallel_dma.sv \
     $root/rtl/generation_controller.sv \

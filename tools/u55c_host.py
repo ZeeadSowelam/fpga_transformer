@@ -78,6 +78,14 @@ def memory_plan():
                     channels=channels['CHANNEL_LANES'], channel_bytes=channels['CHANNEL_IMAGE_BYTES'])
         if plan['channel_base'] < base + size or plan['channel_stride'] < plan['channel_bytes']:
             raise SystemExit('Channel images would overlap the model, KV cache or each other')
+        # Two-pass LM head (HEAD_INT8=1 in the kernel top): each image also carries its
+        # lane's int8 head rows (tools.pack_model --int8-head), 88,731,648 B per channel.
+        plan['head_int8'] = bool(re.search(r'\.HEAD_INT8\(1\)', top))
+        if plan['head_int8']:
+            if 'CH_EMBEDDING_INT8_OFFSET' not in channels:
+                raise SystemExit('The kernel uses the int8 head but rtl/bitnet_channel_pkg.sv has no int8 slice; '
+                                 'rerun tools.pack_model --split-only --channels 16 --int8-head and rebuild')
+            plan['int8_offset'] = channels['CH_EMBEDDING_INT8_OFFSET']
     return plan
 
 
@@ -87,7 +95,13 @@ def check_channel_files(folder, plan):
     if record['channels'] != plan['channels'] or record['channel_bytes'] != plan['channel_bytes']:
         raise SystemExit(f'{folder}/channels.json is a {record["channels"]}-channel split of '
                          f'{record["channel_bytes"]:,} B; the kernel expects {plan["channels"]} of '
-                         f'{plan["channel_bytes"]:,} B (rerun tools.pack_model --split-only --channels 16)')
+                         f'{plan["channel_bytes"]:,} B (rerun tools.pack_model --split-only --channels 16'
+                         f'{" --int8-head" if plan.get("head_int8") else ""})')
+    if plan.get('head_int8'):
+        int8 = [t for t in record['tensors'] if t['name'] == 'model.embed_tokens.int8']
+        if not int8 or int8[0]['offset'] != plan['int8_offset']:
+            raise SystemExit(f'{folder}/channels.json has no int8 head slice at offset {plan["int8_offset"]:,}; '
+                             'rerun tools.pack_model --split-only --channels 16 --int8-head')
     for ch in range(plan['channels']):
         path = folder / f'channel{ch:02d}.bin'
         if not path.is_file() or path.stat().st_size != plan['channel_bytes']:
@@ -435,7 +449,8 @@ def main():
     parser.add_argument('--max-tokens', type=int, default=2)
     parser.add_argument('--mem-index', type=int, help='Memory index for the buffer (default: picked from the xclbin)')
     parser.add_argument('--channel-dir', type=Path, default=ROOT / 'build/model',
-                        help='Folder with channels.json and channelNN.bin (tools.pack_model --channels 16)')
+                        help='Folder with channels.json and channelNN.bin (tools.pack_model --channels 16, '
+                             'plus --int8-head when the kernel has HEAD_INT8=1)')
     parser.add_argument('--verify', action='store_true', help='Read the model back from HBM and compare')
     parser.add_argument('--timeout', type=float, default=600, help='Seconds to wait for generation')
     parser.add_argument('--skip-clear', action='store_true',

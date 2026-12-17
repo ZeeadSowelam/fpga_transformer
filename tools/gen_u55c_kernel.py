@@ -30,8 +30,13 @@ CHANNELS = 16
 # the contiguous model, KV cache and scratch in HBM[0..2].
 FIRST_IMAGE_PC, PC_BYTES = 16, 512 * 2**20
 CHANNEL_BASE, CHANNEL_STRIDE = FIRST_IMAGE_PC * PC_BYTES, PC_BYTES
+# VECTOR_LANES: vector core elements per cycle (bf16_vector_core_wide). WEIGHT_PREFETCH:
+# per-lane matvec weight FIFO in beats (2 URAM per lane). HEAD_INT8: exact two-pass LM
+# head; needs channel images packed with tools.pack_model --channels 16 --int8-head.
+VECTOR_LANES, WEIGHT_PREFETCH, HEAD_INT8 = 4, 4096, 1
 GENERICS = dict(GROUP_HEADS=2, MVM_PORTS=CHANNELS, SHARED_QUANT=1,
-                CHANNEL_BASE=f"40'h{CHANNEL_BASE:x}", CHANNEL_STRIDE=f"40'h{CHANNEL_STRIDE:x}")
+                CHANNEL_BASE=f"40'h{CHANNEL_BASE:x}", CHANNEL_STRIDE=f"40'h{CHANNEL_STRIDE:x}",
+                VECTOR_LANES=VECTOR_LANES, WEIGHT_PREFETCH=WEIGHT_PREFETCH, HEAD_INT8=HEAD_INT8)
 MUL_STYLE = 'lut'
 KERNEL = 'bitnet_u55c'
 # (field, width, direction from the master)
@@ -52,15 +57,16 @@ MASTERS = [f'ch{i:02d}' for i in range(CHANNELS)] + ['vec', 'attn']
 RTL = ('bitnet_model_pkg.sv bitnet_channel_pkg.sv bitnet_float_pkg.sv bf16_mul.sv bf16_projection_scale.sv bf16_quant_params.sv '
        'bf16_quant_element.sv bf16_quantizer.sv quantized_activation_fanout.sv bf16_shared_quantizer.sv '
        'quant_scale.mem quant_coeff.mem ternary_dot.sv ternary_matvec.sv axi_read_stream.sv axi_write_stream.sv '
-       'ddr_test_engine.sv radix3_decode.sv radix3_matvec.sv matvec_dma.sv matvec_partition_controller.sv '
+       'ddr_test_engine.sv radix3_decode.sv radix3_matvec.sv stream_fifo.sv matvec_dma.sv matvec_partition_controller.sv '
        'matvec_parallel_dma.sv bitnet_fp32_pkg.sv fp32_divide.sv fp32_sqrt.sv fp32_cascade_sum.sv '
-       'bf16_vector_core.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv '
+       'bf16_vector_core.sv fp32_cascade_sum_wide.sv bf16_vector_core_wide.sv bitnet_rope_pkg.sv rope_coefficients.sv bf16_rope_pair.sv rope_head_engine.sv '
        'rope_frequency.mem rope_atan.mem vector_dma.sv fp32_fma.sv fp32_exp_negative.sv bf16_attention_score.sv '
        'attention_qk_engine.sv softmax_row_engine.sv attention_probability_engine.sv attention_weighted_v.sv '
        'attention_head_engine.sv attention_dma.sv attention_group_qk.sv attention_group_v.sv '
        'attention_group_head.sv attention_group_dma.sv bitnet_layer_pkg.sv kv_cache_controller.sv '
        'multihead_attention_controller.sv layer_controller.sv embedding_controller.sv decoder_controller.sv '
        'decoder_engine.sv lm_head_round.sv lm_head_dot.sv lm_head_stream_dot.sv lm_head_engine.sv lm_head_dma.sv '
+       'lm_head_int8_pass.sv lm_head_two_pass_lane.sv '
        'lm_head_partition_controller.sv lm_head_parallel_dma.sv generation_controller.sv '
        'axi_bandwidth_monitor.sv bitnet_control.sv').split()
 

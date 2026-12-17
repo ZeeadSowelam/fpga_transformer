@@ -9,30 +9,23 @@ professor's machine reached over SSH from EWS.
 |---|---|
 | 1. `platforminfo` / `xbutil examine` | **never run by us** (needs the card host) |
 | 2. fetch, pack, verify the model | run on Windows (2026-12-02); same commands on Linux |
-| 3. package the kernel (`package_kernel.tcl`) | run on Windows with Vivado 2025.2: produced a 193 KB `.xo`, all 18 `m_axi` and `s_axi_control` inferred. **Not run on Linux** |
+| 3. package the kernel (`package_kernel.tcl`) | run on Windows with Vivado 2025.2 (2026-12-16, `VECTOR_LANES=4`, `WEIGHT_PREFETCH=4096`, `HEAD_INT8=1`): produced a 217 KB `.xo`, all 18 `m_axi` and `s_axi_control` inferred. **Not run on Linux** |
 | 4. `v++ --link` | **never run** |
 | 5. host `probe` | **never run on a card.** Only `--dry-run` has run |
 | 6. host `single` | **never run on a card** |
 | 7. host `generate` | **never run on a card** |
 
-What *has* run is simulation: `tests/full_token_tb.sv` at 16 channels (the same
-`bitnet_control` configuration this kernel wraps) generated 11 then 358 from the full
-model, matching the CPU reference. That run read one contiguous image. It was first run
-with the KV260 board package. On 2026-12-15 it was rerun with this kernel's U55C package
-(`DDR_BASE=0`) and passed again, with the same tokens and the same cycle count
-(25,988,039). So the U55C address map is not what breaks the per-channel run below, and the
-contiguous layout is still the one to build first (with `connectivity_global.cfg`). With the
-per-channel images (each lane reads only its own `channelNN.bin`; the contiguous
-projection weights are overwritten with 0xFF so a stray read would fail), the real-layer
-test passes with cycles identical to the contiguous run. The full-token run in this layout
-**fails** (2026-12-15): the first 30 layers match the contiguous run, then the decoder
-faults before the first token. That fault turned out to be the simulator's test memory, not
-the design. xsim's memory wraps at 2 GB, so channel images 8-15 (placed above 2 GB in the
-testbench) overwrote part of the embedding table, and position 1's token read weight bytes
-instead of its embedding. The per-channel layout is therefore **unproven** rather than
-failing; it still needs a clean full-token run. **Don't build hardware from the per-channel layout until
-that is fixed.** All of this is xsim against a test memory model, not HBM
-and not this xclbin. **Everything from step 4 on is untested by us.**
+What *has* run is simulation, with `tests/full_token_tb.sv` driving the same `bitnet_control`
+configuration this kernel wraps, through AXI-Lite only, with the U55C board package:
+- 2026-12-16, per-channel images (each lane reads only its own `channelNN.bin`; the
+  contiguous projection weights are overwritten with 0xFF so a stray read would fail):
+  generated 11 then 358, matching the CPU reference, 10,050,072 cycles per generated token.
+- 2026-12-16, **this kernel's configuration** (per-channel images packed with `--int8-head`,
+  `VECTOR_LANES=4`, `WEIGHT_PREFETCH=4096`, `HEAD_INT8=1`): 11 then 358 again,
+  6,260,508 cycles per generated token.
+
+Cycle counts are against a test memory that stalls reads, not HBM. **Everything from step 4
+on is untested by us.**
 
 ## Memory map (per-channel build)
 
@@ -40,13 +33,19 @@ and not this xclbin. **Everything from step 4 on is untested by us.**
 |---|---|---|---|
 | contiguous model (norms, input embeddings, scales) | 0 .. 1,076,318,208 | HBM[0..2] | `build/model/model.bin` |
 | KV cache, scratch | up to 1,407,668,224 | HBM[2] | zeroed |
-| channel image *i* (*i* = 0..15) | 8 GiB + *i* x 512 MiB, 68,079,616 B each | HBM[16+*i*] | `build/model/channelNN.bin` |
+| channel image *i* (*i* = 0..15) | 8 GiB + *i* x 512 MiB, 88,731,648 B each | HBM[16+*i*] | `build/model/channelNN.bin` |
 
 Lane *i* (`m_axi_chNN`) streams its matvec and LM-head weights from HBM[16+*i*]. It also
 reads activations and writes results in scratch (HBM[2]), so every lane still needs the
 full HBM range. `CHANNEL_BASE` (`40'h200000000`) and `CHANNEL_STRIDE` (`40'h20000000`)
 are compiled into `boards/u55c/vitis/bitnet_u55c.sv` by `tools/gen_u55c_kernel.py`. The
 host reads them back from that file, so the two can't drift apart.
+
+Each image holds lane *i*'s rows of every ternary projection, its 8,016 BF16 LM-head rows
+(41.0 MB) and the same rows as int8 with a per-row scale and error bound (20.6 MB), which
+the two-pass head streams first. The kernel is built with `VECTOR_LANES=4`,
+`WEIGHT_PREFETCH=4096` and `HEAD_INT8=1` (`tools/gen_u55c_kernel.py`); the host reads
+`HEAD_INT8` from the kernel top and refuses images without the int8 slice.
 
 ## 1. Confirm the card and platform (seconds) - never run
 
@@ -71,8 +70,9 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 python -m tools.fetch_model     # .cache/model, SHA-256 checked against model/source.lock.json
 python -m tools.pack_model      # build/model/model.bin, 1,076,318,208 bytes
 python -m tools.verify_model    # re-checks every tensor against the checkpoint
-python -m tools.pack_model --split-only --channels 16
-                                # build/model/channel00..15.bin (68,079,616 B each) + channels.json, ~3 s
+python -m tools.pack_model --split-only --channels 16 --int8-head
+                                # build/model/channel00..15.bin (88,731,648 B each) + channels.json,
+                                # embed_int8.bin (330 MB), ~1 min
 ```
 
 No `torch` is needed for these. If the machine has no internet, copy `build/model/`
@@ -175,7 +175,7 @@ must be 16 channels of `CHANNEL_IMAGE_BYTES` (from `rtl/bitnet_channel_pkg.sv`),
 `channelNN.bin` must exist at that size.
 
 It then allocates **one device-only buffer from address 0 to the end of channel 15's
-image**: 8 GiB + 15 x 512 MiB + 68,079,616 = 16,711,077,888 bytes, across all 32
+image**: 8 GiB + 15 x 512 MiB + 88,731,648 = 16,731,729,920 bytes, across all 32
 pseudo-channels. That one buffer fixes every address the RTL uses. Being device-only, it
 has no 15.6 GB host shadow. The host checks the buffer landed at device address 0, then
 writes through a 64 MB staging buffer (`bo.copy`): `model.bin` at 0, `channelNN.bin` at
@@ -193,8 +193,9 @@ Failure modes it reports:
   needs a grouped `HBM[0:31]` bank. If the default pick fails, rerun with `--mem-index N`
   for that entry in the probe listing. If XRT refuses that too, nothing else can be using
   HBM. Send the error and the listing.
-- `channels.json is a N-channel split`: rerun `python -m tools.pack_model --split-only
-  --channels 16`.
+- `channels.json is a N-channel split` or `no int8 head slice`: rerun `python -m
+  tools.pack_model --split-only --channels 16 --int8-head`. Images packed without
+  `--int8-head` are 68,079,616 B and only work with a kernel built with `HEAD_INT8=0`.
 - `Context clear failed`: rerun after reloading the xclbin (`xbutil reset -d <BDF>`, or
   reload) with `--skip-clear`, which issues exactly the simulated sequence (no clear,
   valid only on a fresh load). The clear (`0x800 = 3`) is what the KV260 host does on
