@@ -8,7 +8,7 @@
 module lm_head_parallel_dma #(parameter integer PORTS=2,
     parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0, parameter integer CHANNEL_ROWS=0
 `ifdef BITNET_CHANNEL_IMAGES
-    , parameter logic [39:0] INT8_TABLE=0, parameter integer CAND=64
+    , parameter logic [39:0] INT8_TABLE=0, parameter integer CAND=64, HB=24, MACW=16
 `endif
     ) (
     input logic clk, resetn,
@@ -139,7 +139,7 @@ module lm_head_parallel_dma #(parameter integer PORTS=2,
     if (INT8_TABLE!=0) begin : two_pass
         for (genvar i=0;i<PORTS;i++) begin : lane2
             lm_head_two_pass_lane #(.LANE(i),.CHANNEL_TABLE(CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(CHANNEL_ROWS),
-                                    .INT8_TABLE(INT8_TABLE),.CAND(CAND)) dma (
+                                    .INT8_TABLE(INT8_TABLE),.CAND(CAND),.HB(HB),.MACW(MACW)) dma (
                 .clk(clk),
                 .resetn(resetn),
                 .cmd_valid(child_cmd_valid[i]),

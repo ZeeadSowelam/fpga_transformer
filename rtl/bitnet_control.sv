@@ -8,8 +8,13 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     // Exact two-pass LM head from the int8 slices of the channel images
     // (tools/pack_model.py --int8-head), U55C only (BITNET_CHANNEL_IMAGES); see lm_head_two_pass_lane.
     parameter integer HEAD_INT8=0,
+    // Hidden fixed-point width of the int8 head's first pass (24, or 16: smaller, same pruning offline).
+    parameter integer HEAD_HB=24,
     // Per-lane matvec weight prefetch FIFO depth in beats, U55C only (BITNET_CHANNEL_PORTS); see matvec_dma.
     parameter integer WEIGHT_PREFETCH=0,
+    // AXI-Lite debug dot product at 0x40-0x5c (one ternary_dot, ~29.5k LUT on U55C).
+    // 0 drops it, U55C only (BITNET_CHANNEL_PORTS): 0x54 then answers SLVERR, 0x58 reads 0.
+    parameter integer REGISTER_DOT=1,
     // Per-channel weight images (tools/pack_model.py --channels): channel i's image
     // at CHANNEL_BASE+i*CHANNEL_STRIDE, read by matvec and LM head lane i. 0 = the
     // contiguous image only. Nonzero needs BITNET_CHANNEL_IMAGES and bitnet_channel_pkg.sv.
@@ -432,7 +437,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     logic mv_axi_bvalid[AXI_LANES];
 `ifdef BITNET_CHANNEL_IMAGES
     lm_head_parallel_dma #(.PORTS(AXI_LANES),.CHANNEL_TABLE(HEAD_CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(HEAD_CHANNEL_ROWS),
-                           .INT8_TABLE(HEAD_INT8_TABLE)) head_dma (
+                           .INT8_TABLE(HEAD_INT8_TABLE),.HB(HEAD_HB)) head_dma (
 `else
     lm_head_parallel_dma #(.PORTS(AXI_LANES),.CHANNEL_TABLE(HEAD_CHANNEL_TABLE),.CHANNEL_STRIDE(CHANNEL_STRIDE),.CHANNEL_ROWS(HEAD_CHANNEL_ROWS)) head_dma (
 `endif
@@ -1028,12 +1033,28 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     assign irq = |(irq_enable & irq_sources);
     assign dot_in_valid = write_execute && awaddr == 16'h0054 && wstrb[0] && wdata[0];
     assign dot_out_ready = s_axi_rvalid && s_axi_rready && read_pop;
+`ifdef BITNET_CHANNEL_PORTS
+    if (REGISTER_DOT!=0) begin : register_dot
+        ternary_dot dot (
+            .clk(clk), .resetn(resetn), .in_valid(dot_in_valid), .in_ready(dot_in_ready),
+            .in_activations(activations), .in_weights(weights), .in_last(wdata[1]),
+            .out_valid(dot_out_valid), .out_ready(dot_out_ready), .out_sum(dot_sum),
+            .out_error(dot_error)
+        );
+    end else begin : no_register_dot
+        assign dot_in_ready=0;
+        assign dot_out_valid=0;
+        assign dot_sum=0;
+        assign dot_error=0;
+    end
+`else
     ternary_dot dot (
         .clk(clk), .resetn(resetn), .in_valid(dot_in_valid), .in_ready(dot_in_ready),
         .in_activations(activations), .in_weights(weights), .in_last(wdata[1]),
         .out_valid(dot_out_valid), .out_ready(dot_out_ready), .out_sum(dot_sum),
         .out_error(dot_error)
     );
+`endif
 
     // Per-port bandwidth block for the per-channel mapping: 0x0a00 + 0x20*port.
     wire [15:0] bw_offset=s_axi_araddr-16'h0a00;

@@ -21,7 +21,10 @@
 // background sweep frees slots whose U fell below LB. A row that finds no free
 // slot sets overflow, and nonfinite or degenerate input sets invalid; the lane
 // then reruns its rows in BF16, so the result stays exact.
-module lm_head_int8_pass #(parameter integer CAND=64) (
+// HB: hidden fixed-point width (24, or 16: offline, 16 bits keeps at most one
+// more candidate per lane). MACW: int8 products per cycle (16 takes a beat per
+// cycle; 8 takes each beat over two cycles with half the multipliers).
+module lm_head_int8_pass #(parameter integer CAND=64, parameter integer HB=24, parameter integer MACW=16) (
     input logic clk, resetn,
     input logic start,
     input logic [31:0] rows,
@@ -44,6 +47,9 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
 );
     import bitnet_fp32_pkg::*;
     localparam integer CW=$clog2(CAND);
+    localparam integer GROUPS=MACW/4;
+    initial if (!(HB>=16 && HB<=24) || !(MACW==16 || MACW==8))
+        $fatal(1,"lm_head_int8_pass: HB must be 16..24 and MACW 16 or 8");
     localparam logic [31:0] NEG_INF_KEY=32'h007fffff;   // key(0xff800000)
     function automatic logic [31:0] order_key(input logic [31:0] x);
         return x[31] ? ~x : {1'b1,x[30:0]};
@@ -77,12 +83,12 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
     logic [11:0] conv_index;
     logic conv_valid;
     logic [2:0] conv_lane;
-    logic [23:0] h_word [0:15];
+    logic [HB-1:0] h_word [0:15];
     logic [3:0] h_fill;
     logic [7:0] h_addr;
     logic [35:0] h_abs_sum;
-    (* ram_style="ultra" *) logic [383:0] hcache [0:159];
-    logic [383:0] hq;
+    (* ram_style="ultra" *) logic [16*HB-1:0] hcache [0:159];
+    logic [16*HB-1:0] hq;
     logic bad_hidden;
     wire hfire=hidden_valid && hidden_ready;
     assign hidden_ready=resetn && state==LOAD;
@@ -97,15 +103,15 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
     logic c1_valid, c2_valid, c3_valid, c2_sign, c3_sign, c2_bad;
     logic [7:0] c2_mant;
     logic signed [9:0] c2_shift;
-    logic [22:0] c3_mag;
+    logic [HB-2:0] c3_mag;
     wire [7:0] c1_exp=c1_element[14:7]==0 ? 8'd1 : c1_element[14:7];
-    logic [22:0] conv_mag;
+    logic [HB-2:0] conv_mag;
     always_comb begin
-        if (c2_shift>=0) conv_mag=23'(c2_mant)<<c2_shift;
+        if (c2_shift>=0) conv_mag=(HB-1)'(c2_mant)<<c2_shift;
         else if (c2_shift<-10'sd9) conv_mag=0;
-        else conv_mag=23'((9'(c2_mant)+(9'd1<<(-c2_shift-1)))>>(-c2_shift));
+        else conv_mag=(HB-1)'((9'(c2_mant)+(9'd1<<(-c2_shift-1)))>>(-c2_shift));
     end
-    wire [23:0] conv_h=c3_sign ? -{1'b0,c3_mag} : {1'b0,c3_mag};
+    wire [HB-1:0] conv_h=c3_sign ? -{1'b0,c3_mag} : {1'b0,c3_mag};
 
     // ---- stream: header beat then 160 data beats per row ----
     logic [7:0] pos;                  // 0 header, 1..160 data
@@ -124,11 +130,12 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
 
     // Dot pipeline: s0 operands, s1 products, s2 sums of four, s3 accumulate.
     logic v0,v1,v2,last0,last1,last2;
-    logic signed [7:0] q0 [16];
-    logic signed [23:0] h0 [16];
-    logic signed [31:0] p1 [16];
+    logic signed [7:0] q0 [MACW];
+    logic signed [HB-1:0] h0 [MACW];
+    logic signed [31:0] p1 [MACW];
     logic [10:0] a1;
-    logic signed [33:0] g2 [4];
+    logic signed [33:0] g2 [GROUPS];
+    logic half;                       // MACW=8: which half of the beat
     logic [10:0] a2;
     logic [31:0] meta0, meta1, meta2;
     logic signed [47:0] acc;
@@ -140,13 +147,17 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
     logic [1:0] rq_count;
     logic rq_head;
     wire [2:0] lasts_in_flight=3'(last0 && v0)+3'(last1 && v1)+3'(last2 && v2);
-    assign weight_ready=resetn && state==STREAM && rows_in<row_count &&
-                        (3'(rq_count)+lasts_in_flight<3'd2 || pos!=160);
-    wire data_fire=wfire && pos!=0;
+    wire stream_ok=resetn && state==STREAM && rows_in<row_count &&
+                   (3'(rq_count)+lasts_in_flight<3'd2 || pos!=160);
+    assign weight_ready=stream_ok && (MACW==16 || pos==0 || half);
+    // A data beat is processed in one cycle (MACW=16) or two (MACW=8, ready on the second).
+    wire data_fire=weight_valid && stream_ok && pos!=0;
+    wire beat_done=data_fire && (MACW==16 || half);
     logic signed [33:0] sum16;
     logic [10:0] abs16;
     always_comb begin
-        sum16=g2[0]+g2[1]+g2[2]+g2[3];
+        sum16=0;
+        for (integer g=0;g<GROUPS;g++) sum16+=g2[g];
         abs16=a2;
     end
     wire push=v2 && last2;
@@ -231,7 +242,7 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                 busy<=1; done<=0; overflow<=0; invalid<=0; local_lb<=NEG_INF_KEY; slot_valid<=0;
                 row_count<=rows; rows_in<=0; rows_out<=0; kept_rows<=0; peak_candidates<=0;
                 load_index<=0; e_max<=0; pos<=0; acc<=0; abs_acc<=0; rq_count<=0; rq_head<=0;
-                v0<=0; v1<=0; v2<=0; bstate<=B_IDLE;
+                v0<=0; v1<=0; v2<=0; bstate<=B_IDLE; half<=0;
                 state<=LOAD;
             end
             case (state)
@@ -251,7 +262,7 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                     c1_valid<=conv_valid; c1_element<=conv_element;
                     c2_valid<=c1_valid; c2_sign<=c1_element[15]; c2_bad<=c1_element[14:7]==8'hff;
                     c2_mant<={c1_element[14:7]!=0,c1_element[6:0]};
-                    c2_shift<=$signed({2'b0,c1_exp})-$signed({2'b0,e_max})+10'sd15;
+                    c2_shift<=$signed({2'b0,c1_exp})-$signed({2'b0,e_max})+10'(HB-9);
                     c3_valid<=c2_valid; c3_sign<=c2_sign; c3_mag<=conv_mag;
                     if (c2_valid && c2_bad) invalid<=1;
                     if (c3_valid) begin
@@ -262,9 +273,9 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                     end
                     if (conv_index==2560 && !conv_valid && !c1_valid && !c2_valid && !c3_valid) begin
                         // e_max: 2^-F = 2^(e_max-149) and delta = 2^(e_max-150) must be normal FP32.
-                        if (e_max<24 || e_max==8'hff) invalid<=1;
-                        scale_f<={1'b0,8'(e_max-8'd22),23'd0};
-                        delta<={1'b0,8'(e_max-8'd23),23'd0};
+                        if (e_max<HB || e_max==8'hff) invalid<=1;
+                        scale_f<={1'b0,8'(e_max-8'(HB-2)),23'd0};
+                        delta<={1'b0,8'(e_max-8'(HB-1)),23'd0};
                         state<=INIT;
                     end
                 end
@@ -281,27 +292,28 @@ module lm_head_int8_pass #(parameter integer CAND=64) (
                 if (pos==0) begin meta_s<=weight_data[15:0]; meta_e<=weight_data[31:16]; end
                 if (pos==160) rows_in<=rows_in+1;
             end
-            v0<=data_fire; last0<=data_fire && pos==160;
+            v0<=data_fire; last0<=beat_done && pos==160;
             if (data_fire) begin
-                for (integer k=0;k<16;k++) begin q0[k]<=weight_data[8*k +:8]; h0[k]<=hq[24*k +:24]; end
+                for (integer k=0;k<MACW;k++) begin
+                    q0[k]<=weight_data[8*(k+(MACW==8 && half ? 8 : 0)) +:8];
+                    h0[k]<=hq[HB*(k+(MACW==8 && half ? 8 : 0)) +:HB];
+                end
                 meta0<={meta_e,meta_s};
+                if (MACW==8) half<=!half;
             end
             v1<=v0; last1<=last0; meta1<=meta0;
             if (v0) begin
-                a1<=0;
-                for (integer k=0;k<16;k++) p1[k]<=32'(q0[k])*32'(h0[k]);
-                a1<=11'($unsigned(q0[0][7] ? -q0[0] : q0[0]))+11'($unsigned(q0[1][7] ? -q0[1] : q0[1]))+
-                    11'($unsigned(q0[2][7] ? -q0[2] : q0[2]))+11'($unsigned(q0[3][7] ? -q0[3] : q0[3]))+
-                    11'($unsigned(q0[4][7] ? -q0[4] : q0[4]))+11'($unsigned(q0[5][7] ? -q0[5] : q0[5]))+
-                    11'($unsigned(q0[6][7] ? -q0[6] : q0[6]))+11'($unsigned(q0[7][7] ? -q0[7] : q0[7]))+
-                    11'($unsigned(q0[8][7] ? -q0[8] : q0[8]))+11'($unsigned(q0[9][7] ? -q0[9] : q0[9]))+
-                    11'($unsigned(q0[10][7] ? -q0[10] : q0[10]))+11'($unsigned(q0[11][7] ? -q0[11] : q0[11]))+
-                    11'($unsigned(q0[12][7] ? -q0[12] : q0[12]))+11'($unsigned(q0[13][7] ? -q0[13] : q0[13]))+
-                    11'($unsigned(q0[14][7] ? -q0[14] : q0[14]))+11'($unsigned(q0[15][7] ? -q0[15] : q0[15]));
+                logic [10:0] abs_sum;
+                abs_sum=0;
+                for (integer k=0;k<MACW;k++) begin
+                    p1[k]<=32'(q0[k])*32'(h0[k]);
+                    abs_sum+=11'($unsigned(q0[k][7] ? -q0[k] : q0[k]));
+                end
+                a1<=abs_sum;
             end
             v2<=v1; last2<=last1; meta2<=meta1;
             if (v1) begin
-                for (integer g=0;g<4;g++) g2[g]<=34'(p1[4*g])+34'(p1[4*g+1])+34'(p1[4*g+2])+34'(p1[4*g+3]);
+                for (integer g=0;g<GROUPS;g++) g2[g]<=34'(p1[4*g])+34'(p1[4*g+1])+34'(p1[4*g+2])+34'(p1[4*g+3]);
                 a2<=a1;
             end
             pop=0;

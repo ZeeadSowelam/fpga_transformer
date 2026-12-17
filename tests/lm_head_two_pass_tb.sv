@@ -4,7 +4,7 @@
 // int8 slices) and a hidden vector, then runs the command twice: with logit
 // capture (the plain BF16 path, every logit checked) and without (two-pass).
 // Both must return the expected BF16 argmax, lowest row on ties.
-module lm_head_two_pass_tb #(parameter integer PORTS=16, CHANNEL_ROWS=80, CAND=64);
+module lm_head_two_pass_tb #(parameter integer PORTS=16, CHANNEL_ROWS=80, CAND=64, HB=24, MACW=16);
     import bitnet_board_pkg::*;
     localparam integer TOTAL_ROWS=PORTS*CHANNEL_ROWS;
     localparam logic [39:0] CH_TABLE=40'h801000000, CH_STRIDE=40'h100000, INT8=40'h801080000;
@@ -33,7 +33,7 @@ module lm_head_two_pass_tb #(parameter integer PORTS=16, CHANNEL_ROWS=80, CAND=6
     logic [1:0] m_axi_bresp [PORTS]; logic [5:0] m_axi_bid [PORTS]; logic m_axi_bvalid [PORTS], m_axi_bready [PORTS];
 
     lm_head_parallel_dma #(.PORTS(PORTS),.CHANNEL_TABLE(CH_TABLE),.CHANNEL_STRIDE(CH_STRIDE),
-                           .CHANNEL_ROWS(CHANNEL_ROWS),.INT8_TABLE(INT8),.CAND(CAND)) dut (.*,
+                           .CHANNEL_ROWS(CHANNEL_ROWS),.INT8_TABLE(INT8),.CAND(CAND),.HB(HB),.MACW(MACW)) dut (.*,
         .cmd_hidden_addr(X),.cmd_logits_addr(Y));
 
     logic [PORTS-1:0] [39:0] b_araddr, b_awaddr; logic [PORTS-1:0] [7:0] b_arlen, b_awlen;
@@ -123,8 +123,8 @@ module lm_head_two_pass_tb #(parameter integer PORTS=16, CHANNEL_ROWS=80, CAND=6
             $display("CASE: %s first=%0d rows=%0d token=%0d logit=%h bf16_cycles=%0d two_pass_cycles=%0d two_pass_lanes=%0d kept=%0d rescored=%0d peak=%0d overflow_lanes=%0d invalid_lanes=%0d",
                      name,first,n,selected_token,selected_logit,bf16_cycles,two_cycles,two_lanes,kept,rescored,peak,overflow,invalid);
         end
-        $display("PASS: %0d two-pass LM-head cases at %0d lanes, CAND=%0d, all argmax exact (max peak %0d, %0d overflow lanes)",
-                 ncases,PORTS,CAND,max_peak,overflows);
+        $display("PASS: %0d two-pass LM-head cases at %0d lanes, CAND=%0d HB=%0d MACW=%0d, all argmax exact (max peak %0d, %0d overflow lanes)",
+                 ncases,PORTS,CAND,HB,MACW,max_peak,overflows);
         $finish;
     end
     for (genvar i=0;i<PORTS;i++) begin : stats

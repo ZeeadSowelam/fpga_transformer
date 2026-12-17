@@ -18,7 +18,7 @@
 // command (capture, rows outside the slice) goes straight to lm_head_dma.
 // Pass 1 cannot see BF16 row faults (out-of-range exponents) in rows it
 // prunes; only rescored rows report engine errors.
-module lm_head_two_pass_lane #(parameter integer LANE=0, CHANNEL_ROWS=0, CAND=64,
+module lm_head_two_pass_lane #(parameter integer LANE=0, CHANNEL_ROWS=0, CAND=64, HB=24, MACW=16,
                                parameter logic [39:0] CHANNEL_TABLE=0, CHANNEL_STRIDE=0, INT8_TABLE=0) (
     input logic clk, resetn,
     input logic cmd_valid,
@@ -154,7 +154,7 @@ module lm_head_two_pass_lane #(parameter integer LANE=0, CHANNEL_ROWS=0, CAND=64
     logic cand_valid;
     logic [31:0] cand_row, local_best_row, p_kept, p_peak, local_lb;
     logic in_hidden;
-    lm_head_int8_pass #(.CAND(CAND)) pass (
+    lm_head_int8_pass #(.CAND(CAND),.HB(HB),.MACW(MACW)) pass (
         .clk(clk),.resetn(resetn),.start(p_start),.rows(rows),.busy(p_busy),.done(p_done),
         .overflow(p_overflow),.invalid(p_invalid),.streaming(p_streaming),
         .hidden_data(rd_data),.hidden_valid(rd_valid && in_hidden),.hidden_ready(h_ready),

@@ -31,10 +31,14 @@ def main():
     parser.add_argument('--ports', type=int, default=16)
     parser.add_argument('--rows-per-lane', type=int, default=80)
     parser.add_argument('--cand', type=int, default=64)
+    parser.add_argument('--hidden-bits', type=int, default=24, choices=range(16, 25))
+    parser.add_argument('--mac-width', type=int, default=16, choices=(8, 16))
     args = parser.parse_args()
     lanes, per = args.ports, args.rows_per_lane
     total = lanes * per
-    out = ROOT / f'build/lm_head_two_pass_sim-p{lanes}-c{args.cand}'
+    out = ROOT / (f'build/lm_head_two_pass_sim-p{lanes}-c{args.cand}'
+                  + (f'-h{args.hidden_bits}' if args.hidden_bits != 24 else '')
+                  + (f'-m{args.mac_width}' if args.mac_width != 16 else ''))
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
 
@@ -125,7 +129,8 @@ def main():
     for command in [['xvlog', '--sv', '-d', 'BITNET_CHANNEL_IMAGES', *[str(ROOT / p) for p in rtl]],
                     ['xelab', 'lm_head_two_pass_tb', '-s', 'two_pass_sim', '--timescale', '1ns/1ps',
                      '-generic_top', f'PORTS={lanes}', '-generic_top', f'CHANNEL_ROWS={per}',
-                     '-generic_top', f'CAND={args.cand}'],
+                     '-generic_top', f'CAND={args.cand}', '-generic_top', f'HB={args.hidden_bits}',
+                     '-generic_top', f'MACW={args.mac_width}'],
                     ['xsim', 'two_pass_sim', '-runall']]:
         p = subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/' + command[0], *command[1:]], cwd=out,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
