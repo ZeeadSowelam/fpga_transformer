@@ -12,7 +12,27 @@ the 4-lane vector core and the matvec weight prefetch to the same kernel
 changes. In simulation (full-token run, exactly this configuration, 2026-12-17) those two cut a
 generated token from 10,050,072 to **8,104,860 cycles**, generating 11 then 358 as the
 CPU reference does (20,163,655 cycles for the whole two-token run; LM head 3,735,458 per
-pass, layers ~136-145k). The int8 two-pass head stays out:
+pass, layers ~136-145k).
+
+**That simulated number overstates the prefetch.** On the card (Kyle's image, `demo.sh banked
+bench` with the per-channel counters, 8 decode tokens at context 8) the lanes read 537,844,480
+beats in 74,481,522 cycles with 0 beats held by an engine and 11,193,233 cycles waiting on
+memory: about 0.98 beats per cycle while reading, against the test memory's 0.69. Prefetch
+only helps when memory is slower than the core, so it gains nothing on hardware (it stays
+in; it costs ~1k LUT). Expected numbers for this build, calibrated on the card's measured
+9.31M cycles per token at context 8 and 12.4M at context 32, counting only the vector core
+(-1.418M cycles per token in simulation) and the clock, with the card's 1.4% host overhead:
+
+| context | card today (197.6 MHz) | vector core at 197.6 MHz | vector core at 225 MHz |
+|---|---|---|---|
+| 8 | 20.94 tok/s (9.31M cycles) | 24.7 (7.89M) | 28.1 |
+| 32 | 15.67 tok/s (12.4M cycles) | 17.7 (10.98M) | 20.2 |
+
+Eight-dimension weighted V (`WEIGHTED_DIMENSIONS=8`, Kyle's performance-attention-eight)
+saves another ~247k cycles per token at context 32 (+0.5 tok/s at 225 MHz) and ~141k at
+context 8. These are projections, not measurements.
+
+The int8 two-pass head stays out:
 it adds 75-87k LUT and the full kernel would need 91-94% of SLR0's LUTs. **Neither
 addition has been built or run on the card.**
 
