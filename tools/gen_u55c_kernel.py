@@ -24,8 +24,10 @@ CHANNELS = 16
 # VECTOR_LANES: vector core elements per cycle (bf16_vector_core_wide). WEIGHT_PREFETCH:
 # per-lane matvec weight FIFO in beats (2 URAM per lane). HEAD_INT8 stays 0: the exact
 # two-pass int8 head adds ~75-87k LUT, which SLR0 cannot take at 200 MHz.
+# WEIGHTED_DIMENSIONS: grouped-attention weighted-V dimensions per issue (8: +6.7k LUT,
+# +8 BRAM; closes 225 MHz post-route in SLR0).
 GENERICS = dict(GROUP_HEADS=2, MVM_PORTS=CHANNELS, SHARED_QUANT=1,
-                VECTOR_LANES=4, WEIGHT_PREFETCH=4096, HEAD_INT8=0)
+                VECTOR_LANES=4, WEIGHT_PREFETCH=4096, HEAD_INT8=0, WEIGHTED_DIMENSIONS=8)
 BOARD = json.loads((OUT.parent / 'memory.json').read_text())
 FIRST_WEIGHT_BANK = 3
 CHANNEL_STRIDE = BOARD['pseudo_channel_bytes']

@@ -29,8 +29,9 @@ in; it costs ~1k LUT). Expected numbers for this build, calibrated on the card's
 | 32 | 15.67 tok/s (12.4M cycles) | 17.7 (10.98M) | 20.2 |
 
 Eight-dimension weighted V (`WEIGHTED_DIMENSIONS=8`, Kyle's performance-attention-eight)
-saves another ~247k cycles per token at context 32 (+0.5 tok/s at 225 MHz) and ~141k at
-context 8. These are projections, not measurements.
+is in this kernel: it saves another ~247k cycles per token at context 32 (20.2 -> 20.7
+tok/s at 225 MHz) and ~141k at context 8 (28.1 -> 28.6). SLR0 post-route at 225 MHz with it:
+WNS +0.067 ns, 0 failing, 273,640 LUT, 432.5 BRAM. These are projections, not measurements.
 
 The int8 two-pass head stays out:
 it adds 75-87k LUT and the full kernel would need 91-94% of SLR0's LUTs. **Neither
@@ -131,7 +132,7 @@ repairs the `.xo` register map, links with `connectivity.cfg` (200 MHz) and the
 connectivity of the image (`check_u55c_banked_image.py`).
 
 What this branch changes in that flow, all through the generator:
-- the kernel top passes `VECTOR_LANES=4 WEIGHT_PREFETCH=4096 HEAD_INT8=0`;
+- the kernel top passes `VECTOR_LANES=4 WEIGHT_PREFETCH=4096 HEAD_INT8=0 WEIGHTED_DIMENSIONS=8`;
 - every one of the 18 masters goes through an `axi_master_slice` (a two-entry register
   slice per AXI channel) at the kernel boundary, so no engine logic drives the HBM
   interconnect combinationally (`BOUNDARY_SLICES` in the generator; ~+9k LUT estimated);

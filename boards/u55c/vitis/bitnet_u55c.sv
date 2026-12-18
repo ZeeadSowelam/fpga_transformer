@@ -1206,7 +1206,7 @@ module bitnet_u55c (
     logic mvm_bvalid;
     assign mvm_bvalid='0;
     logic mvm_bready;
-    bitnet_control #(.GROUP_HEADS(2),.MVM_PORTS(16),.SHARED_QUANT(1),.VECTOR_LANES(4),.WEIGHT_PREFETCH(4096),.HEAD_INT8(0),.MUL_STYLE("lut"),.CHANNEL_BASE(40'h0060000000),.CHANNEL_STRIDE(40'h0020000000)) control (
+    bitnet_control #(.GROUP_HEADS(2),.MVM_PORTS(16),.SHARED_QUANT(1),.VECTOR_LANES(4),.WEIGHT_PREFETCH(4096),.HEAD_INT8(0),.WEIGHTED_DIMENSIONS(8),.MUL_STYLE("lut"),.CHANNEL_BASE(40'h0060000000),.CHANNEL_STRIDE(40'h0020000000)) control (
         .clk(ap_clk),
         .resetn(ap_rst_n),
         .irq(interrupt),
