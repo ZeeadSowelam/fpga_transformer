@@ -224,6 +224,16 @@ The JSON record includes wall-clock seconds and the kernel's cycle counter (mod 
 Per the team's rules, speed is only claimed with exact output plus board timing; see
 unknown 3 before reading anything into the number.
 
+**Per-lane counters.** In this build they sit at `0x0a00 + 0x20*port` (ports 0-15 are
+the lanes, 16 `vec`, 17 `attn`): +0 read beats, +4 write beats, +8 beats the engine held
+off (`rvalid && !rready`, i.e. compute-bound), +0xc cycles with a read outstanding and no
+beat (memory-bound), +0x10 AR stalls. `0x0920 + 0x20*port` is the KV260 block and only
+covers ports 0-3. `demo.sh`'s `report_banked_reads` uses it for all 16 lanes, so it shows
+port 0 again as lane 7, lanes 8-15 as ports 1-8, zeros for lanes 4-6, and never shows
+ports 9-15. `boards/u55c/demo-lane-counters.patch` fixes it and adds the held/wait sums.
+Port 0 legitimately reads 83,520 beats per token more than the others: the shared
+quantizer loads each projection's activation over lane 0 (30 x (6 x 320 + 864) beats).
+
 ## Known unknowns
 
 1. **SystemVerilog top packaging** and 2. **the flat HBM address map** are settled by

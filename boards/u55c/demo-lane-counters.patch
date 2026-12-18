@@ -1,0 +1,31 @@
+--- a/demo.sh
++++ b/demo.sh
+@@ -349,18 +349,26 @@
+         std::cout << "HBM read counters unavailable, flags=" << flags << std::endl;
+         return;
+     }
+-    uint64_t beats = 0;
++    // Per-channel counter block: 0x0a00 + 0x20*port, ports 0-15 = lanes, 16 = vec, 17 = attn.
++    // (0x0920 + 0x20*port is the KV260 block and only aliases ports 0-3.)
++    // +0 read beats, +8 beats held by the engine (compute-bound), +0xc cycles waiting on memory.
++    uint64_t beats = 0, held = 0, waited = 0;
+     unsigned active = 0;
+     std::cout << "Weight-lane accepted read beats:";
+     for (uint32_t lane = 0; lane < lanes; ++lane) {
+-        const auto reads = ip.read_register(0x920 + 0x20 * lane);
++        const uint32_t base = 0x0a00 + 0x20 * lane;
++        const auto reads = ip.read_register(base);
+         active += reads != 0;
+         beats += reads;
++        held += ip.read_register(base + 0x8);
++        waited += ip.read_register(base + 0xc);
+         std::cout << ' ' << reads;
+     }
+     const auto gb_per_second = beats * 16.0 / seconds / 1e9;
+     std::cout << " | active " << active << '/' << lanes << " | " << gb_per_second
+               << " GB/s on lane AXI ports" << std::endl;
++    std::cout << "Lane read cycles: " << beats << " beats, " << held << " held by engine, "
++              << waited << " waiting on memory (window " << window << " cycles per lane)" << std::endl;
+ }
+ 
+ struct Generation {
