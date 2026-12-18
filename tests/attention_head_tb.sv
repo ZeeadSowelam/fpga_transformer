@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
-module attention_head_tb;
+module attention_head_tb #(parameter integer WEIGHTED_DIMENSIONS=4);
+    defparam dut.values.DIMENSIONS_PER_ISSUE=WEIGHTED_DIMENSIONS;
     logic clk=0;
     always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,ack=0,busy,done;

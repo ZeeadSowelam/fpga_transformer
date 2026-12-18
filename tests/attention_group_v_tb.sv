@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module attention_group_v_tb #(parameter integer HEADS=2);
+module attention_group_v_tb #(parameter integer HEADS=2, WEIGHTED_DIMENSIONS=4);
     logic cmd_single=0;
     logic clk=0,resetn=0,cmd_valid=0,cmd_ready,ack=0,busy,done;
     always #5 clk=~clk;
@@ -11,7 +11,7 @@ module attention_group_v_tb #(parameter integer HEADS=2);
     logic [127:0] out_data;
     logic [1:0] out_head;
     logic out_valid,out_last,out_ready=0;
-    attention_group_v #(.HEADS(HEADS)) dut(.*);
+    attention_group_v #(.HEADS(HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS)) dut(.*);
     logic [15:0] probabilities[16384];
     logic [127:0] values[65536],expected[64];
     integer fd,cases,n,pos,flags,want_errors,parsed,qi,ki,oi,cycles;

@@ -2,7 +2,10 @@
 // One BF16 probability per cached V head, 128 BF16 dimensions per head.
 // FP32 sums: reversed adjacent pairs within 512-token blocks, then block totals.
 // Results round to BF16 once, matching the validated CPU weighted-V contract.
-module attention_weighted_v (
+// DIMENSIONS_PER_ISSUE: independent dimensions per issue, 4 (shipped) or 8
+// (Kyle's performance-attention-eight, d8127d8, ported onto the pipelined core).
+// Each bank keeps the same token order and block merges, so results are identical.
+module attention_weighted_v #(parameter integer DIMENSIONS_PER_ISSUE=4) (
     input logic clk,resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -33,21 +36,32 @@ module attention_weighted_v (
     (* ram_style="distributed" *) logic [127:0] saved_words[0:15];
     logic [127:0] word;
     logic [3:0] beat;
-    localparam integer DIMENSIONS_PER_ISSUE=4;
+    localparam integer GROUPS_PER_WORD=8/DIMENSIONS_PER_ISSUE;
+    localparam integer BANK_DEPTH=128/DIMENSIONS_PER_ISSUE;
+    localparam integer ADDRESS_BITS=$clog2(BANK_DEPTH);
+    initial if (DIMENSIONS_PER_ISSUE!=4 && DIMENSIONS_PER_ISSUE!=8)
+        $fatal(1,"Weighted V supports four or eight independent dimensions per issue");
     logic word_group;
-    logic [4:0] output_group;
-    wire [4:0] element={beat,word_group};
+    logic [ADDRESS_BITS-1:0] output_group;
+    // Written so that at four dimensions every expression folds to the original
+    // (KV260) text: element={beat,word_group}, the word-group toggle and output_group[0].
+    wire [ADDRESS_BITS-1:0] element;
+    if (GROUPS_PER_WORD==2) begin: two_groups
+        assign element={beat,word_group};
+    end else begin: one_group
+        assign element=beat;
+    end
     wire issue=state==ISSUE;
     logic [8:0] valid;
-    logic [4:0] address0,address1,address2,address3,address4,address5,address6,address7,address8;
+    logic [ADDRESS_BITS-1:0] address0,address1,address2,address3,address4,address5,address6,address7,address8;
     logic first;
-    wire [3:0] arithmetic_bad;
-    wire [15:0] rounded_output[0:3];
-    // A bank owns dimensions b, b+4, ... . Token order and block boundaries
-    // are unchanged within each bank; only independent dimensions overlap.
-    for (genvar b=0;b<4;b++) begin: bank
-        (* ram_style="block" *) logic [31:0] accumulators[0:31];
-        (* ram_style="block" *) logic [31:0] totals[0:31];
+    wire [DIMENSIONS_PER_ISSUE-1:0] arithmetic_bad;
+    wire [15:0] rounded_output[0:DIMENSIONS_PER_ISSUE-1];
+    // A bank owns dimensions b, b+DIMENSIONS_PER_ISSUE, ... . Token order and block
+    // boundaries are unchanged within each bank; only independent dimensions overlap.
+    for (genvar b=0;b<DIMENSIONS_PER_ISSUE;b++) begin: bank
+        (* ram_style="block" *) logic [31:0] accumulators[0:BANK_DEPTH-1];
+        (* ram_style="block" *) logic [31:0] totals[0:BANK_DEPTH-1];
         logic [31:0] accumulator_read,total_read,total_operand,previous,previous_delayed,previous_for_add,product;
         fp32_partial_t product_partial,sum_partial;
         fp32_add_ordered_t sum_ordered;
@@ -74,7 +88,7 @@ module attention_weighted_v (
             end
             else begin
                 if (issue) product_partial<=bf16_mul_partial(probability,
-                    word[(word_group*4+b)*16+:16]);
+                    word[(word_group*DIMENSIONS_PER_ISSUE+b)*16+:16]);
                 if (valid[0]) begin
                     product_round<=fp32_prepare_round(product_partial);
                     previous<=first ? 32'd0 : accumulator_read;
@@ -110,7 +124,7 @@ module attention_weighted_v (
     assign p_ready=resetn && state==PROBABILITY;
     assign v_ready=resetn && state==LOAD_V;
     assign out_valid=resetn && state==EMIT;
-    assign out_last=output_group==31;
+    assign out_last=output_group==BANK_DEPTH-1;
     always_ff @(posedge clk) begin
         if (resetn && state==LOAD_V && v_valid && save_token) saved_words[beat]<=v_data;
     end
@@ -162,8 +176,8 @@ module attention_weighted_v (
                 end
                 REPLAY_LOAD: begin word<=saved_words[beat]; word_group<=0; state<=ISSUE; end
                 ISSUE: begin
-                    word_group<=!word_group;
-                    if (word_group) begin
+                    word_group<=GROUPS_PER_WORD==2 ? !word_group : 1'b0;
+                    if (GROUPS_PER_WORD==1 || word_group) begin
                         if (beat==15) state<=DRAIN;
                         else begin beat<=beat+1; state<=replaying ? REPLAY_LOAD : LOAD_V; end
                     end
@@ -183,7 +197,7 @@ module attention_weighted_v (
                 MERGE_NORMALIZE: state<=MERGE_SHIFT;
                 MERGE_SHIFT: state<=MERGE_WRITE;
                 MERGE_WRITE: begin
-                    if (output_group==31) begin
+                    if (output_group==BANK_DEPTH-1) begin
                         output_group<=0;
                         if (token==tokens-1) state<=READ_OUT;
                         else begin token<=token+1; beat<=0; replaying<=0; state<=PROBABILITY; end
@@ -193,13 +207,13 @@ module attention_weighted_v (
                 REGISTER_TOTAL: state<=CONVERT;
                 CONVERT: state<=PACK;
                 PACK: begin
-                    for (integer b=0;b<4;b++)
-                        out_data[(output_group[0]*4+b)*16+:16]<=rounded_output[b];
-                    if (output_group[0]) state<=EMIT;
+                    for (integer b=0;b<DIMENSIONS_PER_ISSUE;b++)
+                        out_data[((GROUPS_PER_WORD==2 ? output_group[0] : 1'b0)*DIMENSIONS_PER_ISSUE+b)*16+:16]<=rounded_output[b];
+                    if (GROUPS_PER_WORD==1 || output_group[0]) state<=EMIT;
                     else begin output_group<=output_group+1; state<=READ_OUT; end
                 end
                 EMIT: if (out_ready) begin
-                    if (output_group==31) begin busy<=0; done<=1; state<=IDLE; end
+                    if (output_group==BANK_DEPTH-1) begin busy<=0; done<=1; state<=IDLE; end
                     else begin output_group<=output_group+1; state<=READ_OUT; end
                 end
                 default: state<=IDLE;

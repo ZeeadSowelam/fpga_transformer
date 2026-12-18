@@ -26,6 +26,8 @@ def main():
                         help='Vector core elements per cycle (bf16_vector_core_wide); needs --mvm-ports 16 or 32')
     parser.add_argument('--prefetch', type=int, default=0, metavar='BEATS',
                         help='Per-lane matvec weight prefetch FIFO depth (power of two); needs --mvm-ports 16 or 32')
+    parser.add_argument('--weighted-dimensions', type=int, choices=(4,8), default=4,
+                        help='Grouped-attention weighted-V dimensions per issue')
     parser.add_argument('--dma', action='store_true', help='Run all real engines against the complete layer trace')
     parser.add_argument('--control', action='store_true', help='Run the real layer through public AXI-Lite control (implies --dma)')
     parser.add_argument('--vivado-bin', type=Path,
@@ -50,6 +52,7 @@ def main():
     if args.prefetch:
         if args.mvm_ports < 8 or args.prefetch & (args.prefetch-1): parser.error('--prefetch needs --mvm-ports 16 or 32 and a power of two')
         out=out.with_name(out.name+f'-pf{args.prefetch}')
+    if args.weighted_dimensions!=4: out=out.with_name(out.name+f'-wv{args.weighted_dimensions}')
     if args.ownership_only: out=out.with_name(out.name+'-ownership')
     out.mkdir(parents=True, exist_ok=True)
     (out / 'results.json').unlink(missing_ok=True)
@@ -106,6 +109,7 @@ def main():
                     ['xelab', top, '-generic_top',f'GROUP_HEADS={args.group_heads}', *(['-generic_top',f'MVM_PORTS={args.mvm_ports}','-generic_top',f'SHARED_QUANT={int(args.shared_quant)}'] if args.control else []),
                      *(['-generic_top',f'VECTOR_LANES={args.vector_lanes}'] if args.vector_lanes!=1 else []),
                      *(['-generic_top',f'WEIGHT_PREFETCH={args.prefetch}'] if args.prefetch else []),
+                     *(['-generic_top',f'WEIGHTED_DIMENSIONS={args.weighted_dimensions}'] if args.weighted_dimensions!=4 else []),
                      *(['-generic_top',f'CHANNEL_BASE_PAGES={fixtures["channels"]["channel_base"]>>12}',
                         '-generic_top',f'CHANNEL_STRIDE_PAGES={fixtures["channels"]["channel_stride"]>>12}'] if args.channel_images else []), '-s', 'layer_sim', '--timescale', '1ns/1ps'],
                     ['xsim', 'layer_sim', '-runall', *(['-testplusarg','OWNERSHIP_ONLY'] if args.ownership_only else []),

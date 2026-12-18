@@ -19,6 +19,8 @@ from tools.qk_contract import qk_sum
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--generate-only',action='store_true',help='Generate checked fixtures without running XSim')
+    parser.add_argument('--weighted-dimensions',type=int,choices=(4,8),default=4)
+    parser.add_argument('--output',type=Path,default=ROOT/'build/attention_head_sim')
     parser.add_argument('--vivado-bin',type=Path,default=Path(os.environ.get('VIVADO_BIN','/tools/Xilinx/2025.2/Vivado/bin')))
     args=parser.parse_args(); torch.set_num_threads(1)
     rng=np.random.default_rng(201284096); cases=[]
@@ -79,7 +81,7 @@ def main():
         k=bf16_bits(rng.normal(size=(n,128)))
         v=bf16_bits(rng.normal(size=(n,128)))
         cases.append((q,k,v,n-1,0,'synthetic',None,None))
-    out=ROOT/'build/attention_head_sim'; out.mkdir(parents=True,exist_ok=True)
+    out=args.output.resolve(); out.mkdir(parents=True,exist_ok=True)
     records=[]; tokens=0; checkpoint_mismatches=0
     def packed(bits):return ''.join(f'{sum(int(v)<<(16*j) for j,v in enumerate(row)):032x}\n' for row in bits.reshape(-1,8))
     with (out/'commands.hex').open('w') as cf,(out/'q.hex').open('w') as qfile,\
@@ -131,7 +133,8 @@ def main():
              'rtl/fp32_divide.sv','rtl/bf16_attention_score.sv','rtl/attention_qk_engine.sv','rtl/softmax_row_engine.sv',
              'rtl/attention_probability_engine.sv','rtl/attention_weighted_v.sv','rtl/attention_head_engine.sv','tests/attention_head_tb.sv']
     for command in [
-        ['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_head_tb','-s','attention_head_sim'],
+        ['xvlog','--sv',*[str(ROOT/p) for p in sources]],
+        ['xelab','attention_head_tb','-generic_top',f'WEIGHTED_DIMENSIONS={args.weighted_dimensions}','-s','attention_head_sim'],
         ['xsim','attention_head_sim','-runall','-testplusarg',f'CASES={len(cases)}','-testplusarg',f'TOKENS={tokens}'],
     ]:
         result=subprocess.run([str(args.vivado_bin/command[0]),*command[1:]],cwd=out,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
@@ -142,12 +145,12 @@ def main():
     phases=[json.loads(line) for line in phase_path.read_text().splitlines()]
     if len(phases)!=len(records) or any(
         p['case']!=i or p['tokens']!=r['tokens'] or p['position']!=r['position'] or
-        p['weighted_dimensions_per_issue'] not in (1,2,4,8) or
+        p['weighted_dimensions_per_issue'] != args.weighted_dimensions or
         p['weighted_issue_cycles']*p['weighted_dimensions_per_issue']!=128*r['tokens'] or
         not 0<p['last_score_cycle']<p['first_probability_cycle']<p['observed_cycles']
         for i,(p,r) in enumerate(zip(phases,records))):
         raise ValueError('Attention phase profile does not match completed fixtures')
-    record=dict(captured_sources=captured_sources,passed=True,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
+    record=dict(captured_sources=captured_sources,passed=True,weighted_dimensions=args.weighted_dimensions,commands=len(cases),probabilities=tokens,output_elements=len(cases)*128,
                 phase_profile_sha256=sha256(phase_path),
                 phase_profile_scope='Simulation active-driver window with randomized stream stalls; overlapping counters, not physical DDR or full-model utilization',
                 checkpoint_mismatches=checkpoint_mismatches,records=records,reference_sha256=sha256(source),

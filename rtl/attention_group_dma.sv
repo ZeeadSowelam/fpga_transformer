@@ -2,7 +2,7 @@
 // Reserved DDR contiguous query group + shared K/V -> grouped attention -> DDR.
 // One reader serializes Q, K, then V. V waits for its first probability so
 // blocked value traffic cannot prevent the key reads needed by softmax.
-module attention_group_dma #(parameter integer HEADS=2) (
+module attention_group_dma #(parameter integer HEADS=2, WEIGHTED_DIMENSIONS=4) (
     input logic clk,resetn,
     input logic cmd_valid,cmd_single,
     output logic cmd_ready,
@@ -80,7 +80,7 @@ module attention_group_dma #(parameter integer HEADS=2) (
     assign cmd_ready=resetn && state==IDLE;
     assign rd_take=state==Q_READ ? core_q_ready : state==K_READ ? core_k_ready :
                    state==V_READ && core_v_ready;
-    attention_group_head #(.HEADS(HEADS)) core (
+    attention_group_head #(.HEADS(HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS)) core (
         .clk(clk),.resetn(resetn),.cmd_single(single_mode),.cmd_valid(start_fire),.cmd_ready(core_ready),
         .cmd_tokens(tokens),.cmd_position(position),
         .ack(ack || state==PREPARE || state==VALIDATE || state==CHECK),

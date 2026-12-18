@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Complete grouped attention: one K/V stream, exact per-query softmax and V.
 // Softmax is time-shared; synchronous score/probability banks retain each head.
-module attention_group_head #(parameter integer HEADS=2) (
+module attention_group_head #(parameter integer HEADS=2, WEIGHTED_DIMENSIONS=4) (
     input logic clk,resetn,cmd_valid,cmd_single,
     output logic cmd_ready,
     input logic [12:0] cmd_tokens,cmd_position,
@@ -59,7 +59,7 @@ module attention_group_head #(parameter integer HEADS=2) (
         .in_score(score_q[sm_head]),.in_valid(state==SM_SEND),.in_last(read_index==tokens-1),.in_ready(sm_in_ready),
         .out_probability(sm_probability),.out_valid(sm_out_valid),.out_last(sm_out_last),.out_ready(state==SM_WAIT)
     );
-    attention_group_v #(.HEADS(HEADS)) values (
+    attention_group_v #(.HEADS(HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS)) values (
         .clk(clk),.resetn(resetn),.cmd_single(single_mode),.cmd_valid(state==V_START),.cmd_ready(v_cmd_ready),.cmd_tokens(tokens),
         .ack(1'b0),.busy(),.done(v_done),.errors(v_errors),
         .p_data(v_probability),.p_valid(v_p_valid),.p_last(v_p_last),.p_ready(v_p_ready),

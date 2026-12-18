@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Token-major probability inputs, shared V stream, head-major output vectors.
 // Each head retains the accepted FP32 pair/block accumulation order.
-module attention_group_v #(parameter integer HEADS=2) (
+module attention_group_v #(parameter integer HEADS=2, WEIGHTED_DIMENSIONS=4) (
     input logic clk, resetn, cmd_valid, cmd_single,
     output logic cmd_ready,
     input logic [12:0] cmd_tokens,
@@ -42,7 +42,7 @@ module attention_group_v #(parameter integer HEADS=2) (
         for(integer h=0;h<HEADS;h++) if(h<active_heads) combined_errors|=child_errors[h];
     end
     for(genvar h=0;h<HEADS;h++) begin: head
-        attention_weighted_v values (
+        attention_weighted_v #(.DIMENSIONS_PER_ISSUE(WEIGHTED_DIMENSIONS)) values (
             .clk(clk),.resetn(resetn),.cmd_valid(launch && (&child_ready) && active_mask[h]),.cmd_ready(child_ready[h]),
             .cmd_tokens(tokens),.ack(1'b0),.busy(),.done(child_done[h]),.errors(child_errors[h]),
             .p_data(p_data),.p_valid(busy && !launch && p_valid && p_token<tokens && p_head==h),

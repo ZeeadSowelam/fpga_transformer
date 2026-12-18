@@ -6,7 +6,8 @@
 // xsim corrupts a single array above 2^27 beats (2 GB), so a 4 GB memory needs it.
 module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUANT=0,
                        ADDRESS_BITS=27, BANK_BITS=0, CHANNEL_BASE_PAGES=0, CHANNEL_STRIDE_PAGES=0,
-                       VECTOR_LANES=1, HEAD_INT8=0, WEIGHT_PREFETCH=0);
+                       VECTOR_LANES=1, HEAD_INT8=0, WEIGHT_PREFETCH=0,
+                       WEIGHTED_DIMENSIONS=4);
     logic clk=0; always #5 clk=~clk;
     logic resetn=0,cmd_valid=0,cmd_ready,cmd_clear=0,ack=0,busy,done,faulted;
     logic [5:0] cmd_layer=0,errors;
@@ -204,6 +205,7 @@ module full_token_tb #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUAN
     bitnet_control #(.GROUP_HEADS(GROUP_HEADS),.MVM_PORTS(MVM_PORTS),.SHARED_QUANT(SHARED_QUANT),
                      .CHANNEL_BASE(CHANNEL_BASE),.CHANNEL_STRIDE(CHANNEL_STRIDE),
                      .VECTOR_LANES(VECTOR_LANES),.HEAD_INT8(HEAD_INT8),.WEIGHT_PREFETCH(WEIGHT_PREFETCH),
+                     .WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS),
                      .MUL_STYLE(CHANNEL_STRIDE != 0 ? "lut" : "dsp")) dut (
         .clk(clk),
         .resetn(resetn),

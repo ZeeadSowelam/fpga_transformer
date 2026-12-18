@@ -14,6 +14,7 @@ from tools.weighted_v_contract import weighted_sum
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reference-root',type=Path,required=True)
+    parser.add_argument('--weighted-dimensions',type=int,choices=(4,8),default=4)
     args=parser.parse_args();reference=args.reference_root/'build/reference/layer0_norm'
     receipt=json.loads((reference/'results.json').read_text())
     if not receipt['passed'] or sha256(reference/'layer_vectors.npz')!=receipt['vectors_sha256']:raise ValueError('Stale reference')
@@ -39,7 +40,7 @@ def main():
             for first in range(kv*4,kv*4+4,group):
                 for pos in (0,4):
                     cases.append((real_p[first:first+group,pos],real_v[kv],0,'checkpoint',real_y[pos,first:first+group]))
-        out=ROOT/f'build/grouped-v-{group}';out.mkdir(parents=True,exist_ok=True);(out/'results.json').unlink(missing_ok=True);meta=[]
+        out=ROOT/'build'/(f'grouped-v-{group}'+('-wv8' if args.weighted_dimensions==8 else ''));out.mkdir(parents=True,exist_ok=True);(out/'results.json').unlink(missing_ok=True);meta=[]
         with (out/'vectors.txt').open('w') as f:
             f.write(f'{len(cases)}\n')
             for probabilities,values,flags,kind,oracle in cases:
@@ -55,7 +56,7 @@ def main():
                     for beat in data.reshape(-1,8):f.write(f'{int.from_bytes(beat.astype("<u2").tobytes(),"little"):032x}\n')
                 meta.append(dict(tokens=len(values),kind=kind,errors=errors))
         fixture_hash=sha256(out/'vectors.txt');logs=[]
-        for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_group_v_tb','-generic_top',f'HEADS={group}','-s','group_sim'],['xsim','group_sim','-runall']]:
+        for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_group_v_tb','-generic_top',f'HEADS={group}','-generic_top',f'WEIGHTED_DIMENSIONS={args.weighted_dimensions}','-s','group_sim'],['xsim','group_sim','-runall']]:
             result=subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0],*command[1:]],cwd=out,capture_output=True,text=True)
             log=result.stdout+result.stderr;logs.append(log);print(log,end='',flush=True);(out/'run.log').write_text(''.join(logs))
             if result.returncode or 'Fatal:' in log or 'FATAL' in log:raise RuntimeError(f'{command[0]} failed')

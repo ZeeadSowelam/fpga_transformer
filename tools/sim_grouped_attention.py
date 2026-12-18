@@ -18,6 +18,9 @@ from tools.qk_contract import qk_sum
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reference-root',type=Path)
+    parser.add_argument('--weighted-dimensions',type=int,choices=(4,8),default=4)
+    parser.add_argument('--groups',default='2,4',help='Comma-separated group sizes to run')
+    parser.add_argument('--tokens',default='',help='Extra synthetic cases at these comma-separated token counts (decode at a given context)')
     parser.add_argument('--quick',action='store_true',help='Bound synthetic fixtures to 32 tokens, without model trace')
     args=parser.parse_args()
     if not args.quick:
@@ -32,12 +35,15 @@ def main():
     sources=['rtl/'+s+'.sv' for s in ['bitnet_float_pkg','bitnet_fp32_pkg','fp32_fma','fp32_exp_negative','fp32_divide','softmax_row_engine','attention_qk_engine','attention_group_qk','attention_weighted_v','attention_group_v','attention_group_head']]+['tests/attention_group_head_tb.sv']
     tracked=sources+['tools/sim_grouped_attention.py','tools/qk_contract.py','tools/weighted_v_contract.py','tools/softmax_contract.py','tools/exp_approximation.py','tools/sleef_exp_contract.py','tools/numerical.py','tools/attention_reference.py']
     hashes={p:sha256(ROOT/p) for p in tracked}
-    for group in (2,4):
+    for group in map(int,args.groups.split(',')):
         rng=np.random.default_rng(242042);cases=[]
         for n in ((1,2,3,5,17,31,32) if args.quick else (1,2,3,5,17,128,511,512,513,4096)):
             q=bf16_bits(rng.normal(size=(group,128)).astype(np.float32));k=bf16_bits(rng.normal(size=(n,128)).astype(np.float32));v=bf16_bits(rng.normal(size=(n,128)).astype(np.float32))
             cases.append((q,k,v,n-1,0,'synthetic',None,None))
             if n in ((17,32) if args.quick else (17,4096)):cases.append((q,k,v,0,0,'causal',None,None))
+        for n in map(int,filter(None,args.tokens.split(','))):
+            q=bf16_bits(rng.normal(size=(group,128)).astype(np.float32));k=bf16_bits(rng.normal(size=(n,128)).astype(np.float32));v=bf16_bits(rng.normal(size=(n,128)).astype(np.float32))
+            cases.append((q,k,v,n-1,0,'synthetic',None,None))
         for flag in (1,2,3):cases.append((np.full((group,128),0x3f80,dtype=np.uint16),np.full((5,128),0x3f80,dtype=np.uint16),np.full((5,128),0x3f80,dtype=np.uint16),4,flag,'marker',None,None))
         for operand in ('q','k','v'):
             q=np.full((group,128),0x3f80,dtype=np.uint16);k=np.full((2,128),0x3f80,dtype=np.uint16);v=k.copy()
@@ -49,7 +55,7 @@ def main():
             for kv in range(5):
                 for first in range(kv*4,kv*4+4,group):
                     for pos in (0,4):cases.append((rq[first:first+group,pos],rk[kv],rv[kv],pos,0,'checkpoint',rp[first:first+group,pos],ry[pos,first:first+group]))
-        out=ROOT/f'build/grouped-attention-{group}';out.mkdir(parents=True,exist_ok=True);(out/'results.json').unlink(missing_ok=True);meta=[]
+        out=ROOT/'build'/(f'grouped-attention-{group}'+('-wv8' if args.weighted_dimensions==8 else ''));out.mkdir(parents=True,exist_ok=True);(out/'results.json').unlink(missing_ok=True);meta=[]
         with (out/'vectors.txt').open('w') as f:
             f.write(f'{len(cases)}\n')
             for q,k,v,pos,flags,kind,expected_p,expected_y in cases:
@@ -74,7 +80,7 @@ def main():
                 for beat in outputs.reshape(-1,8):f.write(f'{int.from_bytes(beat.astype("<u2").tobytes(),"little"):032x}\n')
                 meta.append(dict(tokens=len(k),position=pos,kind=kind,errors=errors))
         fixture_hash=sha256(out/'vectors.txt');logs=[]
-        for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_group_head_tb','-generic_top',f'HEADS={group}','-s','group_sim'],['xsim','group_sim','-runall']]:
+        for command in [['xvlog','--sv',*[str(ROOT/p) for p in sources]],['xelab','attention_group_head_tb','-generic_top',f'HEADS={group}','-generic_top',f'WEIGHTED_DIMENSIONS={args.weighted_dimensions}','-s','group_sim'],['xsim','group_sim','-runall']]:
             result=subprocess.run(['/tools/Xilinx/2025.2/Vivado/bin/'+command[0],*command[1:]],cwd=out,capture_output=True,text=True)
             log=result.stdout+result.stderr;logs.append(log);print(log,end='',flush=True);(out/'run.log').write_text(''.join(logs))
             if result.returncode or 'Fatal:' in log or 'FATAL' in log:raise RuntimeError(f'{command[0]} failed')

@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module attention_group_dma_tb #(parameter integer HEADS=2);
+module attention_group_dma_tb #(parameter integer HEADS=2, WEIGHTED_DIMENSIONS=4);
     integer active_heads=HEADS;
     logic cmd_single=0;
     logic clk=0;
@@ -42,7 +42,7 @@ module attention_group_dma_tb #(parameter integer HEADS=2);
     logic [1:0] fault=0;
 
 
-    attention_group_dma #(.HEADS(HEADS)) dut(.*);
+    attention_group_dma #(.HEADS(HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS)) dut(.*);
     axi_test_memory #(.ADDRESS_BITS(19)) mem(.clk(clk),.resetn(resetn),.fault(fault),.araddr(m_axi_araddr),.arlen(m_axi_arlen),.arsize(m_axi_arsize),.arburst(m_axi_arburst),.arid(m_axi_arid),.arcache(m_axi_arcache),.arprot(m_axi_arprot),.arlock(m_axi_arlock),.arqos(m_axi_arqos),.arvalid(m_axi_arvalid),.arready(m_axi_arready),.rdata(m_axi_rdata),.rresp(m_axi_rresp),.rid(m_axi_rid),.rlast(m_axi_rlast),.rvalid(m_axi_rvalid),.rready(m_axi_rready),.awaddr(m_axi_awaddr),.awlen(m_axi_awlen),.awsize(m_axi_awsize),.awburst(m_axi_awburst),.awid(m_axi_awid),.awcache(m_axi_awcache),.awprot(m_axi_awprot),.awlock(m_axi_awlock),.awqos(m_axi_awqos),.awvalid(m_axi_awvalid),.awready(m_axi_awready),.wdata(m_axi_wdata),.wstrb(m_axi_wstrb),.wlast(m_axi_wlast),.wvalid(m_axi_wvalid),.wready(m_axi_wready),.bresp(m_axi_bresp),.bid(m_axi_bid),.bvalid(m_axi_bvalid),.bready(m_axi_bready));
     localparam integer MASK=(1<<19)-1;
     localparam logic [39:0] Q=40'h800000ff0,K=40'h80010fff0,V=40'h80030fff0,Y=40'h800500ff0;
