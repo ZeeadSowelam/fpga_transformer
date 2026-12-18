@@ -230,7 +230,9 @@ off (`rvalid && !rready`, i.e. compute-bound), +0xc cycles with a read outstandi
 beat (memory-bound), +0x10 AR stalls. `0x0920 + 0x20*port` is the KV260 block and only
 covers ports 0-3. `demo.sh`'s `report_banked_reads` uses it for all 16 lanes, so it shows
 port 0 again as lane 7, lanes 8-15 as ports 1-8, zeros for lanes 4-6, and never shows
-ports 9-15. `boards/u55c/demo-lane-counters.patch` fixes it and adds the held/wait sums.
+ports 9-15. This branch carries `demo.sh` (from upstream/u55c-demo) with that fixed, the
+held/wait sums printed, a 225 MHz nominal clock accepted, and `BITNET_XCLBIN=<path>` to
+run a locally linked image instead of the pinned one.
 Port 0 legitimately reads 83,520 beats per token more than the others: the shared
 quantizer loads each projection's activation over lane 0 (30 x (6 x 320 + 864) beats).
 
