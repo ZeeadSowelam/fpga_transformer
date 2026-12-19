@@ -2,7 +2,12 @@
 // One Q head reused across 1..4096 contiguous cached K heads. Each head has
 // 128 BF16 elements, transported in sixteen 128-bit beats. Output scores are
 // scalar BF16, ready for the softmax row buffer. Position applies causal masking.
-module attention_qk_engine (
+module attention_qk_engine #(
+    // 1: hold the query in a 16 x 128-bit distributed RAM read by beat, like the K
+    // buffer, instead of a 2048-bit register behind a 128-way element mux. Same
+    // values on the same cycles; it only takes routing pressure off the U55C build.
+    parameter integer QUERY_LUTRAM = 0
+) (
     input logic clk, resetn,
     input logic cmd_valid,
     output logic cmd_ready,
@@ -37,7 +42,15 @@ module attention_qk_engine (
     logic [6:0] element;
     logic [2:0] load_lane,issue_lane,emit_lane,batch_count;
     wire [6:0] operand_element={element[6:1],~element[0]};
-    wire [15:0] query_element=query[operand_element*16+:16];
+    wire [15:0] query_element;
+    if (QUERY_LUTRAM != 0) begin: query_ram
+        (* ram_style = "distributed" *) logic [127:0] query_words [0:15];
+        always_ff @(posedge clk) if (resetn && q_capture_valid) query_words[q_capture_beat]<=q_capture_data;
+        wire [127:0] query_beat=query_words[operand_element[6:3]];
+        assign query_element=query_beat[operand_element[2:0]*16+:16];
+    end else begin: query_register
+        assign query_element=query[operand_element*16+:16];
+    end
     wire [127:0] key_beat=key_words[{issue_lane,operand_element[6:3]}];
     wire [15:0] key_element=issue_lane>=batch_count ? 16'd0 : key_beat[operand_element[2:0]*16+:16];
     logic [10:0] valid;
@@ -82,7 +95,7 @@ module attention_qk_engine (
                 q_capture_data<=q_data;
                 q_capture_beat<=beat;
             end
-            if (q_capture_valid) query[q_capture_beat*128+:128]<=q_capture_data;
+            if (QUERY_LUTRAM == 0 && q_capture_valid) query[q_capture_beat*128+:128]<=q_capture_data;
             valid<={valid[9:0],state==ISSUE};
             lane[0]<=issue_lane;
             for (integer i=1;i<11;i++) lane[i]<=lane[i-1];

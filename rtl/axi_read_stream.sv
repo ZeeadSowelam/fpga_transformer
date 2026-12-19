@@ -10,8 +10,9 @@ module axi_read_stream #(
     // drives rready from its own count, so neither the consumer's ready nor its
     // distance reaches the AXI channel or the beat counters. Full throughput, one
     // cycle more latency; busy/done wait until the buffer drains. On by default
-    // for the U55C build (BITNET_CHANNEL_PORTS), off (unchanged) for KV260.
-`ifdef BITNET_CHANNEL_PORTS
+    // only with BITNET_CHANNEL_READ_SKID (a 225+ MHz U55C option; the kernel does not
+    // set it), off (unchanged) otherwise.
+`ifdef BITNET_CHANNEL_READ_SKID
     parameter integer OUT_SKID = 1
 `else
     parameter integer OUT_SKID = 0

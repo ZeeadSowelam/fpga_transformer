@@ -21,21 +21,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'boards/u55c/vitis'
 CHANNELS = 16
-# VECTOR_LANES: vector core elements per cycle (bf16_vector_core_wide). WEIGHT_PREFETCH:
-# per-lane matvec weight FIFO in beats (2 URAM per lane). HEAD_INT8 stays 0: the exact
-# two-pass int8 head adds ~75-87k LUT, which SLR0 cannot take at 200 MHz.
-# WEIGHTED_DIMENSIONS: grouped-attention weighted-V dimensions per issue (8: +6.7k LUT,
-# +8 BRAM; closes 225 MHz post-route in SLR0).
+# The whole kernel sits in SLR0 beside the shell and the HBM interconnect, and that is
+# what limits it: Kyle's kernel routed at 85.2% of SLR0 LUTs, 559af42 (+vector core,
+# +prefetch) failed routing by 2 overlaps in the QK query and an LM-head lane.
+# VECTOR_LANES: vector core elements per cycle (bf16_vector_core_wide).
+# WEIGHT_PREFETCH stays 0: card counters show HBM already feeds the lanes ~0.98 beats per
+# cycle, so the 2-URAM-per-lane FIFO buys nothing on hardware. HEAD_INT8 stays 0 (~75-87k
+# LUT). WEIGHTED_DIMENSIONS=8 (+6.7k LUT in attention) is left out for routing room.
+# QK_QUERY_LUTRAM: the QK query in distributed RAM, the block that failed to route twice.
 GENERICS = dict(GROUP_HEADS=2, MVM_PORTS=CHANNELS, SHARED_QUANT=1,
-                VECTOR_LANES=4, WEIGHT_PREFETCH=4096, HEAD_INT8=0, WEIGHTED_DIMENSIONS=8)
+                VECTOR_LANES=4, WEIGHT_PREFETCH=0, HEAD_INT8=0, QK_QUERY_LUTRAM=1)
 BOARD = json.loads((OUT.parent / 'memory.json').read_text())
 FIRST_WEIGHT_BANK = 3
 CHANNEL_STRIDE = BOARD['pseudo_channel_bytes']
 CHANNEL_BASE = BOARD['hbm_base'] + FIRST_WEIGHT_BANK * CHANNEL_STRIDE
 MUL_STYLE = 'lut'
-# Register every AXI channel of every master at the kernel boundary (axi_master_slice):
-# the HBM interconnect runs on the kernel clock and sits far from the engines.
-BOUNDARY_SLICES = True
+# Register every AXI channel of every master at the kernel boundary (axi_master_slice).
+# Off: ~9k LUT at the HBM edge, and Kyle's 200 MHz build met timing without them.
+BOUNDARY_SLICES = False
 KERNEL = 'bitnet_u55c'
 # (field, width, direction from the master)
 FIELDS = [('araddr', 40, 'o'), ('arlen', 8, 'o'), ('arsize', 3, 'o'), ('arburst', 2, 'o'), ('arid', 6, 'o'),

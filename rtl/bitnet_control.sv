@@ -21,6 +21,8 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
     parameter logic [39:0] CHANNEL_BASE=0, CHANNEL_STRIDE=0,
     // Weighted-V dimensions per issue in grouped attention: 4 (shipped) or 8 (see attention_weighted_v).
     parameter integer WEIGHTED_DIMENSIONS=4,
+    // 1: grouped-attention QK heads keep the query in distributed RAM (attention_qk_engine).
+    parameter integer QK_QUERY_LUTRAM=0,
     // Number of ch_axi masters: MVM_PORTS when it is 8 or more, else one unused stub.
     localparam integer CHANNELS=MVM_PORTS>=8 ? MVM_PORTS : 1) (
     input logic clk,
@@ -777,7 +779,7 @@ module bitnet_control #(parameter integer GROUP_HEADS=1, MVM_PORTS=2, SHARED_QUA
         .m_axi_bready(ae_axi_bready)
     );
     end else begin: grouped_attention
-    attention_group_dma #(.HEADS(GROUP_HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS)) attention (
+    attention_group_dma #(.HEADS(GROUP_HEADS),.WEIGHTED_DIMENSIONS(WEIGHTED_DIMENSIONS),.QUERY_LUTRAM(QK_QUERY_LUTRAM)) attention (
         .cmd_single(!lc_busy),
         .clk(clk),.resetn(resetn),.cmd_valid(lc_busy ? lc_attn_cmd_valid : (attn_start && !hc_busy && !gc_owned && !wide_mvm)),.cmd_ready(attn_ready),
         .cmd_tokens(lc_busy ? lc_attn_tokens : attn_tokens[12:0]),.cmd_position(lc_busy ? lc_attn_position : attn_position[12:0]),

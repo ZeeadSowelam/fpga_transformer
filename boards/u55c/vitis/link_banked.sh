@@ -41,11 +41,14 @@ if [[ $mode == xo ]]; then exit 0; fi
 
 platforminfo -p "$platform" > platforminfo.log
 unzip -q "$(dirname "$platform")/hw/hw.xsa" 'iprepo/ipdefs/other_ipdefs/*'
+# AlternateCLBRouting: 559af42 stalled at 1-2 overlaps inside dense CLB logic. Set
+# U55C_PLACE_DIRECTIVE (e.g. AltSpreadLogic_high) only if placement itself congests.
 v++ -l -t hw --platform "$platform" --config "$scripts/connectivity.cfg" \
     --vivado.synth.jobs "${U55C_SYNTH_JOBS:-2}" --vivado.impl.jobs 1 \
     --remote_ip_cache "$build/ip-cache" \
     --vivado.prop "run.impl_1.STEPS.OPT_DESIGN.TCL.PRE=$scripts/u55c_kernel_clock.tcl" \
-    --vivado.prop run.impl_1.STEPS.PHYS_OPT_DESIGN.ARGS.DIRECTIVE=AggressiveExplore \
+    --vivado.prop run.impl_1.STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE=${U55C_ROUTE_DIRECTIVE:-AlternateCLBRouting} \
+    ${U55C_PLACE_DIRECTIVE:+--vivado.prop run.impl_1.STEPS.PLACE_DESIGN.ARGS.DIRECTIVE=$U55C_PLACE_DIRECTIVE} \
     --vivado.prop run.impl_1.STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED=true \
     --vivado.prop run.impl_1.STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE=AggressiveExplore \
     --user_ip_repo_paths "$work/iprepo/ipdefs/other_ipdefs" \

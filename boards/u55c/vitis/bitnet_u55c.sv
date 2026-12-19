@@ -730,386 +730,606 @@ module bitnet_u55c (
     logic [5:0] ch_bid [16];
     logic ch_bvalid [16];
     logic ch_bready [16];
+    assign m_axi_ch00_araddr={24'd0,ch_araddr[0]};
+    assign m_axi_ch00_arlen=ch_arlen[0];
+    assign m_axi_ch00_arsize=ch_arsize[0];
+    assign m_axi_ch00_arburst=ch_arburst[0];
+    assign m_axi_ch00_arid=ch_arid[0];
+    assign m_axi_ch00_arcache=ch_arcache[0];
+    assign m_axi_ch00_arprot=ch_arprot[0];
+    assign m_axi_ch00_arlock=ch_arlock[0];
+    assign m_axi_ch00_arqos=ch_arqos[0];
+    assign m_axi_ch00_arvalid=ch_arvalid[0];
+    assign ch_arready[0]=m_axi_ch00_arready;
+    assign ch_rdata[0]=m_axi_ch00_rdata;
+    assign ch_rresp[0]=m_axi_ch00_rresp;
+    assign ch_rid[0]=m_axi_ch00_rid;
+    assign ch_rlast[0]=m_axi_ch00_rlast;
+    assign ch_rvalid[0]=m_axi_ch00_rvalid;
+    assign m_axi_ch00_rready=ch_rready[0];
+    assign m_axi_ch00_awaddr={24'd0,ch_awaddr[0]};
+    assign m_axi_ch00_awlen=ch_awlen[0];
+    assign m_axi_ch00_awsize=ch_awsize[0];
+    assign m_axi_ch00_awburst=ch_awburst[0];
+    assign m_axi_ch00_awid=ch_awid[0];
+    assign m_axi_ch00_awcache=ch_awcache[0];
+    assign m_axi_ch00_awprot=ch_awprot[0];
+    assign m_axi_ch00_awlock=ch_awlock[0];
+    assign m_axi_ch00_awqos=ch_awqos[0];
+    assign m_axi_ch00_awvalid=ch_awvalid[0];
+    assign ch_awready[0]=m_axi_ch00_awready;
+    assign m_axi_ch00_wdata=ch_wdata[0];
+    assign m_axi_ch00_wstrb=ch_wstrb[0];
+    assign m_axi_ch00_wlast=ch_wlast[0];
+    assign m_axi_ch00_wvalid=ch_wvalid[0];
+    assign ch_wready[0]=m_axi_ch00_wready;
+    assign ch_bresp[0]=m_axi_ch00_bresp;
+    assign ch_bid[0]=m_axi_ch00_bid;
+    assign ch_bvalid[0]=m_axi_ch00_bvalid;
+    assign m_axi_ch00_bready=ch_bready[0];
+    assign m_axi_ch01_araddr={24'd0,ch_araddr[1]};
+    assign m_axi_ch01_arlen=ch_arlen[1];
+    assign m_axi_ch01_arsize=ch_arsize[1];
+    assign m_axi_ch01_arburst=ch_arburst[1];
+    assign m_axi_ch01_arid=ch_arid[1];
+    assign m_axi_ch01_arcache=ch_arcache[1];
+    assign m_axi_ch01_arprot=ch_arprot[1];
+    assign m_axi_ch01_arlock=ch_arlock[1];
+    assign m_axi_ch01_arqos=ch_arqos[1];
+    assign m_axi_ch01_arvalid=ch_arvalid[1];
+    assign ch_arready[1]=m_axi_ch01_arready;
+    assign ch_rdata[1]=m_axi_ch01_rdata;
+    assign ch_rresp[1]=m_axi_ch01_rresp;
+    assign ch_rid[1]=m_axi_ch01_rid;
+    assign ch_rlast[1]=m_axi_ch01_rlast;
+    assign ch_rvalid[1]=m_axi_ch01_rvalid;
+    assign m_axi_ch01_rready=ch_rready[1];
+    assign m_axi_ch01_awaddr={24'd0,ch_awaddr[1]};
+    assign m_axi_ch01_awlen=ch_awlen[1];
+    assign m_axi_ch01_awsize=ch_awsize[1];
+    assign m_axi_ch01_awburst=ch_awburst[1];
+    assign m_axi_ch01_awid=ch_awid[1];
+    assign m_axi_ch01_awcache=ch_awcache[1];
+    assign m_axi_ch01_awprot=ch_awprot[1];
+    assign m_axi_ch01_awlock=ch_awlock[1];
+    assign m_axi_ch01_awqos=ch_awqos[1];
+    assign m_axi_ch01_awvalid=ch_awvalid[1];
+    assign ch_awready[1]=m_axi_ch01_awready;
+    assign m_axi_ch01_wdata=ch_wdata[1];
+    assign m_axi_ch01_wstrb=ch_wstrb[1];
+    assign m_axi_ch01_wlast=ch_wlast[1];
+    assign m_axi_ch01_wvalid=ch_wvalid[1];
+    assign ch_wready[1]=m_axi_ch01_wready;
+    assign ch_bresp[1]=m_axi_ch01_bresp;
+    assign ch_bid[1]=m_axi_ch01_bid;
+    assign ch_bvalid[1]=m_axi_ch01_bvalid;
+    assign m_axi_ch01_bready=ch_bready[1];
+    assign m_axi_ch02_araddr={24'd0,ch_araddr[2]};
+    assign m_axi_ch02_arlen=ch_arlen[2];
+    assign m_axi_ch02_arsize=ch_arsize[2];
+    assign m_axi_ch02_arburst=ch_arburst[2];
+    assign m_axi_ch02_arid=ch_arid[2];
+    assign m_axi_ch02_arcache=ch_arcache[2];
+    assign m_axi_ch02_arprot=ch_arprot[2];
+    assign m_axi_ch02_arlock=ch_arlock[2];
+    assign m_axi_ch02_arqos=ch_arqos[2];
+    assign m_axi_ch02_arvalid=ch_arvalid[2];
+    assign ch_arready[2]=m_axi_ch02_arready;
+    assign ch_rdata[2]=m_axi_ch02_rdata;
+    assign ch_rresp[2]=m_axi_ch02_rresp;
+    assign ch_rid[2]=m_axi_ch02_rid;
+    assign ch_rlast[2]=m_axi_ch02_rlast;
+    assign ch_rvalid[2]=m_axi_ch02_rvalid;
+    assign m_axi_ch02_rready=ch_rready[2];
+    assign m_axi_ch02_awaddr={24'd0,ch_awaddr[2]};
+    assign m_axi_ch02_awlen=ch_awlen[2];
+    assign m_axi_ch02_awsize=ch_awsize[2];
+    assign m_axi_ch02_awburst=ch_awburst[2];
+    assign m_axi_ch02_awid=ch_awid[2];
+    assign m_axi_ch02_awcache=ch_awcache[2];
+    assign m_axi_ch02_awprot=ch_awprot[2];
+    assign m_axi_ch02_awlock=ch_awlock[2];
+    assign m_axi_ch02_awqos=ch_awqos[2];
+    assign m_axi_ch02_awvalid=ch_awvalid[2];
+    assign ch_awready[2]=m_axi_ch02_awready;
+    assign m_axi_ch02_wdata=ch_wdata[2];
+    assign m_axi_ch02_wstrb=ch_wstrb[2];
+    assign m_axi_ch02_wlast=ch_wlast[2];
+    assign m_axi_ch02_wvalid=ch_wvalid[2];
+    assign ch_wready[2]=m_axi_ch02_wready;
+    assign ch_bresp[2]=m_axi_ch02_bresp;
+    assign ch_bid[2]=m_axi_ch02_bid;
+    assign ch_bvalid[2]=m_axi_ch02_bvalid;
+    assign m_axi_ch02_bready=ch_bready[2];
+    assign m_axi_ch03_araddr={24'd0,ch_araddr[3]};
+    assign m_axi_ch03_arlen=ch_arlen[3];
+    assign m_axi_ch03_arsize=ch_arsize[3];
+    assign m_axi_ch03_arburst=ch_arburst[3];
+    assign m_axi_ch03_arid=ch_arid[3];
+    assign m_axi_ch03_arcache=ch_arcache[3];
+    assign m_axi_ch03_arprot=ch_arprot[3];
+    assign m_axi_ch03_arlock=ch_arlock[3];
+    assign m_axi_ch03_arqos=ch_arqos[3];
+    assign m_axi_ch03_arvalid=ch_arvalid[3];
+    assign ch_arready[3]=m_axi_ch03_arready;
+    assign ch_rdata[3]=m_axi_ch03_rdata;
+    assign ch_rresp[3]=m_axi_ch03_rresp;
+    assign ch_rid[3]=m_axi_ch03_rid;
+    assign ch_rlast[3]=m_axi_ch03_rlast;
+    assign ch_rvalid[3]=m_axi_ch03_rvalid;
+    assign m_axi_ch03_rready=ch_rready[3];
+    assign m_axi_ch03_awaddr={24'd0,ch_awaddr[3]};
+    assign m_axi_ch03_awlen=ch_awlen[3];
+    assign m_axi_ch03_awsize=ch_awsize[3];
+    assign m_axi_ch03_awburst=ch_awburst[3];
+    assign m_axi_ch03_awid=ch_awid[3];
+    assign m_axi_ch03_awcache=ch_awcache[3];
+    assign m_axi_ch03_awprot=ch_awprot[3];
+    assign m_axi_ch03_awlock=ch_awlock[3];
+    assign m_axi_ch03_awqos=ch_awqos[3];
+    assign m_axi_ch03_awvalid=ch_awvalid[3];
+    assign ch_awready[3]=m_axi_ch03_awready;
+    assign m_axi_ch03_wdata=ch_wdata[3];
+    assign m_axi_ch03_wstrb=ch_wstrb[3];
+    assign m_axi_ch03_wlast=ch_wlast[3];
+    assign m_axi_ch03_wvalid=ch_wvalid[3];
+    assign ch_wready[3]=m_axi_ch03_wready;
+    assign ch_bresp[3]=m_axi_ch03_bresp;
+    assign ch_bid[3]=m_axi_ch03_bid;
+    assign ch_bvalid[3]=m_axi_ch03_bvalid;
+    assign m_axi_ch03_bready=ch_bready[3];
+    assign m_axi_ch04_araddr={24'd0,ch_araddr[4]};
+    assign m_axi_ch04_arlen=ch_arlen[4];
+    assign m_axi_ch04_arsize=ch_arsize[4];
+    assign m_axi_ch04_arburst=ch_arburst[4];
+    assign m_axi_ch04_arid=ch_arid[4];
+    assign m_axi_ch04_arcache=ch_arcache[4];
+    assign m_axi_ch04_arprot=ch_arprot[4];
+    assign m_axi_ch04_arlock=ch_arlock[4];
+    assign m_axi_ch04_arqos=ch_arqos[4];
+    assign m_axi_ch04_arvalid=ch_arvalid[4];
+    assign ch_arready[4]=m_axi_ch04_arready;
+    assign ch_rdata[4]=m_axi_ch04_rdata;
+    assign ch_rresp[4]=m_axi_ch04_rresp;
+    assign ch_rid[4]=m_axi_ch04_rid;
+    assign ch_rlast[4]=m_axi_ch04_rlast;
+    assign ch_rvalid[4]=m_axi_ch04_rvalid;
+    assign m_axi_ch04_rready=ch_rready[4];
+    assign m_axi_ch04_awaddr={24'd0,ch_awaddr[4]};
+    assign m_axi_ch04_awlen=ch_awlen[4];
+    assign m_axi_ch04_awsize=ch_awsize[4];
+    assign m_axi_ch04_awburst=ch_awburst[4];
+    assign m_axi_ch04_awid=ch_awid[4];
+    assign m_axi_ch04_awcache=ch_awcache[4];
+    assign m_axi_ch04_awprot=ch_awprot[4];
+    assign m_axi_ch04_awlock=ch_awlock[4];
+    assign m_axi_ch04_awqos=ch_awqos[4];
+    assign m_axi_ch04_awvalid=ch_awvalid[4];
+    assign ch_awready[4]=m_axi_ch04_awready;
+    assign m_axi_ch04_wdata=ch_wdata[4];
+    assign m_axi_ch04_wstrb=ch_wstrb[4];
+    assign m_axi_ch04_wlast=ch_wlast[4];
+    assign m_axi_ch04_wvalid=ch_wvalid[4];
+    assign ch_wready[4]=m_axi_ch04_wready;
+    assign ch_bresp[4]=m_axi_ch04_bresp;
+    assign ch_bid[4]=m_axi_ch04_bid;
+    assign ch_bvalid[4]=m_axi_ch04_bvalid;
+    assign m_axi_ch04_bready=ch_bready[4];
+    assign m_axi_ch05_araddr={24'd0,ch_araddr[5]};
+    assign m_axi_ch05_arlen=ch_arlen[5];
+    assign m_axi_ch05_arsize=ch_arsize[5];
+    assign m_axi_ch05_arburst=ch_arburst[5];
+    assign m_axi_ch05_arid=ch_arid[5];
+    assign m_axi_ch05_arcache=ch_arcache[5];
+    assign m_axi_ch05_arprot=ch_arprot[5];
+    assign m_axi_ch05_arlock=ch_arlock[5];
+    assign m_axi_ch05_arqos=ch_arqos[5];
+    assign m_axi_ch05_arvalid=ch_arvalid[5];
+    assign ch_arready[5]=m_axi_ch05_arready;
+    assign ch_rdata[5]=m_axi_ch05_rdata;
+    assign ch_rresp[5]=m_axi_ch05_rresp;
+    assign ch_rid[5]=m_axi_ch05_rid;
+    assign ch_rlast[5]=m_axi_ch05_rlast;
+    assign ch_rvalid[5]=m_axi_ch05_rvalid;
+    assign m_axi_ch05_rready=ch_rready[5];
+    assign m_axi_ch05_awaddr={24'd0,ch_awaddr[5]};
+    assign m_axi_ch05_awlen=ch_awlen[5];
+    assign m_axi_ch05_awsize=ch_awsize[5];
+    assign m_axi_ch05_awburst=ch_awburst[5];
+    assign m_axi_ch05_awid=ch_awid[5];
+    assign m_axi_ch05_awcache=ch_awcache[5];
+    assign m_axi_ch05_awprot=ch_awprot[5];
+    assign m_axi_ch05_awlock=ch_awlock[5];
+    assign m_axi_ch05_awqos=ch_awqos[5];
+    assign m_axi_ch05_awvalid=ch_awvalid[5];
+    assign ch_awready[5]=m_axi_ch05_awready;
+    assign m_axi_ch05_wdata=ch_wdata[5];
+    assign m_axi_ch05_wstrb=ch_wstrb[5];
+    assign m_axi_ch05_wlast=ch_wlast[5];
+    assign m_axi_ch05_wvalid=ch_wvalid[5];
+    assign ch_wready[5]=m_axi_ch05_wready;
+    assign ch_bresp[5]=m_axi_ch05_bresp;
+    assign ch_bid[5]=m_axi_ch05_bid;
+    assign ch_bvalid[5]=m_axi_ch05_bvalid;
+    assign m_axi_ch05_bready=ch_bready[5];
+    assign m_axi_ch06_araddr={24'd0,ch_araddr[6]};
+    assign m_axi_ch06_arlen=ch_arlen[6];
+    assign m_axi_ch06_arsize=ch_arsize[6];
+    assign m_axi_ch06_arburst=ch_arburst[6];
+    assign m_axi_ch06_arid=ch_arid[6];
+    assign m_axi_ch06_arcache=ch_arcache[6];
+    assign m_axi_ch06_arprot=ch_arprot[6];
+    assign m_axi_ch06_arlock=ch_arlock[6];
+    assign m_axi_ch06_arqos=ch_arqos[6];
+    assign m_axi_ch06_arvalid=ch_arvalid[6];
+    assign ch_arready[6]=m_axi_ch06_arready;
+    assign ch_rdata[6]=m_axi_ch06_rdata;
+    assign ch_rresp[6]=m_axi_ch06_rresp;
+    assign ch_rid[6]=m_axi_ch06_rid;
+    assign ch_rlast[6]=m_axi_ch06_rlast;
+    assign ch_rvalid[6]=m_axi_ch06_rvalid;
+    assign m_axi_ch06_rready=ch_rready[6];
+    assign m_axi_ch06_awaddr={24'd0,ch_awaddr[6]};
+    assign m_axi_ch06_awlen=ch_awlen[6];
+    assign m_axi_ch06_awsize=ch_awsize[6];
+    assign m_axi_ch06_awburst=ch_awburst[6];
+    assign m_axi_ch06_awid=ch_awid[6];
+    assign m_axi_ch06_awcache=ch_awcache[6];
+    assign m_axi_ch06_awprot=ch_awprot[6];
+    assign m_axi_ch06_awlock=ch_awlock[6];
+    assign m_axi_ch06_awqos=ch_awqos[6];
+    assign m_axi_ch06_awvalid=ch_awvalid[6];
+    assign ch_awready[6]=m_axi_ch06_awready;
+    assign m_axi_ch06_wdata=ch_wdata[6];
+    assign m_axi_ch06_wstrb=ch_wstrb[6];
+    assign m_axi_ch06_wlast=ch_wlast[6];
+    assign m_axi_ch06_wvalid=ch_wvalid[6];
+    assign ch_wready[6]=m_axi_ch06_wready;
+    assign ch_bresp[6]=m_axi_ch06_bresp;
+    assign ch_bid[6]=m_axi_ch06_bid;
+    assign ch_bvalid[6]=m_axi_ch06_bvalid;
+    assign m_axi_ch06_bready=ch_bready[6];
+    assign m_axi_ch07_araddr={24'd0,ch_araddr[7]};
+    assign m_axi_ch07_arlen=ch_arlen[7];
+    assign m_axi_ch07_arsize=ch_arsize[7];
+    assign m_axi_ch07_arburst=ch_arburst[7];
+    assign m_axi_ch07_arid=ch_arid[7];
+    assign m_axi_ch07_arcache=ch_arcache[7];
+    assign m_axi_ch07_arprot=ch_arprot[7];
+    assign m_axi_ch07_arlock=ch_arlock[7];
+    assign m_axi_ch07_arqos=ch_arqos[7];
+    assign m_axi_ch07_arvalid=ch_arvalid[7];
+    assign ch_arready[7]=m_axi_ch07_arready;
+    assign ch_rdata[7]=m_axi_ch07_rdata;
+    assign ch_rresp[7]=m_axi_ch07_rresp;
+    assign ch_rid[7]=m_axi_ch07_rid;
+    assign ch_rlast[7]=m_axi_ch07_rlast;
+    assign ch_rvalid[7]=m_axi_ch07_rvalid;
+    assign m_axi_ch07_rready=ch_rready[7];
+    assign m_axi_ch07_awaddr={24'd0,ch_awaddr[7]};
+    assign m_axi_ch07_awlen=ch_awlen[7];
+    assign m_axi_ch07_awsize=ch_awsize[7];
+    assign m_axi_ch07_awburst=ch_awburst[7];
+    assign m_axi_ch07_awid=ch_awid[7];
+    assign m_axi_ch07_awcache=ch_awcache[7];
+    assign m_axi_ch07_awprot=ch_awprot[7];
+    assign m_axi_ch07_awlock=ch_awlock[7];
+    assign m_axi_ch07_awqos=ch_awqos[7];
+    assign m_axi_ch07_awvalid=ch_awvalid[7];
+    assign ch_awready[7]=m_axi_ch07_awready;
+    assign m_axi_ch07_wdata=ch_wdata[7];
+    assign m_axi_ch07_wstrb=ch_wstrb[7];
+    assign m_axi_ch07_wlast=ch_wlast[7];
+    assign m_axi_ch07_wvalid=ch_wvalid[7];
+    assign ch_wready[7]=m_axi_ch07_wready;
+    assign ch_bresp[7]=m_axi_ch07_bresp;
+    assign ch_bid[7]=m_axi_ch07_bid;
+    assign ch_bvalid[7]=m_axi_ch07_bvalid;
+    assign m_axi_ch07_bready=ch_bready[7];
+    assign m_axi_ch08_araddr={24'd0,ch_araddr[8]};
+    assign m_axi_ch08_arlen=ch_arlen[8];
+    assign m_axi_ch08_arsize=ch_arsize[8];
+    assign m_axi_ch08_arburst=ch_arburst[8];
+    assign m_axi_ch08_arid=ch_arid[8];
+    assign m_axi_ch08_arcache=ch_arcache[8];
+    assign m_axi_ch08_arprot=ch_arprot[8];
+    assign m_axi_ch08_arlock=ch_arlock[8];
+    assign m_axi_ch08_arqos=ch_arqos[8];
+    assign m_axi_ch08_arvalid=ch_arvalid[8];
+    assign ch_arready[8]=m_axi_ch08_arready;
+    assign ch_rdata[8]=m_axi_ch08_rdata;
+    assign ch_rresp[8]=m_axi_ch08_rresp;
+    assign ch_rid[8]=m_axi_ch08_rid;
+    assign ch_rlast[8]=m_axi_ch08_rlast;
+    assign ch_rvalid[8]=m_axi_ch08_rvalid;
+    assign m_axi_ch08_rready=ch_rready[8];
+    assign m_axi_ch08_awaddr={24'd0,ch_awaddr[8]};
+    assign m_axi_ch08_awlen=ch_awlen[8];
+    assign m_axi_ch08_awsize=ch_awsize[8];
+    assign m_axi_ch08_awburst=ch_awburst[8];
+    assign m_axi_ch08_awid=ch_awid[8];
+    assign m_axi_ch08_awcache=ch_awcache[8];
+    assign m_axi_ch08_awprot=ch_awprot[8];
+    assign m_axi_ch08_awlock=ch_awlock[8];
+    assign m_axi_ch08_awqos=ch_awqos[8];
+    assign m_axi_ch08_awvalid=ch_awvalid[8];
+    assign ch_awready[8]=m_axi_ch08_awready;
+    assign m_axi_ch08_wdata=ch_wdata[8];
+    assign m_axi_ch08_wstrb=ch_wstrb[8];
+    assign m_axi_ch08_wlast=ch_wlast[8];
+    assign m_axi_ch08_wvalid=ch_wvalid[8];
+    assign ch_wready[8]=m_axi_ch08_wready;
+    assign ch_bresp[8]=m_axi_ch08_bresp;
+    assign ch_bid[8]=m_axi_ch08_bid;
+    assign ch_bvalid[8]=m_axi_ch08_bvalid;
+    assign m_axi_ch08_bready=ch_bready[8];
+    assign m_axi_ch09_araddr={24'd0,ch_araddr[9]};
+    assign m_axi_ch09_arlen=ch_arlen[9];
+    assign m_axi_ch09_arsize=ch_arsize[9];
+    assign m_axi_ch09_arburst=ch_arburst[9];
+    assign m_axi_ch09_arid=ch_arid[9];
+    assign m_axi_ch09_arcache=ch_arcache[9];
+    assign m_axi_ch09_arprot=ch_arprot[9];
+    assign m_axi_ch09_arlock=ch_arlock[9];
+    assign m_axi_ch09_arqos=ch_arqos[9];
+    assign m_axi_ch09_arvalid=ch_arvalid[9];
+    assign ch_arready[9]=m_axi_ch09_arready;
+    assign ch_rdata[9]=m_axi_ch09_rdata;
+    assign ch_rresp[9]=m_axi_ch09_rresp;
+    assign ch_rid[9]=m_axi_ch09_rid;
+    assign ch_rlast[9]=m_axi_ch09_rlast;
+    assign ch_rvalid[9]=m_axi_ch09_rvalid;
+    assign m_axi_ch09_rready=ch_rready[9];
+    assign m_axi_ch09_awaddr={24'd0,ch_awaddr[9]};
+    assign m_axi_ch09_awlen=ch_awlen[9];
+    assign m_axi_ch09_awsize=ch_awsize[9];
+    assign m_axi_ch09_awburst=ch_awburst[9];
+    assign m_axi_ch09_awid=ch_awid[9];
+    assign m_axi_ch09_awcache=ch_awcache[9];
+    assign m_axi_ch09_awprot=ch_awprot[9];
+    assign m_axi_ch09_awlock=ch_awlock[9];
+    assign m_axi_ch09_awqos=ch_awqos[9];
+    assign m_axi_ch09_awvalid=ch_awvalid[9];
+    assign ch_awready[9]=m_axi_ch09_awready;
+    assign m_axi_ch09_wdata=ch_wdata[9];
+    assign m_axi_ch09_wstrb=ch_wstrb[9];
+    assign m_axi_ch09_wlast=ch_wlast[9];
+    assign m_axi_ch09_wvalid=ch_wvalid[9];
+    assign ch_wready[9]=m_axi_ch09_wready;
+    assign ch_bresp[9]=m_axi_ch09_bresp;
+    assign ch_bid[9]=m_axi_ch09_bid;
+    assign ch_bvalid[9]=m_axi_ch09_bvalid;
+    assign m_axi_ch09_bready=ch_bready[9];
+    assign m_axi_ch10_araddr={24'd0,ch_araddr[10]};
+    assign m_axi_ch10_arlen=ch_arlen[10];
+    assign m_axi_ch10_arsize=ch_arsize[10];
+    assign m_axi_ch10_arburst=ch_arburst[10];
+    assign m_axi_ch10_arid=ch_arid[10];
+    assign m_axi_ch10_arcache=ch_arcache[10];
+    assign m_axi_ch10_arprot=ch_arprot[10];
+    assign m_axi_ch10_arlock=ch_arlock[10];
+    assign m_axi_ch10_arqos=ch_arqos[10];
+    assign m_axi_ch10_arvalid=ch_arvalid[10];
+    assign ch_arready[10]=m_axi_ch10_arready;
+    assign ch_rdata[10]=m_axi_ch10_rdata;
+    assign ch_rresp[10]=m_axi_ch10_rresp;
+    assign ch_rid[10]=m_axi_ch10_rid;
+    assign ch_rlast[10]=m_axi_ch10_rlast;
+    assign ch_rvalid[10]=m_axi_ch10_rvalid;
+    assign m_axi_ch10_rready=ch_rready[10];
+    assign m_axi_ch10_awaddr={24'd0,ch_awaddr[10]};
+    assign m_axi_ch10_awlen=ch_awlen[10];
+    assign m_axi_ch10_awsize=ch_awsize[10];
+    assign m_axi_ch10_awburst=ch_awburst[10];
+    assign m_axi_ch10_awid=ch_awid[10];
+    assign m_axi_ch10_awcache=ch_awcache[10];
+    assign m_axi_ch10_awprot=ch_awprot[10];
+    assign m_axi_ch10_awlock=ch_awlock[10];
+    assign m_axi_ch10_awqos=ch_awqos[10];
+    assign m_axi_ch10_awvalid=ch_awvalid[10];
+    assign ch_awready[10]=m_axi_ch10_awready;
+    assign m_axi_ch10_wdata=ch_wdata[10];
+    assign m_axi_ch10_wstrb=ch_wstrb[10];
+    assign m_axi_ch10_wlast=ch_wlast[10];
+    assign m_axi_ch10_wvalid=ch_wvalid[10];
+    assign ch_wready[10]=m_axi_ch10_wready;
+    assign ch_bresp[10]=m_axi_ch10_bresp;
+    assign ch_bid[10]=m_axi_ch10_bid;
+    assign ch_bvalid[10]=m_axi_ch10_bvalid;
+    assign m_axi_ch10_bready=ch_bready[10];
+    assign m_axi_ch11_araddr={24'd0,ch_araddr[11]};
+    assign m_axi_ch11_arlen=ch_arlen[11];
+    assign m_axi_ch11_arsize=ch_arsize[11];
+    assign m_axi_ch11_arburst=ch_arburst[11];
+    assign m_axi_ch11_arid=ch_arid[11];
+    assign m_axi_ch11_arcache=ch_arcache[11];
+    assign m_axi_ch11_arprot=ch_arprot[11];
+    assign m_axi_ch11_arlock=ch_arlock[11];
+    assign m_axi_ch11_arqos=ch_arqos[11];
+    assign m_axi_ch11_arvalid=ch_arvalid[11];
+    assign ch_arready[11]=m_axi_ch11_arready;
+    assign ch_rdata[11]=m_axi_ch11_rdata;
+    assign ch_rresp[11]=m_axi_ch11_rresp;
+    assign ch_rid[11]=m_axi_ch11_rid;
+    assign ch_rlast[11]=m_axi_ch11_rlast;
+    assign ch_rvalid[11]=m_axi_ch11_rvalid;
+    assign m_axi_ch11_rready=ch_rready[11];
+    assign m_axi_ch11_awaddr={24'd0,ch_awaddr[11]};
+    assign m_axi_ch11_awlen=ch_awlen[11];
+    assign m_axi_ch11_awsize=ch_awsize[11];
+    assign m_axi_ch11_awburst=ch_awburst[11];
+    assign m_axi_ch11_awid=ch_awid[11];
+    assign m_axi_ch11_awcache=ch_awcache[11];
+    assign m_axi_ch11_awprot=ch_awprot[11];
+    assign m_axi_ch11_awlock=ch_awlock[11];
+    assign m_axi_ch11_awqos=ch_awqos[11];
+    assign m_axi_ch11_awvalid=ch_awvalid[11];
+    assign ch_awready[11]=m_axi_ch11_awready;
+    assign m_axi_ch11_wdata=ch_wdata[11];
+    assign m_axi_ch11_wstrb=ch_wstrb[11];
+    assign m_axi_ch11_wlast=ch_wlast[11];
+    assign m_axi_ch11_wvalid=ch_wvalid[11];
+    assign ch_wready[11]=m_axi_ch11_wready;
+    assign ch_bresp[11]=m_axi_ch11_bresp;
+    assign ch_bid[11]=m_axi_ch11_bid;
+    assign ch_bvalid[11]=m_axi_ch11_bvalid;
+    assign m_axi_ch11_bready=ch_bready[11];
+    assign m_axi_ch12_araddr={24'd0,ch_araddr[12]};
+    assign m_axi_ch12_arlen=ch_arlen[12];
+    assign m_axi_ch12_arsize=ch_arsize[12];
+    assign m_axi_ch12_arburst=ch_arburst[12];
+    assign m_axi_ch12_arid=ch_arid[12];
+    assign m_axi_ch12_arcache=ch_arcache[12];
+    assign m_axi_ch12_arprot=ch_arprot[12];
+    assign m_axi_ch12_arlock=ch_arlock[12];
+    assign m_axi_ch12_arqos=ch_arqos[12];
+    assign m_axi_ch12_arvalid=ch_arvalid[12];
+    assign ch_arready[12]=m_axi_ch12_arready;
+    assign ch_rdata[12]=m_axi_ch12_rdata;
+    assign ch_rresp[12]=m_axi_ch12_rresp;
+    assign ch_rid[12]=m_axi_ch12_rid;
+    assign ch_rlast[12]=m_axi_ch12_rlast;
+    assign ch_rvalid[12]=m_axi_ch12_rvalid;
+    assign m_axi_ch12_rready=ch_rready[12];
+    assign m_axi_ch12_awaddr={24'd0,ch_awaddr[12]};
+    assign m_axi_ch12_awlen=ch_awlen[12];
+    assign m_axi_ch12_awsize=ch_awsize[12];
+    assign m_axi_ch12_awburst=ch_awburst[12];
+    assign m_axi_ch12_awid=ch_awid[12];
+    assign m_axi_ch12_awcache=ch_awcache[12];
+    assign m_axi_ch12_awprot=ch_awprot[12];
+    assign m_axi_ch12_awlock=ch_awlock[12];
+    assign m_axi_ch12_awqos=ch_awqos[12];
+    assign m_axi_ch12_awvalid=ch_awvalid[12];
+    assign ch_awready[12]=m_axi_ch12_awready;
+    assign m_axi_ch12_wdata=ch_wdata[12];
+    assign m_axi_ch12_wstrb=ch_wstrb[12];
+    assign m_axi_ch12_wlast=ch_wlast[12];
+    assign m_axi_ch12_wvalid=ch_wvalid[12];
+    assign ch_wready[12]=m_axi_ch12_wready;
+    assign ch_bresp[12]=m_axi_ch12_bresp;
+    assign ch_bid[12]=m_axi_ch12_bid;
+    assign ch_bvalid[12]=m_axi_ch12_bvalid;
+    assign m_axi_ch12_bready=ch_bready[12];
+    assign m_axi_ch13_araddr={24'd0,ch_araddr[13]};
+    assign m_axi_ch13_arlen=ch_arlen[13];
+    assign m_axi_ch13_arsize=ch_arsize[13];
+    assign m_axi_ch13_arburst=ch_arburst[13];
+    assign m_axi_ch13_arid=ch_arid[13];
+    assign m_axi_ch13_arcache=ch_arcache[13];
+    assign m_axi_ch13_arprot=ch_arprot[13];
+    assign m_axi_ch13_arlock=ch_arlock[13];
+    assign m_axi_ch13_arqos=ch_arqos[13];
+    assign m_axi_ch13_arvalid=ch_arvalid[13];
+    assign ch_arready[13]=m_axi_ch13_arready;
+    assign ch_rdata[13]=m_axi_ch13_rdata;
+    assign ch_rresp[13]=m_axi_ch13_rresp;
+    assign ch_rid[13]=m_axi_ch13_rid;
+    assign ch_rlast[13]=m_axi_ch13_rlast;
+    assign ch_rvalid[13]=m_axi_ch13_rvalid;
+    assign m_axi_ch13_rready=ch_rready[13];
+    assign m_axi_ch13_awaddr={24'd0,ch_awaddr[13]};
+    assign m_axi_ch13_awlen=ch_awlen[13];
+    assign m_axi_ch13_awsize=ch_awsize[13];
+    assign m_axi_ch13_awburst=ch_awburst[13];
+    assign m_axi_ch13_awid=ch_awid[13];
+    assign m_axi_ch13_awcache=ch_awcache[13];
+    assign m_axi_ch13_awprot=ch_awprot[13];
+    assign m_axi_ch13_awlock=ch_awlock[13];
+    assign m_axi_ch13_awqos=ch_awqos[13];
+    assign m_axi_ch13_awvalid=ch_awvalid[13];
+    assign ch_awready[13]=m_axi_ch13_awready;
+    assign m_axi_ch13_wdata=ch_wdata[13];
+    assign m_axi_ch13_wstrb=ch_wstrb[13];
+    assign m_axi_ch13_wlast=ch_wlast[13];
+    assign m_axi_ch13_wvalid=ch_wvalid[13];
+    assign ch_wready[13]=m_axi_ch13_wready;
+    assign ch_bresp[13]=m_axi_ch13_bresp;
+    assign ch_bid[13]=m_axi_ch13_bid;
+    assign ch_bvalid[13]=m_axi_ch13_bvalid;
+    assign m_axi_ch13_bready=ch_bready[13];
+    assign m_axi_ch14_araddr={24'd0,ch_araddr[14]};
+    assign m_axi_ch14_arlen=ch_arlen[14];
+    assign m_axi_ch14_arsize=ch_arsize[14];
+    assign m_axi_ch14_arburst=ch_arburst[14];
+    assign m_axi_ch14_arid=ch_arid[14];
+    assign m_axi_ch14_arcache=ch_arcache[14];
+    assign m_axi_ch14_arprot=ch_arprot[14];
+    assign m_axi_ch14_arlock=ch_arlock[14];
+    assign m_axi_ch14_arqos=ch_arqos[14];
+    assign m_axi_ch14_arvalid=ch_arvalid[14];
+    assign ch_arready[14]=m_axi_ch14_arready;
+    assign ch_rdata[14]=m_axi_ch14_rdata;
+    assign ch_rresp[14]=m_axi_ch14_rresp;
+    assign ch_rid[14]=m_axi_ch14_rid;
+    assign ch_rlast[14]=m_axi_ch14_rlast;
+    assign ch_rvalid[14]=m_axi_ch14_rvalid;
+    assign m_axi_ch14_rready=ch_rready[14];
+    assign m_axi_ch14_awaddr={24'd0,ch_awaddr[14]};
+    assign m_axi_ch14_awlen=ch_awlen[14];
+    assign m_axi_ch14_awsize=ch_awsize[14];
+    assign m_axi_ch14_awburst=ch_awburst[14];
+    assign m_axi_ch14_awid=ch_awid[14];
+    assign m_axi_ch14_awcache=ch_awcache[14];
+    assign m_axi_ch14_awprot=ch_awprot[14];
+    assign m_axi_ch14_awlock=ch_awlock[14];
+    assign m_axi_ch14_awqos=ch_awqos[14];
+    assign m_axi_ch14_awvalid=ch_awvalid[14];
+    assign ch_awready[14]=m_axi_ch14_awready;
+    assign m_axi_ch14_wdata=ch_wdata[14];
+    assign m_axi_ch14_wstrb=ch_wstrb[14];
+    assign m_axi_ch14_wlast=ch_wlast[14];
+    assign m_axi_ch14_wvalid=ch_wvalid[14];
+    assign ch_wready[14]=m_axi_ch14_wready;
+    assign ch_bresp[14]=m_axi_ch14_bresp;
+    assign ch_bid[14]=m_axi_ch14_bid;
+    assign ch_bvalid[14]=m_axi_ch14_bvalid;
+    assign m_axi_ch14_bready=ch_bready[14];
+    assign m_axi_ch15_araddr={24'd0,ch_araddr[15]};
+    assign m_axi_ch15_arlen=ch_arlen[15];
+    assign m_axi_ch15_arsize=ch_arsize[15];
+    assign m_axi_ch15_arburst=ch_arburst[15];
+    assign m_axi_ch15_arid=ch_arid[15];
+    assign m_axi_ch15_arcache=ch_arcache[15];
+    assign m_axi_ch15_arprot=ch_arprot[15];
+    assign m_axi_ch15_arlock=ch_arlock[15];
+    assign m_axi_ch15_arqos=ch_arqos[15];
+    assign m_axi_ch15_arvalid=ch_arvalid[15];
+    assign ch_arready[15]=m_axi_ch15_arready;
+    assign ch_rdata[15]=m_axi_ch15_rdata;
+    assign ch_rresp[15]=m_axi_ch15_rresp;
+    assign ch_rid[15]=m_axi_ch15_rid;
+    assign ch_rlast[15]=m_axi_ch15_rlast;
+    assign ch_rvalid[15]=m_axi_ch15_rvalid;
+    assign m_axi_ch15_rready=ch_rready[15];
+    assign m_axi_ch15_awaddr={24'd0,ch_awaddr[15]};
+    assign m_axi_ch15_awlen=ch_awlen[15];
+    assign m_axi_ch15_awsize=ch_awsize[15];
+    assign m_axi_ch15_awburst=ch_awburst[15];
+    assign m_axi_ch15_awid=ch_awid[15];
+    assign m_axi_ch15_awcache=ch_awcache[15];
+    assign m_axi_ch15_awprot=ch_awprot[15];
+    assign m_axi_ch15_awlock=ch_awlock[15];
+    assign m_axi_ch15_awqos=ch_awqos[15];
+    assign m_axi_ch15_awvalid=ch_awvalid[15];
+    assign ch_awready[15]=m_axi_ch15_awready;
+    assign m_axi_ch15_wdata=ch_wdata[15];
+    assign m_axi_ch15_wstrb=ch_wstrb[15];
+    assign m_axi_ch15_wlast=ch_wlast[15];
+    assign m_axi_ch15_wvalid=ch_wvalid[15];
+    assign ch_wready[15]=m_axi_ch15_wready;
+    assign ch_bresp[15]=m_axi_ch15_bresp;
+    assign ch_bid[15]=m_axi_ch15_bid;
+    assign ch_bvalid[15]=m_axi_ch15_bvalid;
+    assign m_axi_ch15_bready=ch_bready[15];
     logic [39:0] vec_araddr;
-    logic [7:0] vec_arlen;
-    logic [2:0] vec_arsize;
-    logic [1:0] vec_arburst;
-    logic [5:0] vec_arid;
-    logic [3:0] vec_arcache;
-    logic [2:0] vec_arprot;
-    logic vec_arlock;
-    logic [3:0] vec_arqos;
-    logic vec_arvalid;
-    logic vec_arready;
-    logic [127:0] vec_rdata;
-    logic [1:0] vec_rresp;
-    logic [5:0] vec_rid;
-    logic vec_rlast;
-    logic vec_rvalid;
-    logic vec_rready;
+    assign m_axi_vec_araddr={24'd0,vec_araddr};
     logic [39:0] vec_awaddr;
-    logic [7:0] vec_awlen;
-    logic [2:0] vec_awsize;
-    logic [1:0] vec_awburst;
-    logic [5:0] vec_awid;
-    logic [3:0] vec_awcache;
-    logic [2:0] vec_awprot;
-    logic vec_awlock;
-    logic [3:0] vec_awqos;
-    logic vec_awvalid;
-    logic vec_awready;
-    logic [127:0] vec_wdata;
-    logic [15:0] vec_wstrb;
-    logic vec_wlast;
-    logic vec_wvalid;
-    logic vec_wready;
-    logic [1:0] vec_bresp;
-    logic [5:0] vec_bid;
-    logic vec_bvalid;
-    logic vec_bready;
+    assign m_axi_vec_awaddr={24'd0,vec_awaddr};
     logic [39:0] attn_araddr;
-    logic [7:0] attn_arlen;
-    logic [2:0] attn_arsize;
-    logic [1:0] attn_arburst;
-    logic [5:0] attn_arid;
-    logic [3:0] attn_arcache;
-    logic [2:0] attn_arprot;
-    logic attn_arlock;
-    logic [3:0] attn_arqos;
-    logic attn_arvalid;
-    logic attn_arready;
-    logic [127:0] attn_rdata;
-    logic [1:0] attn_rresp;
-    logic [5:0] attn_rid;
-    logic attn_rlast;
-    logic attn_rvalid;
-    logic attn_rready;
+    assign m_axi_attn_araddr={24'd0,attn_araddr};
     logic [39:0] attn_awaddr;
-    logic [7:0] attn_awlen;
-    logic [2:0] attn_awsize;
-    logic [1:0] attn_awburst;
-    logic [5:0] attn_awid;
-    logic [3:0] attn_awcache;
-    logic [2:0] attn_awprot;
-    logic attn_awlock;
-    logic [3:0] attn_awqos;
-    logic attn_awvalid;
-    logic attn_awready;
-    logic [127:0] attn_wdata;
-    logic [15:0] attn_wstrb;
-    logic attn_wlast;
-    logic attn_wvalid;
-    logic attn_wready;
-    logic [1:0] attn_bresp;
-    logic [5:0] attn_bid;
-    logic attn_bvalid;
-    logic attn_bready;
-    logic [39:0] ch00_port_araddr, ch00_port_awaddr;
-    assign m_axi_ch00_araddr={24'd0,ch00_port_araddr};
-    assign m_axi_ch00_awaddr={24'd0,ch00_port_awaddr};
-    axi_master_slice slice_ch00 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[0]),.s_arlen(ch_arlen[0]),.s_arsize(ch_arsize[0]),.s_arburst(ch_arburst[0]),.s_arid(ch_arid[0]),.s_arcache(ch_arcache[0]),
-        .s_arprot(ch_arprot[0]),.s_arlock(ch_arlock[0]),.s_arqos(ch_arqos[0]),.s_arvalid(ch_arvalid[0]),.s_arready(ch_arready[0]),.s_rdata(ch_rdata[0]),
-        .s_rresp(ch_rresp[0]),.s_rid(ch_rid[0]),.s_rlast(ch_rlast[0]),.s_rvalid(ch_rvalid[0]),.s_rready(ch_rready[0]),.s_awaddr(ch_awaddr[0]),
-        .s_awlen(ch_awlen[0]),.s_awsize(ch_awsize[0]),.s_awburst(ch_awburst[0]),.s_awid(ch_awid[0]),.s_awcache(ch_awcache[0]),.s_awprot(ch_awprot[0]),
-        .s_awlock(ch_awlock[0]),.s_awqos(ch_awqos[0]),.s_awvalid(ch_awvalid[0]),.s_awready(ch_awready[0]),.s_wdata(ch_wdata[0]),.s_wstrb(ch_wstrb[0]),
-        .s_wlast(ch_wlast[0]),.s_wvalid(ch_wvalid[0]),.s_wready(ch_wready[0]),.s_bresp(ch_bresp[0]),.s_bid(ch_bid[0]),.s_bvalid(ch_bvalid[0]),
-        .s_bready(ch_bready[0]),.m_araddr(ch00_port_araddr),.m_arlen(m_axi_ch00_arlen),.m_arsize(m_axi_ch00_arsize),.m_arburst(m_axi_ch00_arburst),.m_arid(m_axi_ch00_arid),
-        .m_arcache(m_axi_ch00_arcache),.m_arprot(m_axi_ch00_arprot),.m_arlock(m_axi_ch00_arlock),.m_arqos(m_axi_ch00_arqos),.m_arvalid(m_axi_ch00_arvalid),.m_arready(m_axi_ch00_arready),
-        .m_rdata(m_axi_ch00_rdata),.m_rresp(m_axi_ch00_rresp),.m_rid(m_axi_ch00_rid),.m_rlast(m_axi_ch00_rlast),.m_rvalid(m_axi_ch00_rvalid),.m_rready(m_axi_ch00_rready),
-        .m_awaddr(ch00_port_awaddr),.m_awlen(m_axi_ch00_awlen),.m_awsize(m_axi_ch00_awsize),.m_awburst(m_axi_ch00_awburst),.m_awid(m_axi_ch00_awid),.m_awcache(m_axi_ch00_awcache),
-        .m_awprot(m_axi_ch00_awprot),.m_awlock(m_axi_ch00_awlock),.m_awqos(m_axi_ch00_awqos),.m_awvalid(m_axi_ch00_awvalid),.m_awready(m_axi_ch00_awready),.m_wdata(m_axi_ch00_wdata),
-        .m_wstrb(m_axi_ch00_wstrb),.m_wlast(m_axi_ch00_wlast),.m_wvalid(m_axi_ch00_wvalid),.m_wready(m_axi_ch00_wready),.m_bresp(m_axi_ch00_bresp),.m_bid(m_axi_ch00_bid),
-        .m_bvalid(m_axi_ch00_bvalid),.m_bready(m_axi_ch00_bready));
-    logic [39:0] ch01_port_araddr, ch01_port_awaddr;
-    assign m_axi_ch01_araddr={24'd0,ch01_port_araddr};
-    assign m_axi_ch01_awaddr={24'd0,ch01_port_awaddr};
-    axi_master_slice slice_ch01 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[1]),.s_arlen(ch_arlen[1]),.s_arsize(ch_arsize[1]),.s_arburst(ch_arburst[1]),.s_arid(ch_arid[1]),.s_arcache(ch_arcache[1]),
-        .s_arprot(ch_arprot[1]),.s_arlock(ch_arlock[1]),.s_arqos(ch_arqos[1]),.s_arvalid(ch_arvalid[1]),.s_arready(ch_arready[1]),.s_rdata(ch_rdata[1]),
-        .s_rresp(ch_rresp[1]),.s_rid(ch_rid[1]),.s_rlast(ch_rlast[1]),.s_rvalid(ch_rvalid[1]),.s_rready(ch_rready[1]),.s_awaddr(ch_awaddr[1]),
-        .s_awlen(ch_awlen[1]),.s_awsize(ch_awsize[1]),.s_awburst(ch_awburst[1]),.s_awid(ch_awid[1]),.s_awcache(ch_awcache[1]),.s_awprot(ch_awprot[1]),
-        .s_awlock(ch_awlock[1]),.s_awqos(ch_awqos[1]),.s_awvalid(ch_awvalid[1]),.s_awready(ch_awready[1]),.s_wdata(ch_wdata[1]),.s_wstrb(ch_wstrb[1]),
-        .s_wlast(ch_wlast[1]),.s_wvalid(ch_wvalid[1]),.s_wready(ch_wready[1]),.s_bresp(ch_bresp[1]),.s_bid(ch_bid[1]),.s_bvalid(ch_bvalid[1]),
-        .s_bready(ch_bready[1]),.m_araddr(ch01_port_araddr),.m_arlen(m_axi_ch01_arlen),.m_arsize(m_axi_ch01_arsize),.m_arburst(m_axi_ch01_arburst),.m_arid(m_axi_ch01_arid),
-        .m_arcache(m_axi_ch01_arcache),.m_arprot(m_axi_ch01_arprot),.m_arlock(m_axi_ch01_arlock),.m_arqos(m_axi_ch01_arqos),.m_arvalid(m_axi_ch01_arvalid),.m_arready(m_axi_ch01_arready),
-        .m_rdata(m_axi_ch01_rdata),.m_rresp(m_axi_ch01_rresp),.m_rid(m_axi_ch01_rid),.m_rlast(m_axi_ch01_rlast),.m_rvalid(m_axi_ch01_rvalid),.m_rready(m_axi_ch01_rready),
-        .m_awaddr(ch01_port_awaddr),.m_awlen(m_axi_ch01_awlen),.m_awsize(m_axi_ch01_awsize),.m_awburst(m_axi_ch01_awburst),.m_awid(m_axi_ch01_awid),.m_awcache(m_axi_ch01_awcache),
-        .m_awprot(m_axi_ch01_awprot),.m_awlock(m_axi_ch01_awlock),.m_awqos(m_axi_ch01_awqos),.m_awvalid(m_axi_ch01_awvalid),.m_awready(m_axi_ch01_awready),.m_wdata(m_axi_ch01_wdata),
-        .m_wstrb(m_axi_ch01_wstrb),.m_wlast(m_axi_ch01_wlast),.m_wvalid(m_axi_ch01_wvalid),.m_wready(m_axi_ch01_wready),.m_bresp(m_axi_ch01_bresp),.m_bid(m_axi_ch01_bid),
-        .m_bvalid(m_axi_ch01_bvalid),.m_bready(m_axi_ch01_bready));
-    logic [39:0] ch02_port_araddr, ch02_port_awaddr;
-    assign m_axi_ch02_araddr={24'd0,ch02_port_araddr};
-    assign m_axi_ch02_awaddr={24'd0,ch02_port_awaddr};
-    axi_master_slice slice_ch02 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[2]),.s_arlen(ch_arlen[2]),.s_arsize(ch_arsize[2]),.s_arburst(ch_arburst[2]),.s_arid(ch_arid[2]),.s_arcache(ch_arcache[2]),
-        .s_arprot(ch_arprot[2]),.s_arlock(ch_arlock[2]),.s_arqos(ch_arqos[2]),.s_arvalid(ch_arvalid[2]),.s_arready(ch_arready[2]),.s_rdata(ch_rdata[2]),
-        .s_rresp(ch_rresp[2]),.s_rid(ch_rid[2]),.s_rlast(ch_rlast[2]),.s_rvalid(ch_rvalid[2]),.s_rready(ch_rready[2]),.s_awaddr(ch_awaddr[2]),
-        .s_awlen(ch_awlen[2]),.s_awsize(ch_awsize[2]),.s_awburst(ch_awburst[2]),.s_awid(ch_awid[2]),.s_awcache(ch_awcache[2]),.s_awprot(ch_awprot[2]),
-        .s_awlock(ch_awlock[2]),.s_awqos(ch_awqos[2]),.s_awvalid(ch_awvalid[2]),.s_awready(ch_awready[2]),.s_wdata(ch_wdata[2]),.s_wstrb(ch_wstrb[2]),
-        .s_wlast(ch_wlast[2]),.s_wvalid(ch_wvalid[2]),.s_wready(ch_wready[2]),.s_bresp(ch_bresp[2]),.s_bid(ch_bid[2]),.s_bvalid(ch_bvalid[2]),
-        .s_bready(ch_bready[2]),.m_araddr(ch02_port_araddr),.m_arlen(m_axi_ch02_arlen),.m_arsize(m_axi_ch02_arsize),.m_arburst(m_axi_ch02_arburst),.m_arid(m_axi_ch02_arid),
-        .m_arcache(m_axi_ch02_arcache),.m_arprot(m_axi_ch02_arprot),.m_arlock(m_axi_ch02_arlock),.m_arqos(m_axi_ch02_arqos),.m_arvalid(m_axi_ch02_arvalid),.m_arready(m_axi_ch02_arready),
-        .m_rdata(m_axi_ch02_rdata),.m_rresp(m_axi_ch02_rresp),.m_rid(m_axi_ch02_rid),.m_rlast(m_axi_ch02_rlast),.m_rvalid(m_axi_ch02_rvalid),.m_rready(m_axi_ch02_rready),
-        .m_awaddr(ch02_port_awaddr),.m_awlen(m_axi_ch02_awlen),.m_awsize(m_axi_ch02_awsize),.m_awburst(m_axi_ch02_awburst),.m_awid(m_axi_ch02_awid),.m_awcache(m_axi_ch02_awcache),
-        .m_awprot(m_axi_ch02_awprot),.m_awlock(m_axi_ch02_awlock),.m_awqos(m_axi_ch02_awqos),.m_awvalid(m_axi_ch02_awvalid),.m_awready(m_axi_ch02_awready),.m_wdata(m_axi_ch02_wdata),
-        .m_wstrb(m_axi_ch02_wstrb),.m_wlast(m_axi_ch02_wlast),.m_wvalid(m_axi_ch02_wvalid),.m_wready(m_axi_ch02_wready),.m_bresp(m_axi_ch02_bresp),.m_bid(m_axi_ch02_bid),
-        .m_bvalid(m_axi_ch02_bvalid),.m_bready(m_axi_ch02_bready));
-    logic [39:0] ch03_port_araddr, ch03_port_awaddr;
-    assign m_axi_ch03_araddr={24'd0,ch03_port_araddr};
-    assign m_axi_ch03_awaddr={24'd0,ch03_port_awaddr};
-    axi_master_slice slice_ch03 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[3]),.s_arlen(ch_arlen[3]),.s_arsize(ch_arsize[3]),.s_arburst(ch_arburst[3]),.s_arid(ch_arid[3]),.s_arcache(ch_arcache[3]),
-        .s_arprot(ch_arprot[3]),.s_arlock(ch_arlock[3]),.s_arqos(ch_arqos[3]),.s_arvalid(ch_arvalid[3]),.s_arready(ch_arready[3]),.s_rdata(ch_rdata[3]),
-        .s_rresp(ch_rresp[3]),.s_rid(ch_rid[3]),.s_rlast(ch_rlast[3]),.s_rvalid(ch_rvalid[3]),.s_rready(ch_rready[3]),.s_awaddr(ch_awaddr[3]),
-        .s_awlen(ch_awlen[3]),.s_awsize(ch_awsize[3]),.s_awburst(ch_awburst[3]),.s_awid(ch_awid[3]),.s_awcache(ch_awcache[3]),.s_awprot(ch_awprot[3]),
-        .s_awlock(ch_awlock[3]),.s_awqos(ch_awqos[3]),.s_awvalid(ch_awvalid[3]),.s_awready(ch_awready[3]),.s_wdata(ch_wdata[3]),.s_wstrb(ch_wstrb[3]),
-        .s_wlast(ch_wlast[3]),.s_wvalid(ch_wvalid[3]),.s_wready(ch_wready[3]),.s_bresp(ch_bresp[3]),.s_bid(ch_bid[3]),.s_bvalid(ch_bvalid[3]),
-        .s_bready(ch_bready[3]),.m_araddr(ch03_port_araddr),.m_arlen(m_axi_ch03_arlen),.m_arsize(m_axi_ch03_arsize),.m_arburst(m_axi_ch03_arburst),.m_arid(m_axi_ch03_arid),
-        .m_arcache(m_axi_ch03_arcache),.m_arprot(m_axi_ch03_arprot),.m_arlock(m_axi_ch03_arlock),.m_arqos(m_axi_ch03_arqos),.m_arvalid(m_axi_ch03_arvalid),.m_arready(m_axi_ch03_arready),
-        .m_rdata(m_axi_ch03_rdata),.m_rresp(m_axi_ch03_rresp),.m_rid(m_axi_ch03_rid),.m_rlast(m_axi_ch03_rlast),.m_rvalid(m_axi_ch03_rvalid),.m_rready(m_axi_ch03_rready),
-        .m_awaddr(ch03_port_awaddr),.m_awlen(m_axi_ch03_awlen),.m_awsize(m_axi_ch03_awsize),.m_awburst(m_axi_ch03_awburst),.m_awid(m_axi_ch03_awid),.m_awcache(m_axi_ch03_awcache),
-        .m_awprot(m_axi_ch03_awprot),.m_awlock(m_axi_ch03_awlock),.m_awqos(m_axi_ch03_awqos),.m_awvalid(m_axi_ch03_awvalid),.m_awready(m_axi_ch03_awready),.m_wdata(m_axi_ch03_wdata),
-        .m_wstrb(m_axi_ch03_wstrb),.m_wlast(m_axi_ch03_wlast),.m_wvalid(m_axi_ch03_wvalid),.m_wready(m_axi_ch03_wready),.m_bresp(m_axi_ch03_bresp),.m_bid(m_axi_ch03_bid),
-        .m_bvalid(m_axi_ch03_bvalid),.m_bready(m_axi_ch03_bready));
-    logic [39:0] ch04_port_araddr, ch04_port_awaddr;
-    assign m_axi_ch04_araddr={24'd0,ch04_port_araddr};
-    assign m_axi_ch04_awaddr={24'd0,ch04_port_awaddr};
-    axi_master_slice slice_ch04 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[4]),.s_arlen(ch_arlen[4]),.s_arsize(ch_arsize[4]),.s_arburst(ch_arburst[4]),.s_arid(ch_arid[4]),.s_arcache(ch_arcache[4]),
-        .s_arprot(ch_arprot[4]),.s_arlock(ch_arlock[4]),.s_arqos(ch_arqos[4]),.s_arvalid(ch_arvalid[4]),.s_arready(ch_arready[4]),.s_rdata(ch_rdata[4]),
-        .s_rresp(ch_rresp[4]),.s_rid(ch_rid[4]),.s_rlast(ch_rlast[4]),.s_rvalid(ch_rvalid[4]),.s_rready(ch_rready[4]),.s_awaddr(ch_awaddr[4]),
-        .s_awlen(ch_awlen[4]),.s_awsize(ch_awsize[4]),.s_awburst(ch_awburst[4]),.s_awid(ch_awid[4]),.s_awcache(ch_awcache[4]),.s_awprot(ch_awprot[4]),
-        .s_awlock(ch_awlock[4]),.s_awqos(ch_awqos[4]),.s_awvalid(ch_awvalid[4]),.s_awready(ch_awready[4]),.s_wdata(ch_wdata[4]),.s_wstrb(ch_wstrb[4]),
-        .s_wlast(ch_wlast[4]),.s_wvalid(ch_wvalid[4]),.s_wready(ch_wready[4]),.s_bresp(ch_bresp[4]),.s_bid(ch_bid[4]),.s_bvalid(ch_bvalid[4]),
-        .s_bready(ch_bready[4]),.m_araddr(ch04_port_araddr),.m_arlen(m_axi_ch04_arlen),.m_arsize(m_axi_ch04_arsize),.m_arburst(m_axi_ch04_arburst),.m_arid(m_axi_ch04_arid),
-        .m_arcache(m_axi_ch04_arcache),.m_arprot(m_axi_ch04_arprot),.m_arlock(m_axi_ch04_arlock),.m_arqos(m_axi_ch04_arqos),.m_arvalid(m_axi_ch04_arvalid),.m_arready(m_axi_ch04_arready),
-        .m_rdata(m_axi_ch04_rdata),.m_rresp(m_axi_ch04_rresp),.m_rid(m_axi_ch04_rid),.m_rlast(m_axi_ch04_rlast),.m_rvalid(m_axi_ch04_rvalid),.m_rready(m_axi_ch04_rready),
-        .m_awaddr(ch04_port_awaddr),.m_awlen(m_axi_ch04_awlen),.m_awsize(m_axi_ch04_awsize),.m_awburst(m_axi_ch04_awburst),.m_awid(m_axi_ch04_awid),.m_awcache(m_axi_ch04_awcache),
-        .m_awprot(m_axi_ch04_awprot),.m_awlock(m_axi_ch04_awlock),.m_awqos(m_axi_ch04_awqos),.m_awvalid(m_axi_ch04_awvalid),.m_awready(m_axi_ch04_awready),.m_wdata(m_axi_ch04_wdata),
-        .m_wstrb(m_axi_ch04_wstrb),.m_wlast(m_axi_ch04_wlast),.m_wvalid(m_axi_ch04_wvalid),.m_wready(m_axi_ch04_wready),.m_bresp(m_axi_ch04_bresp),.m_bid(m_axi_ch04_bid),
-        .m_bvalid(m_axi_ch04_bvalid),.m_bready(m_axi_ch04_bready));
-    logic [39:0] ch05_port_araddr, ch05_port_awaddr;
-    assign m_axi_ch05_araddr={24'd0,ch05_port_araddr};
-    assign m_axi_ch05_awaddr={24'd0,ch05_port_awaddr};
-    axi_master_slice slice_ch05 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[5]),.s_arlen(ch_arlen[5]),.s_arsize(ch_arsize[5]),.s_arburst(ch_arburst[5]),.s_arid(ch_arid[5]),.s_arcache(ch_arcache[5]),
-        .s_arprot(ch_arprot[5]),.s_arlock(ch_arlock[5]),.s_arqos(ch_arqos[5]),.s_arvalid(ch_arvalid[5]),.s_arready(ch_arready[5]),.s_rdata(ch_rdata[5]),
-        .s_rresp(ch_rresp[5]),.s_rid(ch_rid[5]),.s_rlast(ch_rlast[5]),.s_rvalid(ch_rvalid[5]),.s_rready(ch_rready[5]),.s_awaddr(ch_awaddr[5]),
-        .s_awlen(ch_awlen[5]),.s_awsize(ch_awsize[5]),.s_awburst(ch_awburst[5]),.s_awid(ch_awid[5]),.s_awcache(ch_awcache[5]),.s_awprot(ch_awprot[5]),
-        .s_awlock(ch_awlock[5]),.s_awqos(ch_awqos[5]),.s_awvalid(ch_awvalid[5]),.s_awready(ch_awready[5]),.s_wdata(ch_wdata[5]),.s_wstrb(ch_wstrb[5]),
-        .s_wlast(ch_wlast[5]),.s_wvalid(ch_wvalid[5]),.s_wready(ch_wready[5]),.s_bresp(ch_bresp[5]),.s_bid(ch_bid[5]),.s_bvalid(ch_bvalid[5]),
-        .s_bready(ch_bready[5]),.m_araddr(ch05_port_araddr),.m_arlen(m_axi_ch05_arlen),.m_arsize(m_axi_ch05_arsize),.m_arburst(m_axi_ch05_arburst),.m_arid(m_axi_ch05_arid),
-        .m_arcache(m_axi_ch05_arcache),.m_arprot(m_axi_ch05_arprot),.m_arlock(m_axi_ch05_arlock),.m_arqos(m_axi_ch05_arqos),.m_arvalid(m_axi_ch05_arvalid),.m_arready(m_axi_ch05_arready),
-        .m_rdata(m_axi_ch05_rdata),.m_rresp(m_axi_ch05_rresp),.m_rid(m_axi_ch05_rid),.m_rlast(m_axi_ch05_rlast),.m_rvalid(m_axi_ch05_rvalid),.m_rready(m_axi_ch05_rready),
-        .m_awaddr(ch05_port_awaddr),.m_awlen(m_axi_ch05_awlen),.m_awsize(m_axi_ch05_awsize),.m_awburst(m_axi_ch05_awburst),.m_awid(m_axi_ch05_awid),.m_awcache(m_axi_ch05_awcache),
-        .m_awprot(m_axi_ch05_awprot),.m_awlock(m_axi_ch05_awlock),.m_awqos(m_axi_ch05_awqos),.m_awvalid(m_axi_ch05_awvalid),.m_awready(m_axi_ch05_awready),.m_wdata(m_axi_ch05_wdata),
-        .m_wstrb(m_axi_ch05_wstrb),.m_wlast(m_axi_ch05_wlast),.m_wvalid(m_axi_ch05_wvalid),.m_wready(m_axi_ch05_wready),.m_bresp(m_axi_ch05_bresp),.m_bid(m_axi_ch05_bid),
-        .m_bvalid(m_axi_ch05_bvalid),.m_bready(m_axi_ch05_bready));
-    logic [39:0] ch06_port_araddr, ch06_port_awaddr;
-    assign m_axi_ch06_araddr={24'd0,ch06_port_araddr};
-    assign m_axi_ch06_awaddr={24'd0,ch06_port_awaddr};
-    axi_master_slice slice_ch06 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[6]),.s_arlen(ch_arlen[6]),.s_arsize(ch_arsize[6]),.s_arburst(ch_arburst[6]),.s_arid(ch_arid[6]),.s_arcache(ch_arcache[6]),
-        .s_arprot(ch_arprot[6]),.s_arlock(ch_arlock[6]),.s_arqos(ch_arqos[6]),.s_arvalid(ch_arvalid[6]),.s_arready(ch_arready[6]),.s_rdata(ch_rdata[6]),
-        .s_rresp(ch_rresp[6]),.s_rid(ch_rid[6]),.s_rlast(ch_rlast[6]),.s_rvalid(ch_rvalid[6]),.s_rready(ch_rready[6]),.s_awaddr(ch_awaddr[6]),
-        .s_awlen(ch_awlen[6]),.s_awsize(ch_awsize[6]),.s_awburst(ch_awburst[6]),.s_awid(ch_awid[6]),.s_awcache(ch_awcache[6]),.s_awprot(ch_awprot[6]),
-        .s_awlock(ch_awlock[6]),.s_awqos(ch_awqos[6]),.s_awvalid(ch_awvalid[6]),.s_awready(ch_awready[6]),.s_wdata(ch_wdata[6]),.s_wstrb(ch_wstrb[6]),
-        .s_wlast(ch_wlast[6]),.s_wvalid(ch_wvalid[6]),.s_wready(ch_wready[6]),.s_bresp(ch_bresp[6]),.s_bid(ch_bid[6]),.s_bvalid(ch_bvalid[6]),
-        .s_bready(ch_bready[6]),.m_araddr(ch06_port_araddr),.m_arlen(m_axi_ch06_arlen),.m_arsize(m_axi_ch06_arsize),.m_arburst(m_axi_ch06_arburst),.m_arid(m_axi_ch06_arid),
-        .m_arcache(m_axi_ch06_arcache),.m_arprot(m_axi_ch06_arprot),.m_arlock(m_axi_ch06_arlock),.m_arqos(m_axi_ch06_arqos),.m_arvalid(m_axi_ch06_arvalid),.m_arready(m_axi_ch06_arready),
-        .m_rdata(m_axi_ch06_rdata),.m_rresp(m_axi_ch06_rresp),.m_rid(m_axi_ch06_rid),.m_rlast(m_axi_ch06_rlast),.m_rvalid(m_axi_ch06_rvalid),.m_rready(m_axi_ch06_rready),
-        .m_awaddr(ch06_port_awaddr),.m_awlen(m_axi_ch06_awlen),.m_awsize(m_axi_ch06_awsize),.m_awburst(m_axi_ch06_awburst),.m_awid(m_axi_ch06_awid),.m_awcache(m_axi_ch06_awcache),
-        .m_awprot(m_axi_ch06_awprot),.m_awlock(m_axi_ch06_awlock),.m_awqos(m_axi_ch06_awqos),.m_awvalid(m_axi_ch06_awvalid),.m_awready(m_axi_ch06_awready),.m_wdata(m_axi_ch06_wdata),
-        .m_wstrb(m_axi_ch06_wstrb),.m_wlast(m_axi_ch06_wlast),.m_wvalid(m_axi_ch06_wvalid),.m_wready(m_axi_ch06_wready),.m_bresp(m_axi_ch06_bresp),.m_bid(m_axi_ch06_bid),
-        .m_bvalid(m_axi_ch06_bvalid),.m_bready(m_axi_ch06_bready));
-    logic [39:0] ch07_port_araddr, ch07_port_awaddr;
-    assign m_axi_ch07_araddr={24'd0,ch07_port_araddr};
-    assign m_axi_ch07_awaddr={24'd0,ch07_port_awaddr};
-    axi_master_slice slice_ch07 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[7]),.s_arlen(ch_arlen[7]),.s_arsize(ch_arsize[7]),.s_arburst(ch_arburst[7]),.s_arid(ch_arid[7]),.s_arcache(ch_arcache[7]),
-        .s_arprot(ch_arprot[7]),.s_arlock(ch_arlock[7]),.s_arqos(ch_arqos[7]),.s_arvalid(ch_arvalid[7]),.s_arready(ch_arready[7]),.s_rdata(ch_rdata[7]),
-        .s_rresp(ch_rresp[7]),.s_rid(ch_rid[7]),.s_rlast(ch_rlast[7]),.s_rvalid(ch_rvalid[7]),.s_rready(ch_rready[7]),.s_awaddr(ch_awaddr[7]),
-        .s_awlen(ch_awlen[7]),.s_awsize(ch_awsize[7]),.s_awburst(ch_awburst[7]),.s_awid(ch_awid[7]),.s_awcache(ch_awcache[7]),.s_awprot(ch_awprot[7]),
-        .s_awlock(ch_awlock[7]),.s_awqos(ch_awqos[7]),.s_awvalid(ch_awvalid[7]),.s_awready(ch_awready[7]),.s_wdata(ch_wdata[7]),.s_wstrb(ch_wstrb[7]),
-        .s_wlast(ch_wlast[7]),.s_wvalid(ch_wvalid[7]),.s_wready(ch_wready[7]),.s_bresp(ch_bresp[7]),.s_bid(ch_bid[7]),.s_bvalid(ch_bvalid[7]),
-        .s_bready(ch_bready[7]),.m_araddr(ch07_port_araddr),.m_arlen(m_axi_ch07_arlen),.m_arsize(m_axi_ch07_arsize),.m_arburst(m_axi_ch07_arburst),.m_arid(m_axi_ch07_arid),
-        .m_arcache(m_axi_ch07_arcache),.m_arprot(m_axi_ch07_arprot),.m_arlock(m_axi_ch07_arlock),.m_arqos(m_axi_ch07_arqos),.m_arvalid(m_axi_ch07_arvalid),.m_arready(m_axi_ch07_arready),
-        .m_rdata(m_axi_ch07_rdata),.m_rresp(m_axi_ch07_rresp),.m_rid(m_axi_ch07_rid),.m_rlast(m_axi_ch07_rlast),.m_rvalid(m_axi_ch07_rvalid),.m_rready(m_axi_ch07_rready),
-        .m_awaddr(ch07_port_awaddr),.m_awlen(m_axi_ch07_awlen),.m_awsize(m_axi_ch07_awsize),.m_awburst(m_axi_ch07_awburst),.m_awid(m_axi_ch07_awid),.m_awcache(m_axi_ch07_awcache),
-        .m_awprot(m_axi_ch07_awprot),.m_awlock(m_axi_ch07_awlock),.m_awqos(m_axi_ch07_awqos),.m_awvalid(m_axi_ch07_awvalid),.m_awready(m_axi_ch07_awready),.m_wdata(m_axi_ch07_wdata),
-        .m_wstrb(m_axi_ch07_wstrb),.m_wlast(m_axi_ch07_wlast),.m_wvalid(m_axi_ch07_wvalid),.m_wready(m_axi_ch07_wready),.m_bresp(m_axi_ch07_bresp),.m_bid(m_axi_ch07_bid),
-        .m_bvalid(m_axi_ch07_bvalid),.m_bready(m_axi_ch07_bready));
-    logic [39:0] ch08_port_araddr, ch08_port_awaddr;
-    assign m_axi_ch08_araddr={24'd0,ch08_port_araddr};
-    assign m_axi_ch08_awaddr={24'd0,ch08_port_awaddr};
-    axi_master_slice slice_ch08 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[8]),.s_arlen(ch_arlen[8]),.s_arsize(ch_arsize[8]),.s_arburst(ch_arburst[8]),.s_arid(ch_arid[8]),.s_arcache(ch_arcache[8]),
-        .s_arprot(ch_arprot[8]),.s_arlock(ch_arlock[8]),.s_arqos(ch_arqos[8]),.s_arvalid(ch_arvalid[8]),.s_arready(ch_arready[8]),.s_rdata(ch_rdata[8]),
-        .s_rresp(ch_rresp[8]),.s_rid(ch_rid[8]),.s_rlast(ch_rlast[8]),.s_rvalid(ch_rvalid[8]),.s_rready(ch_rready[8]),.s_awaddr(ch_awaddr[8]),
-        .s_awlen(ch_awlen[8]),.s_awsize(ch_awsize[8]),.s_awburst(ch_awburst[8]),.s_awid(ch_awid[8]),.s_awcache(ch_awcache[8]),.s_awprot(ch_awprot[8]),
-        .s_awlock(ch_awlock[8]),.s_awqos(ch_awqos[8]),.s_awvalid(ch_awvalid[8]),.s_awready(ch_awready[8]),.s_wdata(ch_wdata[8]),.s_wstrb(ch_wstrb[8]),
-        .s_wlast(ch_wlast[8]),.s_wvalid(ch_wvalid[8]),.s_wready(ch_wready[8]),.s_bresp(ch_bresp[8]),.s_bid(ch_bid[8]),.s_bvalid(ch_bvalid[8]),
-        .s_bready(ch_bready[8]),.m_araddr(ch08_port_araddr),.m_arlen(m_axi_ch08_arlen),.m_arsize(m_axi_ch08_arsize),.m_arburst(m_axi_ch08_arburst),.m_arid(m_axi_ch08_arid),
-        .m_arcache(m_axi_ch08_arcache),.m_arprot(m_axi_ch08_arprot),.m_arlock(m_axi_ch08_arlock),.m_arqos(m_axi_ch08_arqos),.m_arvalid(m_axi_ch08_arvalid),.m_arready(m_axi_ch08_arready),
-        .m_rdata(m_axi_ch08_rdata),.m_rresp(m_axi_ch08_rresp),.m_rid(m_axi_ch08_rid),.m_rlast(m_axi_ch08_rlast),.m_rvalid(m_axi_ch08_rvalid),.m_rready(m_axi_ch08_rready),
-        .m_awaddr(ch08_port_awaddr),.m_awlen(m_axi_ch08_awlen),.m_awsize(m_axi_ch08_awsize),.m_awburst(m_axi_ch08_awburst),.m_awid(m_axi_ch08_awid),.m_awcache(m_axi_ch08_awcache),
-        .m_awprot(m_axi_ch08_awprot),.m_awlock(m_axi_ch08_awlock),.m_awqos(m_axi_ch08_awqos),.m_awvalid(m_axi_ch08_awvalid),.m_awready(m_axi_ch08_awready),.m_wdata(m_axi_ch08_wdata),
-        .m_wstrb(m_axi_ch08_wstrb),.m_wlast(m_axi_ch08_wlast),.m_wvalid(m_axi_ch08_wvalid),.m_wready(m_axi_ch08_wready),.m_bresp(m_axi_ch08_bresp),.m_bid(m_axi_ch08_bid),
-        .m_bvalid(m_axi_ch08_bvalid),.m_bready(m_axi_ch08_bready));
-    logic [39:0] ch09_port_araddr, ch09_port_awaddr;
-    assign m_axi_ch09_araddr={24'd0,ch09_port_araddr};
-    assign m_axi_ch09_awaddr={24'd0,ch09_port_awaddr};
-    axi_master_slice slice_ch09 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[9]),.s_arlen(ch_arlen[9]),.s_arsize(ch_arsize[9]),.s_arburst(ch_arburst[9]),.s_arid(ch_arid[9]),.s_arcache(ch_arcache[9]),
-        .s_arprot(ch_arprot[9]),.s_arlock(ch_arlock[9]),.s_arqos(ch_arqos[9]),.s_arvalid(ch_arvalid[9]),.s_arready(ch_arready[9]),.s_rdata(ch_rdata[9]),
-        .s_rresp(ch_rresp[9]),.s_rid(ch_rid[9]),.s_rlast(ch_rlast[9]),.s_rvalid(ch_rvalid[9]),.s_rready(ch_rready[9]),.s_awaddr(ch_awaddr[9]),
-        .s_awlen(ch_awlen[9]),.s_awsize(ch_awsize[9]),.s_awburst(ch_awburst[9]),.s_awid(ch_awid[9]),.s_awcache(ch_awcache[9]),.s_awprot(ch_awprot[9]),
-        .s_awlock(ch_awlock[9]),.s_awqos(ch_awqos[9]),.s_awvalid(ch_awvalid[9]),.s_awready(ch_awready[9]),.s_wdata(ch_wdata[9]),.s_wstrb(ch_wstrb[9]),
-        .s_wlast(ch_wlast[9]),.s_wvalid(ch_wvalid[9]),.s_wready(ch_wready[9]),.s_bresp(ch_bresp[9]),.s_bid(ch_bid[9]),.s_bvalid(ch_bvalid[9]),
-        .s_bready(ch_bready[9]),.m_araddr(ch09_port_araddr),.m_arlen(m_axi_ch09_arlen),.m_arsize(m_axi_ch09_arsize),.m_arburst(m_axi_ch09_arburst),.m_arid(m_axi_ch09_arid),
-        .m_arcache(m_axi_ch09_arcache),.m_arprot(m_axi_ch09_arprot),.m_arlock(m_axi_ch09_arlock),.m_arqos(m_axi_ch09_arqos),.m_arvalid(m_axi_ch09_arvalid),.m_arready(m_axi_ch09_arready),
-        .m_rdata(m_axi_ch09_rdata),.m_rresp(m_axi_ch09_rresp),.m_rid(m_axi_ch09_rid),.m_rlast(m_axi_ch09_rlast),.m_rvalid(m_axi_ch09_rvalid),.m_rready(m_axi_ch09_rready),
-        .m_awaddr(ch09_port_awaddr),.m_awlen(m_axi_ch09_awlen),.m_awsize(m_axi_ch09_awsize),.m_awburst(m_axi_ch09_awburst),.m_awid(m_axi_ch09_awid),.m_awcache(m_axi_ch09_awcache),
-        .m_awprot(m_axi_ch09_awprot),.m_awlock(m_axi_ch09_awlock),.m_awqos(m_axi_ch09_awqos),.m_awvalid(m_axi_ch09_awvalid),.m_awready(m_axi_ch09_awready),.m_wdata(m_axi_ch09_wdata),
-        .m_wstrb(m_axi_ch09_wstrb),.m_wlast(m_axi_ch09_wlast),.m_wvalid(m_axi_ch09_wvalid),.m_wready(m_axi_ch09_wready),.m_bresp(m_axi_ch09_bresp),.m_bid(m_axi_ch09_bid),
-        .m_bvalid(m_axi_ch09_bvalid),.m_bready(m_axi_ch09_bready));
-    logic [39:0] ch10_port_araddr, ch10_port_awaddr;
-    assign m_axi_ch10_araddr={24'd0,ch10_port_araddr};
-    assign m_axi_ch10_awaddr={24'd0,ch10_port_awaddr};
-    axi_master_slice slice_ch10 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[10]),.s_arlen(ch_arlen[10]),.s_arsize(ch_arsize[10]),.s_arburst(ch_arburst[10]),.s_arid(ch_arid[10]),.s_arcache(ch_arcache[10]),
-        .s_arprot(ch_arprot[10]),.s_arlock(ch_arlock[10]),.s_arqos(ch_arqos[10]),.s_arvalid(ch_arvalid[10]),.s_arready(ch_arready[10]),.s_rdata(ch_rdata[10]),
-        .s_rresp(ch_rresp[10]),.s_rid(ch_rid[10]),.s_rlast(ch_rlast[10]),.s_rvalid(ch_rvalid[10]),.s_rready(ch_rready[10]),.s_awaddr(ch_awaddr[10]),
-        .s_awlen(ch_awlen[10]),.s_awsize(ch_awsize[10]),.s_awburst(ch_awburst[10]),.s_awid(ch_awid[10]),.s_awcache(ch_awcache[10]),.s_awprot(ch_awprot[10]),
-        .s_awlock(ch_awlock[10]),.s_awqos(ch_awqos[10]),.s_awvalid(ch_awvalid[10]),.s_awready(ch_awready[10]),.s_wdata(ch_wdata[10]),.s_wstrb(ch_wstrb[10]),
-        .s_wlast(ch_wlast[10]),.s_wvalid(ch_wvalid[10]),.s_wready(ch_wready[10]),.s_bresp(ch_bresp[10]),.s_bid(ch_bid[10]),.s_bvalid(ch_bvalid[10]),
-        .s_bready(ch_bready[10]),.m_araddr(ch10_port_araddr),.m_arlen(m_axi_ch10_arlen),.m_arsize(m_axi_ch10_arsize),.m_arburst(m_axi_ch10_arburst),.m_arid(m_axi_ch10_arid),
-        .m_arcache(m_axi_ch10_arcache),.m_arprot(m_axi_ch10_arprot),.m_arlock(m_axi_ch10_arlock),.m_arqos(m_axi_ch10_arqos),.m_arvalid(m_axi_ch10_arvalid),.m_arready(m_axi_ch10_arready),
-        .m_rdata(m_axi_ch10_rdata),.m_rresp(m_axi_ch10_rresp),.m_rid(m_axi_ch10_rid),.m_rlast(m_axi_ch10_rlast),.m_rvalid(m_axi_ch10_rvalid),.m_rready(m_axi_ch10_rready),
-        .m_awaddr(ch10_port_awaddr),.m_awlen(m_axi_ch10_awlen),.m_awsize(m_axi_ch10_awsize),.m_awburst(m_axi_ch10_awburst),.m_awid(m_axi_ch10_awid),.m_awcache(m_axi_ch10_awcache),
-        .m_awprot(m_axi_ch10_awprot),.m_awlock(m_axi_ch10_awlock),.m_awqos(m_axi_ch10_awqos),.m_awvalid(m_axi_ch10_awvalid),.m_awready(m_axi_ch10_awready),.m_wdata(m_axi_ch10_wdata),
-        .m_wstrb(m_axi_ch10_wstrb),.m_wlast(m_axi_ch10_wlast),.m_wvalid(m_axi_ch10_wvalid),.m_wready(m_axi_ch10_wready),.m_bresp(m_axi_ch10_bresp),.m_bid(m_axi_ch10_bid),
-        .m_bvalid(m_axi_ch10_bvalid),.m_bready(m_axi_ch10_bready));
-    logic [39:0] ch11_port_araddr, ch11_port_awaddr;
-    assign m_axi_ch11_araddr={24'd0,ch11_port_araddr};
-    assign m_axi_ch11_awaddr={24'd0,ch11_port_awaddr};
-    axi_master_slice slice_ch11 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[11]),.s_arlen(ch_arlen[11]),.s_arsize(ch_arsize[11]),.s_arburst(ch_arburst[11]),.s_arid(ch_arid[11]),.s_arcache(ch_arcache[11]),
-        .s_arprot(ch_arprot[11]),.s_arlock(ch_arlock[11]),.s_arqos(ch_arqos[11]),.s_arvalid(ch_arvalid[11]),.s_arready(ch_arready[11]),.s_rdata(ch_rdata[11]),
-        .s_rresp(ch_rresp[11]),.s_rid(ch_rid[11]),.s_rlast(ch_rlast[11]),.s_rvalid(ch_rvalid[11]),.s_rready(ch_rready[11]),.s_awaddr(ch_awaddr[11]),
-        .s_awlen(ch_awlen[11]),.s_awsize(ch_awsize[11]),.s_awburst(ch_awburst[11]),.s_awid(ch_awid[11]),.s_awcache(ch_awcache[11]),.s_awprot(ch_awprot[11]),
-        .s_awlock(ch_awlock[11]),.s_awqos(ch_awqos[11]),.s_awvalid(ch_awvalid[11]),.s_awready(ch_awready[11]),.s_wdata(ch_wdata[11]),.s_wstrb(ch_wstrb[11]),
-        .s_wlast(ch_wlast[11]),.s_wvalid(ch_wvalid[11]),.s_wready(ch_wready[11]),.s_bresp(ch_bresp[11]),.s_bid(ch_bid[11]),.s_bvalid(ch_bvalid[11]),
-        .s_bready(ch_bready[11]),.m_araddr(ch11_port_araddr),.m_arlen(m_axi_ch11_arlen),.m_arsize(m_axi_ch11_arsize),.m_arburst(m_axi_ch11_arburst),.m_arid(m_axi_ch11_arid),
-        .m_arcache(m_axi_ch11_arcache),.m_arprot(m_axi_ch11_arprot),.m_arlock(m_axi_ch11_arlock),.m_arqos(m_axi_ch11_arqos),.m_arvalid(m_axi_ch11_arvalid),.m_arready(m_axi_ch11_arready),
-        .m_rdata(m_axi_ch11_rdata),.m_rresp(m_axi_ch11_rresp),.m_rid(m_axi_ch11_rid),.m_rlast(m_axi_ch11_rlast),.m_rvalid(m_axi_ch11_rvalid),.m_rready(m_axi_ch11_rready),
-        .m_awaddr(ch11_port_awaddr),.m_awlen(m_axi_ch11_awlen),.m_awsize(m_axi_ch11_awsize),.m_awburst(m_axi_ch11_awburst),.m_awid(m_axi_ch11_awid),.m_awcache(m_axi_ch11_awcache),
-        .m_awprot(m_axi_ch11_awprot),.m_awlock(m_axi_ch11_awlock),.m_awqos(m_axi_ch11_awqos),.m_awvalid(m_axi_ch11_awvalid),.m_awready(m_axi_ch11_awready),.m_wdata(m_axi_ch11_wdata),
-        .m_wstrb(m_axi_ch11_wstrb),.m_wlast(m_axi_ch11_wlast),.m_wvalid(m_axi_ch11_wvalid),.m_wready(m_axi_ch11_wready),.m_bresp(m_axi_ch11_bresp),.m_bid(m_axi_ch11_bid),
-        .m_bvalid(m_axi_ch11_bvalid),.m_bready(m_axi_ch11_bready));
-    logic [39:0] ch12_port_araddr, ch12_port_awaddr;
-    assign m_axi_ch12_araddr={24'd0,ch12_port_araddr};
-    assign m_axi_ch12_awaddr={24'd0,ch12_port_awaddr};
-    axi_master_slice slice_ch12 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[12]),.s_arlen(ch_arlen[12]),.s_arsize(ch_arsize[12]),.s_arburst(ch_arburst[12]),.s_arid(ch_arid[12]),.s_arcache(ch_arcache[12]),
-        .s_arprot(ch_arprot[12]),.s_arlock(ch_arlock[12]),.s_arqos(ch_arqos[12]),.s_arvalid(ch_arvalid[12]),.s_arready(ch_arready[12]),.s_rdata(ch_rdata[12]),
-        .s_rresp(ch_rresp[12]),.s_rid(ch_rid[12]),.s_rlast(ch_rlast[12]),.s_rvalid(ch_rvalid[12]),.s_rready(ch_rready[12]),.s_awaddr(ch_awaddr[12]),
-        .s_awlen(ch_awlen[12]),.s_awsize(ch_awsize[12]),.s_awburst(ch_awburst[12]),.s_awid(ch_awid[12]),.s_awcache(ch_awcache[12]),.s_awprot(ch_awprot[12]),
-        .s_awlock(ch_awlock[12]),.s_awqos(ch_awqos[12]),.s_awvalid(ch_awvalid[12]),.s_awready(ch_awready[12]),.s_wdata(ch_wdata[12]),.s_wstrb(ch_wstrb[12]),
-        .s_wlast(ch_wlast[12]),.s_wvalid(ch_wvalid[12]),.s_wready(ch_wready[12]),.s_bresp(ch_bresp[12]),.s_bid(ch_bid[12]),.s_bvalid(ch_bvalid[12]),
-        .s_bready(ch_bready[12]),.m_araddr(ch12_port_araddr),.m_arlen(m_axi_ch12_arlen),.m_arsize(m_axi_ch12_arsize),.m_arburst(m_axi_ch12_arburst),.m_arid(m_axi_ch12_arid),
-        .m_arcache(m_axi_ch12_arcache),.m_arprot(m_axi_ch12_arprot),.m_arlock(m_axi_ch12_arlock),.m_arqos(m_axi_ch12_arqos),.m_arvalid(m_axi_ch12_arvalid),.m_arready(m_axi_ch12_arready),
-        .m_rdata(m_axi_ch12_rdata),.m_rresp(m_axi_ch12_rresp),.m_rid(m_axi_ch12_rid),.m_rlast(m_axi_ch12_rlast),.m_rvalid(m_axi_ch12_rvalid),.m_rready(m_axi_ch12_rready),
-        .m_awaddr(ch12_port_awaddr),.m_awlen(m_axi_ch12_awlen),.m_awsize(m_axi_ch12_awsize),.m_awburst(m_axi_ch12_awburst),.m_awid(m_axi_ch12_awid),.m_awcache(m_axi_ch12_awcache),
-        .m_awprot(m_axi_ch12_awprot),.m_awlock(m_axi_ch12_awlock),.m_awqos(m_axi_ch12_awqos),.m_awvalid(m_axi_ch12_awvalid),.m_awready(m_axi_ch12_awready),.m_wdata(m_axi_ch12_wdata),
-        .m_wstrb(m_axi_ch12_wstrb),.m_wlast(m_axi_ch12_wlast),.m_wvalid(m_axi_ch12_wvalid),.m_wready(m_axi_ch12_wready),.m_bresp(m_axi_ch12_bresp),.m_bid(m_axi_ch12_bid),
-        .m_bvalid(m_axi_ch12_bvalid),.m_bready(m_axi_ch12_bready));
-    logic [39:0] ch13_port_araddr, ch13_port_awaddr;
-    assign m_axi_ch13_araddr={24'd0,ch13_port_araddr};
-    assign m_axi_ch13_awaddr={24'd0,ch13_port_awaddr};
-    axi_master_slice slice_ch13 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[13]),.s_arlen(ch_arlen[13]),.s_arsize(ch_arsize[13]),.s_arburst(ch_arburst[13]),.s_arid(ch_arid[13]),.s_arcache(ch_arcache[13]),
-        .s_arprot(ch_arprot[13]),.s_arlock(ch_arlock[13]),.s_arqos(ch_arqos[13]),.s_arvalid(ch_arvalid[13]),.s_arready(ch_arready[13]),.s_rdata(ch_rdata[13]),
-        .s_rresp(ch_rresp[13]),.s_rid(ch_rid[13]),.s_rlast(ch_rlast[13]),.s_rvalid(ch_rvalid[13]),.s_rready(ch_rready[13]),.s_awaddr(ch_awaddr[13]),
-        .s_awlen(ch_awlen[13]),.s_awsize(ch_awsize[13]),.s_awburst(ch_awburst[13]),.s_awid(ch_awid[13]),.s_awcache(ch_awcache[13]),.s_awprot(ch_awprot[13]),
-        .s_awlock(ch_awlock[13]),.s_awqos(ch_awqos[13]),.s_awvalid(ch_awvalid[13]),.s_awready(ch_awready[13]),.s_wdata(ch_wdata[13]),.s_wstrb(ch_wstrb[13]),
-        .s_wlast(ch_wlast[13]),.s_wvalid(ch_wvalid[13]),.s_wready(ch_wready[13]),.s_bresp(ch_bresp[13]),.s_bid(ch_bid[13]),.s_bvalid(ch_bvalid[13]),
-        .s_bready(ch_bready[13]),.m_araddr(ch13_port_araddr),.m_arlen(m_axi_ch13_arlen),.m_arsize(m_axi_ch13_arsize),.m_arburst(m_axi_ch13_arburst),.m_arid(m_axi_ch13_arid),
-        .m_arcache(m_axi_ch13_arcache),.m_arprot(m_axi_ch13_arprot),.m_arlock(m_axi_ch13_arlock),.m_arqos(m_axi_ch13_arqos),.m_arvalid(m_axi_ch13_arvalid),.m_arready(m_axi_ch13_arready),
-        .m_rdata(m_axi_ch13_rdata),.m_rresp(m_axi_ch13_rresp),.m_rid(m_axi_ch13_rid),.m_rlast(m_axi_ch13_rlast),.m_rvalid(m_axi_ch13_rvalid),.m_rready(m_axi_ch13_rready),
-        .m_awaddr(ch13_port_awaddr),.m_awlen(m_axi_ch13_awlen),.m_awsize(m_axi_ch13_awsize),.m_awburst(m_axi_ch13_awburst),.m_awid(m_axi_ch13_awid),.m_awcache(m_axi_ch13_awcache),
-        .m_awprot(m_axi_ch13_awprot),.m_awlock(m_axi_ch13_awlock),.m_awqos(m_axi_ch13_awqos),.m_awvalid(m_axi_ch13_awvalid),.m_awready(m_axi_ch13_awready),.m_wdata(m_axi_ch13_wdata),
-        .m_wstrb(m_axi_ch13_wstrb),.m_wlast(m_axi_ch13_wlast),.m_wvalid(m_axi_ch13_wvalid),.m_wready(m_axi_ch13_wready),.m_bresp(m_axi_ch13_bresp),.m_bid(m_axi_ch13_bid),
-        .m_bvalid(m_axi_ch13_bvalid),.m_bready(m_axi_ch13_bready));
-    logic [39:0] ch14_port_araddr, ch14_port_awaddr;
-    assign m_axi_ch14_araddr={24'd0,ch14_port_araddr};
-    assign m_axi_ch14_awaddr={24'd0,ch14_port_awaddr};
-    axi_master_slice slice_ch14 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[14]),.s_arlen(ch_arlen[14]),.s_arsize(ch_arsize[14]),.s_arburst(ch_arburst[14]),.s_arid(ch_arid[14]),.s_arcache(ch_arcache[14]),
-        .s_arprot(ch_arprot[14]),.s_arlock(ch_arlock[14]),.s_arqos(ch_arqos[14]),.s_arvalid(ch_arvalid[14]),.s_arready(ch_arready[14]),.s_rdata(ch_rdata[14]),
-        .s_rresp(ch_rresp[14]),.s_rid(ch_rid[14]),.s_rlast(ch_rlast[14]),.s_rvalid(ch_rvalid[14]),.s_rready(ch_rready[14]),.s_awaddr(ch_awaddr[14]),
-        .s_awlen(ch_awlen[14]),.s_awsize(ch_awsize[14]),.s_awburst(ch_awburst[14]),.s_awid(ch_awid[14]),.s_awcache(ch_awcache[14]),.s_awprot(ch_awprot[14]),
-        .s_awlock(ch_awlock[14]),.s_awqos(ch_awqos[14]),.s_awvalid(ch_awvalid[14]),.s_awready(ch_awready[14]),.s_wdata(ch_wdata[14]),.s_wstrb(ch_wstrb[14]),
-        .s_wlast(ch_wlast[14]),.s_wvalid(ch_wvalid[14]),.s_wready(ch_wready[14]),.s_bresp(ch_bresp[14]),.s_bid(ch_bid[14]),.s_bvalid(ch_bvalid[14]),
-        .s_bready(ch_bready[14]),.m_araddr(ch14_port_araddr),.m_arlen(m_axi_ch14_arlen),.m_arsize(m_axi_ch14_arsize),.m_arburst(m_axi_ch14_arburst),.m_arid(m_axi_ch14_arid),
-        .m_arcache(m_axi_ch14_arcache),.m_arprot(m_axi_ch14_arprot),.m_arlock(m_axi_ch14_arlock),.m_arqos(m_axi_ch14_arqos),.m_arvalid(m_axi_ch14_arvalid),.m_arready(m_axi_ch14_arready),
-        .m_rdata(m_axi_ch14_rdata),.m_rresp(m_axi_ch14_rresp),.m_rid(m_axi_ch14_rid),.m_rlast(m_axi_ch14_rlast),.m_rvalid(m_axi_ch14_rvalid),.m_rready(m_axi_ch14_rready),
-        .m_awaddr(ch14_port_awaddr),.m_awlen(m_axi_ch14_awlen),.m_awsize(m_axi_ch14_awsize),.m_awburst(m_axi_ch14_awburst),.m_awid(m_axi_ch14_awid),.m_awcache(m_axi_ch14_awcache),
-        .m_awprot(m_axi_ch14_awprot),.m_awlock(m_axi_ch14_awlock),.m_awqos(m_axi_ch14_awqos),.m_awvalid(m_axi_ch14_awvalid),.m_awready(m_axi_ch14_awready),.m_wdata(m_axi_ch14_wdata),
-        .m_wstrb(m_axi_ch14_wstrb),.m_wlast(m_axi_ch14_wlast),.m_wvalid(m_axi_ch14_wvalid),.m_wready(m_axi_ch14_wready),.m_bresp(m_axi_ch14_bresp),.m_bid(m_axi_ch14_bid),
-        .m_bvalid(m_axi_ch14_bvalid),.m_bready(m_axi_ch14_bready));
-    logic [39:0] ch15_port_araddr, ch15_port_awaddr;
-    assign m_axi_ch15_araddr={24'd0,ch15_port_araddr};
-    assign m_axi_ch15_awaddr={24'd0,ch15_port_awaddr};
-    axi_master_slice slice_ch15 (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(ch_araddr[15]),.s_arlen(ch_arlen[15]),.s_arsize(ch_arsize[15]),.s_arburst(ch_arburst[15]),.s_arid(ch_arid[15]),.s_arcache(ch_arcache[15]),
-        .s_arprot(ch_arprot[15]),.s_arlock(ch_arlock[15]),.s_arqos(ch_arqos[15]),.s_arvalid(ch_arvalid[15]),.s_arready(ch_arready[15]),.s_rdata(ch_rdata[15]),
-        .s_rresp(ch_rresp[15]),.s_rid(ch_rid[15]),.s_rlast(ch_rlast[15]),.s_rvalid(ch_rvalid[15]),.s_rready(ch_rready[15]),.s_awaddr(ch_awaddr[15]),
-        .s_awlen(ch_awlen[15]),.s_awsize(ch_awsize[15]),.s_awburst(ch_awburst[15]),.s_awid(ch_awid[15]),.s_awcache(ch_awcache[15]),.s_awprot(ch_awprot[15]),
-        .s_awlock(ch_awlock[15]),.s_awqos(ch_awqos[15]),.s_awvalid(ch_awvalid[15]),.s_awready(ch_awready[15]),.s_wdata(ch_wdata[15]),.s_wstrb(ch_wstrb[15]),
-        .s_wlast(ch_wlast[15]),.s_wvalid(ch_wvalid[15]),.s_wready(ch_wready[15]),.s_bresp(ch_bresp[15]),.s_bid(ch_bid[15]),.s_bvalid(ch_bvalid[15]),
-        .s_bready(ch_bready[15]),.m_araddr(ch15_port_araddr),.m_arlen(m_axi_ch15_arlen),.m_arsize(m_axi_ch15_arsize),.m_arburst(m_axi_ch15_arburst),.m_arid(m_axi_ch15_arid),
-        .m_arcache(m_axi_ch15_arcache),.m_arprot(m_axi_ch15_arprot),.m_arlock(m_axi_ch15_arlock),.m_arqos(m_axi_ch15_arqos),.m_arvalid(m_axi_ch15_arvalid),.m_arready(m_axi_ch15_arready),
-        .m_rdata(m_axi_ch15_rdata),.m_rresp(m_axi_ch15_rresp),.m_rid(m_axi_ch15_rid),.m_rlast(m_axi_ch15_rlast),.m_rvalid(m_axi_ch15_rvalid),.m_rready(m_axi_ch15_rready),
-        .m_awaddr(ch15_port_awaddr),.m_awlen(m_axi_ch15_awlen),.m_awsize(m_axi_ch15_awsize),.m_awburst(m_axi_ch15_awburst),.m_awid(m_axi_ch15_awid),.m_awcache(m_axi_ch15_awcache),
-        .m_awprot(m_axi_ch15_awprot),.m_awlock(m_axi_ch15_awlock),.m_awqos(m_axi_ch15_awqos),.m_awvalid(m_axi_ch15_awvalid),.m_awready(m_axi_ch15_awready),.m_wdata(m_axi_ch15_wdata),
-        .m_wstrb(m_axi_ch15_wstrb),.m_wlast(m_axi_ch15_wlast),.m_wvalid(m_axi_ch15_wvalid),.m_wready(m_axi_ch15_wready),.m_bresp(m_axi_ch15_bresp),.m_bid(m_axi_ch15_bid),
-        .m_bvalid(m_axi_ch15_bvalid),.m_bready(m_axi_ch15_bready));
-    logic [39:0] vec_port_araddr, vec_port_awaddr;
-    assign m_axi_vec_araddr={24'd0,vec_port_araddr};
-    assign m_axi_vec_awaddr={24'd0,vec_port_awaddr};
-    axi_master_slice slice_vec (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(vec_araddr),.s_arlen(vec_arlen),.s_arsize(vec_arsize),.s_arburst(vec_arburst),.s_arid(vec_arid),.s_arcache(vec_arcache),
-        .s_arprot(vec_arprot),.s_arlock(vec_arlock),.s_arqos(vec_arqos),.s_arvalid(vec_arvalid),.s_arready(vec_arready),.s_rdata(vec_rdata),
-        .s_rresp(vec_rresp),.s_rid(vec_rid),.s_rlast(vec_rlast),.s_rvalid(vec_rvalid),.s_rready(vec_rready),.s_awaddr(vec_awaddr),
-        .s_awlen(vec_awlen),.s_awsize(vec_awsize),.s_awburst(vec_awburst),.s_awid(vec_awid),.s_awcache(vec_awcache),.s_awprot(vec_awprot),
-        .s_awlock(vec_awlock),.s_awqos(vec_awqos),.s_awvalid(vec_awvalid),.s_awready(vec_awready),.s_wdata(vec_wdata),.s_wstrb(vec_wstrb),
-        .s_wlast(vec_wlast),.s_wvalid(vec_wvalid),.s_wready(vec_wready),.s_bresp(vec_bresp),.s_bid(vec_bid),.s_bvalid(vec_bvalid),
-        .s_bready(vec_bready),.m_araddr(vec_port_araddr),.m_arlen(m_axi_vec_arlen),.m_arsize(m_axi_vec_arsize),.m_arburst(m_axi_vec_arburst),.m_arid(m_axi_vec_arid),
-        .m_arcache(m_axi_vec_arcache),.m_arprot(m_axi_vec_arprot),.m_arlock(m_axi_vec_arlock),.m_arqos(m_axi_vec_arqos),.m_arvalid(m_axi_vec_arvalid),.m_arready(m_axi_vec_arready),
-        .m_rdata(m_axi_vec_rdata),.m_rresp(m_axi_vec_rresp),.m_rid(m_axi_vec_rid),.m_rlast(m_axi_vec_rlast),.m_rvalid(m_axi_vec_rvalid),.m_rready(m_axi_vec_rready),
-        .m_awaddr(vec_port_awaddr),.m_awlen(m_axi_vec_awlen),.m_awsize(m_axi_vec_awsize),.m_awburst(m_axi_vec_awburst),.m_awid(m_axi_vec_awid),.m_awcache(m_axi_vec_awcache),
-        .m_awprot(m_axi_vec_awprot),.m_awlock(m_axi_vec_awlock),.m_awqos(m_axi_vec_awqos),.m_awvalid(m_axi_vec_awvalid),.m_awready(m_axi_vec_awready),.m_wdata(m_axi_vec_wdata),
-        .m_wstrb(m_axi_vec_wstrb),.m_wlast(m_axi_vec_wlast),.m_wvalid(m_axi_vec_wvalid),.m_wready(m_axi_vec_wready),.m_bresp(m_axi_vec_bresp),.m_bid(m_axi_vec_bid),
-        .m_bvalid(m_axi_vec_bvalid),.m_bready(m_axi_vec_bready));
-    logic [39:0] attn_port_araddr, attn_port_awaddr;
-    assign m_axi_attn_araddr={24'd0,attn_port_araddr};
-    assign m_axi_attn_awaddr={24'd0,attn_port_awaddr};
-    axi_master_slice slice_attn (.clk(ap_clk),.resetn(ap_rst_n),
-        .s_araddr(attn_araddr),.s_arlen(attn_arlen),.s_arsize(attn_arsize),.s_arburst(attn_arburst),.s_arid(attn_arid),.s_arcache(attn_arcache),
-        .s_arprot(attn_arprot),.s_arlock(attn_arlock),.s_arqos(attn_arqos),.s_arvalid(attn_arvalid),.s_arready(attn_arready),.s_rdata(attn_rdata),
-        .s_rresp(attn_rresp),.s_rid(attn_rid),.s_rlast(attn_rlast),.s_rvalid(attn_rvalid),.s_rready(attn_rready),.s_awaddr(attn_awaddr),
-        .s_awlen(attn_awlen),.s_awsize(attn_awsize),.s_awburst(attn_awburst),.s_awid(attn_awid),.s_awcache(attn_awcache),.s_awprot(attn_awprot),
-        .s_awlock(attn_awlock),.s_awqos(attn_awqos),.s_awvalid(attn_awvalid),.s_awready(attn_awready),.s_wdata(attn_wdata),.s_wstrb(attn_wstrb),
-        .s_wlast(attn_wlast),.s_wvalid(attn_wvalid),.s_wready(attn_wready),.s_bresp(attn_bresp),.s_bid(attn_bid),.s_bvalid(attn_bvalid),
-        .s_bready(attn_bready),.m_araddr(attn_port_araddr),.m_arlen(m_axi_attn_arlen),.m_arsize(m_axi_attn_arsize),.m_arburst(m_axi_attn_arburst),.m_arid(m_axi_attn_arid),
-        .m_arcache(m_axi_attn_arcache),.m_arprot(m_axi_attn_arprot),.m_arlock(m_axi_attn_arlock),.m_arqos(m_axi_attn_arqos),.m_arvalid(m_axi_attn_arvalid),.m_arready(m_axi_attn_arready),
-        .m_rdata(m_axi_attn_rdata),.m_rresp(m_axi_attn_rresp),.m_rid(m_axi_attn_rid),.m_rlast(m_axi_attn_rlast),.m_rvalid(m_axi_attn_rvalid),.m_rready(m_axi_attn_rready),
-        .m_awaddr(attn_port_awaddr),.m_awlen(m_axi_attn_awlen),.m_awsize(m_axi_attn_awsize),.m_awburst(m_axi_attn_awburst),.m_awid(m_axi_attn_awid),.m_awcache(m_axi_attn_awcache),
-        .m_awprot(m_axi_attn_awprot),.m_awlock(m_axi_attn_awlock),.m_awqos(m_axi_attn_awqos),.m_awvalid(m_axi_attn_awvalid),.m_awready(m_axi_attn_awready),.m_wdata(m_axi_attn_wdata),
-        .m_wstrb(m_axi_attn_wstrb),.m_wlast(m_axi_attn_wlast),.m_wvalid(m_axi_attn_wvalid),.m_wready(m_axi_attn_wready),.m_bresp(m_axi_attn_bresp),.m_bid(m_axi_attn_bid),
-        .m_bvalid(m_axi_attn_bvalid),.m_bready(m_axi_attn_bready));
+    assign m_axi_attn_awaddr={24'd0,attn_awaddr};
     logic [39:0] m_araddr;
     logic [7:0] m_arlen;
     logic [2:0] m_arsize;
@@ -1206,7 +1426,7 @@ module bitnet_u55c (
     logic mvm_bvalid;
     assign mvm_bvalid='0;
     logic mvm_bready;
-    bitnet_control #(.GROUP_HEADS(2),.MVM_PORTS(16),.SHARED_QUANT(1),.VECTOR_LANES(4),.WEIGHT_PREFETCH(4096),.HEAD_INT8(0),.WEIGHTED_DIMENSIONS(8),.MUL_STYLE("lut"),.CHANNEL_BASE(40'h0060000000),.CHANNEL_STRIDE(40'h0020000000)) control (
+    bitnet_control #(.GROUP_HEADS(2),.MVM_PORTS(16),.SHARED_QUANT(1),.VECTOR_LANES(4),.WEIGHT_PREFETCH(0),.HEAD_INT8(0),.QK_QUERY_LUTRAM(1),.MUL_STYLE("lut"),.CHANNEL_BASE(40'h0060000000),.CHANNEL_STRIDE(40'h0020000000)) control (
         .clk(ap_clk),
         .resetn(ap_rst_n),
         .irq(interrupt),
@@ -1304,79 +1524,79 @@ module bitnet_u55c (
         .mvm_axi_bvalid(mvm_bvalid),
         .mvm_axi_bready(mvm_bready),
         .vec_axi_araddr(vec_araddr),
-        .vec_axi_arlen(vec_arlen),
-        .vec_axi_arsize(vec_arsize),
-        .vec_axi_arburst(vec_arburst),
-        .vec_axi_arid(vec_arid),
-        .vec_axi_arcache(vec_arcache),
-        .vec_axi_arprot(vec_arprot),
-        .vec_axi_arlock(vec_arlock),
-        .vec_axi_arqos(vec_arqos),
-        .vec_axi_arvalid(vec_arvalid),
-        .vec_axi_arready(vec_arready),
-        .vec_axi_rdata(vec_rdata),
-        .vec_axi_rresp(vec_rresp),
-        .vec_axi_rid(vec_rid),
-        .vec_axi_rlast(vec_rlast),
-        .vec_axi_rvalid(vec_rvalid),
-        .vec_axi_rready(vec_rready),
+        .vec_axi_arlen(m_axi_vec_arlen),
+        .vec_axi_arsize(m_axi_vec_arsize),
+        .vec_axi_arburst(m_axi_vec_arburst),
+        .vec_axi_arid(m_axi_vec_arid),
+        .vec_axi_arcache(m_axi_vec_arcache),
+        .vec_axi_arprot(m_axi_vec_arprot),
+        .vec_axi_arlock(m_axi_vec_arlock),
+        .vec_axi_arqos(m_axi_vec_arqos),
+        .vec_axi_arvalid(m_axi_vec_arvalid),
+        .vec_axi_arready(m_axi_vec_arready),
+        .vec_axi_rdata(m_axi_vec_rdata),
+        .vec_axi_rresp(m_axi_vec_rresp),
+        .vec_axi_rid(m_axi_vec_rid),
+        .vec_axi_rlast(m_axi_vec_rlast),
+        .vec_axi_rvalid(m_axi_vec_rvalid),
+        .vec_axi_rready(m_axi_vec_rready),
         .vec_axi_awaddr(vec_awaddr),
-        .vec_axi_awlen(vec_awlen),
-        .vec_axi_awsize(vec_awsize),
-        .vec_axi_awburst(vec_awburst),
-        .vec_axi_awid(vec_awid),
-        .vec_axi_awcache(vec_awcache),
-        .vec_axi_awprot(vec_awprot),
-        .vec_axi_awlock(vec_awlock),
-        .vec_axi_awqos(vec_awqos),
-        .vec_axi_awvalid(vec_awvalid),
-        .vec_axi_awready(vec_awready),
-        .vec_axi_wdata(vec_wdata),
-        .vec_axi_wstrb(vec_wstrb),
-        .vec_axi_wlast(vec_wlast),
-        .vec_axi_wvalid(vec_wvalid),
-        .vec_axi_wready(vec_wready),
-        .vec_axi_bresp(vec_bresp),
-        .vec_axi_bid(vec_bid),
-        .vec_axi_bvalid(vec_bvalid),
-        .vec_axi_bready(vec_bready),
+        .vec_axi_awlen(m_axi_vec_awlen),
+        .vec_axi_awsize(m_axi_vec_awsize),
+        .vec_axi_awburst(m_axi_vec_awburst),
+        .vec_axi_awid(m_axi_vec_awid),
+        .vec_axi_awcache(m_axi_vec_awcache),
+        .vec_axi_awprot(m_axi_vec_awprot),
+        .vec_axi_awlock(m_axi_vec_awlock),
+        .vec_axi_awqos(m_axi_vec_awqos),
+        .vec_axi_awvalid(m_axi_vec_awvalid),
+        .vec_axi_awready(m_axi_vec_awready),
+        .vec_axi_wdata(m_axi_vec_wdata),
+        .vec_axi_wstrb(m_axi_vec_wstrb),
+        .vec_axi_wlast(m_axi_vec_wlast),
+        .vec_axi_wvalid(m_axi_vec_wvalid),
+        .vec_axi_wready(m_axi_vec_wready),
+        .vec_axi_bresp(m_axi_vec_bresp),
+        .vec_axi_bid(m_axi_vec_bid),
+        .vec_axi_bvalid(m_axi_vec_bvalid),
+        .vec_axi_bready(m_axi_vec_bready),
         .attn_axi_araddr(attn_araddr),
-        .attn_axi_arlen(attn_arlen),
-        .attn_axi_arsize(attn_arsize),
-        .attn_axi_arburst(attn_arburst),
-        .attn_axi_arid(attn_arid),
-        .attn_axi_arcache(attn_arcache),
-        .attn_axi_arprot(attn_arprot),
-        .attn_axi_arlock(attn_arlock),
-        .attn_axi_arqos(attn_arqos),
-        .attn_axi_arvalid(attn_arvalid),
-        .attn_axi_arready(attn_arready),
-        .attn_axi_rdata(attn_rdata),
-        .attn_axi_rresp(attn_rresp),
-        .attn_axi_rid(attn_rid),
-        .attn_axi_rlast(attn_rlast),
-        .attn_axi_rvalid(attn_rvalid),
-        .attn_axi_rready(attn_rready),
+        .attn_axi_arlen(m_axi_attn_arlen),
+        .attn_axi_arsize(m_axi_attn_arsize),
+        .attn_axi_arburst(m_axi_attn_arburst),
+        .attn_axi_arid(m_axi_attn_arid),
+        .attn_axi_arcache(m_axi_attn_arcache),
+        .attn_axi_arprot(m_axi_attn_arprot),
+        .attn_axi_arlock(m_axi_attn_arlock),
+        .attn_axi_arqos(m_axi_attn_arqos),
+        .attn_axi_arvalid(m_axi_attn_arvalid),
+        .attn_axi_arready(m_axi_attn_arready),
+        .attn_axi_rdata(m_axi_attn_rdata),
+        .attn_axi_rresp(m_axi_attn_rresp),
+        .attn_axi_rid(m_axi_attn_rid),
+        .attn_axi_rlast(m_axi_attn_rlast),
+        .attn_axi_rvalid(m_axi_attn_rvalid),
+        .attn_axi_rready(m_axi_attn_rready),
         .attn_axi_awaddr(attn_awaddr),
-        .attn_axi_awlen(attn_awlen),
-        .attn_axi_awsize(attn_awsize),
-        .attn_axi_awburst(attn_awburst),
-        .attn_axi_awid(attn_awid),
-        .attn_axi_awcache(attn_awcache),
-        .attn_axi_awprot(attn_awprot),
-        .attn_axi_awlock(attn_awlock),
-        .attn_axi_awqos(attn_awqos),
-        .attn_axi_awvalid(attn_awvalid),
-        .attn_axi_awready(attn_awready),
-        .attn_axi_wdata(attn_wdata),
-        .attn_axi_wstrb(attn_wstrb),
-        .attn_axi_wlast(attn_wlast),
-        .attn_axi_wvalid(attn_wvalid),
-        .attn_axi_wready(attn_wready),
-        .attn_axi_bresp(attn_bresp),
-        .attn_axi_bid(attn_bid),
-        .attn_axi_bvalid(attn_bvalid),
-        .attn_axi_bready(attn_bready),
+        .attn_axi_awlen(m_axi_attn_awlen),
+        .attn_axi_awsize(m_axi_attn_awsize),
+        .attn_axi_awburst(m_axi_attn_awburst),
+        .attn_axi_awid(m_axi_attn_awid),
+        .attn_axi_awcache(m_axi_attn_awcache),
+        .attn_axi_awprot(m_axi_attn_awprot),
+        .attn_axi_awlock(m_axi_attn_awlock),
+        .attn_axi_awqos(m_axi_attn_awqos),
+        .attn_axi_awvalid(m_axi_attn_awvalid),
+        .attn_axi_awready(m_axi_attn_awready),
+        .attn_axi_wdata(m_axi_attn_wdata),
+        .attn_axi_wstrb(m_axi_attn_wstrb),
+        .attn_axi_wlast(m_axi_attn_wlast),
+        .attn_axi_wvalid(m_axi_attn_wvalid),
+        .attn_axi_wready(m_axi_attn_wready),
+        .attn_axi_bresp(m_axi_attn_bresp),
+        .attn_axi_bid(m_axi_attn_bid),
+        .attn_axi_bvalid(m_axi_attn_bvalid),
+        .attn_axi_bready(m_axi_attn_bready),
         .ch_axi_araddr(ch_araddr),
         .ch_axi_arlen(ch_arlen),
         .ch_axi_arsize(ch_arsize),

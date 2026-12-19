@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 // Query-head-major Q input, one shared K stream, token-major tagged scores.
 // Each child retains the accepted FP32 operation order and BF16 boundaries.
-module attention_group_qk #(parameter integer HEADS=2) (
+module attention_group_qk #(parameter integer HEADS=2, QUERY_LUTRAM=0) (
     input logic clk, resetn, cmd_valid, cmd_single,
     output logic cmd_ready,
     input logic [12:0] cmd_tokens, cmd_position,
@@ -39,7 +39,7 @@ module attention_group_qk #(parameter integer HEADS=2) (
         for(integer h=0;h<HEADS;h++) if(h<active_heads) combined_errors|=child_errors[h];
     end
     for(genvar h=0;h<HEADS;h++) begin: head
-        attention_qk_engine qk (
+        attention_qk_engine #(.QUERY_LUTRAM(QUERY_LUTRAM)) qk (
             .clk(clk),.resetn(resetn),.cmd_valid(launch && (&child_ready) && active_mask[h]),.cmd_ready(child_ready[h]),
             .cmd_tokens(tokens),.cmd_position(position),.ack(1'b0),.busy(),.done(child_done[h]),.errors(child_errors[h]),
             .q_data(q_data),.q_valid(busy && !launch && q_valid && q_count<active_heads*16 && (q_count>>4)==h),
